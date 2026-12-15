@@ -18,6 +18,7 @@ function fxRand(a = 0, b = 1) {
 
 const FX = {
   particles: [], rings: [], texts: [], outlines: [], blooms: [], beams: [],
+  fires: [], zones: [], walls: [], fieldFlash: null,
   shake: 0, flash: 0, flash0: 1, flashDecay: 1, flashColor: '#ff2040', flashTo: '#ff2040',
   MAX_PARTICLES: 1100, HARD_CAP: 1500, MAX_TEXTS: 24,
   FLASH_MAX: 0.3,     // a full-screen flash never covers more than this: the art must survive the peak
@@ -31,10 +32,12 @@ const FX = {
   gdx: new Float32Array((COLS + 1) * (ROWS + 1)), gdy: new Float32Array((COLS + 1) * (ROWS + 1)),
   gvx: new Float32Array((COLS + 1) * (ROWS + 1)), gvy: new Float32Array((COLS + 1) * (ROWS + 1)),
   gen: new Float32Array((COLS + 1) * (ROWS + 1)), gacc: 0,
+  gex: new Float32Array((COLS + 1) * (ROWS + 1)), gey: new Float32Array((COLS + 1) * (ROWS + 1)),
   known: new Uint8Array(COLS * ROWS), mask: new Uint8Array(COLS * ROWS),
 
   reset() {
     this.particles = []; this.rings = []; this.texts = []; this.outlines = []; this.blooms = []; this.beams = [];
+    this.fires = []; this.zones = []; this.walls = []; this.fieldFlash = null;
     this.gdx.fill(0); this.gdy.fill(0); this.gvx.fill(0); this.gvy.fill(0);
     this.syncKnown();
   },
@@ -64,7 +67,7 @@ const FX = {
       grd.addColorStop(0, `rgba(${c},1)`); grd.addColorStop(0.18, `rgba(${c},0.8)`);
       grd.addColorStop(0.45, `rgba(${c},0.25)`); grd.addColorStop(1, `rgba(${c},0)`);
       g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-      if (this._glow.size > 64) this._glow.clear();
+      if (this._glow.size > 128) this._glow.clear();
       this._glow.set(col, s);
     }
     return s;
@@ -108,7 +111,7 @@ const FX = {
   },
   // A small starburst explosion (enemy kill, death-throe blast).
   pop(x, y, color, s = 1) {
-    this.wave({ x, y, r0: 3, r1: 34 * s, life: 0.38, w: 2.5 * s, color: this.rgb(color) });
+    this.wave({ x, y, r0: 3, r1: 34 * s, life: 0.38, w: 2.5 * s, color: this.rgb(color), core: this.rgb(color) });
     this.bloom(x, y, 34 * s, color, 0.8, 0.3);
     this.debris(x, y, Math.round(16 * s), ['#ffffff', color, color], 90, 340 * s, Math.round(4 * s), color);
     this.gridPush(x, y, 320 * s, 70 * s);
@@ -130,16 +133,39 @@ const FX = {
     if (this.blooms.length > 40) this.blooms.shift();
   },
   // Starburst: tapered light rays shooting out of a blast.
-  rays(x, y, n, len, w, color, life) {
+  rays(x, y, n, len, w, color, life, core = '#ffffff') {
     const list = [];
     for (let i = 0; i < n; i++) list.push(i / n * 6.283 + fxRand(-0.25, 0.25), fxRand(0.45, 1));
-    this.beams.push({ x, y, list, len, w, color: this.rgb(color), life, t: 0, spin: fxRand(-0.4, 0.4) });
+    this.beams.push({ x, y, list, len, w, color: this.rgb(color), core: this.rgb(core), life, t: 0, spin: fxRand(-0.4, 0.4) });
     if (this.beams.length > 12) this.beams.shift();
   },
   addShake(n) { this.shake = Math.max(this.shake, n); },
   // Full-screen flash; with `to` it fades through a second colour. A weaker
   // flash never cuts a stronger one short.
   setFlash(a, color, to = color, decay = 1) { if (a < this.flash) return; this.flash = a; this.flash0 = a || 1; this.flashColor = color; this.flashTo = to; this.flashDecay = decay; },
+  // A tinted wash over the playfield only (under the sprites, never the HUD).
+  flashField(color, a, life) {
+    const f = this.fieldFlash;
+    if (f && f.a * (1 - f.t / f.life) > a) return;
+    this.fieldFlash = { rgb: this.rgb(color), a, life, t: 0 };
+  },
+  // A keep-out disc for floating text: labels spawned while it lives are
+  // placed beside or above it, never on a blast core.
+  zone(x, y, r, life) {
+    this.zones.push({ x, y, r, life });
+    if (this.zones.length > 8) this.zones.shift();
+  },
+  // A billowing fireball: a fire-gradient core inside a dark smoke rim, so it
+  // reads on black ground and on bright lava alike.
+  fireball(x, y, R, life) {
+    const puffs = [];
+    for (let i = 0, n = 9; i < n; i++) {
+      const a = i / n * 6.283 + fxRand(-0.3, 0.3);
+      puffs.push(Math.cos(a), Math.sin(a), fxRand(0.42, 0.72), fxRand(0.36, 0.56));
+    }
+    this.fires.push({ x, y, R, life, t: 0, puffs, spin: fxRand(-0.6, 0.6) });
+    if (this.fires.length > 6) this.fires.shift();
+  },
 
   // ── capture outline sweep ───────────────────────────────
   syncKnown() { this.known.set(G.grid.c); },
@@ -252,11 +278,17 @@ const FX = {
     for (const b of this.beams) b.t += dt;
     if (this.beams.some(b => b.t >= b.life)) this.beams = this.beams.filter(b => b.t < b.life);
     if (this.blooms.some(b => b.t >= b.life)) this.blooms = this.blooms.filter(b => b.t < b.life);
+    for (const f of this.fires) f.t += dt;
+    if (this.fires.some(f => f.t >= f.life)) this.fires = this.fires.filter(f => f.t < f.life);
+    for (const z of this.zones) z.life -= dt;
+    if (this.zones.some(z => z.life <= 0)) this.zones = this.zones.filter(z => z.life > 0);
+    const ff = this.fieldFlash;
+    if (ff && (ff.t += dt) >= ff.life) this.fieldFlash = null;
     for (const o of this.outlines) {
       // sparkles ride the sweep front around the newly captured border
       const r0 = o.t * o.speed; o.t += dt; const r1 = o.t * o.speed, s = o.segs;
       if (r0 < o.maxD) for (let i = 0; i < s.length; i += 3) {
-        if (s[i + 2] >= r0 && s[i + 2] < r1 && fxRand() < o.spark) this.sparkle(s[i], s[i + 1], fxRand() < 0.4 ? '#ffffff' : o.glow, 0, fxRand(0.16, 0.28), fxRand(1, 1.6));
+        if (s[i + 2] >= r0 && s[i + 2] < r1 && fxRand() < o.spark) this.sparkle(s[i], s[i + 1], fxRand() < 0.15 ? '#ffffff' : o.glow, 0, fxRand(0.16, 0.28), fxRand(1, 1.6));
       }
     }
     if (this.outlines.some(o => o.t >= o.life)) this.outlines = this.outlines.filter(o => o.t < o.life);
@@ -334,23 +366,34 @@ const FX = {
     const minX = w / 2 + 6, maxX = FIELD_W - w / 2 - 6;
     x = minX > maxX ? FIELD_W / 2 : clamp(x, minX, maxX);
     const fit = v => clamp(v, h / 2 + 6, FIELD_H - 6 - h / 2 - rise);
-    // live texts, plus the cursor reticle while playing, are obstacles
+    // live texts, blast cores and the cursor reticle (while playing) are
+    // obstacles, as [centre x, top, bottom, width]
     const boxes = this.texts.map(o => [o.x, o.y - o.bh / 2, o.y + o.rise + o.bh / 2, o.bw]);
+    for (const z of this.zones) boxes.push([z.x, z.y - z.r, z.y + z.r, z.r * 2]);
     if (sceneAiming()) { const cx = (G.cursor.cx + 0.5) * CELL, cy = (G.cursor.cy + 0.5) * CELL; boxes.push([cx, cy - 22, cy + 22, 44]); }
-    const near = b => Math.abs(b[0] - x) < (b[3] + w) / 2 + gap;
-    const hits = v => boxes.some(b => near(b) && v - h / 2 < b[2] + gap && v + rise + h / 2 > b[1] - gap);
-    const want = fit(y);
+    const near = (b, px) => Math.abs(b[0] - px) < (b[3] + w) / 2 + gap;
+    const hits = (px, v) => boxes.some(b => near(b, px) && v - h / 2 < b[2] + gap && v + rise + h / 2 > b[1] - gap);
+    const fitX = v => minX > maxX ? FIELD_W / 2 : clamp(v, minX, maxX);
+    const want = fit(y), x0 = x;
     let best = want;
-    if (hits(want)) {
-      let bd = Infinity; best = null;
+    if (hits(x, want)) {
+      // the nearest free spot above or below an obstacle; beside a blast
+      // core too, staggered off to its left or right
+      let bd = Infinity, bx = x; best = null;
+      const tryAt = (px, v, pen) => {
+        px = fitX(px); const f = fit(v), d = Math.abs(f - want) + Math.abs(px - x0) * 0.8 + pen;
+        if (d < bd && !hits(px, f)) { bd = d; best = f; bx = px; }
+      };
       for (const b of boxes) {
-        if (!near(b)) continue;
-        for (const v of [b[1] - gap - rise - h / 2 - 1, b[2] + gap + h / 2 + 1]) {
-          const f = fit(v);
-          if (Math.abs(f - want) < bd && !hits(f)) { bd = Math.abs(f - want); best = f; }
-        }
+        if (!near(b, x0)) continue;
+        tryAt(x0, b[1] - gap - rise - h / 2 - 1, 0); tryAt(x0, b[2] + gap + h / 2 + 1, 0);
       }
-      if (best === null) best = want;   // nowhere free: overlap rather than leave the field
+      for (const z of this.zones) for (const s of [-1, 1]) {
+        const px = z.x + s * (z.r + w / 2 + gap);
+        tryAt(px, want, 12);
+        for (const b of boxes) if (near(b, px)) { tryAt(px, b[1] - gap - rise - h / 2 - 1, 12); tryAt(px, b[2] + gap + h / 2 + 1, 12); }
+      }
+      if (best === null) best = want; else x = bx;   // nowhere free: overlap rather than leave the field
     }
     this.texts.push({ s, key, n, color, life, max: life, size, x, y: best, rise, bw: w, bh: h, sp, age: 0, big });
     if (this.texts.length > this.MAX_TEXTS) this.texts.shift();
@@ -381,22 +424,42 @@ const FX = {
   },
 
   // ── draw ────────────────────────────────────────────────
-  // The live grid, in field coordinates. Drawn under the captured layer so
-  // it only shows in unclaimed space; lines over captured cells are skipped.
+  // The live grid, in field coordinates. It only shows in unclaimed space:
+  // lines over claimed cells (revealed or not yet) are skipped, so the new
+  // territory stops reading as open field on the frame it is taken.
   // One walk sorts every segment into a brightness bucket by how hard it is
   // bent, so each segment is stroked once whatever the warp.
   drawGrid(c) {
-    const GX = this.GX, GY = this.GY, dx = this.gdx, dy = this.gdy, en = this.gen, sh = G.shown, R = this.GRID_RAMP;
+    const GX = this.GX, GY = this.GY, en = this.gen, sh = G.grid.c, R = this.GRID_RAMP;
+    let dx = this.gdx, dy = this.gdy;
+    // brightness follows the springs (what hit the field), not the lens
     for (let k = 0; k < en.length; k++) en[k] = Math.sqrt(dx[k] * dx[k] + dy[k] * dy[k]);
-    const paths = [new Path2D(), new Path2D()];
-    for (let i = 0; i < R.length; i++) paths.push(new Path2D());
+    const L = this.lightOf();
+    if (L && L.bend > 0) {
+      // the Warden's gravity lens: the lattice sags toward it, and sags
+      // harder as a wind-up charges (drawn only: the springs are untouched)
+      const ex = this.gex, ey = this.gey, A = L.bend * 1.6487, inv = 1 / L.sigma;
+      for (let j = 0, k = 0; j < GY; j++) for (let i = 0; i < GX; i++, k++) {
+        const ox = i * CELL - L.x, oy = j * CELL - L.y, d = Math.sqrt(ox * ox + oy * oy) + 0.01, q = d * inv;
+        const m = q < 3.6 ? A * inv * Math.exp(-0.5 * q * q) : 0;   // pull peaks at `bend` px where d = sigma
+        ex[k] = dx[k] - ox * m; ey[k] = dy[k] - oy * m;
+      }
+      dx = ex; dy = ey;
+    }
+    // Segments sort into a brightness bucket by bend and, in the boss fight,
+    // into one of four distance bands around the Warden (solid strokes, no
+    // per-pixel gradients: the light falls off in steps too fine to see).
+    const NB = 2 + R.length, NL = L ? 4 : 1, paths = [];
+    const path = k => paths[k] || (paths[k] = new Path2D());
     const bucket = (major, e) => { let b = major ? 1 : 0; for (let i = 0; i < R.length && e > R[i][0]; i++) b = i + 2; return b; };
+    const b1 = L ? (L.R / 3) ** 2 : 0, b2 = b1 * 4, b3 = b1 * 9;
+    const band = (x, y) => { if (!L) return 0; const ox = x - L.x, oy = y - L.y, d = ox * ox + oy * oy; return d < b1 ? 0 : d < b2 ? 1 : d < b3 ? 2 : 3; };
     const S = 2;   // a line every other cell; the lattice under it is per cell
     for (let j = S; j < GY - 1; j += S) {
       let prev = -1;
       for (let i = 0, k = j * GX; i < GX - 1; i++, k++) {
         if (sh[(j - 1) * COLS + i] && sh[j * COLS + i]) { prev = -1; continue; }
-        const b = bucket(j % 8 === 0, en[k] + en[k + 1]), p = paths[b];
+        const b = band((i + 0.5) * CELL, j * CELL) * NB + bucket(j % 8 === 0, en[k] + en[k + 1]), p = path(b);
         if (b !== prev) p.moveTo(i * CELL + dx[k], j * CELL + dy[k]);
         p.lineTo((i + 1) * CELL + dx[k + 1], j * CELL + dy[k + 1]); prev = b;
       }
@@ -405,40 +468,68 @@ const FX = {
       let prev = -1;
       for (let j = 0, k = i; j < GY - 1; j++, k += GX) {
         if (sh[j * COLS + i - 1] && sh[j * COLS + i]) { prev = -1; continue; }
-        const b = bucket(i % 8 === 0, en[k] + en[k + GX]), p = paths[b];
+        const b = band(i * CELL, (j + 0.5) * CELL) * NB + bucket(i % 8 === 0, en[k] + en[k + GX]), p = path(b);
         if (b !== prev) p.moveTo(i * CELL + dx[k], j * CELL + dy[k]);
         p.lineTo(i * CELL + dx[k + GX], (j + 1) * CELL + dy[k + GX]); prev = b;
       }
     }
     // A calm, cool slate (stage hue only as a hint) so every sprite pops off
-    // it; stasis frosts it icy blue. `d` dims it for the boss fight.
+    // it; stasis frosts it icy blue. `d` dims it for the boss fight, where
+    // the Warden lights the lattice around it in a soft tone of its phase
+    // colour (softer than its lanes).
     const ice = G.stasis > 0, h = ice ? 195 : fxMixHue(G.hue | 0, 218, 0.72), sat = ice ? 70 : 24, d = this.gridDimV;
     const dw = d * (0.5 + 0.5 * d);   // a dimmed grid keeps its motion but not its bright warp highlights
+    const col = (sx, l, a, n) => {
+      if (!L || n >= 3 || ice) return `hsla(${h},${sat + sx}%,${l}%,${a.toFixed(3)})`;
+      const lit = Math.min(0.32, a * (1 + 1.4 * L.I)), mid = Math.min(0.26, a * (1 + 0.6 * L.I));
+      if (n === 0) return `hsla(${L.hue},60%,${Math.min(66, l)}%,${lit.toFixed(3)})`;
+      if (n === 1) return `hsla(${L.hue},42%,${Math.min(70, l)}%,${((lit + mid) / 2).toFixed(3)})`;
+      return `hsla(${fxMixHue(L.hue, h, 0.5)},${30 + sx / 2}%,${l}%,${((mid + a) / 2).toFixed(3)})`;
+    };
     c.save();
     c.lineJoin = 'round';
-    c.strokeStyle = `hsla(${h},${sat}%,62%,${(0.12 * d).toFixed(3)})`; c.lineWidth = 1; c.stroke(paths[0]);
-    c.strokeStyle = `hsla(${h},${sat + 6}%,70%,${(0.22 * d).toFixed(3)})`; c.lineWidth = 1.2; c.stroke(paths[1]);
+    for (let n = 0; n < NL; n++) {
+      const o = n * NB;
+      if (paths[o]) { c.strokeStyle = col(0, 62, 0.12 * d, n); c.lineWidth = 1; c.stroke(paths[o]); }
+      if (paths[o + 1]) { c.strokeStyle = col(6, 70, 0.22 * d, n); c.lineWidth = 1.2; c.stroke(paths[o + 1]); }
+    }
     c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < R.length; i++) {
-      c.strokeStyle = `hsla(${h},${sat + 14}%,${R[i][2]}%,${(R[i][1] * dw).toFixed(3)})`; c.lineWidth = R[i][3]; c.stroke(paths[i + 2]);
+    for (let n = 0; n < NL; n++) for (let i = 0; i < R.length; i++) {
+      const p = paths[n * NB + i + 2];
+      if (p) { c.strokeStyle = col(14, R[i][2], R[i][1] * dw, n); c.lineWidth = R[i][3]; c.stroke(p); }
     }
     c.restore();
   },
   // [bend threshold (sum of two nodes, px), alpha, lightness, width]
   GRID_RAMP: [[3, 0.15, 64, 1.1], [6, 0.21, 70, 1.25], [10, 0.28, 76, 1.4], [16, 0.36, 82, 1.6], [26, 0.45, 88, 1.8]],
-  // Grid strength: full in a normal stage, about half in the boss fight and
-  // down to a quarter as a wind-up completes, so the lanes own the screen.
+  // Grid strength: full in a normal stage, a little lower in the boss fight
+  // (where the Warden's light takes over near it).
   gridDim() {
     const b = G.boss;
     if (!b || b.dead) return 1;
-    if (b.tele > 0 && !(b.dying >= 0)) return 0.42 - 0.18 * clamp(1 - b.tele / (b.teleMax || 0.9), 0, 1);
-    return 0.5;
+    return 0.66;
+  },
+  // The Warden's light on its arena, shared by the grid and the scene's light
+  // pool: phase hue, strength, reach and gravity-lens depth. During a
+  // wind-up it builds with the charge (1 - tele/teleMax) and beats faster.
+  lightOf() {
+    const b = G.boss;
+    if (!b || b.dead || G.state === 'title') return null;
+    const ph = clamp(b.phase | 0 || 1, 1, 3), dk = b.dying >= 0 ? clamp(b.dying / 2.2, 0, 1) : -1;
+    const tp = b.tele > 0 && dk < 0 ? clamp(1 - b.tele / (b.teleMax || 0.9), 0, 1) : 0;
+    const appear = b.spawnT > 0 ? clamp(1 - b.spawnT, 0, 1) : 1;
+    const beat = tp > 0 ? 0.5 + 0.5 * Math.cos(6.283 * tp * tp * 4) : 0.5 + 0.5 * Math.sin(G.clock * (1.4 + 0.5 * ph));
+    const I = appear * (dk >= 0 ? 1.2 - 0.6 * dk : (0.5 + 0.1 * ph + 0.6 * tp) * (0.82 + 0.18 * beat) + 0.45 * clamp(b.recoil || 0, 0, 1));
+    return { x: b.x, y: b.y, ph, tp, dk, beat, I, hue: [0, 326, 22, 4][ph], rgb: ['', '255,20,130', '255,90,10', '255,34,16'][ph],
+      R: 240 + 30 * ph + 120 * tp, bend: dk >= 0 ? 0 : (4 + 2 * ph + 17 * tp) * appear, sigma: 105 + 15 * ph + 25 * tp };
   },
 
   // Particles, shockwaves, sweeps and blooms, in field coordinates.
   drawWorld(c) {
     c.save();
     this.drawShadows(c);
+    this.drawFires(c);
+    this.drawChunks(c);
     c.globalCompositeOperation = 'lighter';
     // blooms share one brightness budget, so stacked glows never wash out the art
     let sum = 0;
@@ -455,7 +546,7 @@ const FX = {
         const ang = b.list[i] + rot, L = b.len * b.list[i + 1] * grow * (0.85 + 0.3 * k), w = b.w * b.list[i + 1] * (1 - 0.5 * k);
         const ux = Math.cos(ang), uy = Math.sin(ang), ex = b.x + ux * L, ey = b.y + uy * L;
         const g = c.createLinearGradient(b.x, b.y, ex, ey);
-        g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.25, `rgba(${b.color},${a * 0.7})`); g.addColorStop(1, `rgba(${b.color},0)`);
+        g.addColorStop(0, `rgba(${b.core},${a})`); g.addColorStop(0.25, `rgba(${b.color},${a * 0.7})`); g.addColorStop(1, `rgba(${b.color},0)`);
         c.globalAlpha = 1; c.fillStyle = g;
         c.beginPath(); c.moveTo(b.x - uy * w, b.y + ux * w); c.lineTo(ex, ey); c.lineTo(b.x + uy * w, b.y - ux * w); c.fill();
       }
@@ -464,6 +555,68 @@ const FX = {
     this.drawOutlines(c);
     this.drawRings(c);
     this.drawParticles(c);
+    c.restore();
+  },
+
+  // Fireballs: a dark smoke rim (the outline that holds them on lava), a
+  // fire body whose gradient cools from yellow-orange to ember red and then
+  // to smoke, and an additive heat glow while it is hot.
+  drawFires(c) {
+    for (const f of this.fires) {
+      const k = f.t / f.life, g = 1 - (1 - Math.min(1, f.t / 0.1)) ** 3;
+      const rc = f.R * (0.16 + 0.34 * g + 0.14 * k), heat = clamp(1 - k * 1.7, 0, 1);
+      const fade = k < 0.4 ? 1 : 1 - ((k - 0.4) / 0.6) ** 1.4, P = f.puffs;
+      const cr = Math.cos(f.spin * f.t), sr = Math.sin(f.spin * f.t);
+      const blob = pad => {
+        c.beginPath();
+        const r0 = rc * 0.6 + pad; c.moveTo(f.x + r0, f.y); c.arc(f.x, f.y, r0, 0, 7);
+        for (let i = 0; i < P.length; i += 4) {
+          const d = rc * P[i + 2] * (1 + 0.3 * k), r = rc * P[i + 3] * (1 + 0.15 * k) + pad;
+          const px = f.x + (P[i] * cr - P[i + 1] * sr) * d, py = f.y + (P[i + 1] * cr + P[i] * sr) * d;
+          c.moveTo(px + r, py); c.arc(px, py, r, 0, 7);
+        }
+      };
+      const mix = (a, b) => `rgb(${lerp(b[0], a[0], heat) | 0},${lerp(b[1], a[1], heat) | 0},${lerp(b[2], a[2], heat) | 0})`;
+      c.globalAlpha = 0.9 * fade; c.fillStyle = '#140604'; blob(3.5); c.fill();
+      const grd = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, rc * 1.2);
+      grd.addColorStop(0, mix([255, 214, 96], [176, 52, 18]));
+      grd.addColorStop(0.28, mix([255, 166, 40], [140, 34, 12]));
+      grd.addColorStop(0.55, mix([255, 104, 22], [92, 22, 10]));
+      grd.addColorStop(0.8, mix([206, 40, 10], [54, 16, 10]));
+      grd.addColorStop(1, mix([88, 16, 6], [34, 12, 9]));
+      c.globalAlpha = fade; c.fillStyle = grd; blob(0); c.fill();
+      if (heat > 0) {
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = 0.55 * heat * fade; const gr = rc * 2.3;
+        c.drawImage(this.glowSprite('#ff6a14'), f.x - gr, f.y - gr, gr * 2, gr * 2);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+    c.globalAlpha = 1;
+  },
+  // Debris chunks: dark rock with a hot rim, drawn normally (not additive)
+  // so they stay solid over bright paintings.
+  drawChunks(c) {
+    c.lineJoin = 'round';
+    for (const p of this.particles) {
+      if (p.kind !== 5 || p.delay > 0) continue;
+      const a = p.life / p.max, s = p.size, cs = Math.cos(p.rot) * s, sn = Math.sin(p.rot) * s;
+      c.globalAlpha = Math.min(1, a * 2.5);
+      c.beginPath();
+      c.moveTo(p.x + cs * 1.3, p.y + sn * 1.3); c.lineTo(p.x - sn * 0.9, p.y + cs * 0.9);
+      c.lineTo(p.x - cs, p.y - sn); c.lineTo(p.x + sn * 0.7, p.y - cs * 0.7); c.closePath();
+      c.fillStyle = '#1c0703'; c.fill();
+      c.strokeStyle = p.color; c.lineWidth = 1.3; c.stroke();
+    }
+    c.globalAlpha = 1;
+  },
+  // A brief tinted wash over the playfield (scene draws it under the sprites).
+  drawFieldFlash(c) {
+    const f = this.fieldFlash;
+    if (!f) return;
+    const a = f.a * (1 - f.t / f.life) ** 1.5;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    c.fillStyle = `rgba(${f.rgb},${a.toFixed(3)})`; c.fillRect(0, 0, FIELD_W, FIELD_H);
     c.restore();
   },
 
@@ -476,12 +629,12 @@ const FX = {
       if (sweeping) { c.beginPath(); c.arc(o.x, o.y, R, 0, 7); c.clip(); }
       c.lineJoin = 'round'; c.lineCap = 'round';
       c.globalAlpha = fade * 0.35; c.strokeStyle = o.glow; c.lineWidth = 5; c.stroke(o.path);
-      c.globalAlpha = fade * 0.8; c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.stroke(o.path);
+      c.globalAlpha = fade * 0.9; c.strokeStyle = o.glow; c.lineWidth = 1.6; c.stroke(o.path);
       c.restore();
       if (sweeping) { // the hot leading edge of the sweep
         c.save();
         c.beginPath(); c.arc(o.x, o.y, R, 0, 7); c.arc(o.x, o.y, Math.max(0, R - 40), 0, 7, true); c.clip();
-        c.strokeStyle = '#ffffff'; c.lineWidth = 3.5; c.stroke(o.path);
+        c.strokeStyle = o.glow; c.lineWidth = 3.5; c.stroke(o.path);
         c.restore();
       }
     }
@@ -522,6 +675,12 @@ const FX = {
         grd.addColorStop(1, `rgba(${r.color},0)`);
         c.fillStyle = grd; c.beginPath(); c.arc(r.x, r.y, R, 0, 7); c.fill();
       }
+      if (r.band) { // a thick shockwave front: light builds up behind a crisp leading edge
+        const bw = Math.min(R, r.band * (1 - 0.45 * k)), grd = c.createRadialGradient(r.x, r.y, R - bw, r.x, r.y, R);
+        grd.addColorStop(0, `rgba(${r.color},0)`); grd.addColorStop(0.55, `rgba(${r.color},${a * 0.22})`);
+        grd.addColorStop(0.88, `rgba(${r.color},${a * 0.62})`); grd.addColorStop(1, `rgba(${r.color},${a * 0.9})`);
+        c.strokeStyle = grd; c.lineWidth = bw; c.beginPath(); c.arc(r.x, r.y, R - bw / 2, 0, 7); c.stroke();
+      }
       c.beginPath(); c.arc(r.x, r.y, R, 0, 7);
       c.strokeStyle = `rgba(${r.color},${a * 0.28})`; c.lineWidth = Math.min(20, r.w * 3); c.stroke();
       c.strokeStyle = `rgba(${r.core},${a})`; c.lineWidth = Math.max(1, r.w * (1 - 0.6 * k)); c.stroke();
@@ -531,7 +690,7 @@ const FX = {
   drawParticles(c) {
     c.lineCap = 'round';
     for (const p of this.particles) {
-      if (p.delay > 0) continue;
+      if (p.delay > 0 || p.kind === 5) continue;
       const a = p.life / p.max;
       switch (p.kind) {
         case 1: { // streak: a line along the velocity, longer when faster
@@ -616,11 +775,17 @@ const FX_PANEL_HW = 282;
 for (const col of ['#ffffff', '#ff3d9e', '#ff4fa8', '#ff5fb4', '#ff2a40', '#ff3a50', '#ff4a5e', '#ff7ac0', '#ff9ad0', '#6fe4ff',
   '#3fe0ff', '#bff4ff', '#ff9a3c', '#ffb15c', '#ffc27a', '#e4fbff', '#d8f7ff', '#ffd2a0', '#7fffd4', '#8dffb4', '#ffd84a',
   '#58e6ff', '#8ff4ff', '#ff8a3a', '#ffd27a', '#9fe6ff', '#ff6ab8', '#ffd0a0', '#7a86b0',
+  '#ff6a14', '#ff5a14', '#ffb347', '#ff4a14', '#ffc04a', '#ffc21a', '#ffb000', '#ffe27a', '#fff0b0',
   ...Object.values(ENEMY).map(e => e.color)]) FX.glowSprite(col);
 
 // ── event reactions ───────────────────────────────────────────
 
-Bus.on('levelStart', () => FX.reset());
+// A stage's capture colours are known at its start: build their glows now.
+const fxCaptureCols = () => { const h = ((G.hue | 0) + 160) % 360; return [fxTint(), `hsl(${h},100%,78%)`, `hsl(${(h + 40) % 360},100%,66%)`, `hsl(${h},100%,58%)`]; };
+Bus.on('levelStart', () => {
+  FX.reset();
+  for (const col of fxCaptureCols()) FX.glowSprite(col);
+});
 
 Bus.on('launch', ({ cx, cy, orient, fast }) => {
   const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, col = fast ? '#ffb15c' : '#bff4ff';
@@ -663,55 +828,90 @@ Bus.on('armComplete', ({ rect }) => {
   FX.spray(rect, 16, ['#bff4ff', '#ffffff'], 70, [0.25, 0.55], [1, 2.2]);
   const [x0, y0, x1, y1] = rect, horiz = x1 - x0 >= y1 - y0, len = horiz ? x1 - x0 : y1 - y0;
   for (let s = 0; s <= len; s += CELL * 2) FX.gridPush(horiz ? x0 + s : (x0 + x1) / 2, horiz ? (y0 + y1) / 2 : y0 + s, 160, 44);
+  FX.walls.push(rect);   // the wall a capture right after this was sealed by
+  if (FX.walls.length > 4) FX.walls.shift();
   FX.syncKnown();
 });
+Bus.on('launch', () => { FX.walls.length = 0; });
 
+// A capture is a coloured event scaled by the land taken: a thick additive
+// shockwave in the capture tint with a second ring behind it, a brief tinted
+// field flash, and a spray of tinted sparks thrown off both faces of the
+// wall that sealed it. Saturated colour and dark shadow edges, never white.
 Bus.on('capture', ev => {
   const { x, y, cells } = ev, k = clamp(cells / 300, 0.15, 1.6), kk = Math.min(1, k);
-  const tint = fxTint(), rgb = FX.rgb(tint);
+  const cols = fxCaptureCols(), [tint, liteC, alt, deepC] = cols, deep = FX.rgb(deepC), lite = FX.rgb(liteC);
   const region = FX.regionOf(ev);
   FX.syncKnown();
-  // shockwave rolling out from the wall, in the border tint (white only at its core)
-  const lite = FX.rgb(`hsl(${((G.hue | 0) + 160) % 360},100%,88%)`);
-  FX.wave({ x, y, r0: 8, r1: 110 + 380 * kk, life: 0.4 + 0.3 * kk, w: 1.6 + 1.8 * kk, color: rgb, core: lite, a: 0.75, shadow: 0.3 });
-  if (k > 0.4) FX.wave({ x, y, r0: 8, r1: 150 + 460 * kk, life: 0.55 + 0.25 * kk, delay: 0.08, w: 1, color: rgb, core: rgb, a: 0.35 });
-  FX.bloom(x, y, 34 + 40 * kk, tint, 0.55, 0.28);
-  FX.bloom(x, y, 16 + 10 * kk, '#ffffff', 0.6, 0.16);
-  if (region.length) {
-    const box = FX.outline(region, x, y, k, tint);
-    // a few small twinkles ride the reveal front; all gone within ~0.75 s
-    for (let i = 0, n = Math.min(36, 6 + (region.length / 10) | 0); i < n; i++) {
-      const idx = region[(fxRand() * region.length) | 0], px = (idx % COLS + fxRand(0.1, 0.9)) * CELL, py = (((idx / COLS) | 0) + fxRand(0.1, 0.9)) * CELL;
-      FX.sparkle(px, py, i % 3 ? '#ffffff' : tint, Math.min(0.4, Math.hypot(px - x, py - y) / 900) + fxRand(0, 0.05), fxRand(0.2, 0.32), fxRand(1, 1.6));
-    }
-    if (cells >= 120) { // big captures bloom, softly
-      FX.bloom(box.cx, box.cy, Math.min(200, Math.max(box.w, box.h) * 0.5), tint, 0.12 + 0.12 * kk, 0.45);
-      FX.setFlash(0.06 + 0.1 * kk, tint, tint, 2.5);
+  // a capture the blast itself sealed leaves the moment to the fire
+  const blast = !ev.origin && FX.fires.some(f => f.t < 0.05 && Math.hypot(f.x - x, f.y - y) < 4);
+  if (blast) {
+    if (region.length) FX.outline(region, x, y, k, tint);
+    return;
+  }
+  FX.zone(x, y, 18 + 10 * kk, 0.5);
+  FX.wave({ x, y, r0: 10, r1: 130 + 420 * kk, life: 0.5 + 0.35 * kk, w: 2.5 + 2.5 * kk, band: 12 + 30 * kk, color: deep, core: lite, a: 0.95, shadow: 0.55 });
+  FX.wave({ x, y, r0: 6, r1: 80 + 280 * kk, life: 0.45 + 0.3 * kk, delay: 0.07, w: 1.6 + 1.4 * kk, band: 6 + 14 * kk, color: FX.rgb(alt), core: lite, a: 0.7, shadow: 0.35 });
+  if (k > 0.5) FX.wave({ x, y, r0: 4, r1: 40 + 60 * kk, life: 0.3, grow: 0.12, w: 4, color: deep, core: lite, a: 0.8 });
+  FX.bloom(x, y, 40 + 50 * kk, tint, 0.6, 0.3);
+  FX.flashField(tint, 0.05 + 0.09 * kk, 0.32 + 0.12 * kk);
+  // sparks off both faces of the sealing wall
+  const walls = ev.origin ? FX.walls.splice(0) : [];
+  let len = 0;
+  for (const r of walls) len += Math.max(r[2] - r[0], r[3] - r[1]);
+  for (const [x0, y0, x1, y1] of walls) {
+    const horiz = x1 - x0 >= y1 - y0, L = horiz ? x1 - x0 : y1 - y0;
+    for (let i = 0, n = Math.round((20 + 90 * kk) * L / Math.max(len, 1)); i < n; i++) {
+      const t = fxRand(), side = i % 2 ? 1 : -1, sp = fxRand(140, 480) * (0.6 + 0.4 * kk), along = fxRand(-60, 60);
+      const px = horiz ? lerp(x0, x1, t) : (x0 + x1) / 2 + side * 5, py = horiz ? (y0 + y1) / 2 + side * 5 : lerp(y0, y1, t);
+      FX.emit(px, py, horiz ? along : side * sp, horiz ? side * sp : along, fxRand(0.35, 0.8), cols[i % 4], fxRand(1.6, 3), i % 5 ? 1 : 4, 3.2);
     }
   }
-  FX.addShake(2 + 6 * kk);
-  FX.gridPush(x, y, 450 + 550 * kk, 130 + 130 * kk);
+  if (region.length) {
+    const box = FX.outline(region, x, y, k, tint);
+    // twinkles ride the reveal front; all gone within ~0.75 s
+    for (let i = 0, n = Math.min(40, 8 + (region.length / 10) | 0); i < n; i++) {
+      const idx = region[(fxRand() * region.length) | 0], px = (idx % COLS + fxRand(0.1, 0.9)) * CELL, py = (((idx / COLS) | 0) + fxRand(0.1, 0.9)) * CELL;
+      FX.sparkle(px, py, cols[i % 3], Math.min(0.4, Math.hypot(px - x, py - y) / 900) + fxRand(0, 0.05), fxRand(0.22, 0.36), fxRand(1.2, 1.8));
+    }
+    if (cells >= 120) FX.bloom(box.cx, box.cy, Math.min(220, Math.max(box.w, box.h) * 0.5), tint, 0.14 + 0.14 * kk, 0.5);
+  }
+  FX.addShake(3 + 7 * kk);
+  FX.gridPush(x, y, 600 + 900 * kk, 150 + 170 * kk);
 });
 
 Bus.on('massive', ({ x, y }) => {
   FX.addShake(9);
-  FX.bloom(x, y, 120, '#7fffd4', 0.6, 0.45);
+  FX.bloom(x, y, 120, '#7fffd4', 0.45, 0.45);
 });
 
-// The blast must read on any backdrop, bright lava included: the true radius
-// snaps out as a dark disc with a dark rim under a crisp white ring with an
-// electric-cyan glow (the complement of the Volatile's fire), a white-hot
-// core and eight clean spikes. Fire-coloured debris ties it to the bomb.
+// The blast reads on any backdrop, bright lava included, through saturated
+// colour, thickness and dark outlines rather than white: a billowing
+// fireball inside a dark smoke rim, a thick fiery shockwave that snaps out
+// to the true blast radius over a dark shadow edge and holds there, a ring
+// flash and a heat ring beyond it, dark rock chunks with glowing rims,
+// flame streaks and lingering embers in the Volatile's own colours.
 Bus.on('detonate', ({ x, y, radius }) => {
   const R = radius || TUNE.volatileBlast;
-  FX.addShake(20); FX.setFlash(0.3, '#ffffff', '#58e6ff', 4);
-  FX.wave({ x, y, r0: R * 0.3, r1: R, life: 0.7, grow: 0.09, w: 3.4, color: '70,225,255', core: '255,255,255', dark: 0.42, shadow: 0.9, fade: 'late' });
-  FX.wave({ x, y, r0: 4, r1: R * 0.5, life: 0.3, grow: 0.07, fill: true, w: 2, color: '110,235,255', core: '235,252,255' });
-  FX.wave({ x, y, r0: R, r1: R * 1.75, life: 0.5, grow: 0.5, lin: true, delay: 0.05, w: 1.6, color: '70,225,255', core: '200,248,255', shadow: 0.55 });
-  FX.bloom(x, y, R * 0.9, '#58e6ff', 0.5, 0.35);
-  FX.bloom(x, y, R * 0.35, '#ffffff', 0.8, 0.18);
-  FX.rays(x, y, 8, R * 1.2, 4, '#8ff4ff', 0.32);
-  FX.debris(x, y, 56, ['#ffffff', '#8ff4ff', '#ffd27a', '#ff7a3a'], 240, 900, 16, '#ff8a3a');
+  FX.addShake(20); FX.setFlash(0.26, '#ff8a2a', '#ff2a10', 3.5);
+  FX.zone(x, y, R + 4, 0.8);
+  // the trap is sprung: its TRAPPED! tag gives way to the blast's own labels
+  for (const t of FX.texts) if (/^TRAPPED/.test(t.s) && Math.hypot(t.x - x, t.y - y) < R * 1.6) t.life = Math.min(t.life, 0.08);
+  FX.fireball(x, y, R, 0.95);
+  FX.wave({ x, y, r0: R * 0.25, r1: R, life: 0.8, grow: 0.1, w: 5, band: 26, color: '255,84,16', core: '255,200,90', shadow: 0.9, fade: 'late' });
+  FX.wave({ x, y, r0: R * 0.96, r1: R * 1.08, life: 0.3, grow: 0.3, delay: 0.08, w: 8, color: '255,140,30', core: '255,214,120', a: 0.85 });
+  FX.wave({ x, y, r0: R, r1: R * 1.9, life: 0.55, lin: true, delay: 0.06, w: 2, band: 10, color: '255,96,40', core: '255,170,100', a: 0.55, shadow: 0.5 });
+  FX.bloom(x, y, R * 0.9, '#ff5a14', 0.5, 0.35);
+  FX.rays(x, y, 9, R * 1.15, 6, '#ff4a10', 0.3, '#ff9a3c');
+  FX.debris(x, y, 40, ['#ffd27a', '#ff9a3c', '#ff5a1a', '#ff7a52'], 260, 900, 0);
+  for (let i = 0; i < 16; i++) { // rock chunks: dark bodies with hot rims
+    const a = fxRand(0, 6.28), sp = fxRand(170, 540);
+    FX.emit(x + Math.cos(a) * 6, y + Math.sin(a) * 6, Math.cos(a) * sp, Math.sin(a) * sp, fxRand(0.6, 1.1), i % 3 ? '#ff8a2a' : '#ffc04a', fxRand(2.6, 5.2), 5, 2.6);
+  }
+  for (let i = 0; i < 30; i++) { // embers drifting out of the fire
+    const a = fxRand(0, 6.28), sp = fxRand(30, 280);
+    FX.emit(x + Math.cos(a) * fxRand(0, 20), y + Math.sin(a) * fxRand(0, 20), Math.cos(a) * sp, Math.sin(a) * sp, fxRand(0.8, 1.8), ['#ff8a2a', '#ffb347', '#ff4a14'][i % 3], fxRand(1.4, 2.8), 3, 2);
+  }
   FX.gridPush(x, y, 2400, R * 2.6);
 });
 
@@ -750,7 +950,7 @@ Bus.on('pickupSpawn', ({ x, y, color }) => {
 Bus.on('pickupExpire', ({ x, y, color }) => FX.burst(x, y, color || '#7a86b0', 8, 60));
 Bus.on('sparkDie', ({ x, y }) => { FX.burst(x, y, '#ff7ac0', 6, 90); FX.bloom(x, y, 14, '#ff4fa8', 0.7, 0.2); });
 
-Bus.on('bossTele', ({ boss }) => FX.wave({ x: boss.x, y: boss.y, r0: boss.r * 4, r1: boss.r, life: 0.5, w: 2, color: '255,255,255' }));
+Bus.on('bossTele', ({ boss }) => FX.wave({ x: boss.x, y: boss.y, r0: boss.r * 4, r1: boss.r * 1.6, life: 0.4, w: 2, color: '255,79,168', core: '255,170,215', a: 0.8 }));
 // muzzle flash at the rim for every spark in the volley just fired
 Bus.on('bossSparks', ({ boss, n }) => {
   if (!boss) return;
@@ -758,12 +958,14 @@ Bus.on('bossSparks', ({ boss, n }) => {
   for (const s of list) {
     // Small, short muzzle pops: a full ring of big blooms stacks into a
     // white disc that washes out the boss and any minion beside it.
-    FX.bloom(s.x, s.y, 14, '#ff5fb4', 0.55, 0.18);
+    FX.bloom(s.x, s.y, 12, '#ff5fb4', 0.5, 0.12);
     const sp = Math.hypot(s.vx, s.vy) || 1;
     for (let i = 0; i < 3; i++) FX.emit(s.x, s.y, s.vx / sp * fxRand(160, 320) + fxRand(-40, 40), s.vy / sp * fxRand(160, 320) + fxRand(-40, 40), fxRand(0.12, 0.25), i ? '#ff9ad0' : '#ffffff', 1.6, 1, 4);
   }
-  FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: boss.r * 2.6, life: 0.35, w: 3, color: '255,79,168' });
-  FX.bloom(boss.x, boss.y, boss.r * 1.8, '#ff4fa8', 0.35, 0.2);
+  // a thin, quick recoil ring that is gone before the next ring's ghosts
+  // and lanes (just outside the shell) need to be read
+  FX.wave({ x: boss.x, y: boss.y, r0: boss.r * 0.9, r1: boss.r * 1.7, life: 0.14, w: 1.2, color: '255,79,168', core: '255,140,200', a: 0.7 });
+  FX.bloom(boss.x, boss.y, boss.r * 1.3, '#ff4fa8', 0.25, 0.14);
   FX.gridPush(boss.x, boss.y, 1400, boss.r * 7);
   FX.addShake(3);
 });
