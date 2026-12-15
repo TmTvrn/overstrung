@@ -1,95 +1,526 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  FX: particles, shockwave rings, floating text, screen shake and
-//  flash. The rules emit events on the Bus; this module turns them
-//  into juice. Nothing here changes the outcome of the game.
+//  FX: particles, shockwaves, region sweeps, the reactive background
+//  grid, floating text, screen shake and flash. The rules emit events
+//  on the Bus; this module turns them into juice. Nothing here changes
+//  the outcome of the game.
 // ─────────────────────────────────────────────────────────────
 
-const FX = {
-  particles: [], rings: [], texts: [],
-  shake: 0, flash: 0, flashColor: '#ff2040',
-  MAX_PARTICLES: 1200,
+// FX has its own random stream. Effects must never consume Math.random:
+// the rules use it and QA seeds it, so an extra spark would change the game.
+let fxSeed = 0x51f15e;
+function fxRand(a = 0, b = 1) {
+  fxSeed = fxSeed + 0x6D2B79F5 | 0;
+  let t = Math.imul(fxSeed ^ fxSeed >>> 15, 1 | fxSeed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return a + ((t ^ t >>> 14) >>> 0) / 4294967296 * (b - a);
+}
 
-  reset() { this.particles = []; this.rings = []; this.texts = []; },
+const FX = {
+  particles: [], rings: [], texts: [], outlines: [], blooms: [], beams: [],
+  shake: 0, flash: 0, flash0: 1, flashDecay: 1, flashColor: '#ff2040', flashTo: '#ff2040',
+  MAX_PARTICLES: 1100, HARD_CAP: 1500, MAX_TEXTS: 24,
+  throeT: 0,
+
+  // Reactive grid: a spring lattice with one node per cell corner. Nodes
+  // hold a displacement from rest; neighbours pull on each other (so kicks
+  // travel as ripples) and a weak anchor pulls each node home.
+  GX: COLS + 1, GY: ROWS + 1,
+  gdx: new Float32Array((COLS + 1) * (ROWS + 1)), gdy: new Float32Array((COLS + 1) * (ROWS + 1)),
+  gvx: new Float32Array((COLS + 1) * (ROWS + 1)), gvy: new Float32Array((COLS + 1) * (ROWS + 1)),
+  gen: new Float32Array((COLS + 1) * (ROWS + 1)), gacc: 0,
+  known: new Uint8Array(COLS * ROWS), mask: new Uint8Array(COLS * ROWS),
+
+  reset() {
+    this.particles = []; this.rings = []; this.texts = []; this.outlines = []; this.blooms = []; this.beams = [];
+    this.gdx.fill(0); this.gdy.fill(0); this.gvx.fill(0); this.gvy.fill(0);
+    this.syncKnown();
+  },
+
+  // ── colour helpers ──────────────────────────────────────
+  _rgb: new Map(), _glow: new Map(),
+  mctx() { return this._m || (this._m = document.createElement('canvas').getContext('2d')); },
+  // Any CSS colour -> 'r,g,b', via the canvas colour parser (cached).
+  rgb(col) {
+    let v = this._rgb.get(col);
+    if (v === undefined) {
+      const m = this.mctx(); m.fillStyle = '#fff'; m.fillStyle = col;
+      const s = m.fillStyle;
+      if (s[0] === '#') { const n = parseInt(s.slice(1), 16); v = `${n >> 16},${(n >> 8) & 255},${n & 255}`; }
+      else { const p = s.match(/[\d.]+/g) || [255, 255, 255]; v = `${p[0]},${p[1]},${p[2]}`; }
+      if (this._rgb.size > 256) this._rgb.clear();
+      this._rgb.set(col, v);
+    }
+    return v;
+  },
+  // Cached soft radial glow, drawn additively with drawImage (no per-frame gradients).
+  glowSprite(col) {
+    let s = this._glow.get(col);
+    if (!s) {
+      s = document.createElement('canvas'); s.width = s.height = 64;
+      const g = s.getContext('2d'), c = this.rgb(col), grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, `rgba(${c},1)`); grd.addColorStop(0.18, `rgba(${c},0.8)`);
+      grd.addColorStop(0.45, `rgba(${c},0.25)`); grd.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+      if (this._glow.size > 64) this._glow.clear();
+      this._glow.set(col, s);
+    }
+    return s;
+  },
 
   // ── emitters ────────────────────────────────────────────
+  // kind: 0 dot, 1 streak (velocity-aligned line), 2 shard, 3 ember, 4 sparkle.
+  emit(x, y, vx, vy, life, color, size, kind = 0, drag = 2.5, delay = 0) {
+    if (this.particles.length >= this.HARD_CAP) return;
+    this.particles.push({ x, y, vx, vy, life, max: life, color, size, kind, drag, delay, rot: fxRand(0, 6.28), vr: fxRand(-14, 14) });
+  },
   burst(x, y, color, n, spd) {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, s = rand(0.2, 1) * spd;
-      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.8), max: 0.8, color, size: rand(1.5, 3.2) });
+      const a = fxRand(0, 6.28), s = fxRand(0.25, 1) * spd;
+      this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, fxRand(0.3, 0.8), color, fxRand(1.2, 2.6), i % 3 ? 1 : 0);
     }
   },
   // Particles scattered over a rectangle (a wall arm).
   spray(rect, n, colors, spd, life, size) {
     const [x0, y0, x1, y1] = rect;
     for (let i = 0; i < n; i++) {
-      const l = Array.isArray(life) ? rand(life[0], life[1]) : life;
-      this.particles.push({
-        x: rand(x0, x1), y: rand(y0, y1), vx: rand(-spd, spd), vy: rand(-spd, spd),
-        life: l, max: Array.isArray(life) ? life[1] : life, color: colors[i % colors.length],
-        size: Array.isArray(size) ? rand(size[0], size[1]) : size,
-      });
+      const l = Array.isArray(life) ? fxRand(life[0], life[1]) : life;
+      this.emit(fxRand(x0, x1), fxRand(y0, y1), fxRand(-spd, spd), fxRand(-spd, spd), l, colors[i % colors.length],
+        Array.isArray(size) ? fxRand(size[0], size[1]) : size, i % 2);
     }
   },
-  ring(x, y, r, max, life, color = '255,190,120') {
-    this.rings.push({ x, y, r, max, life, life0: life, color });
+  // Debris flung from a point: shards, streaks and lingering embers.
+  debris(x, y, n, colors, smin, smax, embers = 0, ecol = colors[0]) {
+    for (let i = 0; i < n; i++) {
+      const a = fxRand(0, 6.28), s = fxRand(smin, smax), k = i % 5;
+      this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, fxRand(0.45, 1.1), colors[i % colors.length],
+        k === 0 ? fxRand(2.5, 5) : fxRand(1.4, 2.8), k === 0 ? 2 : 1, k === 0 ? 2.2 : 3);
+    }
+    for (let i = 0; i < embers; i++) {
+      const a = fxRand(0, 6.28), s = fxRand(20, smax * 0.35);
+      this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, fxRand(0.9, 2.2), ecol, fxRand(1.5, 3), 3, 2.6);
+    }
   },
-  floatText(x, y, s, color, life = 1, size = 13) {
-    this.texts.push({ x: clamp(x, 70, FIELD_W - 70), y: clamp(y, 20, FIELD_H - 10), s, color, life, max: life, size });
+  sparkle(x, y, color, delay = 0, life = fxRand(0.5, 1)) {
+    this.emit(x, y, fxRand(-12, 12), fxRand(-30, -6), life, color, fxRand(1.4, 2.4), 4, 1.5, delay);
+  },
+  // A small starburst explosion (enemy kill, death-throe blast).
+  pop(x, y, color, s = 1) {
+    this.wave({ x, y, r0: 3, r1: 34 * s, life: 0.38, w: 2.5 * s, color: this.rgb(color) });
+    this.bloom(x, y, 34 * s, color, 0.8, 0.3);
+    this.debris(x, y, Math.round(16 * s), ['#ffffff', color, color], 90, 340 * s, Math.round(4 * s), color);
+    this.gridPush(x, y, 320 * s, 70 * s);
+  },
+  // Shockwave ring. Keeps the old signature; wave() takes the full set.
+  ring(x, y, r, max, life, color = '255,190,120') { this.wave({ x, y, r0: r, r1: max, life, color }); },
+  wave(o) {
+    const r = Object.assign({ t: 0, w: 3, delay: 0, fill: false, a: 1, color: '255,255,255', core: '255,255,255' }, o);
+    if (!r.grow) r.grow = r.life;
+    this.rings.push(r);
+    if (this.rings.length > 60) this.rings.shift();
+  },
+  bloom(x, y, r, color, a, life) {
+    this.blooms.push({ x, y, r, color, a, life, t: 0 });
+    if (this.blooms.length > 40) this.blooms.shift();
+  },
+  // Starburst: tapered light rays shooting out of a blast.
+  rays(x, y, n, len, w, color, life) {
+    const list = [];
+    for (let i = 0; i < n; i++) list.push(i / n * 6.283 + fxRand(-0.25, 0.25), fxRand(0.45, 1));
+    this.beams.push({ x, y, list, len, w, color: this.rgb(color), life, t: 0, spin: fxRand(-0.4, 0.4) });
+    if (this.beams.length > 12) this.beams.shift();
   },
   addShake(n) { this.shake = Math.max(this.shake, n); },
-  setFlash(a, color) { this.flash = a; this.flashColor = color; },
+  // Full-screen flash; with `to` it fades through a second colour. A weaker
+  // flash never cuts a stronger one short.
+  setFlash(a, color, to = color, decay = 1) { if (a < this.flash) return; this.flash = a; this.flash0 = a || 1; this.flashColor = color; this.flashTo = to; this.flashDecay = decay; },
 
-  // ── update / draw ───────────────────────────────────────
-  update(dt) {
-    this.shake = Math.max(0, this.shake - dt * 40);
-    this.flash = Math.max(0, this.flash - dt);
-    for (const p of this.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; p.life -= dt; }
-    this.particles = this.particles.filter(p => p.life > 0);
-    if (this.particles.length > this.MAX_PARTICLES) this.particles.splice(0, this.particles.length - this.MAX_PARTICLES);
-    for (const t of this.texts) { t.y -= dt * 22; t.life -= dt; }
-    this.texts = this.texts.filter(t => t.life > 0);
-    for (const r of this.rings) r.life -= dt;
-    this.rings = this.rings.filter(r => r.life > 0);
-
-    // the Warden's death throes
-    const b = G.boss;
-    if (b && b.dying >= 0 && G.state === 'play') {
-      if (Math.random() < dt * 14) this.burst(b.x + rand(-24, 24), b.y + rand(-24, 24), ENEMY.warden.color, 10, 160);
-      this.addShake(6);
+  // ── capture outline sweep ───────────────────────────────
+  syncKnown() { this.known.set(G.grid.c); },
+  // The captured cells: the event's region (C6), or the cells filled since
+  // the last wall/capture when the rules don't send one.
+  regionOf(ev) {
+    if (Array.isArray(ev.region) && ev.region.length) return ev.region;
+    const out = [], c = G.grid.c, kn = this.known;
+    for (let i = 0; i < c.length; i++) if (c[i] && !kn[i]) out.push(i);
+    return out;
+  },
+  outline(region, ox, oy, k, color) {
+    const m = this.mask; m.fill(0);
+    for (const i of region) m[i] = 1;
+    const path = new Path2D(), segs = [];
+    let maxD = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const seg = (ax, ay, bx, by) => {
+      path.moveTo(ax, ay); path.lineTo(bx, by);
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, d = Math.hypot(mx - ox, my - oy);
+      segs.push(mx, my, d); if (d > maxD) maxD = d;
+    };
+    for (const i of region) {
+      const cx = i % COLS, cy = (i / COLS) | 0, px = cx * CELL, py = cy * CELL;
+      if (px < x0) x0 = px; if (py < y0) y0 = py; if (px > x1) x1 = px; if (py > y1) y1 = py;
+      if (cx === 0 || !m[i - 1]) seg(px, py, px, py + CELL);
+      if (cx === COLS - 1 || !m[i + 1]) seg(px + CELL, py, px + CELL, py + CELL);
+      if (cy === 0 || !m[i - COLS]) seg(px, py, px + CELL, py);
+      if (cy === ROWS - 1 || !m[i + COLS]) seg(px, py + CELL, px + CELL, py + CELL);
     }
-    // victory fireworks
-    if (G.state === 'victory') {
-      for (let i = 0; i < 3; i++) if (Math.random() < 0.1) this.burst(rand(0, FIELD_W), rand(0, FIELD_H * 0.6), `hsl(${rand(0, 360)},100%,70%)`, 20, 200);
+    const n = segs.length / 3;
+    const hold = maxD / 1500 + 0.2 + 0.2 * Math.min(1, k);
+    this.outlines.push({ path, segs, x: ox, y: oy, t: 0, speed: 1500, maxD: maxD + 20, hold, life: hold + 0.55, glow: color, spark: Math.min(1, 70 / Math.max(1, n)) });
+    if (this.outlines.length > 6) this.outlines.shift();
+    return { cx: (x0 + x1) / 2 + CELL / 2, cy: (y0 + y1) / 2 + CELL / 2, w: x1 - x0 + CELL, h: y1 - y0 + CELL };
+  },
+
+  // ── reactive grid ───────────────────────────────────────
+  // Radial velocity kick (negative s pulls inward).
+  gridPush(x, y, s, rad) {
+    const GX = this.GX, vx = this.gvx, vy = this.gvy;
+    const i0 = Math.max(1, Math.ceil((x - rad) / CELL)), i1 = Math.min(GX - 2, Math.floor((x + rad) / CELL));
+    const j0 = Math.max(1, Math.ceil((y - rad) / CELL)), j1 = Math.min(this.GY - 2, Math.floor((y + rad) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const ox = i * CELL - x, oy = j * CELL - y, d = Math.sqrt(ox * ox + oy * oy);
+      if (d >= rad || d < 0.5) continue;
+      const f = 1 - d / rad, m = s * f * f / d, k = j * GX + i;
+      vx[k] += ox * m; vy[k] += oy * m;
+    }
+  },
+  gridStep(h) {
+    const GX = this.GX, GY = this.GY, dx = this.gdx, dy = this.gdy, vx = this.gvx, vy = this.gvy;
+    const KN = 320, KA = 11, D = 3.4;
+    for (let j = 1; j < GY - 1; j++) {
+      for (let i = 1, k = j * GX + 1; i < GX - 1; i++, k++) {
+        const x = dx[k], y = dy[k];
+        vx[k] += (KN * (dx[k - 1] + dx[k + 1] + dx[k - GX] + dx[k + GX] - 4 * x) - KA * x - D * vx[k]) * h;
+        vy[k] += (KN * (dy[k - 1] + dy[k + 1] + dy[k - GX] + dy[k + GX] - 4 * y) - KA * y - D * vy[k]) * h;
+      }
+    }
+    for (let k = 0; k < dx.length; k++) {
+      let x = dx[k] + vx[k] * h, y = dy[k] + vy[k] * h;
+      const m = x * x + y * y;
+      if (m > 1600) { const s = 40 / Math.sqrt(m); x *= s; y *= s; vx[k] *= 0.5; vy[k] *= 0.5; }
+      dx[k] = x; dy[k] = y;
+    }
+  },
+  // Things that live on the field keep denting it.
+  gridForces(dt) {
+    for (const e of G.enemies) if (!e.dead) this.gridPush(e.x, e.y, 1500 * dt, 40);
+    for (const s of G.sparks) this.gridPush(s.x, s.y, 900 * dt, 30);
+    for (const a of G.arms) if (!a.dead && !a.done) { const [tx, ty] = a.tip(); this.gridPush(tx, ty, 1800 * dt, 44); }
+    const b = G.boss;
+    if (b && !b.dead) {
+      const ph = b.phase || 1, R = b.r * (4.2 + ph * 0.9);
+      if (b.dying >= 0) this.gridPush(b.x, b.y, fxRand(-1, 1) * 9000 * dt, R * 1.3);
+      else {
+        // a gravity well that deepens with each phase and sucks in hard during a wind-up
+        const tele = b.tele > 0 ? clamp(1 - b.tele / (b.teleMax || 0.9), 0, 1) : 0;
+        this.gridPush(b.x, b.y, -(600 + 420 * (ph - 1)) * (1 + 0.35 * Math.sin(G.clock * (3 + ph)) + 2 * tele) * dt, R);
+      }
     }
   },
 
-  // Particles and shockwaves, in field coordinates.
+  // ── update ──────────────────────────────────────────────
+  update(dt) {
+    this.shake = Math.max(0, this.shake - dt * 40);
+    this.flash = Math.max(0, this.flash - dt * this.flashDecay);
+
+    const ps = this.particles; let n = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i];
+      if (p.delay > 0) { p.delay -= dt; ps[n++] = p; continue; }
+      const f = Math.max(0, 1 - dt * p.drag);
+      p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt;
+      if (p.life > 0) ps[n++] = p;
+    }
+    ps.length = n;
+    if (n > this.MAX_PARTICLES) ps.splice(0, n - this.MAX_PARTICLES);
+
+    for (const t of this.texts) { t.age += dt; t.life -= dt; }
+    if (this.texts.some(t => t.life <= 0)) this.texts = this.texts.filter(t => t.life > 0);
+    for (const r of this.rings) { if (r.delay > 0) r.delay -= dt; else r.t += dt; }
+    if (this.rings.some(r => r.t >= r.life)) this.rings = this.rings.filter(r => r.t < r.life);
+    for (const b of this.blooms) b.t += dt;
+    for (const b of this.beams) b.t += dt;
+    if (this.beams.some(b => b.t >= b.life)) this.beams = this.beams.filter(b => b.t < b.life);
+    if (this.blooms.some(b => b.t >= b.life)) this.blooms = this.blooms.filter(b => b.t < b.life);
+    for (const o of this.outlines) {
+      // sparkles ride the sweep front around the newly captured border
+      const r0 = o.t * o.speed; o.t += dt; const r1 = o.t * o.speed, s = o.segs;
+      if (r0 < o.maxD) for (let i = 0; i < s.length; i += 3) {
+        if (s[i + 2] >= r0 && s[i + 2] < r1 && fxRand() < o.spark) this.sparkle(s[i], s[i + 1], fxRand() < 0.5 ? '#ffffff' : o.glow, 0, fxRand(0.4, 0.8));
+      }
+    }
+    if (this.outlines.some(o => o.t >= o.life)) this.outlines = this.outlines.filter(o => o.t < o.life);
+
+    if (G.state !== 'title') {
+      this.gridForces(dt);
+      this.gacc = Math.min(this.gacc + dt, 0.1);
+      while (this.gacc >= 1 / 60) { this.gacc -= 1 / 60; this.gridStep(1 / 60); }
+    }
+
+    // growing arms shed sparks from their tips
+    if (G.state === 'play') for (const a of G.arms) {
+      if (a.dead || a.done) continue;
+      const [tx, ty] = a.tip(), col = a.fast ? '#ffb15c' : '#bff4ff';
+      for (let i = (dt * 70 + fxRand()) | 0; i > 0; i--) {
+        const sp = fxRand(60, 220), lat = fxRand(-1, 1) * sp * 0.8;
+        this.emit(tx, ty, -a.dx * sp * 0.5 + (a.dx ? 0 : lat), -a.dy * sp * 0.5 + (a.dy ? 0 : lat), fxRand(0.12, 0.3), i % 2 ? '#ffffff' : col, fxRand(1, 1.8), 1, 5);
+      }
+    }
+
+    // the Warden smoulders hotter with each phase
+    const w = G.boss;
+    if (w && !w.dead && w.dying < 0 && G.state === 'play' && (w.phase || 1) > 1 && fxRand() < dt * 14 * (w.phase - 1)) {
+      const a = fxRand(0, 6.28), r = w.r * fxRand(0.9, 1.3);
+      this.emit(w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, Math.cos(a) * fxRand(20, 70), Math.sin(a) * fxRand(20, 70), fxRand(0.5, 1.1), w.phase >= 3 ? '#ff3a2a' : '#ff8a3a', fxRand(1.4, 2.4), 3, 1.5);
+    }
+    // the Warden's death throes: blasts that come faster and bigger for 2.2 s
+    const b = G.boss;
+    if (b && b.dying >= 0 && G.state === 'play') {
+      const d = clamp(b.dying / 2.2, 0, 1);
+      this.throeT -= dt;
+      if (this.throeT <= 0) {
+        this.throeT = lerp(0.2, 0.05, d);
+        const a = fxRand(0, 6.28), rr = fxRand(0.2, 1.2) * b.r * (1 + d * 0.8);
+        this.pop(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr, fxRand() < 0.5 ? ENEMY.warden.color : '#ffffff', 0.8 + d * 1.2);
+        if (fxRand() < 0.35 + d * 0.4) this.wave({ x: b.x, y: b.y, r0: b.r, r1: b.r * (3 + 4 * d), life: 0.5, w: 3 + 4 * d, color: '255,79,168' });
+      }
+      if (d > 0.6 && fxRand() < dt * 5) this.setFlash(0.12 + 0.2 * d, '#ffffff', '#ff4fa8', 3);
+      this.addShake(4 + 12 * d);
+    }
+    // stage clear: the won field shimmers with rising sparkles behind the tally
+    if (G.state === 'clear' && fxRand() < dt * 40) {
+      const col = ['#8dffb4', '#ffd84a', '#ffffff', fxTint()][(fxRand() * 4) | 0];
+      this.emit(fxRand(CELL, FIELD_W - CELL), fxRand(FIELD_H * 0.3, FIELD_H - CELL), fxRand(-10, 10), fxRand(-60, -25), fxRand(1, 2), col, fxRand(1.4, 2.4), fxRand() < 0.5 ? 4 : 3, 0.4);
+    }
+    // victory fireworks
+    if (G.state === 'victory' && fxRand() < dt * 9) {
+      const col = ['#ff5fb4', '#7fe8ff', '#ffd84a', '#8dffb4', '#c99bff', '#ff9a3c'][(fxRand() * 6) | 0];
+      const x = fxRand(60, FIELD_W - 60), y = fxRand(40, FIELD_H * 0.6);
+      this.wave({ x, y, r0: 2, r1: 70, life: 0.7, w: 2, color: this.rgb(col) });
+      this.debris(x, y, 26, ['#ffffff', col, col], 60, 260, 6, col);
+    }
+  },
+
+  // ── floating text ───────────────────────────────────────
+  // Each text is pre-rendered once (glow, dark outline, gradient fill) and
+  // placed so it never overlaps another live text or leaves the field.
+  floatText(x, y, s, color, life = 1, size = 13) {
+    s = String(s);
+    const big = /MASSIVE|DETONAT|LOCKDOWN|DESTROYED|CRUSHED|STIRS|RAGES|BREACHED|TRAPPED|LIFE|SHIELD ABSORBED/.test(s);
+    if (big) { size = Math.round(size * 1.3); life = Math.max(life * 1.5, 1.9); }
+    const sp = this.textSprite(s, color, size, big), w = sp.bw, h = sp.bh, rise = 12, gap = 5;
+    const minX = w / 2 + 6, maxX = FIELD_W - w / 2 - 6;
+    x = minX > maxX ? FIELD_W / 2 : clamp(x, minX, maxX);
+    const fit = v => clamp(v, h / 2 + 6, FIELD_H - 6 - h / 2 - rise);
+    // live texts, plus the cursor reticle while playing, are obstacles
+    const boxes = this.texts.map(o => [o.x, o.y - o.bh / 2, o.y + o.rise + o.bh / 2, o.bw]);
+    if (G.state === 'play') { const cx = (G.cursor.cx + 0.5) * CELL, cy = (G.cursor.cy + 0.5) * CELL; boxes.push([cx, cy - 22, cy + 22, 44]); }
+    const near = b => Math.abs(b[0] - x) < (b[3] + w) / 2 + gap;
+    const hits = v => boxes.some(b => near(b) && v - h / 2 < b[2] + gap && v + rise + h / 2 > b[1] - gap);
+    const want = fit(y);
+    let best = want;
+    if (hits(want)) {
+      let bd = Infinity; best = null;
+      for (const b of boxes) {
+        if (!near(b)) continue;
+        for (const v of [b[1] - gap - rise - h / 2 - 1, b[2] + gap + h / 2 + 1]) {
+          const f = fit(v);
+          if (Math.abs(f - want) < bd && !hits(f)) { bd = Math.abs(f - want); best = f; }
+        }
+      }
+      if (best === null) best = want;   // nowhere free: overlap rather than leave the field
+    }
+    this.texts.push({ s, color, life, max: life, size, x, y: best, rise, bw: w, bh: h, sp, age: 0, big });
+    if (this.texts.length > this.MAX_TEXTS) this.texts.shift();
+  },
+  textSprite(s, color, size, big) {
+    const S = 2, font = `900 ${size}px ${FONT}`, m = this.mctx();
+    m.font = font;
+    const tw = Math.ceil(m.measureText(s).width), pad = Math.ceil(size * 0.55) + 3;
+    const W = tw + pad * 2, H = Math.ceil(size * 1.25) + pad * 2;
+    const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+    const g = cv.getContext('2d'); g.scale(S, S);
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const cx = W / 2, cy = H / 2 + size * 0.04;
+    if (big) { // a dark plate keeps headline texts readable over bright paintings
+      const px = cx - tw / 2 - 8, py = cy - size * 0.68, pw = tw + 16, ph = size * 1.36, r = 6;
+      g.beginPath(); g.moveTo(px + r, py); g.arcTo(px + pw, py, px + pw, py + ph, r); g.arcTo(px + pw, py + ph, px, py + ph, r);
+      g.arcTo(px, py + ph, px, py, r); g.arcTo(px, py, px + pw, py, r); g.closePath();
+      g.fillStyle = 'rgba(4,5,16,0.62)'; g.fill();
+      g.strokeStyle = color; g.globalAlpha = 0.55; g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;
+    }
+    g.shadowColor = color; g.shadowBlur = size * 0.8; g.fillStyle = color; g.fillText(s, cx, cy);
+    g.shadowBlur = 0; g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(2,3,10,0.95)'; g.lineWidth = Math.max(3.2, size * 0.26); g.strokeText(s, cx, cy);
+    const grd = g.createLinearGradient(0, cy - size * 0.5, 0, cy + size * 0.5);
+    grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.42, color); grd.addColorStop(1, color);
+    g.fillStyle = grd; g.fillText(s, cx, cy);
+    return { cv, w: W, h: H, bw: tw + 8, bh: Math.ceil(size * 1.1) + 4 };
+  },
+
+  // ── draw ────────────────────────────────────────────────
+  // The live grid, in field coordinates. Drawn under the captured layer so
+  // it only shows in unclaimed space; lines over captured cells are skipped.
+  // One walk sorts every segment into a brightness bucket by how hard it is
+  // bent, so each segment is stroked once whatever the warp.
+  drawGrid(c) {
+    const GX = this.GX, GY = this.GY, dx = this.gdx, dy = this.gdy, en = this.gen, sh = G.shown, R = this.GRID_RAMP;
+    for (let k = 0; k < en.length; k++) en[k] = Math.sqrt(dx[k] * dx[k] + dy[k] * dy[k]);
+    const paths = [new Path2D(), new Path2D()];
+    for (let i = 0; i < R.length; i++) paths.push(new Path2D());
+    const bucket = (major, e) => { let b = major ? 1 : 0; for (let i = 0; i < R.length && e > R[i][0]; i++) b = i + 2; return b; };
+    const S = 2;   // a line every other cell; the lattice under it is per cell
+    for (let j = S; j < GY - 1; j += S) {
+      let prev = -1;
+      for (let i = 0, k = j * GX; i < GX - 1; i++, k++) {
+        if (sh[(j - 1) * COLS + i] && sh[j * COLS + i]) { prev = -1; continue; }
+        const b = bucket(j % 8 === 0, en[k] + en[k + 1]), p = paths[b];
+        if (b !== prev) p.moveTo(i * CELL + dx[k], j * CELL + dy[k]);
+        p.lineTo((i + 1) * CELL + dx[k + 1], j * CELL + dy[k + 1]); prev = b;
+      }
+    }
+    for (let i = S; i < GX - 1; i += S) {
+      let prev = -1;
+      for (let j = 0, k = i; j < GY - 1; j++, k += GX) {
+        if (sh[j * COLS + i - 1] && sh[j * COLS + i]) { prev = -1; continue; }
+        const b = bucket(i % 8 === 0, en[k] + en[k + GX]), p = paths[b];
+        if (b !== prev) p.moveTo(i * CELL + dx[k], j * CELL + dy[k]);
+        p.lineTo(i * CELL + dx[k + GX], (j + 1) * CELL + dy[k + GX]); prev = b;
+      }
+    }
+    const hue = G.stasis > 0 ? 192 : G.hue | 0;   // stasis frosts the grid icy blue
+    c.save();
+    c.lineJoin = 'round';
+    c.strokeStyle = `hsla(${hue},70%,62%,0.2)`; c.lineWidth = 1; c.stroke(paths[0]);
+    c.strokeStyle = `hsla(${hue},90%,60%,0.08)`; c.lineWidth = 5; c.stroke(paths[1]);
+    c.strokeStyle = `hsla(${hue},90%,70%,0.36)`; c.lineWidth = 1.3; c.stroke(paths[1]);
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < R.length; i++) {
+      c.strokeStyle = `hsla(${hue},100%,${R[i][2]}%,${R[i][1]})`; c.lineWidth = R[i][3]; c.stroke(paths[i + 2]);
+    }
+    c.restore();
+  },
+  // [bend threshold (sum of two nodes, px), alpha, lightness, width]
+  GRID_RAMP: [[3, 0.3, 62, 1.2], [6, 0.38, 66, 1.4], [10, 0.48, 72, 1.6], [16, 0.6, 80, 1.8], [26, 0.75, 88, 2]],
+
+  // Particles, shockwaves, sweeps and blooms, in field coordinates.
   drawWorld(c) {
     c.save();
     c.globalCompositeOperation = 'lighter';
-    for (const p of this.particles) {
-      c.globalAlpha = clamp(p.life / p.max, 0, 1);
-      c.fillStyle = p.color; c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    for (const b of this.blooms) {
+      const k = b.t / b.life, r = Math.min(300, b.r) * (0.8 + 0.4 * k);
+      c.globalAlpha = b.a * (1 - k) * (1 - k);
+      c.drawImage(this.glowSprite(b.color), b.x - r, b.y - r, r * 2, r * 2);
+    }
+    for (const b of this.beams) {
+      const k = b.t / b.life, grow = 1 - (1 - Math.min(1, b.t / 0.12)) ** 2, a = (1 - k) ** 1.6, rot = b.spin * b.t;
+      for (let i = 0; i < b.list.length; i += 2) {
+        const ang = b.list[i] + rot, L = b.len * b.list[i + 1] * grow * (0.85 + 0.3 * k), w = b.w * b.list[i + 1] * (1 - 0.5 * k);
+        const ux = Math.cos(ang), uy = Math.sin(ang), ex = b.x + ux * L, ey = b.y + uy * L;
+        const g = c.createLinearGradient(b.x, b.y, ex, ey);
+        g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.25, `rgba(${b.color},${a * 0.7})`); g.addColorStop(1, `rgba(${b.color},0)`);
+        c.globalAlpha = 1; c.fillStyle = g;
+        c.beginPath(); c.moveTo(b.x - uy * w, b.y + ux * w); c.lineTo(ex, ey); c.lineTo(b.x + uy * w, b.y - ux * w); c.fill();
+      }
     }
     c.globalAlpha = 1;
-    for (const r of this.rings) {
-      const k = clamp(1 - r.life / r.life0, 0, 1);
-      c.strokeStyle = `rgba(${r.color},${1 - k})`; c.lineWidth = 3;
-      c.beginPath(); c.arc(r.x, r.y, Math.max(0, r.r + (r.max - r.r) * k), 0, Math.PI * 2); c.stroke();
-    }
+    this.drawOutlines(c);
+    this.drawRings(c);
+    this.drawParticles(c);
     c.restore();
+  },
+
+  drawOutlines(c) {
+    for (const o of this.outlines) {
+      const R = o.t * o.speed, fade = o.t < o.hold ? 1 : Math.max(0, 1 - (o.t - o.hold) / (o.life - o.hold));
+      const sweeping = R < o.maxD;
+      c.save();
+      if (sweeping) { c.beginPath(); c.arc(o.x, o.y, R, 0, 7); c.clip(); }
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      c.globalAlpha = fade * 0.6; c.strokeStyle = o.glow; c.lineWidth = 7; c.stroke(o.path);
+      c.globalAlpha = fade; c.strokeStyle = '#ffffff'; c.lineWidth = 2.2; c.stroke(o.path);
+      c.restore();
+      if (sweeping) { // the hot leading edge of the sweep
+        c.save();
+        c.beginPath(); c.arc(o.x, o.y, R, 0, 7); c.arc(o.x, o.y, Math.max(0, R - 60), 0, 7, true); c.clip();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.stroke(o.path);
+        c.restore();
+      }
+    }
+  },
+
+  drawRings(c) {
+    for (const r of this.rings) {
+      if (r.delay > 0) continue;
+      const k = Math.min(1, r.t / r.life), g = Math.min(1, r.t / r.grow), e = 1 - (1 - g) ** 3;
+      const R = Math.max(0.5, r.r0 + (r.r1 - r.r0) * e), a = (1 - k) ** 1.5 * r.a;
+      if (r.fill) { // a blast disc with a white-hot core that cools to the rim
+        const hot = Math.max(0, 1 - k * 2.2), grd = c.createRadialGradient(r.x, r.y, 0, r.x, r.y, R);
+        grd.addColorStop(0, `rgba(255,250,228,${a * (0.3 + 0.7 * hot)})`);
+        grd.addColorStop(0.3, `rgba(${r.color},${a * (0.3 + 0.45 * hot)})`);
+        grd.addColorStop(0.78, `rgba(${r.color},${a * 0.32})`);
+        grd.addColorStop(0.95, `rgba(${r.color},${a * 0.75})`);
+        grd.addColorStop(1, `rgba(${r.color},0)`);
+        c.fillStyle = grd; c.beginPath(); c.arc(r.x, r.y, R, 0, 7); c.fill();
+      }
+      c.beginPath(); c.arc(r.x, r.y, R, 0, 7);
+      c.strokeStyle = `rgba(${r.color},${a * 0.28})`; c.lineWidth = Math.min(20, r.w * 3); c.stroke();
+      c.strokeStyle = `rgba(${r.core},${a})`; c.lineWidth = Math.max(1, r.w * (1 - 0.6 * k)); c.stroke();
+    }
+  },
+
+  drawParticles(c) {
+    c.lineCap = 'round';
+    for (const p of this.particles) {
+      if (p.delay > 0) continue;
+      const a = p.life / p.max;
+      switch (p.kind) {
+        case 1: { // streak: a line along the velocity, longer when faster
+          c.globalAlpha = Math.min(1, a * 1.5); c.strokeStyle = p.color; c.lineWidth = p.size * (0.45 + 0.55 * a);
+          c.beginPath(); c.moveTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); c.lineTo(p.x, p.y); c.stroke();
+          break;
+        }
+        case 2: { // shard: a spinning sliver
+          const s = p.size, cs = Math.cos(p.rot) * s, sn = Math.sin(p.rot) * s;
+          c.globalAlpha = Math.min(1, a * 1.6); c.fillStyle = p.color;
+          c.beginPath(); c.moveTo(p.x + cs * 1.7, p.y + sn * 1.7); c.lineTo(p.x - sn * 0.45, p.y + cs * 0.45); c.lineTo(p.x - cs, p.y - sn); c.fill();
+          break;
+        }
+        case 3: { // ember: a soft flickering glow
+          const r = p.size * (2.4 + 0.9 * Math.sin(p.rot * 2.7));
+          c.globalAlpha = Math.min(1, a * 1.3) * 0.85; c.drawImage(this.glowSprite(p.color), p.x - r, p.y - r, r * 2, r * 2);
+          break;
+        }
+        case 4: { // sparkle: a twinkling four-point star
+          const tw = Math.abs(Math.sin(p.rot * 0.7)), r = p.size * (1.6 + 2.6 * tw) * Math.min(1, a * 3);
+          c.globalAlpha = Math.min(1, a * 2); c.fillStyle = p.color;
+          c.fillRect(p.x - r, p.y - 0.65, r * 2, 1.3); c.fillRect(p.x - 0.65, p.y - r, 1.3, r * 2);
+          c.globalAlpha *= 0.55; c.drawImage(this.glowSprite(p.color), p.x - r, p.y - r, r * 2, r * 2);
+          break;
+        }
+        default:
+          c.globalAlpha = a; c.fillStyle = p.color; c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+    }
+    c.globalAlpha = 1;
   },
 
   // Floating score / status text, in field coordinates.
   drawTexts(c) {
     c.save();
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.7)';
     for (const tx of this.texts) {
-      c.globalAlpha = clamp(tx.life / tx.max * 2, 0, 1);
-      c.font = `800 ${tx.size}px ${FONT}`;
-      c.strokeText(tx.s, tx.x, tx.y);
-      c.fillStyle = tx.color; c.fillText(tx.s, tx.x, tx.y);
+      const a = tx.age, sp = tx.sp;
+      // punchy scale-in that settles fast; the overshoot stays inside the field
+      const pop = a < 0.07 ? 0.45 + 0.65 * (a / 0.07) : a < 0.18 ? 1.1 - 0.1 * ((a - 0.07) / 0.11) : 1;
+      const lift = tx.rise * (1 - Math.min(1, a / 0.6)) ** 2;
+      const w = sp.w * pop, h = sp.h * pop, m = (sp.w - sp.bw) / 2 * pop - 4;
+      const x = clamp(tx.x - w / 2, -m, FIELD_W + m - w), y = tx.y + lift - h / 2;
+      c.globalAlpha = clamp(tx.life / (tx.max * 0.3), 0, 1);
+      c.drawImage(sp.cv, x, y, w, h);
+      if (a < 0.16) { // a white-hot flare on arrival
+        c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - a / 0.16;
+        c.drawImage(sp.cv, x, y, w, h);
+        c.globalCompositeOperation = 'source-over';
+      }
     }
     c.restore();
   },
@@ -97,38 +528,207 @@ const FX = {
   // Full-screen flash, in view coordinates.
   drawFlash(c) {
     if (this.flash <= 0) return;
-    c.save(); c.globalAlpha = this.flash * 0.6; c.fillStyle = this.flashColor; c.fillRect(0, 0, VIEW_W, VIEW_H); c.restore();
+    const k = clamp(1 - this.flash / this.flash0, 0, 1);
+    const a = this.rgb(this.flashColor).split(','), b = this.rgb(this.flashTo).split(',');
+    c.save(); c.globalAlpha = Math.min(1, this.flash) * 0.6;
+    c.fillStyle = `rgb(${lerp(+a[0], +b[0], k) | 0},${lerp(+a[1], +b[1], k) | 0},${lerp(+a[2], +b[2], k) | 0})`;
+    c.fillRect(0, 0, VIEW_W, VIEW_H); c.restore();
   },
 };
 
 // ── event reactions ───────────────────────────────────────────
+const fxTint = () => `hsl(${((G.hue | 0) + 160) % 360},100%,72%)`;   // matches the captured-border hue
+const fxEnemy = type => (ENEMY[type] || ENEMY.drifter).color;
+
 Bus.on('levelStart', () => FX.reset());
-Bus.on('armBreak', ({ rect, shielded }) => {
-  FX.spray(rect, 26, ['#ffffff', '#ff5a6a'], 160, [0.4, 0.9], [1.5, 3.5]);
-  if (shielded) { FX.shake = 6; return; }
-  FX.shake = 12; FX.setFlash(0.35, '#ff2040');
+
+Bus.on('launch', ({ cx, cy, orient, fast }) => {
+  const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL, col = fast ? '#ffb15c' : '#bff4ff';
+  FX.wave({ x, y, r0: 4, r1: 34, life: 0.32, w: 2.5, color: FX.rgb(col) });
+  FX.bloom(x, y, 30, col, 0.8, 0.25);
+  for (let i = 0; i < 14; i++) {
+    const s = i % 2 ? 1 : -1, sp = fxRand(140, 340), lat = fxRand(-50, 50);
+    FX.emit(x, y, orient === 'h' ? s * sp : lat, orient === 'h' ? lat : s * sp, fxRand(0.15, 0.35), i % 3 ? col : '#ffffff', fxRand(1, 2), 1, 5);
+  }
+  FX.gridPush(x, y, 380, 70);
 });
+
+Bus.on('armBreak', ({ rect, by, shielded }) => {
+  const [x0, y0, x1, y1] = rect, horiz = x1 - x0 >= y1 - y0, len = horiz ? x1 - x0 : y1 - y0;
+  const cols = shielded ? ['#ffffff', '#8dffb4', '#8dffb4'] : ['#ffffff', '#bff4ff', '#ff5a6a', '#ff5a6a'];
+  // the arm shatters: shards fly off both sides along its whole length
+  for (let i = 0, n = clamp(Math.round(len / 4), 12, 70); i < n; i++) {
+    const t = fxRand(), side = fxRand() < 0.5 ? -1 : 1, sp = fxRand(60, 280), along = fxRand(-70, 70);
+    const px = horiz ? lerp(x0, x1, t) : (x0 + x1) / 2 + fxRand(-4, 4), py = horiz ? (y0 + y1) / 2 + fxRand(-4, 4) : lerp(y0, y1, t);
+    FX.emit(px, py, horiz ? along : side * sp, horiz ? side * sp : along, fxRand(0.4, 1), cols[i % cols.length], fxRand(2, 4.5), i % 3 ? 2 : 1, 3);
+  }
+  const hx = by && Number.isFinite(by.x) ? clamp(by.x, x0, x1) : (x0 + x1) / 2;
+  const hy = by && Number.isFinite(by.y) ? clamp(by.y, y0, y1) : (y0 + y1) / 2;
+  FX.gridPush(hx, hy, 700, 100);
+  if (shielded) {
+    FX.wave({ x: hx, y: hy, r0: 6, r1: 70, life: 0.5, w: 3.5, color: '141,255,180' });
+    FX.bloom(hx, hy, 60, '#8dffb4', 0.9, 0.4); FX.addShake(6);
+    return;
+  }
+  // red impact flash at the contact point
+  FX.bloom(hx, hy, 90, '#ff2a40', 1, 0.45);
+  FX.bloom(hx, hy, 30, '#ffffff', 1, 0.2);
+  FX.wave({ x: hx, y: hy, r0: 4, r1: 80, life: 0.45, grow: 0.25, w: 5, color: '255,50,70', core: '255,225,225' });
+  FX.debris(hx, hy, 24, ['#ffffff', '#ff5a6a', '#ff2a40'], 120, 420, 5, '#ff3a50');
+  FX.shake = Math.max(FX.shake, 13); FX.setFlash(0.42, '#ff2040', '#ff2040', 1.4);
+});
+
 Bus.on('armComplete', ({ rect }) => {
   FX.addShake(2.5);
-  FX.spray(rect, 10, ['#bff4ff'], 40, 0.5, 2);
+  FX.spray(rect, 16, ['#bff4ff', '#ffffff'], 70, [0.25, 0.55], [1, 2.2]);
+  const [x0, y0, x1, y1] = rect, horiz = x1 - x0 >= y1 - y0, len = horiz ? x1 - x0 : y1 - y0;
+  for (let s = 0; s <= len; s += CELL * 2) FX.gridPush(horiz ? x0 + s : (x0 + x1) / 2, horiz ? (y0 + y1) / 2 : y0 + s, 160, 44);
+  FX.syncKnown();
 });
-Bus.on('startle', ({ enemy }) => FX.burst(enemy.x, enemy.y, ENEMY.skitter.color, 5, 80));
-Bus.on('split', ({ x, y }) => FX.burst(x, y, ENEMY.splitter.color, 16, 140));
-Bus.on('spawn', ({ x, y, type }) => FX.burst(x, y, ENEMY[type].color, 8, 90));
-Bus.on('massive', () => FX.addShake(6));
+
+Bus.on('capture', ev => {
+  const { x, y, cells } = ev, k = clamp(cells / 300, 0.15, 1.6), kk = Math.min(1, k);
+  const tint = fxTint(), rgb = FX.rgb(tint);
+  const region = FX.regionOf(ev);
+  FX.syncKnown();
+  // shockwave rolling out from the wall
+  FX.wave({ x, y, r0: 8, r1: 110 + 380 * kk, life: 0.45 + 0.35 * kk, w: 2.5 + 3 * kk, color: rgb, a: 0.9 });
+  if (k > 0.4) FX.wave({ x, y, r0: 8, r1: 150 + 480 * kk, life: 0.7 + 0.35 * kk, delay: 0.08, w: 1.5, color: rgb, core: rgb, a: 0.6 });
+  FX.bloom(x, y, 40 + 50 * kk, '#ffffff', 0.7, 0.3);
+  if (region.length) {
+    const box = FX.outline(region, x, y, k, tint);
+    // sparkles over the new ground, timed with the tile-by-tile reveal
+    for (let i = 0, n = Math.min(80, 8 + (region.length / 7) | 0); i < n; i++) {
+      const idx = region[(fxRand() * region.length) | 0], px = (idx % COLS + fxRand(0.1, 0.9)) * CELL, py = (((idx / COLS) | 0) + fxRand(0.1, 0.9)) * CELL;
+      FX.sparkle(px, py, i % 3 ? '#ffffff' : tint, Math.min(0.6, Math.hypot(px - x, py - y) / 900) + fxRand(0, 0.15));
+    }
+    if (cells >= 120) { // big captures bloom
+      FX.bloom(box.cx, box.cy, Math.min(240, Math.max(box.w, box.h) * 0.6), tint, 0.2 + 0.25 * kk, 0.55);
+      FX.setFlash(0.1 + 0.16 * kk, '#ffffff', tint, 2);
+    }
+  }
+  FX.addShake(2 + 6 * kk);
+  FX.gridPush(x, y, 450 + 550 * kk, 130 + 130 * kk);
+});
+
+Bus.on('massive', ({ x, y }) => {
+  FX.addShake(9);
+  FX.bloom(x, y, 120, '#7fffd4', 0.6, 0.45);
+});
+
 Bus.on('detonate', ({ x, y, radius }) => {
-  FX.shake = 16; FX.setFlash(0.25, '#ffb060');
-  FX.burst(x, y, '#ffb347', 40, 320); FX.burst(x, y, '#ffffff', 16, 200);
-  FX.ring(x, y, 4, radius, 0.45);
+  const R = radius || TUNE.volatileBlast;
+  FX.shake = Math.max(FX.shake, 22); FX.setFlash(0.38, '#fff1c8', '#ff5a1a', 2.6);
+  // the true blast radius: a filled shockwave that snaps out to R, then cools
+  FX.wave({ x, y, r0: R * 0.2, r1: R, life: 0.75, grow: 0.12, fill: true, w: 5, color: '255,130,40', core: '255,240,200' });
+  FX.wave({ x, y, r0: R, r1: R * 2.1, life: 0.8, grow: 0.7, delay: 0.05, w: 3, color: '255,180,90' });
+  FX.wave({ x, y, r0: R * 0.5, r1: R * 1.4, life: 0.5, w: 2, delay: 0.12, color: '255,90,40' });
+  FX.bloom(x, y, R * 1.7, '#ff8a2a', 1, 0.5);
+  FX.bloom(x, y, R * 0.6, '#ffffff', 1, 0.25);
+  FX.rays(x, y, 11, R * 2.3, 9, '#ffb347', 0.5);
+  FX.debris(x, y, 80, ['#ffffff', '#ffe08a', '#ffb347', '#ff6a2a'], 260, 980, 26, '#ff8a2a');
+  FX.gridPush(x, y, 2400, R * 2.6);
 });
-Bus.on('kill', ({ x, y, type }) => FX.burst(x, y, ENEMY[type].color, 12, 150));
-Bus.on('pickup', ({ x, y, color }) => FX.burst(x, y, color, 18, 160));
-Bus.on('pickupSpawn', ({ x, y, color }) => FX.burst(x, y, color, 10, 80));
-Bus.on('pickupExpire', ({ x, y, color }) => FX.burst(x, y, color || '#556', 6, 60));
-Bus.on('sparkDie', ({ x, y }) => FX.burst(x, y, '#ff7ac0', 4, 60));
-Bus.on('bossPhase', () => { FX.shake = 14; });
+
+Bus.on('kill', ({ x, y, type }) => FX.pop(x, y, fxEnemy(type), 1.1));
+Bus.on('startle', ({ enemy }) => FX.burst(enemy.x, enemy.y, ENEMY.skitter.color, 8, 140));
+Bus.on('split', ({ x, y }) => {
+  FX.wave({ x, y, r0: 4, r1: 40, life: 0.4, w: 3, color: '141,255,122' });
+  FX.burst(x, y, ENEMY.splitter.color, 18, 180);
+  FX.gridPush(x, y, 300, 60);
+});
+Bus.on('spawn', ({ x, y, type }) => {
+  FX.wave({ x, y, r0: 30, r1: 4, life: 0.35, w: 2, color: FX.rgb(fxEnemy(type)) });
+  FX.burst(x, y, fxEnemy(type), 8, 90);
+});
+Bus.on('trapped', ({ enemy }) => {
+  // flag the blast reach the moment the fuse lights
+  FX.wave({ x: enemy.x, y: enemy.y, r0: TUNE.volatileBlast * 1.35, r1: TUNE.volatileBlast, life: 0.5, grow: 0.3, w: 2.5, color: '255,110,60' });
+});
+Bus.on('lockdown', ({ enemy }) => {
+  FX.wave({ x: enemy.x, y: enemy.y, r0: 46, r1: 10, life: 0.5, w: 3, color: '159,230,255' });
+  for (let i = 0; i < 10; i++) FX.sparkle(enemy.x + fxRand(-20, 20), enemy.y + fxRand(-20, 20), '#9fe6ff', fxRand(0, 0.2));
+});
+Bus.on('pickup', ({ x, y, color }) => {
+  const c = color || '#ffffff', rgb = FX.rgb(c);
+  FX.wave({ x, y, r0: 4, r1: 54, life: 0.45, w: 3.5, color: rgb });
+  FX.wave({ x, y, r0: 2, r1: 28, life: 0.35, delay: 0.06, w: 2, color: rgb });
+  FX.bloom(x, y, 46, c, 1, 0.35);
+  FX.debris(x, y, 22, ['#ffffff', c, c], 80, 300);
+  for (let i = 0; i < 8; i++) FX.sparkle(x + fxRand(-18, 18), y + fxRand(-18, 18), c, fxRand(0, 0.15));
+  FX.gridPush(x, y, 300, 60);
+});
+Bus.on('pickupSpawn', ({ x, y, color }) => {
+  FX.wave({ x, y, r0: 28, r1: 6, life: 0.4, w: 2, color: FX.rgb(color || '#ffffff') });
+  FX.burst(x, y, color || '#ffffff', 10, 80);
+});
+Bus.on('pickupExpire', ({ x, y, color }) => FX.burst(x, y, color || '#7a86b0', 8, 60));
+Bus.on('sparkDie', ({ x, y }) => { FX.burst(x, y, '#ff7ac0', 6, 90); FX.bloom(x, y, 14, '#ff4fa8', 0.7, 0.2); });
+
+Bus.on('bossTele', ({ boss }) => FX.wave({ x: boss.x, y: boss.y, r0: boss.r * 4, r1: boss.r, life: 0.5, w: 2, color: '255,255,255' }));
+// muzzle flash at the rim for every spark in the volley just fired
+Bus.on('bossSparks', ({ boss, n }) => {
+  if (!boss) return;
+  const list = G.sparks.slice(-(n || 0)).filter(s => Math.hypot(s.x - boss.x, s.y - boss.y) < boss.r + 24);
+  for (const s of list) {
+    FX.bloom(s.x, s.y, 26, '#ff5fb4', 1, 0.34);
+    FX.bloom(s.x, s.y, 10, '#ffffff', 1, 0.2);
+    const sp = Math.hypot(s.vx, s.vy) || 1;
+    for (let i = 0; i < 3; i++) FX.emit(s.x, s.y, s.vx / sp * fxRand(160, 320) + fxRand(-40, 40), s.vy / sp * fxRand(160, 320) + fxRand(-40, 40), fxRand(0.12, 0.25), i ? '#ff9ad0' : '#ffffff', 1.6, 1, 4);
+  }
+  FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: boss.r * 2.6, life: 0.35, w: 3, color: '255,79,168' });
+  FX.bloom(boss.x, boss.y, boss.r * 2.5, '#ff4fa8', 0.8, 0.25);
+  FX.gridPush(boss.x, boss.y, 1400, boss.r * 7);
+  FX.addShake(3);
+});
+Bus.on('bossHatch', ({ boss, type }) => FX.burst(boss.x, boss.y, fxEnemy(type), 14, 160));
+Bus.on('bossHurt', ({ boss }) => {
+  FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: boss.r * 2.2, life: 0.35, w: 3, color: '255,255,255' });
+  FX.gridPush(boss.x, boss.y, 900, boss.r * 5); FX.addShake(4);
+});
+Bus.on('bossPhase', ({ boss, phase }) => {
+  FX.shake = Math.max(FX.shake, 16);
+  const col = phase >= 3 ? '255,40,40' : '255,122,0';
+  FX.setFlash(0.35, phase >= 3 ? '#ff2a2a' : '#ff7a00', '#ff0077', 1.5);
+  if (boss) {
+    FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: 520, life: 0.9, w: 7, color: col });
+    FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: 320, life: 0.7, delay: 0.12, w: 4, color: '255,79,168' });
+    FX.rays(boss.x, boss.y, 9, 360, 12, `rgb(${col})`, 0.7);
+    FX.debris(boss.x, boss.y, 40, ['#ffffff', '#ff4fa8', `rgb(${col})`], 150, 520, 10, '#ff4fa8');
+    FX.gridPush(boss.x, boss.y, 2600, 300);
+  }
+});
+Bus.on('bossCrushed', ({ boss }) => {
+  FX.shake = Math.max(FX.shake, 14); FX.setFlash(0.35, '#ffffff', '#ff4fa8', 1.4);
+  if (!boss) return;
+  FX.wave({ x: boss.x, y: boss.y, r0: boss.r * 3, r1: boss.r, life: 0.4, w: 4, color: '255,255,255' });
+  FX.throeT = 0.05;
+});
+// The climax: staggered full-screen shockwaves, a white flash that cools
+// through the stage colour, a debris field, lingering embers, a grid slam.
 Bus.on('bossDefeated', ({ x, y }) => {
-  FX.shake = 24; FX.setFlash(0.6, '#ffffff');
-  FX.burst(x, y, ENEMY.warden.color, 80, 420); FX.burst(x, y, '#ffffff', 40, 300);
-  FX.ring(x, y, 10, 400, 0.9);
+  const tint = `hsl(${G.hue | 0},100%,62%)`;
+  FX.shake = Math.max(FX.shake, 30); FX.setFlash(1, '#ffffff', tint, 2.4);
+  const cols = ['255,240,250', '255,79,168', '255,255,255', FX.rgb(tint)];
+  for (let i = 0; i < 4; i++) FX.wave({ x, y, r0: 12, r1: 980, life: 1.25 + i * 0.12, grow: 1.05 + i * 0.1, delay: i * 0.13, w: 11 - i * 2, color: cols[i], core: '255,255,255' });
+  FX.wave({ x, y, r0: 10, r1: 190, life: 0.9, grow: 0.15, fill: true, w: 6, color: '255,79,168' });
+  FX.bloom(x, y, 380, '#ff4fa8', 0.7, 0.9);
+  FX.bloom(x, y, 140, '#ffffff', 0.9, 0.45);
+  FX.rays(x, y, 14, 900, 16, '#ff7ac0', 1.3);
+  FX.debris(x, y, 170, ['#ffffff', '#ff4fa8', '#ff9ad0', tint, '#ffd84a'], 260, 1150, 0);
+  for (let i = 0; i < 70; i++) { // embers that drift and linger after the blast
+    const a = fxRand(0, 6.28), s = fxRand(30, 260);
+    FX.emit(x + Math.cos(a) * fxRand(0, 40), y + Math.sin(a) * fxRand(0, 40), Math.cos(a) * s, Math.sin(a) * s, fxRand(1.4, 3.2), i % 3 ? '#ff6ab8' : '#ffd0a0', fxRand(1.6, 3.4), 3, 1.2);
+  }
+  FX.gridPush(x, y, 5200, 700);
+});
+Bus.on('levelClear', () => {
+  for (const t of FX.texts) t.life = Math.min(t.life, 0.3);   // clear the stage for the tally
+  FX.wave({ x: FIELD_W / 2, y: FIELD_H / 2, r0: 20, r1: 700, life: 1, w: 6, color: '141,255,180' });
+  for (let i = 0; i < 50; i++) FX.sparkle(fxRand(30, FIELD_W - 30), fxRand(30, FIELD_H - 30), i % 2 ? '#ffffff' : '#8dffb4', fxRand(0, 0.6), fxRand(0.8, 1.6));
+  FX.gridPush(FIELD_W / 2, FIELD_H / 2, 1800, 600);
+});
+Bus.on('gameOver', () => {
+  FX.setFlash(0.6, '#ff2040', '#300010', 0.8); FX.addShake(18);
+  FX.gridPush(FIELD_W / 2, FIELD_H / 2, -2600, 600);
 });
