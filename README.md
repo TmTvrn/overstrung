@@ -83,6 +83,7 @@ js/scene.js     frame composition and playfield drawing (walls, cursor, sprites)
 js/ui.js        HUD, menus, title screen, intro / pause / clear / game-over overlays
 js/game.js      state machine, rules, scoring, input, main loop
 qa/             headless capture harness, verification gate, judge rubric
+docs/gauntlet/  Gauntlet Loop scorecard and screenshot evidence
 ```
 
 To reskin the game, start with `config.js` (names, colours, stage list) and the `draw*` functions in `render.js`. `window.G` is exposed for poking at state from the console.
@@ -101,7 +102,7 @@ This is the verification gate. It syntax-checks every script and loads the game 
 node qa/capture.mjs qa/out/latest
 ```
 
-This writes the numbered screenshot suite (`00_title.png` … `10_final_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`.
+This writes the numbered screenshot suite (`00_title.png` … `10_final_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`. Round-by-round scores, before/after screenshots and the remaining defects are in [`docs/gauntlet/SCORECARD.md`](docs/gauntlet/SCORECARD.md).
 
 ## Deploying
 
