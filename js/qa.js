@@ -172,6 +172,7 @@ if (QA_ON) (function () {
         G.enemies.forEach((e, i) => QA.place(e, ...spots[i % spots.length]));
         QA.wall(10, 16, 'v');
         QA.wall(30, 7, 'h');
+        QA.settle();
         G.spawnPickup('gift', 'overdrive');
         G.spawnPickup('coin', 3);
         QA.step(1.5);
@@ -229,7 +230,11 @@ if (QA_ON) (function () {
       G.enemies.forEach(e => QA.place(e, 27, 13));
       QA.wall(12, 16, 'v'); QA.wall(36, 16, 'v');
       QA.wall(24, 8, 'h'); QA.wall(24, 24, 'h');
+      QA.settle();
     },
+    // Staging shortcut: setup walls are built in one frame, but in play they
+    // would be seconds apart, so drop their now-stale score popups.
+    settle() { const f = fxStore(); f.texts.length = 0; },
 
     // Run one scenario and return its telemetry.
     run(name, seed = 7) {
