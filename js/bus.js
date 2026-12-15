@@ -10,8 +10,8 @@
 //    launch       { cx, cy, orient, fast }
 //    armBreak     { rect:[x0,y0,x1,y1], by, shielded, lives }
 //    armComplete  { rect }
-//    capture      { x, y, cells, chain, pts }
-//    massive      { x, y, cells }
+//    capture      { x, y, cells, chain, pts, region:[cellIdx...], origin:[cx,cy]|null, center:[x,y] }
+//    massive      { x, y, cells, center }
 //    split        { x, y }
 //    spawn        { x, y, type, fromBoss }
 //    trapped      { enemy }
@@ -23,13 +23,13 @@
 //    pickupSpawn  { x, y, color }
 //    pickupExpire { x, y }
 //    sparkDie     { x, y }
-//    bossTele     { boss }                 spark-ring wind-up begins
-//    bossSparks   { boss, n }              spark ring fired
+//    bossTele     { boss, volley, dur }    wind-up begins (boss.tele/teleMax/volley set)
+//    bossSparks   { boss, n, ring }        one ring of a volley fired
 //    bossHatch    { boss, type }
 //    bossHurt     { boss }                 its territory shrank
 //    bossPhase    { boss, phase }
 //    bossCrushed  { boss }                 death throes begin
-//    bossDefeated { x, y }
+//    bossDefeated { x, y, bonus }
 //    levelClear   { tally }
 //    gameOver     {}
 // ─────────────────────────────────────────────────────────────
