@@ -61,8 +61,21 @@ const ENEMY = {
     desc: 'Hunts the tips of your walls. Build far away from it, or bait it.',
   },
   warden: {
-    name: 'THE WARDEN', r: 21, speed: 66, color: '#ff4fa8', glow: '#ff0077',
+    name: 'THE WARDEN', r: 28, speed: 66, color: '#ff4fa8', glow: '#ff0077',
     desc: 'Fires spark rings, hatches minions, and hardens as you close in. Crush its territory to destroy it.',
+    killArea: 90,            // crushed when its region is this many cells or fewer
+    ringGap: 0.22,           // seconds between the rings of one volley
+    brace: 0.25,             // speed factor while winding up / firing, so the telegraphed lanes stay true
+    // Per phase (1..3). Each phase must read and play differently:
+    //   speed: move multiplier · tele: wind-up seconds · n/rings: sparks per ring, rings per volley
+    //   step: ring-to-ring rotation as a fraction of the lane spacing (0.5 = staggered, 0.25 = spiral)
+    //   aim: centre the volley on the cursor · cooldown: seconds between volleys
+    //   hatch: seconds between minions · maxMinions: live-enemy cap for hatching · rage: erratic heading
+    phases: [null,
+      { speed: 1.00, tele: 0.95, n: 6,  rings: 1, step: 0,    sparkSpeed: 150, aim: false, cooldown: 5.5, hatch: 9,   maxMinions: 4, rage: false },
+      { speed: 1.30, tele: 0.85, n: 8,  rings: 2, step: 0.5,  sparkSpeed: 165, aim: true,  cooldown: 4.6, hatch: 7,   maxMinions: 5, rage: false },
+      { speed: 1.65, tele: 0.70, n: 10, rings: 3, step: 0.25, sparkSpeed: 178, aim: true,  cooldown: 3.3, hatch: 4.5, maxMinions: 6, rage: true },
+    ],
   },
 };
 
@@ -81,19 +94,22 @@ const GIFT_WEIGHTS = { overdrive: 3, stasis: 3, lightning: 3, life: 1.2, shield:
 const COIN_VALUES = [ { v: 2, w: 4 }, { v: 3, w: 2 }, { v: 4, w: 1 }, { v: 0.5, w: 3 } ];
 
 // The single realm: a tight 9-stage gauntlet. Each stage introduces or
-// combines a threat; stage 9 is the boss.
+// combines a threat; stage 9 is the boss. speedMul is a gentle tempo ramp:
+// the tutorial stages run a touch slow so the rules can sink in, and the
+// pressure builds into stage 8. The boss stage resets it, because the Warden
+// escalates on its own through its phases.
 const LEVELS = [
-  { enemies: { drifter: 2 }, gifts: 1, coins: false, intro: 'drifter',
+  { enemies: { drifter: 2 }, gifts: 1, coins: false, intro: 'drifter', speedMul: 0.9,
     tip: 'Click to fire a wall. Right-click, mouse wheel or Shift rotates it.' },
-  { enemies: { drifter: 3 }, gifts: 2, coins: true,
+  { enemies: { drifter: 3 }, gifts: 2, coins: true, speedMul: 0.95,
     tip: 'Seal empty space to capture it. Chain captures quickly for bonus points.' },
   { enemies: { drifter: 2, skitter: 1 }, gifts: 2, coins: true, intro: 'skitter' },
   { enemies: { drifter: 2, skitter: 2 }, gifts: 2, coins: true,
     tip: 'Lock an enemy alone in a small pocket for a LOCKDOWN bonus.' },
-  { enemies: { drifter: 2, splitter: 1 }, gifts: 2, coins: true, intro: 'splitter' },
-  { enemies: { drifter: 3, volatile: 1 }, gifts: 2, coins: true, intro: 'volatile' },
-  { enemies: { drifter: 2, skitter: 1, seeker: 1 }, gifts: 3, coins: true, intro: 'seeker' },
-  { enemies: { drifter: 2, skitter: 1, splitter: 1, volatile: 1, seeker: 1 }, gifts: 3, coins: true,
+  { enemies: { drifter: 2, splitter: 1 }, gifts: 2, coins: true, intro: 'splitter', speedMul: 1.03 },
+  { enemies: { drifter: 3, volatile: 1 }, gifts: 2, coins: true, intro: 'volatile', speedMul: 1.03 },
+  { enemies: { drifter: 2, skitter: 1, seeker: 1 }, gifts: 3, coins: true, intro: 'seeker', speedMul: 1.05 },
+  { enemies: { drifter: 2, skitter: 1, splitter: 1, volatile: 1, seeker: 1 }, gifts: 3, coins: true, speedMul: 1.08,
     tip: 'Everything at once. Breathe.' },
   { enemies: { drifter: 1 }, boss: true, gifts: 3, coins: true, intro: 'warden',
     tip: 'Shrink the Warden\'s territory until it has nowhere left to go.' },
