@@ -295,6 +295,8 @@ const UIS = {
   // ends the batch instead of adding to it.
   score: { bank: 0, lv: 0, base: 0, batch: 0, last: -99, pendT: -99 },
   goalT: -99, chainT: -99, lostT: -99, lostIdx: 0, lifeT: -99,
+  cap: { t: -99, from: 0 },   // the latest capture: when, and the field share before it
+  downT: -99,                 // when the Warden fell
   trail: { from: 1, t0: -99 },
   rotA: 0, lastClock: 0,
   bossBonus: 0,            // the kill bonus this stage, as the rules reported it (bossDefeated)
@@ -304,6 +306,18 @@ const UIS = {
 // capture's "+pts" is gone before the blast); awards closer together than
 // that land as one burst on screen and count as one.
 const BATCH_GAP = 1.28, BATCH_SHOW = 1.5, BATCH_FADE = 0.3;
+// A capture surges through the HUD: the segment it added to the bar flares
+// white and cools into the fill, and the percentage kicks up.
+const CAP_SURGE = 0.8;
+function capSurge() { return 1 - k01(G.clock, UIS.cap.t, CAP_SURGE); }
+// Draws a right-aligned readout that kicks up (scale about its right edge) by k.
+function kickText(c, s, rx, y, size, color, k) {
+  if (k <= 0) { uiText(c, s, rx, y, size, color, 'right', 800, 0, true, 'alphabetic'); return; }
+  const sc = 1 + 0.28 * k * k;
+  c.save(); c.translate(rx, y - size * 0.36); c.scale(sc, sc);
+  uiText(c, s, 0, size * 0.36, size, k > 0.55 ? '#ffffff' : color, 'right', 800, 0, true, 'alphabetic');
+  c.restore();
+}
 function scoreTarget() { return G.score + Math.round(G.levelScore); }
 function scoreSync(snap) {
   const S = UIS.score, bank = G.score, lv = Math.round(G.levelScore);
@@ -332,7 +346,7 @@ function bossTrail(hp) {
 
 Bus.on('levelStart', () => {
   scoreSync(true);
-  UIS.goalT = UIS.chainT = UIS.lostT = UIS.lifeT = -99;
+  UIS.goalT = UIS.chainT = UIS.lostT = UIS.lifeT = UIS.cap.t = UIS.downT = -99;
   UIS.trail.from = 1; UIS.trail.t0 = -99;
   UIS.bossBonus = 0;
   Banner.cur = null;
@@ -343,8 +357,12 @@ for (const ev of ['launch', 'armBreak', 'armComplete', 'capture', 'massive', 'sp
   'detonate', 'kill', 'pickup', 'pickupSpawn', 'pickupExpire', 'sparkDie', 'bossTele', 'bossSparks', 'bossHatch',
   'bossHurt', 'bossPhase', 'bossCrushed', 'bossDefeated', 'levelClear', 'gameOver', 'stateChange']) Bus.on(ev, () => scoreSync());
 for (const ev of ['detonate', 'bossDefeated']) Bus.on(ev, () => { UIS.score.pendT = G.clock; });
-Bus.on('capture', ({ chain }) => {
+Bus.on('capture', ({ chain, cells }) => {
   if (chain > 1) UIS.chainT = G.clock;
+  // the grid already holds the new cells; a capture inside the surge window extends it
+  const f = G.grid.frac(), live = G.clock - UIS.cap.t < CAP_SURGE;
+  UIS.cap.from = Math.max(0, live ? Math.min(UIS.cap.from, f - cells / INTERIOR) : f - cells / INTERIOR);
+  UIS.cap.t = G.clock;
   if (G.level && !G.level.boss && UIS.goalT < 0 && G.grid.frac() >= TARGET) UIS.goalT = G.clock;
 });
 Bus.on('levelClear', () => { if (G.level && !G.level.boss && UIS.goalT < 0) UIS.goalT = G.clock; });
@@ -435,6 +453,7 @@ Bus.on('bossCrushed', ({ boss }) => {
 });
 Bus.on('bossDefeated', ({ x, y, bonus }) => {
   UIS.bossBonus = bonus != null ? bonus : 0;
+  UIS.downT = G.clock;
   // The rules move to the tally 1.4 s later; the stateChange below folds it away then.
   Banner.show(Object.assign({}, BANNERS.destroyed, { sub: 'BOSS BONUS', value: '+' + fmtNum(bonus != null ? bonus : 10000), hold: 2.6, out: 0.3, fx: x, fy: y }));
 });
@@ -531,6 +550,8 @@ function dyingVignette(c) {
 // STAGE · SCORE (+ stage multiplier) · CAPTURED or WARDEN bar · CHAIN
 // · LIVES · POWER-UPS · rotate button.
 const HUDL = { lab: 21, val: 49, mid: 41 };
+// Module dividers, each centred in the gutter between two modules.
+const HUD_DIV = [85, 235, 447, 517, 615];
 
 function renderHUD(c) {
   const dt = clamp(G.clock - UIS.lastClock, 0, 1); UIS.lastClock = G.clock;
@@ -538,11 +559,11 @@ function renderHUD(c) {
   c.save();
   hudFrame(c);
   hudStage(c, 18);
-  hudScore(c, 98, 100);
-  if (G.level && G.level.boss) hudBoss(c, 224, 196); else hudCapture(c, 224, 196);
-  hudChain(c, 470);
-  hudLives(c, 520);
-  hudPowers(c, 622, 106);
+  hudScore(c, 98, 124);
+  if (G.level && G.level.boss) hudBoss(c, 248, 184); else hudCapture(c, 248, 184);
+  hudChain(c, 482);
+  hudLives(c, 530);
+  hudPowers(c, 628, 100);
   hudRotate(c, dt);
   c.restore();
 }
@@ -559,7 +580,7 @@ function hudFrame(c) {
   c.fillStyle = lg; c.fillRect(0, HUD_H - 1, VIEW_W, 1);
   c.fillStyle = 'rgba(255,255,255,0.035)'; c.fillRect(0, 0, VIEW_W, 1);
   c.fillStyle = 'rgba(255,255,255,0.07)';
-  for (const x of [85, 211, 433, 507, 609]) c.fillRect(x, 13, 1, 40);
+  for (const x of HUD_DIV) c.fillRect(x, 13, 1, 40);
 }
 
 function hudStage(c, x) {
@@ -603,29 +624,38 @@ function hudDigits(c, v, x, y, size, minLen, color, lead0, from = null, hot = 0)
   }
 }
 
+// Label row: SCORE, and at the right the gold "+N" of the current award
+// batch in its own slot (the label never gives way to it). Value row: the
+// digits, then the stage multiplier pill that will scale them at the tally.
 function hudScore(c, x, w) {
   const S = UIS.score, v = S.bank + S.lv;
-  // The batch replaces the label while it lasts, unless it would just repeat
-  // the score (a stage's opening captures on a fresh run).
-  const [gain, ga] = scoreBatch(), show = gain > 0 && gain < v * 0.9;
-  const la = show ? 1 - ga : 1;
-  if (la > 0) { c.save(); c.globalAlpha *= la; uiLabel(c, 'SCORE', x, HUDL.lab); c.restore(); }
-  if (show) {
+  uiLabel(c, 'SCORE', x, HUDL.lab);
+  // The batch shows unless it would just repeat the score (a fresh run's first captures).
+  const [gain, ga] = scoreBatch();
+  if (gain > 0 && gain < v * 0.9) {
     const pop = 1 - uiEase.out(k01(G.clock, S.last, 0.2));   // each award in the batch kicks it up
+    const gs = '+' + fmtNum(gain), room = w - uiMeasure(c, 'SCORE', 10, 700, 1.8) - 10;
+    let gz = 11, gw = uiMeasure(c, gs, gz, 800, 0.5);
+    while (gw > room && gz > 8) gw = uiMeasure(c, gs, gz -= 0.5, 800, 0.5);
     c.save(); c.globalAlpha *= ga;
-    uiText(c, '+' + fmtNum(gain), x, HUDL.lab - 3 * pop, 11, pop > 0.5 ? '#fff1b0' : UIC.gold, 'left', 800, 0.5, false, 'alphabetic');
+    c.save(); c.globalCompositeOperation = 'lighter';   // a warm underglow lifts it off the plate
+    c.translate(x + w - gw / 2, HUDL.lab - 4 - 3 * pop); c.scale(gw / 2 + 8, 9);
+    uiGlow(c, 0, 0, 1, UIC.gold, 0.16 + 0.22 * pop);
+    c.restore();
+    uiText(c, gs, x + w, HUDL.lab - 3 * pop, gz, pop > 0.5 ? '#fff1b0' : UIC.gold, 'right', 800, 0.5, false, 'alphabetic');
     c.restore();
   }
-  // stage multiplier pill, right-aligned on the label row
+  // stage multiplier pill, closing the value row
   const m = G.levelMult, ms = multLabel(m);
-  const pw = uiMeasure(c, ms, 10, 800) + 10, px = x + w - pw, py = HUDL.lab - 10;
+  const pw = uiMeasure(c, ms, 10, 800) + 10, px = x + w - pw, py = HUDL.mid - 6.5;
   roundRect(c, px, py, pw, 13, 6.5);
   if (m === 1) { c.strokeStyle = 'rgba(160,175,230,0.35)'; c.lineWidth = 1; c.stroke(); }
   else { c.fillStyle = m > 1 ? UIC.gold : UIC.red; c.fill(); }
   uiText(c, ms, px + pw / 2, py + 6.8, 10, m === 1 ? UIC.dim : '#140c00', 'center', 800);
   // digits the current batch changed glow warm, then cool back to ink
   const age = G.clock - S.last, hot = S.batch > 0 && age >= 0 && age < 1.2 ? 1 - age / 1.2 : 0;
-  hudDigits(c, v, x, HUDL.val, 21, 7, UIC.ink, 'rgba(200,212,255,0.2)', hot > 0 ? S.base : null, hot);
+  const len = Math.max(7, String(Math.max(0, Math.round(v))).length);   // past 7 digits, shrink to keep clear of the pill
+  hudDigits(c, v, x, HUDL.val, len > 7 ? Math.floor(21 * 7 / len) : 21, 7, UIC.ink, 'rgba(200,212,255,0.2)', hot > 0 ? S.base : null, hot);
 }
 
 function barTrack(c, x, y, w, h) {
@@ -656,8 +686,8 @@ function hudCapture(c, x, w) {
   const right = `/ ${Math.round(TARGET * 100)}%`;
   const rw = uiMeasure(c, right, 10, 700);
   uiText(c, right, x + w, HUDL.lab, 10, goal ? hexA(UIC.mint, 0.7) : UIC.dim, 'right', 700, 0, false, 'alphabetic');
-  const ps = pct(f) + '%';
-  uiText(c, ps, x + w - rw - 5, HUDL.lab + 0.5, 14, goal ? UIC.mint : UIC.ink, 'right', 800, 0, true, 'alphabetic');
+  const ps = pct(f) + '%', sk = capSurge();
+  kickText(c, ps, x + w - rw - 5, HUDL.lab + 0.5, 14, goal ? UIC.mint : UIC.ink, sk);
   if (goal) {   // check mark ahead of the number
     const cw = uiMeasure(c, ps, 14, 800, 0, true), cx0 = x + w - rw - 5 - cw - 14;
     c.save(); c.strokeStyle = UIC.mint; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -679,6 +709,19 @@ function hudCapture(c, x, w) {
       sheen(c, x, y, fw, h, ((t * 0.6) % 1.3) / 1.3 * 1.2 - 0.1, 0.65);
       c.restore();
     }
+    if (sk > 0) {   // the new segment flares, then cools into the fill
+      const sx0 = x + w * Math.min(1, UIS.cap.from), sw = Math.max(0, x + fw - sx0);
+      c.save(); c.globalCompositeOperation = 'lighter';
+      c.translate(sx0 + sw / 2, y + h / 2); c.scale(sw / 2 + 14, 12);
+      uiGlow(c, 0, 0, 1, goal ? UIC.mint : UIC.cyan, 0.5 * sk);
+      c.restore();
+      barFill(c, x, y, w, h, fw, `rgba(255,255,255,${0.75 * sk * sk})`);
+      if (sx0 > x + 1) {   // keep the old fill untouched by the flare
+        c.save(); c.beginPath(); c.rect(x, y - 1, sx0 - x, h + 2); c.clip();
+        barFill(c, x, y, w, h, fw, g);
+        c.restore();
+      }
+    }
     barTip(c, x + fw, y, h, goal ? UIC.mint : UIC.cyan);
   }
   // goal marker
@@ -698,11 +741,16 @@ function hudCapture(c, x, w) {
   c.restore();
 }
 
+// The boss stage: the Warden's territory bar, and at the right a FIELD
+// readout so the capture count never leaves the HUD.
+const BOSS_FIELD_W = 40;
 function hudBoss(c, x, w) {
   const b = G.boss, t = G.clock;
   const hp = b ? b.hp : 0, ph = b ? b.phase : 3, col = PHASE_COL[ph] || UIC.pink;
   const y = HUDL.mid - 4, h = 8, dying = b && b.dying >= 0;
-  uiText(c, 'THE WARDEN', x, HUDL.lab, 10, b ? col : UIC.dim, 'left', 800, 1.8, false, 'alphabetic');
+  hudField(c, x + w - BOSS_FIELD_W, BOSS_FIELD_W);
+  w -= BOSS_FIELD_W + 14;
+  uiText(c, 'WARDEN', x, HUDL.lab, 10, b ? col : UIC.dim, 'left', 800, 1.8, false, 'alphabetic');
   if (!b) { hudBossDown(c, x, w, y, h); return; }
   if (dying) {
     uiText(c, 'CRUSHED', x + w, HUDL.lab, 10, UIC.ink, 'right', 800, 1.8, false, 'alphabetic');
@@ -743,17 +791,40 @@ function hudBoss(c, x, w) {
   }
 }
 
-// After the kill: the bar is spent; a gold check and DESTROYED take its place.
+// After the kill: the bar is spent and gilt; a gold check and DOWN close the
+// label row. For a moment the gilding flares and a shine runs along it.
 function hudBossDown(c, x, w, y, h) {
-  const dw = uiMeasure(c, 'DESTROYED', 10, 800, 1.8);
-  uiText(c, 'DESTROYED', x + w, HUDL.lab, 10, UIC.gold, 'right', 800, 1.8, false, 'alphabetic');
-  const cx0 = x + w - dw - 15;
+  const fl = 1 - k01(G.clock, UIS.downT, 1.2);
+  const dw = uiMeasure(c, 'DOWN', 10, 800, 1.8), cx0 = x + w - dw - 15;
+  if (fl > 0) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    c.translate(x + w / 2, y + h / 2); c.scale(w * 0.6, 14);
+    uiGlow(c, 0, 0, 1, UIC.gold, 0.4 * fl);
+    c.restore();
+    c.save(); c.globalCompositeOperation = 'lighter';
+    c.translate(cx0 + (dw + 15) / 2, HUDL.lab - 4); c.scale((dw + 15) / 2 + 10, 10);
+    uiGlow(c, 0, 0, 1, UIC.gold, 0.35 * fl);
+    c.restore();
+  }
+  uiText(c, 'DOWN', x + w, HUDL.lab, 10, fl > 0.6 ? '#fff1b0' : UIC.gold, 'right', 800, 1.8, false, 'alphabetic');
   c.save(); c.strokeStyle = UIC.gold; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath(); c.moveTo(cx0, HUDL.lab - 5); c.lineTo(cx0 + 3.5, HUDL.lab - 1.5); c.lineTo(cx0 + 9, HUDL.lab - 9); c.stroke();
   c.restore();
   barTrack(c, x, y, w, h);
+  if (fl > 0) barFill(c, x, y, w, h, w, hexA(UIC.gold, 0.55 * fl * fl));
+  sheen(c, x, y, w, h, k01(G.clock, UIS.downT + 0.1, 0.9), 0.8, '#fff6cc', 30);
   roundRect(c, x + 0.5, y + 0.5, w - 1, h - 1, h / 2);
-  c.strokeStyle = hexA(UIC.gold, 0.35); c.lineWidth = 1; c.stroke();
+  c.strokeStyle = hexA(UIC.gold, 0.35 + 0.5 * fl); c.lineWidth = 1; c.stroke();
+}
+
+// FIELD: the captured share of the field (same floor rule as everywhere),
+// label over value like every module; it turns mint once the field is whole.
+function hudField(c, x, w) {
+  const p = pct(G.grid.frac()), cx = x + w / 2;
+  c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(x - 7.5, 16, 1, 34);
+  uiLabel(c, 'FIELD', cx, HUDL.lab, UIC.dim, 'center');
+  const pw = uiMeasure(c, p + '%', 14, 800, 0, true);
+  kickText(c, p + '%', cx + pw / 2, HUDL.mid + 5.5, 14, p >= 100 ? UIC.mint : UIC.ink, capSurge());
 }
 
 // The chain exactly as the rules hold it: G.chain is the count, G.chainT the
@@ -875,24 +946,37 @@ function renderMenu(c) {
   const m = G.menu; if (!m) return;
   const t = G.clock, w = 280, h = 34;
   m.rects = [];
+  // "MUSIC: ON" and the like draw as a name and a switch pill; the switches
+  // of one menu line up in a column, names right-aligned against them.
+  const TOG = /^(.+): (ON|OFF)$/, gap = 14, pw = uiMeasure(c, 'OFF', 10, 800, 1.5) + 18;
+  let tn = 0;
+  for (const it of m.items) { const q = TOG.exec(it.label); if (q) tn = Math.max(tn, uiMeasure(c, q[1], 15, 800, 3)); }
   m.items.forEach((it, i) => {
     const y = m.y + i * 40, x = VIEW_W / 2 - w / 2;
     m.rects.push([x, y - h / 2, w, h]);
-    const sel = i === m.sel;
+    const sel = i === m.sel, size = sel ? 15 : 14, wt = sel ? 800 : 700, col = sel ? '#ffffff' : '#97a3d6';
+    const tog = TOG.exec(it.label);
+    const tw = tog ? tn + gap + pw : uiMeasure(c, it.label, size, wt, 3);
     if (sel) {
       const g = c.createLinearGradient(x, 0, x + w, 0);
       g.addColorStop(0, 'rgba(127,232,255,0)'); g.addColorStop(0.5, 'rgba(127,232,255,0.2)'); g.addColorStop(1, 'rgba(127,232,255,0)');
       c.fillStyle = g; c.fillRect(x, y - h / 2, w, h);
       hairline(c, x, x + w, y - h / 2, UIC.cyan, 0.9);
       hairline(c, x, x + w, y + h / 2 - 1, UIC.cyan, 0.9);
-      const tw = uiMeasure(c, it.label, 15, 800, 3), off = 14 + Math.sin(t * 6) * 2;
+      const off = 14 + Math.sin(t * 6) * 2;
       c.fillStyle = UIC.cyan;
       for (const s of [-1, 1]) {
         const ax = VIEW_W / 2 + s * (tw / 2 + off);
         c.beginPath(); c.moveTo(ax, y - 5); c.lineTo(ax + s * 6, y); c.lineTo(ax, y + 5); c.closePath(); c.fill();
       }
     }
-    uiText(c, it.label, VIEW_W / 2, y + 1, sel ? 15 : 14, sel ? '#ffffff' : '#97a3d6', 'center', sel ? 800 : 700, 3);
+    if (!tog) { uiText(c, it.label, VIEW_W / 2, y + 1, size, col, 'center', wt, 3); return; }
+    const x0 = VIEW_W / 2 - tw / 2, on = tog[2] === 'ON', px = x0 + tn + gap, ph = 17;
+    uiText(c, tog[1], x0 + tn, y + 1, size, col, 'right', wt, 3);
+    roundRect(c, px, y - ph / 2 + 0.5, pw, ph, ph / 2);
+    if (on) { c.fillStyle = hexA(UIC.mint, sel ? 0.2 : 0.12); c.fill(); }
+    c.strokeStyle = on ? hexA(UIC.mint, sel ? 0.85 : 0.55) : 'rgba(160,175,230,0.35)'; c.lineWidth = 1; c.stroke();
+    uiText(c, tog[2], px + pw / 2 + 0.75, y + 1.5, 10, on ? UIC.mint : UIC.dim, 'center', 800, 1.5);
   });
 }
 
@@ -925,6 +1009,28 @@ const DECO_SLOTS = [
   [88, 404, 3.2], [602, 424, 5.0], [712, 404, 0.7], [620, 316, 2.6],
 ];
 
+// A glass berth under each cast member, in the intro card's specimen
+// language: a dark lens that lifts the sprite off the painting, lit from
+// above in the creature's own glow, a hairline rim and a slow dashed orbit.
+// Berths sit at least 92 px apart even at the ends of their orbits, so two
+// dashed rings (BERTH_R + 5) never touch.
+const BERTH_R = 38;
+function castBerth(c, x, y, d, t, ph) {
+  if (!d) return;
+  const R = BERTH_R;
+  c.save(); c.translate(x, y);
+  const g = c.createRadialGradient(0, -R * 0.45, 2, 0, 0, R);
+  g.addColorStop(0, hexA(d.glow, 0.26)); g.addColorStop(0.6, 'rgba(7,9,24,0.64)'); g.addColorStop(1, 'rgba(4,5,14,0.8)');
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
+  c.strokeStyle = hexA(d.color, 0.4); c.lineWidth = 1.25; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1;   // glass catchlight
+  c.beginPath(); c.arc(0, 0, R - 3, Math.PI * 1.08, Math.PI * 1.42); c.stroke();
+  c.setLineDash([3, 7]); c.lineDashOffset = -(t * 10 + ph * 7);
+  c.strokeStyle = hexA(d.color, 0.3);
+  c.beginPath(); c.arc(0, 0, R + 5, 0, 7); c.stroke();
+  c.restore();
+}
+
 function renderTitle(c) {
   const t = G.clock, T = G.stateT;
   titleBackdrop(c, t);
@@ -936,6 +1042,7 @@ function renderTitle(c) {
     const s = DECO_SLOTS[i];
     if (!s || e.dead) return;
     const ph = s[2], sx = s[0] + Math.sin(t * 0.55 + ph) * DECO_ORBIT, sy = s[1] + Math.sin(t * 0.8 + ph * 1.7) * DECO_ORBIT * 0.7;
+    castBerth(c, sx, sy, ENEMY[e.type], t, ph);
     c.save(); c.translate(sx, sy); c.scale(DECO_SCALE, DECO_SCALE); c.translate(-e.x, -e.y);
     drawEnemy(c, e, t); c.restore();
   });
@@ -1149,8 +1256,11 @@ function renderPause(c) {
   const w = 380, top = (m ? m.y : 300) - 108, h = 108 + n * 40 + 4, x = (VIEW_W - w) / 2;
   uiPanel(c, x, top, w, h, UIC.cyan);
   uiText(c, 'PAUSED', VIEW_W / 2, top + 52, 32, '#ffffff', 'center', 900, 8, true, 'alphabetic');
-  const f = G.level && G.level.boss ? (G.boss ? `WARDEN ${Math.round(G.boss.hp * 100)}%` : 'WARDEN DOWN') : `${Math.floor(G.grid.frac() * 100)}% CAPTURED`;
-  uiText(c, `${G.stageLabel()}  ·  ${f}  ·  SCORE ${fmtNum(scoreTarget())}`, VIEW_W / 2, top + 76, 10, UIC.dim, 'center', 700, 2, false, 'alphabetic');
+  const fp = pct(G.grid.frac());
+  const f = G.level && G.level.boss ? `${G.boss ? `WARDEN ${Math.max(1, pct(G.boss.hp))}%` : 'WARDEN DOWN'}  ·  FIELD ${fp}%` : `${fp}% CAPTURED`;
+  const sub = `${G.stageLabel()}  ·  ${f}  ·  SCORE ${fmtNum(scoreTarget())}`;
+  let ls = 2; while (ls > 0.5 && uiMeasure(c, sub, 10, 700, ls) > w - 40) ls -= 0.25;
+  uiText(c, sub, VIEW_W / 2, top + 76, 10, UIC.dim, 'center', 700, ls, false, 'alphabetic');
   hairline(c, x + 24, x + w - 24, top + 90, '#ffffff', 0.12);
   renderMenu(c);
 }
