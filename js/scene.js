@@ -6,7 +6,11 @@
 // ─────────────────────────────────────────────────────────────
 
 const SCENE_HUD_H = 66;
-const SCENE = { ox: 0, oy: 0, bg: {}, fill: { known: new Uint8Array(COLS * ROWS) }, scratch: null };
+const SCENE = {
+  ox: 0, oy: 0, bg: {}, fill: { known: new Uint8Array(COLS * ROWS) }, scratch: null,
+  edge: { gen: 0, key: '', path: null, open: [0, 0, 0, 0] },   // the territory border (from the grid's filled state) and the open field's bounds
+  claim: { key: '', pat: null, at: -99 },       // the "claimed" texture and the last capture time
+};
 
 function render() {
   const c = ctx;
@@ -85,10 +89,12 @@ function sceneFlush(...srcs) {
 // Level start: build both layers and touch the backdrop painting now, so
 // its decode and rasterisation happen at load rather than mid-play.
 Bus.on('levelStart', () => {
+  SCENE.edge.gen++; SCENE.claim.at = -99;
   if (typeof viewScale === 'undefined' || !G.bgLayer || !G.reveal) return;
-  sceneBgSync(); sceneFillSync();
+  sceneBgSync(); sceneFillSync(); sceneClaimPattern();
   sceneFlush(G.reveal, SCENE.bg.cv, SCENE.fill.cv);
 });
+Bus.on('capture', () => { SCENE.claim.at = G.clock; });
 // Every simulation tick (from FX.update): tiles revealed since the last
 // tick are drawn and rasterised right away, so a frame never has to catch
 // up on a whole capture's worth of tiles at once.
@@ -104,11 +110,15 @@ function sceneAiming() {
 }
 
 function renderField(c) {
-  const t = G.clock, aim = sceneAiming();
+  const t = G.clock, aim = sceneAiming(), L = FX.lightOf();
   sceneBgSync(); sceneBlit(c, SCENE.bg);
-  FX.drawGrid(c);                       // captured tiles cover it, so it lives in open space only
+  if (L) sceneArenaLight(c, L);         // the Warden lights its arena (captured art covers it)
+  FX.drawGrid(c);                       // open space only: claimed cells skip it
   sceneFillSync(); sceneBlit(c, SCENE.fill);
+  sceneClaimed(c);                      // taken but not yet revealed: claimed at once
   scenePops(c);
+  FX.drawFieldFlash(c);
+  if (L) sceneVignette(c, L);
   sceneEdges(c, t);
   if (G.stasis > 0) sceneStasis(c, t);
 
@@ -154,16 +164,131 @@ function scenePops(c) {
   c.restore();
 }
 
-// The border between captured and open ground: a steady line, no flicker.
+// The border between claimed and open ground, traced from the grid itself
+// (not from revealed tiles), so it jumps to a new wall on the frame the
+// capture happens. Runs are merged into long segments. A steady line.
+function sceneEdgePath() {
+  const E = SCENE.edge, key = E.gen + ':' + G.grid.filled;
+  if (E.key === key && E.path) return E.path;
+  const g = G.grid.c, p = new Path2D(), o = E.open;
+  o[0] = o[1] = 1e9; o[2] = o[3] = -1e9;
+  for (let i = 0; i < g.length; i++) if (!g[i]) {
+    const x = (i % COLS) * CELL, y = ((i / COLS) | 0) * CELL;
+    if (x < o[0]) o[0] = x; if (y < o[1]) o[1] = y; if (x + CELL > o[2]) o[2] = x + CELL; if (y + CELL > o[3]) o[3] = y + CELL;
+  }
+  for (let y = 1; y < ROWS; y++) {
+    let run = -1;
+    for (let x = 0; x <= COLS; x++) {
+      const on = x < COLS && g[(y - 1) * COLS + x] !== g[y * COLS + x];
+      if (on && run < 0) run = x;
+      else if (!on && run >= 0) { p.moveTo(run * CELL, y * CELL); p.lineTo(x * CELL, y * CELL); run = -1; }
+    }
+  }
+  for (let x = 1; x < COLS; x++) {
+    let run = -1;
+    for (let y = 0; y <= ROWS; y++) {
+      const on = y < ROWS && g[y * COLS + x - 1] !== g[y * COLS + x];
+      if (on && run < 0) run = y;
+      else if (!on && run >= 0) { p.moveTo(x * CELL, run * CELL); p.lineTo(x * CELL, y * CELL); run = -1; }
+    }
+  }
+  E.key = key; E.path = p;
+  return p;
+}
 function sceneEdges(c, t) {
-  if (G.edgeDirty) G.buildEdges();
-  const h = ((G.hue | 0) + 160) % 360;
+  const path = sceneEdgePath(), h = ((G.hue | 0) + 160) % 360;
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'square';
+  c.strokeStyle = 'rgba(2,3,10,0.55)'; c.lineWidth = 4; c.stroke(path);
+  c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = `hsla(${h},85%,60%,${0.16 + 0.03 * Math.sin(t * 3)})`; c.lineWidth = 6; c.stroke(path);
+  c.globalCompositeOperation = 'source-over';
+  c.strokeStyle = `hsl(${h},90%,78%)`; c.lineWidth = 1.6; c.stroke(path);
+  c.restore();
+}
+
+// Claimed but not yet revealed: on the capture frame every newly taken cell
+// gets the claim treatment (a wash in the capture tint under a fine diagonal
+// hatch and a faint cell lattice), unlike both the open field and the art.
+// It flares as the capture lands, then holds until the reveal wave paints
+// the art over it, cell by cell.
+function sceneClaimPattern() {
+  const h = ((G.hue | 0) + 160) % 360, vs = viewScale, key = h + ':' + vs, C = SCENE.claim;
+  if (C.key === key && C.pat) return C.pat;
+  const N = Math.max(8, Math.round(CELL * vs)), cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  g.strokeStyle = `hsla(${h},100%,70%,0.7)`; g.lineWidth = Math.max(1, vs * 0.9); g.lineCap = 'square';
+  g.beginPath();
+  for (let k = -N; k <= N; k += N / 3) { g.moveTo(k, N); g.lineTo(k + N, 0); }
+  g.stroke();
+  g.strokeStyle = `hsla(${h},100%,82%,0.3)`; g.lineWidth = 1; g.strokeRect(0.5, 0.5, N - 1, N - 1);
+  C.pat = ctx.createPattern(cv, 'repeat');
+  C.pat.setTransform(new DOMMatrix([CELL / N, 0, 0, CELL / N, 0, 0]));
+  C.key = key;
+  return C.pat;
+}
+function sceneClaimed(c) {
+  if (!G.pending.length) return;
+  const g = G.grid.c, sh = G.shown, path = new Path2D();
+  let any = false;
+  for (let y = 1; y < ROWS - 1; y++) {
+    let run = -1;
+    for (let x = 1; x < COLS; x++) {
+      const i = y * COLS + x, on = x < COLS - 1 && g[i] && !sh[i];
+      if (on && run < 0) run = x;
+      else if (!on && run >= 0) { path.rect(run * CELL, y * CELL, (x - run) * CELL, CELL); run = -1; any = true; }
+    }
+  }
+  if (!any) return;
+  const h = ((G.hue | 0) + 160) % 360, f = clamp(1 - (G.clock - SCENE.claim.at) / 0.32, 0, 1);
+  c.save();
+  c.fillStyle = 'rgba(3,4,12,0.62)'; c.fill(path);                    // the open-field grid goes quiet
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = `hsla(${h},100%,50%,${(0.05 + 0.2 * f * f).toFixed(3)})`; c.fill(path);
+  c.globalAlpha = 0.6 + 0.4 * f; c.fillStyle = sceneClaimPattern(); c.fill(path);
+  c.restore();
+}
+
+// The Warden's presence on its arena: a soft pool of light in its phase
+// colour around it (under the grid and the captured art), which swells and
+// beats with a wind-up's charge, plus rings of light that gather in onto
+// it as the charge completes.
+function sceneArenaLight(c, L) {
+  const R = L.R, a = L.I, W = R * 1.55, o = (sceneEdgePath(), SCENE.edge.open);
+  const x0 = Math.max(o[0], L.x - W), y0 = Math.max(o[1], L.y - W), x1 = Math.min(o[2], L.x + W), y1 = Math.min(o[3], L.y + W);
+  if (x1 <= x0 || y1 <= y0) return;   // captured art would cover all of it
   c.save();
   c.globalCompositeOperation = 'lighter';
-  c.strokeStyle = `hsla(${h},80%,60%,${0.13 + 0.03 * Math.sin(t * 3)})`; c.lineWidth = 5; c.stroke(G.edgePath);
-  c.globalCompositeOperation = 'source-over';
-  c.strokeStyle = `hsl(${h},85%,80%)`; c.lineWidth = 1.5; c.stroke(G.edgePath);
+  // a bright pool around it with a long faint tail that tints the arena,
+  // filled only where the field is still open
+  const g = c.createRadialGradient(L.x, L.y, 0, L.x, L.y, W);
+  g.addColorStop(0, `rgba(${L.rgb},${(0.3 * a).toFixed(3)})`);
+  g.addColorStop(0.2, `rgba(${L.rgb},${(0.15 * a).toFixed(3)})`);
+  g.addColorStop(0.43, `rgba(${L.rgb},${(0.06 * a).toFixed(3)})`);
+  g.addColorStop(0.72, `rgba(${L.rgb},${(0.026 * a).toFixed(3)})`);
+  g.addColorStop(1, `rgba(${L.rgb},0)`);
+  c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  if (L.tp > 0) {
+    // rings of light drawn in from the arena onto the Warden, quicker and
+    // brighter as the charge completes
+    for (let j = 0; j < 3; j++) {
+      const u = (L.tp * 2.2 + j / 3) % 1, rr = lerp(R * 0.9, 34, u ** 0.9), bw = 6 + 12 * (1 - u);
+      const ra = (0.16 + 0.34 * L.tp) * Math.sin(Math.PI * u);
+      const rg = c.createRadialGradient(L.x, L.y, Math.max(0, rr - bw), L.x, L.y, rr + 1.5);
+      rg.addColorStop(0, `rgba(${L.rgb},0)`); rg.addColorStop(0.65, `rgba(${L.rgb},${(ra * 0.3).toFixed(3)})`);
+      rg.addColorStop(0.92, `rgba(${L.rgb},${ra.toFixed(3)})`); rg.addColorStop(1, `rgba(${L.rgb},0)`);
+      c.strokeStyle = rg; c.lineWidth = bw + 1.5;
+      c.beginPath(); c.arc(L.x, L.y, rr - bw / 2 + 0.75, 0, 7); c.stroke();
+    }
+  }
   c.restore();
+}
+// A subtle vignette that frames the arena and leans toward the Warden.
+function sceneVignette(c, L) {
+  const cx = lerp(FIELD_W / 2, L.x, 0.35), cy = lerp(FIELD_H / 2, L.y, 0.35);
+  const g = c.createRadialGradient(cx, cy, FIELD_H * 0.38, cx, cy, FIELD_W * 0.72);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(2,0,6,${(0.42 + 0.1 * L.tp).toFixed(3)})`);
+  c.save(); c.fillStyle = g; c.fillRect(0, 0, FIELD_W, FIELD_H); c.restore();
 }
 
 // Stasis: the field frosts over: a cold tint, frosted edges and a sheen
@@ -190,22 +315,31 @@ function sceneStasis(c, t) {
   c.restore();
 }
 
-// Sparks: velocity-aligned streak, pink glow, dark rim and a white-hot core,
-// so they read as projectiles over dark field and bright painting alike.
+// Sparks: each one drags a short glowing comet tail along its true path
+// (never longer than the distance it has flown), so a volley in flight reads
+// as projectiles with headings, nothing like the dashed lanes of a wind-up.
+// Pink glow, dark rim and a white-hot core on the head.
 function sceneSparks(c) {
   const ss = G.sparks;
   if (!ss.length) return;
   const gs = FX.glowSprite('#ff3d9e');
   c.save();
   c.globalCompositeOperation = 'lighter';
-  c.lineCap = 'round';
   for (const s of ss) {
-    const v = Math.hypot(s.vx, s.vy) || 1, L = 30, tx = s.x - s.vx / v * L, ty = s.y - s.vy / v * L;
+    const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
+    const L = Math.min(58, 8 + v * (s.t || 0)), tx = s.x - ux * L, ty = s.y - uy * L;
     const g = c.createLinearGradient(tx, ty, s.x, s.y);
-    g.addColorStop(0, 'rgba(255,30,140,0)'); g.addColorStop(0.7, 'rgba(255,70,170,0.55)'); g.addColorStop(1, 'rgba(255,190,230,0.95)');
-    c.strokeStyle = g; c.lineWidth = s.r * 1.7;
-    c.beginPath(); c.moveTo(tx, ty); c.lineTo(s.x, s.y); c.stroke();
-    c.drawImage(gs, s.x - s.r * 5, s.y - s.r * 5, s.r * 10, s.r * 10);
+    g.addColorStop(0, 'rgba(255,20,130,0)'); g.addColorStop(0.5, 'rgba(255,50,160,0.3)'); g.addColorStop(1, 'rgba(255,120,200,0.85)');
+    c.fillStyle = g;
+    // a fresh spark's tail grows in, so a ring just fired doesn't bloom over the rim
+    const k = Math.min(1, 0.35 + (s.t || 0) * 5);
+    for (const [w, a] of [[s.r * 1.75, 0.4], [s.r * 1.0, 1]]) {
+      c.globalAlpha = a * k;
+      c.beginPath(); c.moveTo(tx, ty); c.lineTo(s.x - uy * w, s.y + ux * w); c.lineTo(s.x + ux * w * 0.6, s.y + uy * w * 0.6); c.lineTo(s.x + uy * w, s.y - ux * w); c.closePath(); c.fill();
+    }
+    c.globalAlpha = 0.85;
+    c.drawImage(gs, s.x - s.r * 4.5, s.y - s.r * 4.5, s.r * 9, s.r * 9);
+    c.globalAlpha = 1;
   }
   c.globalCompositeOperation = 'source-over';
   const disc = (col, k) => { c.fillStyle = col; c.beginPath(); for (const s of ss) { c.moveTo(s.x + s.r * k, s.y); c.arc(s.x, s.y, s.r * k, 0, 7); } c.fill(); };
@@ -243,7 +377,8 @@ function sceneDanger(x0, y0, x1, y1, pad) {
 }
 
 // Danger along a guide: thin slanted hatch ticks that blink, outlined dark,
-// a warning that can never be mistaken for a built wall.
+// a warning that can never be mistaken for a built wall. Amber, so it never
+// reads as one of the Warden's red/pink lanes.
 const SCENE_HATCH = 7;
 function sceneHatch(c, x0, y0, ux, uy, spans, on) {
   const nx = -uy, ny = ux;
@@ -256,7 +391,7 @@ function sceneHatch(c, x0, y0, ux, uy, spans, on) {
   }
   c.lineCap = 'butt';
   c.globalAlpha = on ? 0.75 : 0.35; c.strokeStyle = '#000000'; c.lineWidth = 3.6; c.stroke();
-  c.globalAlpha = on ? 1 : 0.45; c.strokeStyle = on ? '#ff4a5e' : '#ffb3bb'; c.lineWidth = 1.6; c.stroke();
+  c.globalAlpha = on ? 1 : 0.5; c.strokeStyle = on ? '#ffc21a' : '#fff0b0'; c.lineWidth = 1.8; c.stroke();
   c.globalAlpha = 1;
 }
 const sceneBlink = t => Math.floor(t * 7) % 2 === 0;
@@ -297,8 +432,8 @@ function sceneGuide(c, x0, y0, x1, y1, col, alpha, flow, t) {
   c.restore();
   return spans.some(([, b]) => b >= L - 1);
 }
-// End-cap colour: blinking red when danger reaches the stopping wall.
-const sceneCapCol = (hot, col, t) => hot ? (sceneBlink(t) ? '#ff4a5e' : '#ffc2c8') : col;
+// End-cap colour: blinking amber when danger reaches the stopping wall.
+const sceneCapCol = (hot, col, t) => hot ? (sceneBlink(t) ? '#ffc21a' : '#fff0b0') : col;
 
 function renderArms(c, t) {
   for (const a of G.arms) {
@@ -318,7 +453,7 @@ function renderArms(c, t) {
 function sceneBeam(c, a, t) {
   const [x0, y0, x1, y1] = a.rect();
   const danger = armDanger(a), blink = danger && Math.floor(t * 14) % 2;
-  const col = blink ? '255,60,80' : a.fast ? '255,150,50' : '90,215,255';
+  const col = blink ? '255,196,26' : a.fast ? '255,150,50' : '90,215,255';
   const horiz = !!a.dx, mid = horiz ? (y0 + y1) / 2 : (x0 + x1) / 2, W = CELL * 1.15;
   const fl = 0.9 + 0.1 * Math.sin(t * 50);
   c.save();
@@ -335,11 +470,11 @@ function sceneBeam(c, a, t) {
     const px = ox + a.dx * s, py = oy + a.dy * s;
     if (horiz) c.fillRect(px - 3, mid - 2.5, 6, 5); else c.fillRect(mid - 2.5, py - 3, 5, 6);
   }
-  const [tx, ty] = a.tip(), tc = blink ? '#ff3a50' : a.fast ? '#ff9a3c' : '#6fe4ff';
+  const [tx, ty] = a.tip(), tc = blink ? '#ffb000' : a.fast ? '#ff9a3c' : '#6fe4ff';
   c.drawImage(FX.glowSprite(tc), tx - 26, ty - 26, 52, 52);
   c.drawImage(FX.glowSprite('#ffffff'), tx - 9, ty - 9, 18, 18);
   c.drawImage(FX.glowSprite(tc), ox - 14, oy - 14, 28, 28);
-  if (danger) { c.globalAlpha = 0.5 + 0.4 * blink; c.drawImage(FX.glowSprite('#ff2a40'), tx - 36, ty - 36, 72, 72); c.globalAlpha = 1; }
+  if (danger) { c.globalAlpha = 0.5 + 0.4 * blink; c.drawImage(FX.glowSprite('#ffb000'), tx - 36, ty - 36, 72, 72); c.globalAlpha = 1; }
   // crackle: short jagged bolts flickering off the tip
   c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath();
