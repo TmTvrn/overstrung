@@ -91,6 +91,8 @@ if (QA_ON) (function () {
       for (const a of arms) G.completeArm(a);
       return true;
     },
+    // Where the player is aiming (staged walls leave the cursor on a wall).
+    aim(cx, cy, orient) { G.cursor.cx = cx; G.cursor.cy = cy; if (orient) G.cursor.orient = orient; },
     // Fire a real wall from the cursor, exactly as a click would.
     fire(cx, cy, orient) {
       G.cursor.cx = cx; G.cursor.cy = cy; G.cursor.orient = orient;
@@ -196,6 +198,7 @@ if (QA_ON) (function () {
         QA.place(v, 3, 3); QA.place(ds[0], 5, 4); QA.place(ds[1], 30, 15); QA.place(ds[2], 38, 22);
         QA.wall(8, 16, 'v');
         QA.wall(4, 7, 'h');       // seals a 42-cell pocket: the fuse lights
+        QA.aim(26, 16, 'v');
         QA.until(() => v.dead, 3);
         QA.step(0.1);
       },
@@ -214,6 +217,7 @@ if (QA_ON) (function () {
         const b = G.boss, bx = Math.floor(b.x / CELL), by = Math.floor(b.y / CELL);
         if (bx - 3 > 12) QA.wall(bx - 3, by, 'v');
         if (bx + 3 < 36) QA.wall(bx + 3, by, 'v');
+        QA.aim(5, 27, 'h');
         QA.until(() => !G.boss, 4);
         QA.step(0.3);
       },
@@ -231,6 +235,7 @@ if (QA_ON) (function () {
       QA.wall(12, 16, 'v'); QA.wall(36, 16, 'v');
       QA.wall(24, 8, 'h'); QA.wall(24, 24, 'h');
       QA.settle();
+      QA.aim(16, 21, 'v');
     },
     // Staging shortcut: setup walls are built in one frame, but in play they
     // would be seconds apart, so drop their now-stale score popups.
