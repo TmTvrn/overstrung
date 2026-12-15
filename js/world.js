@@ -192,7 +192,7 @@ class Enemy {
       if (this.fuse >= 0) {
         const before = this.fuse;
         this.fuse -= dt;
-        if (Math.floor(before * 8) !== Math.floor(this.fuse * 8)) Sound.play('fuse');
+        if (Math.floor(before * 8) !== Math.floor(this.fuse * 8)) Sound.play('fuse', 1 - this.fuse / TUNE.volatileFuse);
         if (this.fuse <= 0) { g.detonate(this); return; }
       }
     }
@@ -237,6 +237,10 @@ class Enemy {
 }
 
 // ── Boss ────────────────────────────────────────────────────
+// State the presentation reads (contracts C2/C3): phase, hp, hurt, dying,
+// spawnT, t, x, y, r, vx, vy; tele/teleMax/volley for the wind-up; plus
+// ringsLeft/ringT (rings still to fire, seconds to the next), recoil (1 → 0
+// over 0.25 s after each ring) and phaseT (seconds since the last phase change).
 class Warden {
   constructor(x, y, speedMul = 1) {
     const d = ENEMY.warden;
@@ -244,51 +248,65 @@ class Warden {
     this.baseSpeed = d.speed * speedMul;
     [this.vx, this.vy] = randomDiagonal(this.baseSpeed);
     this.dead = false; this.t = 0; this.phase = 1;
-    this.sparkT = 4; this.hatchT = 7; this.tele = 0; this.hurt = 0;
-    this.startArea = 1; this.area = 1; this.killArea = 90;
+    this.sparkT = 4; this.hatchT = 7; this.hurt = 0;
+    this.tele = 0; this.teleMax = 1; this.volley = null;
+    this.ringsLeft = 0; this.ringT = 0; this.recoil = 0; this.rush = false;
+    this.brace = 1; this.rageT = 1.5; this.phaseT = 99;
+    this.startArea = 1; this.area = 1; this.killArea = d.killArea;
     this.dying = -1; this.spawnT = 1;
   }
   get hp() { return clamp((this.area - this.killArea) / (this.startArea - this.killArea), 0, 1); }
+  get P() { return ENEMY.warden.phases[this.phase]; }
   update(dt, g) {
-    this.t += dt; this.hurt = Math.max(0, this.hurt - dt);
+    this.t += dt; this.phaseT += dt; this.hurt = Math.max(0, this.hurt - dt);
+    this.recoil = Math.max(0, this.recoil - dt * 4);
     if (this.spawnT > 0) this.spawnT -= dt;
     if (this.dying >= 0) {
       this.dying += dt;
-      if (Math.random() < dt * 5) Sound.play('explode');
+      if (Math.random() < dt * 9) Sound.play('throe', this.dying / 2.2);
       if (this.dying > 2.2) g.bossDefeated(this);
       return;
     }
-    const slow = g.stasis > 0 ? TUNE.stasisSlow : 1;
-    const spd = this.baseSpeed * (1 + (this.phase - 1) * 0.35);
+    const P = this.P, slow = g.stasis > 0 ? TUNE.stasisSlow : 1;
+    // It plants itself while winding up and firing, so the lanes it shows stay true.
+    const busy = this.tele > 0 || this.ringsLeft > 0;
+    this.brace = lerp(this.brace, busy ? ENEMY.warden.brace : 1, Math.min(1, dt * 10));
+    if (P.rage && !busy && (this.rageT -= dt) <= 0) {
+      // Enraged: lurches onto a new heading every second or two (never near an axis).
+      this.rageT = rand(1.1, 1.9);
+      const a = Math.atan2(this.vy, this.vx) + rand(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1);
+      this.vx = Math.cos(a); this.vy = Math.sin(a);
+      if (Math.abs(this.vx) < 0.3) this.vx = Math.sign(this.vx || 1) * 0.3;
+      if (Math.abs(this.vy) < 0.3) this.vy = Math.sign(this.vy || 1) * 0.3;
+    }
+    const spd = this.baseSpeed * P.speed * this.brace;
     const c = Math.hypot(this.vx, this.vy) || 1; this.vx *= spd / c; this.vy *= spd / c;
     this.vx *= slow; this.vy *= slow;
     moveBody(this, dt, g.grid);
     this.vx /= slow; this.vy /= slow;
 
     const rate = slow < 1 ? 0.25 : 1;
-    // spark ring attack with telegraph
+    // Spark volley: wind up (telegraphed lanes), then fire exactly those lanes.
     this.sparkT -= dt * rate;
-    if (this.sparkT <= 0 && this.tele <= 0) { this.tele = 0.9; Sound.play('hatch'); Bus.emit('bossTele', { boss: this }); }
+    if (this.sparkT <= 0 && !busy) this.windUp(g);
     if (this.tele > 0) {
       this.tele -= dt * rate;
       if (this.tele <= 0) {
-        const n = [0, 6, 8, 12][this.phase];
-        const off = Math.random() * Math.PI;
-        for (let i = 0; i < n; i++) {
-          const a = off + i / n * Math.PI * 2;
-          g.sparks.push({ x: this.x + Math.cos(a) * this.r, y: this.y + Math.sin(a) * this.r, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 4, life: 5 });
-        }
-        Sound.play('spark');
-        Bus.emit('bossSparks', { boss: this, n });
-        this.sparkT = [0, 5.5, 4.6, 3.6][this.phase];
+        this.tele = 0; this.ringsLeft = this.volley.rings; this.ringT = 0;
+        // a phase change mid wind-up brings the next (angrier) volley in fast
+        this.sparkT = this.rush ? 0.8 : P.cooldown; this.rush = false;
       }
+    }
+    if (this.ringsLeft > 0) {
+      this.ringT -= dt * rate;
+      while (this.ringsLeft > 0 && this.ringT <= 0) { this.fireRing(g, this.volley.rings - this.ringsLeft); this.ringsLeft--; this.ringT += ENEMY.warden.ringGap; }
     }
     // hatch minions
     this.hatchT -= dt * rate;
     if (this.hatchT <= 0) {
-      this.hatchT = [0, 9, 7, 5.5][this.phase];
+      this.hatchT = P.hatch;
       const minions = g.enemies.filter(e => !e.dead).length;
-      if (minions < 3 + this.phase) {
+      if (minions < P.maxMinions) {
         const type = this.phase >= 3 && Math.random() < 0.5 ? 'skitter' : this.phase >= 2 && Math.random() < 0.3 ? 'seeker' : 'drifter';
         g.spawnEnemy(type, this.x, this.y, true);
         Sound.play('hatch');
@@ -296,23 +314,56 @@ class Warden {
       }
     }
   }
+  windUp(g) {
+    const P = this.P, lane = Math.PI * 2 / P.n, dir = Math.random() < 0.5 ? -1 : 1;
+    const step = P.step * lane * dir;
+    let off = Math.random() * lane;
+    if (P.aim) {
+      // centre the sweep on the cursor: the lanes point at where you build
+      const ax = (g.cursor.cx + 0.5) * CELL - this.x, ay = (g.cursor.cy + 0.5) * CELL - this.y;
+      off = Math.atan2(ay, ax) - step * (P.rings - 1) / 2;
+    }
+    this.volley = { n: P.n, off, rings: P.rings, step, speed: P.sparkSpeed };
+    this.tele = this.teleMax = P.tele;
+    Sound.play('bossCharge', { dur: P.tele, phase: this.phase });
+    Bus.emit('bossTele', { boss: this, volley: this.volley, dur: P.tele });
+  }
+  fireRing(g, k) {
+    const v = this.volley, base = v.off + k * v.step;
+    for (let i = 0; i < v.n; i++) {
+      const a = base + i / v.n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      g.sparks.push({ x: this.x + ca * this.r, y: this.y + sa * this.r, vx: ca * v.speed, vy: sa * v.speed, r: 4, life: 5, t: 0, ring: k, phase: this.phase });
+    }
+    this.recoil = 1;
+    Sound.play('volley', { ring: k, rings: v.rings, phase: this.phase });
+    Bus.emit('bossSparks', { boss: this, n: v.n, ring: k });
+  }
   setArea(a, g) {
-    if (a < this.area) { this.hurt = 0.4; Bus.emit('bossHurt', { boss: this }); }
+    if (!(a >= 0)) return;
+    const crush = a <= this.killArea && this.dying < 0;
+    if (a < this.area && this.dying < 0) { this.hurt = 0.4; if (!crush) Sound.play('bossHurt', this.phase); Bus.emit('bossHurt', { boss: this }); }
     this.area = a;
     const hp = this.hp;
     const newPhase = hp <= 0.3 ? 3 : hp <= 0.62 ? 2 : 1;
-    if (newPhase > this.phase) {
-      this.phase = newPhase;
-      Sound.play('roar');
+    // a capture that crushes it outright skips the phase fanfare: the crush owns the moment
+    if (crush) this.phase = Math.max(this.phase, newPhase);
+    if (newPhase > this.phase && this.dying < 0) {
+      this.phase = newPhase; this.phaseT = 0;
+      g.hitStop(0.15);
+      Sound.play(this.phase === 3 ? 'phase3' : 'phase2');
       Bus.emit('bossPhase', { boss: this, phase: this.phase });
-      g.floatText(this.x, this.y - 34, this.phase === 2 ? 'THE WARDEN STIRS' : 'THE WARDEN RAGES', '#ff7ac0', 1.6);
       for (let i = 0; i < 2; i++) g.spawnEnemy('drifter', this.x, this.y, true);
-      this.sparkT = 0.5;
+      // the new phase opens with its signature volley, straight after the roar
+      if (this.tele > 0 || this.ringsLeft > 0) this.rush = true;
+      else this.sparkT = Math.min(this.sparkT, 0.25);
     }
-    if (a <= this.killArea && this.dying < 0) {
-      this.dying = 0; Sound.play('roar');
+    if (crush) {
+      this.dying = 0; this.tele = 0; this.ringsLeft = 0;
+      // its sparks die with it: no cheap wall breaks during the death throes
+      for (const s of g.sparks) if (!s.dead) { s.dead = true; Bus.emit('sparkDie', { x: s.x, y: s.y }); }
+      g.hitStop(0.2);
+      Sound.play('crush');
       Bus.emit('bossCrushed', { boss: this });
-      g.floatText(this.x, this.y - 34, 'CRUSHED!', '#fff', 2);
     }
   }
 }
@@ -326,7 +377,7 @@ class Pickup {
   }
   update(dt, g) {
     this.t += dt; this.life -= dt;
-    if (this.life <= 0) { this.dead = true; Bus.emit('pickupExpire', { x: this.x, y: this.y }); return; }
+    if (this.life <= 0) { this.dead = true; Sound.play('expire'); Bus.emit('pickupExpire', { x: this.x, y: this.y, color: this.color() }); return; }
     moveBody(this, dt, g.grid);
   }
   color() { return this.kind === 'coin' ? (this.value < 1 ? '#ff4d5e' : '#ffd84a') : GIFTS[this.value].color; }

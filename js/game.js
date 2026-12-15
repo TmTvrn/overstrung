@@ -34,8 +34,9 @@ const G = {
   keysHeld: {}, repeatT: 0, repeatDir: null,
   lives: 0, score: 0, levelScore: 0, levelMult: 1, levelIndex: 0, level: null,
   chain: 0, lastCapture: -99, levelTime: 0,
+  chainT: 0,               // seconds left to extend the chain (0 = no chain running)
   overdrive: 0, stasis: 0, lightning: 0, shield: false,
-  freeze: 0,
+  freeze: 0,               // hit-stop: seconds of frozen simulation (FX keeps running)
   giftsLeft: 0, giftT: 0, coinT: 0,
   reveal: null, bgLayer: null, fillLayer: null, fillCtx: null, shown: new Uint8Array(COLS * ROWS),
   pending: [], pops: [], edgePath: null, edgeDirty: true,
@@ -60,8 +61,8 @@ const G = {
     const speedMul = L.speedMul || 1;
     this.grid.reset();
     this.enemies = []; this.boss = null; this.pickups = []; this.sparks = []; this.arms = [];
-    this.levelScore = 0; this.levelMult = 1; this.chain = 0; this.lastCapture = -99; this.levelTime = 0;
-    this.clearAt = 0; this.overdrive = 0; this.stasis = 0; this.lightning = 0; this.shield = false;
+    this.levelScore = 0; this.levelMult = 1; this.chain = 0; this.chainT = 0; this.lastCapture = -99; this.levelTime = 0;
+    this.freeze = 0; this.clearAt = 0; this.overdrive = 0; this.stasis = 0; this.lightning = 0; this.shield = false;
     this.giftsLeft = L.gifts; this.giftT = rand(5, 9); this.coinT = rand(10, 15);
     const hue = levelHue(i);
     this.hue = hue;
@@ -223,7 +224,7 @@ const G = {
       return;
     }
     this.lives--; Sound.play('break');
-    this.freeze = 0.12;
+    this.hitStop(0.12);
     this.chain = 0;
     Bus.emit('armBreak', { rect, by, shielded: false, lives: this.lives });
     this.floatText((x0 + x1) / 2, (y0 + y1) / 2, this.lives > 0 ? '-1 LIFE' : 'BREACHED', '#ff6a7a', 1.2);
@@ -243,7 +244,7 @@ const G = {
       if (circleRect(e.x, e.y, e.r + TUNE.splitterRattle, x0, y0, x1, y1)) this.split(e);
     }
     for (const h of this.hostiles()) unstick(h, this.grid);
-    this.resolveCapture((x0 + x1) / 2, (y0 + y1) / 2);
+    this.resolveCapture((x0 + x1) / 2, (y0 + y1) / 2, false, [a.ox, a.oy]);
   },
 
   split(e) {
@@ -272,7 +273,8 @@ const G = {
   },
 
   // Flood-fill the field; every region with no hostile inside is captured.
-  resolveCapture(wx, wy, silent) {
+  // origin: the [cx, cy] cell the sealing wall was fired from, when there is one.
+  resolveCapture(wx, wy, silent, origin) {
     const R = this.grid.regions();
     const hs = this.hostiles();
     const occ = new Map();
@@ -281,13 +283,14 @@ const G = {
       h._region = l;
       if (l >= 0) occ.set(l, (occ.get(l) || 0) + 1);
     }
-    let captured = 0;
+    let captured = 0, sx = 0, sy = 0;
+    const region = [];
     for (let id = 0; id < R.sizes.length; id++) {
       if (occ.has(id)) continue;
       for (const idx of R.cells[id]) {
         const x = idx % COLS, y = (idx / COLS) | 0;
         if (this.grid.fill(x, y)) {
-          captured++;
+          captured++; region.push(idx); sx += x; sy += y;
           const d = Math.hypot((x + 0.5) * CELL - wx, (y + 0.5) * CELL - wy);
           this.queueShow(x, y, Math.min(0.6, d / 900));
         }
@@ -301,14 +304,20 @@ const G = {
       const chainOn = this.clock - this.lastCapture < TUNE.chainWindow;
       this.chain = chainOn ? Math.min(TUNE.chainMax, this.chain + 1) : 1;
       this.lastCapture = this.clock;
+      this.chainT = TUNE.chainWindow;
       const pts = captured * 10 * this.chain;
       this.addScore(pts);
-      Sound.chainPitch = (this.chain - 1) * 0.12;
-      Sound.play('capture', captured);
-      Bus.emit('capture', { x: wx, y: wy, cells: captured, chain: this.chain, pts });
+      Sound.play('capture', { cells: captured, chain: this.chain });
+      // center: centroid of the captured cells, in field pixels
+      const center = [(sx / captured + 0.5) * CELL, (sy / captured + 0.5) * CELL];
+      Bus.emit('capture', { x: wx, y: wy, cells: captured, chain: this.chain, pts, region, origin: origin || null, center });
       this.floatText(wx, wy - 8, `+${pts}`, '#ffffff', 1.0, 15 + Math.min(10, captured / 40));
       if (this.chain > 1) this.floatText(wx, wy + 12, `CHAIN ×${this.chain}`, '#ffd84a', 1.0, 12);
-      if (captured >= 220) { this.addScore(1000); this.floatText(wx, wy - 30, 'MASSIVE! +1000', '#7fffd4', 1.4, 16); Bus.emit('massive', { x: wx, y: wy, cells: captured }); }
+      if (captured >= 220) {
+        this.addScore(1000); this.hitStop(0.05); Sound.play('massive', captured);
+        this.floatText(wx, wy - 30, 'MASSIVE! +1000', '#7fffd4', 1.4, 16);
+        Bus.emit('massive', { x: wx, y: wy, cells: captured, center });
+      }
     }
     // post-capture reactions
     const count = occ;
@@ -317,6 +326,7 @@ const G = {
       const size = R.sizes[e._region];
       if (e.type === 'volatile' && e.fuse < 0 && size <= TUNE.volatileTrapCells) {
         e.fuse = TUNE.volatileFuse;
+        Sound.play('trapped');
         Bus.emit('trapped', { enemy: e });
         this.floatText(e.x, e.y - 14, 'TRAPPED!', '#ff9a6a', 1.0);
       }
@@ -328,7 +338,9 @@ const G = {
         this.floatText(e.x, e.y - 16, `LOCKDOWN +${TUNE.isolateBonus}`, '#9fe6ff', 1.3, 12);
       }
     }
-    if (this.boss && !this.boss.dead && this.boss._region >= 0) this.boss.setArea(R.sizes[this.boss._region], this);
+    // a dying boss is no longer a hostile, so its _region is stale: leave it be
+    const b = this.boss;
+    if (b && !b.dead && b.dying < 0 && b._region >= 0) b.setArea(R.sizes[b._region], this);
     this.checkClear();
   },
 
@@ -339,8 +351,8 @@ const G = {
 
   detonate(v) {
     v.dead = true;
-    Sound.play('explode');
-    this.freeze = 0.08;
+    Sound.play('detonate');
+    this.hitStop(0.08);
     let kills = 0;
     for (const e of this.enemies) {
       if (e.dead || e === v) continue;
@@ -358,13 +370,14 @@ const G = {
   },
 
   bossDefeated(b) {
+    const bonus = 10000;
     b.dead = true;
-    Sound.play('explode'); Sound.play('victory');
-    Bus.emit('bossDefeated', { x: b.x, y: b.y });
+    this.hitStop(0.25);
+    Sound.play('bossDown'); Sound.play('fanfare');
+    Bus.emit('bossDefeated', { x: b.x, y: b.y, bonus });   // UI shows the kill banner
     for (const e of this.enemies) if (!e.dead) { e.dead = true; Bus.emit('kill', { x: e.x, y: e.y, type: e.type }); }
     this.sparks = [];
-    this.addScore(10000);
-    this.floatText(b.x, b.y, 'WARDEN DESTROYED +10000', '#ffffff', 2.5, 20);
+    this.addScore(bonus);
     // reveal everything that's left
     for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
       if (this.grid.fill(x, y)) this.queueShow(x, y, Math.min(1.2, Math.hypot((x + .5) * CELL - b.x, (y + .5) * CELL - b.y) / 500));
@@ -403,6 +416,8 @@ const G = {
   },
 
   addScore(n) { this.levelScore += n; },
+  // Hit-stop: freeze the simulation briefly so a big moment lands. Never stacks up.
+  hitStop(s) { this.freeze = Math.max(this.freeze, s); },
 
   collect(p) {
     if (p.dead) return;
@@ -433,6 +448,7 @@ const G = {
       if (Math.hypot(cx - this.cursor.cx, cy - this.cursor.cy) < 4) continue;
       const p = new Pickup(kind, value, x, y);
       this.pickups.push(p);
+      Sound.play('pickupSpawn', kind);
       Bus.emit('pickupSpawn', { x, y, color: p.color() });
       return;
     }
@@ -504,6 +520,7 @@ const G = {
     this.levelTime += dt;
     if (this.stasis > 0) this.stasis -= dt;
     if (this.clock - this.lastCapture > TUNE.chainWindow) this.chain = 0;
+    this.chainT = this.chain ? Math.max(0, TUNE.chainWindow - (this.clock - this.lastCapture)) : 0;
 
     // pickups spawning
     this.giftT -= dt;
@@ -518,7 +535,8 @@ const G = {
     for (const p of this.pickups) if (!p.dead) p.update(dt, this);
     const slow = this.stasis > 0 ? TUNE.stasisSlow : 1;
     for (const s of this.sparks) {
-      s.x += s.vx * dt * slow; s.y += s.vy * dt * slow; s.life -= dt;
+      if (s.dead) continue;
+      s.x += s.vx * dt * slow; s.y += s.vy * dt * slow; s.life -= dt; s.t += dt;
       if (s.life <= 0 || this.grid.get(Math.floor(s.x / CELL), Math.floor(s.y / CELL))) { s.dead = true; Bus.emit('sparkDie', { x: s.x, y: s.y }); }
     }
     this.updateArms(dt);
