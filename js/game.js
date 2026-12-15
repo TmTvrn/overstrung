@@ -385,6 +385,7 @@ const G = {
   },
 
   levelClear() {
+    this.chain = 0; this.chainT = 0;    // the tally ends any running chain
     const frac = this.grid.frac();
     const pctBonus = Math.max(0, Math.round((frac - TARGET) * 100)) * 200;
     const timeBonus = Math.max(0, Math.round(TUNE.timeBonusPar - this.levelTime)) * 25;

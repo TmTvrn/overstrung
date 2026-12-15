@@ -371,7 +371,7 @@ class Warden {
 // ── Pickups ─────────────────────────────────────────────────
 class Pickup {
   constructor(kind, value, x, y) {
-    this.kind = kind; this.value = value; this.x = x; this.y = y; this.r = 7;
+    this.kind = kind; this.value = value; this.x = x; this.y = y; this.r = 9;
     [this.vx, this.vy] = randomDiagonal(48);
     this.life = kind === 'coin' ? TUNE.coinLife : TUNE.giftLife; this.t = 0; this.dead = false;
   }
