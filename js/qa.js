@@ -94,6 +94,8 @@ if (QA_ON) (function () {
     // Where the player is aiming (staged walls leave the cursor on a wall).
     aim(cx, cy, orient) { G.cursor.cx = cx; G.cursor.cy = cy; if (orient) G.cursor.orient = orient; },
     // Fire a real wall from the cursor, exactly as a click would.
+    // Hand the player a power-up through the normal pickup path.
+    grant(value) { G.collect(new Pickup('gift', value, FIELD_W / 2, FIELD_H / 2)); },
     fire(cx, cy, orient) {
       G.cursor.cx = cx; G.cursor.cy = cy; G.cursor.orient = orient;
       G.launch();
@@ -127,7 +129,7 @@ if (QA_ON) (function () {
       return {
         state: G.state, stage: G.state === 'title' ? null : G.stageLabel(), levelIndex: G.levelIndex,
         clock: round(G.clock), stateTime: round(G.stateT),
-        capturedPct: round(G.grid.frac() * 100, 1), targetPct: TARGET * 100,
+        capturedPct: round(G.grid.frac() * 100, 1), capturedPctShown: Math.floor(G.grid.frac() * 100), targetPct: TARGET * 100,
         lives: G.lives, score: G.score, levelScore: G.levelScore, stageMult: G.levelMult, chain: G.chain,
         powerups: { overdrive: G.overdrive, stasis: round(Math.max(0, G.stasis)), lightning: G.lightning, shield: G.shield },
         // The title cast is drawn at fixed layout spots, so report types only.
@@ -178,6 +180,7 @@ if (QA_ON) (function () {
         QA.wall(10, 16, 'v');
         QA.wall(30, 7, 'h');
         QA.settle();
+        QA.grant('lightning');    // collected earlier in the stage
         G.spawnPickup('gift', 'overdrive');
         G.spawnPickup('coin', 3);
         QA.step(1.5);
@@ -188,6 +191,7 @@ if (QA_ON) (function () {
         QA.start(3);              // stage 4: drifters + skitters
         const spots = [[36, 20], [40, 24], [38, 14], [43, 27]];
         G.enemies.forEach((e, i) => QA.place(e, ...spots[i % spots.length], 120, i % 2 ? 90 : -90));
+        QA.grant('shield');       // collected earlier in the stage
         QA.wall(20, 8, 'h');
         QA.step(0.5);
         QA.fire(28, 20, 'v');
