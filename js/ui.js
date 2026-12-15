@@ -63,6 +63,10 @@ const uiEase = {
 };
 const k01 = (t, a, d) => clamp((t - a) / d, 0, 1);
 function fmtNum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+// The one rounding rule for every percentage on screen: whole percent, rounded
+// down (82.6% shows 82% in the HUD, the tally gauge and the tally rows alike).
+// The epsilon keeps exact values such as 0.05 from flooring to 4.
+function pct(f) { return Math.floor(f * 100 + 1e-6); }
 function hexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
@@ -209,13 +213,17 @@ function uiBind(c, items, cx, y, color = UIC.soft) {
   });
 }
 
-// Offscreen glow sprites, rendered once per key (shadowBlur is costly per frame).
+// Offscreen glow sprites, rendered once per key (shadowBlur is costly per
+// frame). Every sprite a screen needs is built up front in uiInit(); the
+// cache only ever builds lazily for text it could not know in advance.
+let UI_READY = false;
 const UI_CACHE = new Map();
+const UI_MEASURE = document.createElement('canvas').getContext('2d');
 function uiGlowSprite(key, s, size, weight, ls, colors, blurs, display = true) {
   let spr = UI_CACHE.get(key);
   if (spr) return spr;
-  if (UI_CACHE.size > 32) UI_CACHE.clear();
-  const m = document.createElement('canvas').getContext('2d');
+  if (UI_CACHE.size > 96) for (const [kk, v] of UI_CACHE) if (!v.perm) UI_CACHE.delete(kk);
+  const m = UI_MEASURE;
   const tw = uiMeasure(m, s, size, weight, ls, display);
   const pad = Math.max(...blurs) * 2 + 8, k = 2;
   const w = tw + pad * 2, h = size * 1.3 + pad * 2;
@@ -227,9 +235,29 @@ function uiGlowSprite(key, s, size, weight, ls, colors, blurs, display = true) {
     g.shadowColor = col; g.shadowBlur = blurs[i] * k; g.shadowOffsetX = 10000 * k;
     uiText(g, s, w / 2 - 10000, h / 2, size, '#000', 'center', weight, ls, display);
   });
-  spr = { cv, w, h };
+  spr = { cv, w, h, perm: !UI_READY };
   UI_CACHE.set(key, spr);
   return spr;
+}
+// Glow behind a run of characters, composed from per-glyph glow sprites so
+// numbers known only at run time (totals, scores) need no new sprite.
+function glowAtlasKey(size, color, blur) { return `ga:${size}:${color}:${blur}:`; }
+function buildGlowAtlas(size, color, blur, chars = '+-0123456789,×') {
+  for (const ch of chars) uiGlowSprite(glowAtlasKey(size, color, blur) + ch, ch, size, 900, 0, [color], [blur]);
+}
+// Draws the glow for s as uiText(c, s, x, y, size, ·, align, 900, ls, true, 'alphabetic') would place it.
+function drawGlowText(c, s, x, y, size, color, blur, ls = 0, align = 'center', a = 1) {
+  const key = glowAtlasKey(size, color, blur);
+  uiSetFont(c, size, 900, true);
+  const tw = uiWidth(c, s, ls);
+  let x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+  const my = y - size * 0.36;
+  for (const ch of s) {
+    const cw = c.measureText(ch).width;
+    const spr = UI_CACHE.get(key + ch);
+    if (spr) drawGlow(c, spr, x0 + cw / 2, my, a);
+    x0 += cw + ls;
+  }
 }
 function drawGlow(c, spr, x, y, a = 1, scale = 1) {
   c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= a;
@@ -259,6 +287,7 @@ const UIS = {
   goalT: -99, chainT: -99, lostT: -99, lostIdx: 0, lifeT: -99,
   trail: { from: 1, t0: -99 },
   rotA: 0, lastClock: 0,
+  bossBonus: 0,            // the kill bonus this stage, as the rules reported it (bossDefeated)
 };
 function scoreTarget() { return G.score + Math.round(G.levelScore); }
 function scoreNow() {
@@ -282,6 +311,7 @@ Bus.on('levelStart', () => {
   scoreSync(true);
   UIS.goalT = UIS.chainT = UIS.lostT = UIS.lifeT = -99;
   UIS.trail.from = 1; UIS.trail.t0 = -99;
+  UIS.bossBonus = 0;
   Banner.cur = null;
 });
 for (const ev of ['capture', 'massive', 'lockdown', 'detonate', 'pickup', 'levelClear', 'bossDefeated', 'kill', 'stateChange']) Bus.on(ev, () => scoreSync());
@@ -296,87 +326,135 @@ Bus.on('pickup', ({ kind, value }) => { if (kind === 'gift' && value === 'life')
 Bus.on('bossHurt', ({ boss }) => { UIS.trail.from = Math.max(bossTrail(boss.hp), boss.hp); UIS.trail.t0 = G.clock; });
 
 // ── Banners: big screen-space announcements (C4) ────────────
-// One at a time; a newer one replaces the current. Each sits in the
-// third of the field away from the action and never covers the HUD.
+// One at a time; a newer one replaces the current. A slim band that holds
+// for about a second, then folds away fast. It sits in the open strip above
+// or below the Warden's territory, so it never covers the boss, its aura or
+// the lanes its sparks will travel (they end at the territory's walls).
+const BANNERS = {
+  stirs:     { title: 'THE WARDEN STIRS', accent: UIC.orange, size: 34 },
+  rages:     { title: 'THE WARDEN RAGES', accent: '#ff3b52', size: 34 },
+  crushed:   { title: 'CRUSHED', accent: UIC.pink, size: 40 },
+  destroyed: { title: 'WARDEN DESTROYED', accent: UIC.gold, size: 38 },
+  out:       { title: 'OUT OF LIVES', accent: UIC.red, size: 38 },
+};
+const BANNER_IN = 0.24;
+function bannerSprite(B) {
+  return uiGlowSprite('bn:' + B.title + B.accent + B.size, B.title, B.size, 900, 5, [B.accent, B.accent], [20, 6]);
+}
 const Banner = {
   cur: null,
+  // o: a BANNERS entry plus { sub, value, hold, out, fx, fy } (fx/fy: the boss, field px)
   show(o) {
-    this.cur = Object.assign({ t0: G.clock, life: 2.4, accent: UIC.pink, sub: '', value: '', y: bannerY(null), size: 44 }, o);
+    const b = Object.assign({ t0: G.clock, hold: 1.1, out: 0.2, accent: UIC.pink, sub: '', value: '', size: 34 }, o);
+    b.H = b.value ? 84 : 62;
+    b.y = bannerY(b.H, o.fx, o.fy);
+    this.cur = b;
   },
-  exit(within) { const b = this.cur; if (b) b.life = Math.min(b.life, G.clock - b.t0 + within); },
+  // Start the exit now, finishing within `within` seconds.
+  exit(within) {
+    const b = this.cur; if (!b) return;
+    const a = G.clock - b.t0;
+    if (a < b.hold) { b.hold = Math.max(0, a); b.out = Math.min(b.out, within); }
+  },
 };
-function bannerY(fy) {
+
+// Vertical extent [top, bottom] (field px) of the open region holding (fx, fy).
+const BANNER_SEEN = new Uint8Array(COLS * ROWS), BANNER_STACK = new Int32Array(COLS * ROWS);
+function regionSpan(fx, fy) {
+  const g = G.grid, x = Math.floor(fx / CELL), y = Math.floor(fy / CELL);
+  if (g.get(x, y)) return null;
+  const cells = g.c, seen = BANNER_SEEN, st = BANNER_STACK;
+  seen.fill(0);
+  let n = 0, y0 = y, y1 = y;
+  st[n++] = y * COLS + x; seen[y * COLS + x] = 1;
+  while (n) {
+    const j = st[--n], yy = (j / COLS) | 0;
+    if (yy < y0) y0 = yy; if (yy > y1) y1 = yy;
+    for (const q of [j - 1, j + 1, j - COLS, j + COLS]) if (!seen[q] && !cells[q]) { seen[q] = 1; st[n++] = q; }
+  }
+  return [y0 * CELL, (y1 + 1) * CELL];
+}
+// Centre line (view y) for a band of height H, clear of the boss's territory.
+function bannerY(H, fx, fy) {
   if (fy == null) return FIELD_Y + FIELD_H / 2;
-  const up = FIELD_Y + FIELD_H * 0.17, dn = FIELD_Y + FIELD_H * 0.86, y = FIELD_Y + fy;
-  return Math.abs(y - up) >= Math.abs(y - dn) ? up : dn;
+  const span = regionSpan(fx, fy) || [fy, fy];
+  const aura = 46;   // the Warden's body and halo, even when it hugs a wall
+  const top = clamp(Math.min(span[0], fy - aura), 0, FIELD_H), bot = clamp(Math.max(span[1], fy + aura), 0, FIELD_H);
+  const above = top, below = FIELD_H - bot, need = H + 16;
+  let cy;
+  if (above >= need || below >= need) cy = above > below ? top / 2 : bot + below / 2;
+  else cy = fy > FIELD_H / 2 ? H / 2 + 4 : FIELD_H - H / 2 - 4;   // no clear strip: hug the far edge
+  return FIELD_Y + cy;
 }
 
 Bus.on('bossPhase', ({ boss, phase }) => {
   const rage = phase >= 3;
-  Banner.show({
-    title: rage ? 'THE WARDEN RAGES' : 'THE WARDEN STIRS',
+  Banner.show(Object.assign({}, rage ? BANNERS.rages : BANNERS.stirs, {
     sub: rage ? 'FINAL PHASE  ·  CRUSH IT' : `PHASE ${ROMAN[phase] || phase}  ·  FASTER  ·  MORE SPARKS`,
-    accent: rage ? '#ff3b52' : UIC.orange, life: rage ? 2.9 : 2.4, y: bannerY(boss ? boss.y : null),
-  });
+    hold: 1.1, fx: boss ? boss.x : null, fy: boss ? boss.y : null,
+  }));
 });
 Bus.on('bossCrushed', ({ boss }) => {
-  Banner.show({ title: 'CRUSHED', sub: 'NOWHERE LEFT TO RUN', accent: UIC.pink, life: 2.3, y: bannerY(boss ? boss.y : null), size: 52 });
+  Banner.show(Object.assign({}, BANNERS.crushed, { sub: 'NOWHERE LEFT TO RUN', hold: 1.2, fx: boss ? boss.x : null, fy: boss ? boss.y : null }));
 });
-Bus.on('bossDefeated', ({ y, bonus }) => {
-  Banner.show({ title: 'WARDEN DESTROYED', sub: 'BOSS BONUS', value: '+' + fmtNum(bonus != null ? bonus : 10000), accent: UIC.gold, life: 3.2, y: bannerY(y) });
+Bus.on('bossDefeated', ({ x, y, bonus }) => {
+  UIS.bossBonus = bonus != null ? bonus : 0;
+  // The rules move to the tally 1.4 s later; the stateChange below folds it away then.
+  Banner.show(Object.assign({}, BANNERS.destroyed, { sub: 'BOSS BONUS', value: '+' + fmtNum(bonus != null ? bonus : 10000), hold: 2.6, out: 0.3, fx: x, fy: y }));
 });
 Bus.on('gameOver', () => {
   // The rules already float "BREACHED" where the wall broke; the banner names the stakes.
-  Banner.show({ title: 'OUT OF LIVES', sub: 'THE SWARM BROKE THROUGH', accent: UIC.red, life: 1.7, size: 50 });
+  Banner.show(Object.assign({}, BANNERS.out, { sub: 'THE SWARM BROKE THROUGH', hold: 1.3, out: 0.25 }));
 });
 Bus.on('stateChange', ({ to }) => {
   if (to === 'title') Banner.cur = null;
-  else if (to !== 'play' && to !== 'dying' && to !== 'paused') Banner.exit(0.3);
+  else if (to !== 'play' && to !== 'dying' && to !== 'paused') Banner.exit(0.25);
 });
 
 function renderBanner(c) {
   const B = Banner.cur;
   if (!B || G.state === 'paused' || G.state === 'intro' || G.state === 'title') return;
   const a = G.clock - B.t0;
-  if (a > B.life || a < 0) { if (a > B.life) Banner.cur = null; return; }
-  const kin = k01(a, 0, 0.32), ein = uiEase.out(kin), kout = clamp((B.life - a) / 0.32, 0, 1);
+  if (a < 0) return;
+  if (a >= B.hold + B.out) { Banner.cur = null; return; }
+  const kin = k01(a, 0, BANNER_IN), ein = uiEase.out(kin);
+  const ko = 1 - k01(a, B.hold, B.out), kout = ko * ko * (3 - 2 * ko);
   const x0 = FIELD_X, x1 = FIELD_X + FIELD_W, cx = VIEW_W / 2, cy = B.y;
-  const H = B.value ? 116 : 92;
-  const open = (kin < 1 ? uiEase.back(kin) : 1) * uiEase.out(kout);
-  const bh = H * open;
+  const open = (kin < 1 ? uiEase.back(kin) : 1) * kout;
+  const bh = B.H * open;
   c.save();
-  // band
+  // band: dark glass, opaque through the middle, fading out toward the field's sides
   const hg = c.createLinearGradient(x0, 0, x1, 0);
-  hg.addColorStop(0, 'rgba(3,4,12,0)'); hg.addColorStop(0.18, 'rgba(3,4,12,0.9)');
-  hg.addColorStop(0.82, 'rgba(3,4,12,0.9)'); hg.addColorStop(1, 'rgba(3,4,12,0)');
+  hg.addColorStop(0, 'rgba(3,4,12,0)'); hg.addColorStop(0.2, 'rgba(3,4,12,0.86)');
+  hg.addColorStop(0.8, 'rgba(3,4,12,0.86)'); hg.addColorStop(1, 'rgba(3,4,12,0)');
   c.fillStyle = hg; c.fillRect(x0, cy - bh / 2, x1 - x0, bh);
-  // accent light bleeding in from both edges, fading toward the ends
+  // accent light bleeding in at the band's edges
   c.globalCompositeOperation = 'lighter';
-  const wash = (yy, hh) => {
+  const wh = Math.min(10, bh / 4);
+  for (const yy of [cy - bh / 2, cy + bh / 2 - wh]) {
     const g = c.createLinearGradient(x0, 0, x1, 0);
     g.addColorStop(0, hexA(B.accent, 0)); g.addColorStop(0.5, hexA(B.accent, 0.16)); g.addColorStop(1, hexA(B.accent, 0));
-    c.fillStyle = g; c.fillRect(x0, yy, x1 - x0, hh);
-  };
-  const wh = Math.min(16, bh / 3);
-  wash(cy - bh / 2, wh); wash(cy + bh / 2 - wh, wh);
+    c.fillStyle = g; c.fillRect(x0, yy, x1 - x0, wh);
+  }
   c.globalCompositeOperation = 'source-over';
-  const lw = (x1 - x0) * 0.5 * ein;
-  hairline(c, cx - lw, cx + lw, cy - bh / 2, B.accent, 1, 2);
-  hairline(c, cx - lw, cx + lw, cy + bh / 2 - 2, B.accent, 1, 2);
-  sheen(c, x0 + (x1 - x0) * 0.16, cy - bh / 2 + 2, (x1 - x0) * 0.68, bh - 4, k01(a, 0.16, 0.75), 0.14, '#ffffff', 70);
+  const lw = (x1 - x0) * 0.46 * ein;
+  hairline(c, cx - lw, cx + lw, cy - bh / 2, B.accent, 1, 1.5);
+  hairline(c, cx - lw, cx + lw, cy + bh / 2 - 1.5, B.accent, 1, 1.5);
+  sheen(c, x0 + (x1 - x0) * 0.16, cy - bh / 2 + 2, (x1 - x0) * 0.68, bh - 4, k01(a, 0.12, 0.6), 0.12, '#ffffff', 60);
 
-  // title: tracks in from wide, glows in the accent, shines once
+  // title: tracks in from wide, glows in the accent, shines once; on the
+  // way out the band folds shut over it
+  if (ko < 1) { c.beginPath(); c.rect(x0, cy - bh / 2, x1 - x0, bh); c.clip(); }
   const vis = Math.min(ein, kout);
   c.globalAlpha = vis;
-  const size = B.size, ls = 6 + 22 * (1 - ein);
-  const ty = B.value ? cy - 4 : cy + 6 - (1 - kout) * 8;
+  const size = B.size, ls = 5 + 18 * (1 - ein);
+  const ty = B.value ? cy - 2 : cy + 4;
   const tw = uiMeasure(c, B.title, size, 900, ls, true);
-  const spr = uiGlowSprite('bn:' + B.title + B.accent + size, B.title, size, 900, 6, [B.accent, B.accent], [26, 8]);
-  drawGlow(c, spr, cx, ty - size * 0.36, vis * ein * ein * (0.85 + 0.15 * Math.sin(a * 9)));
+  drawGlow(c, bannerSprite(B), cx, ty - size * 0.36, vis * ein * (0.8 + 0.15 * Math.sin(a * 9)));
   const tg = c.createLinearGradient(0, ty - size * 0.75, 0, ty);
   tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, shade(B.accent, 0.55));
   uiText(c, B.title, cx, ty, size, tg, 'center', 900, ls, true, 'alphabetic');
-  const sp = k01(a, 0.2, 0.55);
+  const sp = k01(a, 0.16, 0.5);
   if (sp > 0 && sp < 1) {
     const sx = cx - tw / 2 - 60 + (tw + 120) * uiEase.inOut(sp);
     const sg = c.createLinearGradient(sx - 40, 0, sx + 40, 0);
@@ -385,24 +463,24 @@ function renderBanner(c) {
     uiText(c, B.title, cx, ty, size, sg, 'center', 900, ls, true, 'alphabetic');
     c.globalCompositeOperation = 'source-over';
   }
-  // second line
-  const k2 = uiEase.out(k01(a, 0.14, 0.3));
+  // second line: a tracked caption, or a caption and a value
+  const k2 = uiEase.out(k01(a, 0.08, 0.2));
   c.globalAlpha = Math.min(k2, kout);
   if (B.value) {
-    const vw = uiMeasure(c, B.value, 28, 900, 1, true), lw2 = uiMeasure(c, B.sub, 11, 800, 4);
-    const left = cx - (vw + lw2 + 16) / 2;
-    uiText(c, B.sub, left, cy + 38, 11, hexA(B.accent, 0.85), 'left', 800, 4, false, 'alphabetic');
-    uiText(c, B.value, left + lw2 + 16, cy + 40 + (1 - k2) * 6, 28, B.accent, 'left', 900, 1, true, 'alphabetic');
+    const vw = uiMeasure(c, B.value, 24, 900, 1, true), lw2 = uiMeasure(c, B.sub, 10, 800, 4);
+    const left = cx - (vw + lw2 + 14) / 2;
+    uiText(c, B.sub, left, cy + 26, 10, hexA(B.accent, 0.85), 'left', 800, 4, false, 'alphabetic');
+    uiText(c, B.value, left + lw2 + 14, cy + 28 + (1 - k2) * 5, 24, B.accent, 'left', 900, 1, true, 'alphabetic');
   } else if (B.sub) {
-    uiText(c, B.sub, cx, cy + 32 + (1 - k2) * 5, 11, hexA(B.accent, 0.9), 'center', 800, 5, false, 'alphabetic');
+    uiText(c, B.sub, cx, cy + 21 + (1 - k2) * 4, 9.5, hexA(B.accent, 0.92), 'center', 800, 4.5, false, 'alphabetic');
   }
   // flanking ticks that slide out from the title
   c.globalAlpha = vis;
   c.fillStyle = B.accent;
-  const fx = tw / 2 + 22 + 10 * (1 - ein);
+  const fx = tw / 2 + 18 + 10 * (1 - ein), my = ty - size * 0.36;
   for (const s of [-1, 1]) {
-    c.fillRect(cx + s * fx - (s < 0 ? 26 : 0), ty - size * 0.36 - 1, 26, 2);
-    c.beginPath(); c.arc(cx + s * (fx + 32), ty - size * 0.36, 2.5, 0, 7); c.fill();
+    c.fillRect(cx + s * fx - (s < 0 ? 22 : 0), my - 1, 22, 2);
+    c.beginPath(); c.arc(cx + s * (fx + 28), my, 2.5, 0, 7); c.fill();
   }
   c.restore();
 }
@@ -519,9 +597,10 @@ function hudCapture(c, x, w) {
   const right = `/ ${Math.round(TARGET * 100)}%`;
   const rw = uiMeasure(c, right, 10, 700);
   uiText(c, right, x + w, HUDL.lab, 10, goal ? hexA(UIC.mint, 0.7) : UIC.dim, 'right', 700, 0, false, 'alphabetic');
-  uiText(c, Math.floor(f * 100) + '%', x + w - rw - 5, HUDL.lab + 0.5, 14, goal ? UIC.mint : UIC.ink, 'right', 800, 0, true, 'alphabetic');
+  const ps = pct(f) + '%';
+  uiText(c, ps, x + w - rw - 5, HUDL.lab + 0.5, 14, goal ? UIC.mint : UIC.ink, 'right', 800, 0, true, 'alphabetic');
   if (goal) {   // check mark ahead of the number
-    const cw = uiMeasure(c, Math.floor(f * 100) + '%', 14, 800, 0, true), cx0 = x + w - rw - 5 - cw - 14;
+    const cw = uiMeasure(c, ps, 14, 800, 0, true), cx0 = x + w - rw - 5 - cw - 14;
     c.save(); c.strokeStyle = UIC.mint; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
     c.beginPath(); c.moveTo(cx0, HUDL.lab - 5); c.lineTo(cx0 + 3.5, HUDL.lab - 1.5); c.lineTo(cx0 + 9, HUDL.lab - 9); c.stroke(); c.restore();
   }
@@ -565,12 +644,13 @@ function hudBoss(c, x, w) {
   const hp = b ? b.hp : 0, ph = b ? b.phase : 3, col = PHASE_COL[ph] || UIC.pink;
   const y = HUDL.mid - 4, h = 8, dying = b && b.dying >= 0;
   uiText(c, 'THE WARDEN', x, HUDL.lab, 10, b ? col : UIC.dim, 'left', 800, 1.8, false, 'alphabetic');
-  if (!b || dying) {
-    uiText(c, b ? 'CRUSHED' : 'DESTROYED', x + w, HUDL.lab, 10, b ? UIC.ink : UIC.gold, 'right', 800, 1.8, false, 'alphabetic');
+  if (!b) { hudBossDown(c, x, w, y, h); return; }
+  if (dying) {
+    uiText(c, 'CRUSHED', x + w, HUDL.lab, 10, UIC.ink, 'right', 800, 1.8, false, 'alphabetic');
   } else {
-    const pct = Math.round(hp * 100) + '%';
-    const pw = uiMeasure(c, pct, 14, 800, 0, true);
-    uiText(c, pct, x + w, HUDL.lab + 0.5, 14, UIC.ink, 'right', 800, 0, true, 'alphabetic');
+    const hs = Math.max(1, pct(hp)) + '%';
+    const pw = uiMeasure(c, hs, 14, 800, 0, true);
+    uiText(c, hs, x + w, HUDL.lab + 0.5, 14, UIC.ink, 'right', 800, 0, true, 'alphabetic');
     const rs = ROMAN[ph], rw = uiMeasure(c, rs, 9, 900, 1) + 10, rx = x + w - pw - 6 - rw;
     roundRect(c, rx, HUDL.lab - 10, rw, 13, 3); c.fillStyle = col; c.fill();
     uiText(c, rs, rx + rw / 2, HUDL.lab - 3.2, 9, '#1a0010', 'center', 900, 1);
@@ -596,6 +676,25 @@ function hudBoss(c, x, w) {
     c.fillStyle = hp > m ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.3)';
     c.fillRect(tx - 0.75, y - 3, 1.5, h + 6);
   }
+  // each segment of the bar names its phase; the live one is lit
+  const segs = [[0.62, 1, 1], [0.3, 0.62, 2], [0, 0.3, 3]];
+  for (const [a0, a1, p] of segs) {
+    const on = !dying && p === ph;
+    uiText(c, ROMAN[p], x + w * (a0 + a1) / 2, y + h + 11.5, 9, on ? PHASE_COL[p] : 'rgba(160,175,230,0.28)', 'center', 900, 1.2, false, 'alphabetic');
+  }
+}
+
+// After the kill: the bar is spent; a gold check and DESTROYED take its place.
+function hudBossDown(c, x, w, y, h) {
+  const dw = uiMeasure(c, 'DESTROYED', 10, 800, 1.8);
+  uiText(c, 'DESTROYED', x + w, HUDL.lab, 10, UIC.gold, 'right', 800, 1.8, false, 'alphabetic');
+  const cx0 = x + w - dw - 15;
+  c.save(); c.strokeStyle = UIC.gold; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(cx0, HUDL.lab - 5); c.lineTo(cx0 + 3.5, HUDL.lab - 1.5); c.lineTo(cx0 + 9, HUDL.lab - 9); c.stroke();
+  c.restore();
+  barTrack(c, x, y, w, h);
+  roundRect(c, x + 0.5, y + 0.5, w - 1, h - 1, h / 2);
+  c.strokeStyle = hexA(UIC.gold, 0.35); c.lineWidth = 1; c.stroke();
 }
 
 function hudChain(c, cx) {
@@ -629,7 +728,9 @@ function hudLives(c, x) {
   const n = G.lives, t = G.clock, y = HUDL.mid + 0.5;
   uiLabel(c, 'LIVES', x, HUDL.lab);
   const pop = 1 - k01(t, UIS.lifeT, 0.4);
-  if (n <= 5) {
+  if (n <= 0) {   // none left: a spent, unlit heart holds the slot
+    c.save(); c.globalAlpha *= 0.5; drawGiftIcon(c, 'life', x + 8, y, 0.72, '#4a4f72'); c.restore();
+  } else if (n <= 5) {
     for (let i = 0; i < n; i++) heart(c, x + 8 + i * 15, y, 0.72 * (i === n - 1 ? 1 + pop * 0.6 : 1), n === 1 ? '#ff4060' : '#ff5f8f');
     if (n === 1 && G.state === 'play') heart(c, x + 8, y, 0.72, '#ffffff', 0.25 + 0.25 * Math.sin(t * 8));
   } else {
@@ -658,9 +759,17 @@ function hudPowers(c, x, w) {
   if (G.lightning > 0) list.push(['lightning', '+' + Math.round(G.lightning * 100) + '%']);
   if (G.shield) list.push(['shield', 'ON']);
   if (list.length <= 2) uiLabel(c, 'POWER-UPS', x, HUDL.lab);
-  if (!list.length) { c.fillStyle = 'rgba(160,175,230,0.22)'; c.fillRect(x, HUDL.mid, 14, 2); return; }
   const two = list.length > 2;
   const cw = (w - 4) / 2, ch = two ? 15 : 20;
+  if (list.length < 2) {   // empty slots wait as dashed ghosts, the same size as a held power-up
+    c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(160,175,230,0.26)'; c.lineWidth = 1;
+    for (let i = list.length; i < 2; i++) {
+      const sx = x + i * (cw + 4), sy = HUDL.mid - ch / 2;
+      roundRect(c, sx + 0.5, sy + 0.5, cw - 1, ch - 1, 4); c.stroke();
+      c.fillStyle = 'rgba(160,175,230,0.24)'; c.beginPath(); c.arc(sx + cw / 2, sy + ch / 2, 1.6, 0, 7); c.fill();
+    }
+    c.restore();
+  }
   list.forEach(([k, s, frac], i) => {
     const col = GIFTS[k].color;
     const cx = x + (i % 2) * (cw + 4), cy = two ? 13 + Math.floor(i / 2) * 20 : HUDL.mid - ch / 2;
@@ -726,13 +835,15 @@ function renderMenu(c) {
 }
 
 // ── Title ───────────────────────────────────────────────────
+// The painting, its grade and vignette come pre-composed (TITLE_BG, built
+// at init); it drifts a few pixels side to side.
 function titleBackdrop(c, t) {
-  const im = REVEAL_IMAGES[0];
-  if (revealReady(0)) {
-    const s = Math.max(VIEW_W / im.naturalWidth, VIEW_H / im.naturalHeight) * 1.04;
-    const w = im.naturalWidth * s, h = im.naturalHeight * s;
-    c.drawImage(im, (VIEW_W - w) / 2 + Math.sin(t * 0.05) * 14, (VIEW_H - h) / 2, w, h);
-  } else c.drawImage(G.bgLayer, 0, 0, VIEW_W, VIEW_H);
+  if (revealReady(0) && (!TITLE_BG.cv || Math.abs(TITLE_BG.k - Math.max(1, viewScale)) > 0.01)) buildTitleBackdrop();
+  if (TITLE_BG.cv) {
+    c.drawImage(TITLE_BG.cv, -TITLE_BG.pan + Math.sin(t * 0.05) * TITLE_BG.pan, 0, VIEW_W + TITLE_BG.pan * 2, VIEW_H);
+    return;
+  }
+  c.drawImage(G.bgLayer, 0, 0, VIEW_W, VIEW_H);
   const g = c.createLinearGradient(0, 0, 0, VIEW_H);
   g.addColorStop(0, 'rgba(4,5,16,0.82)'); g.addColorStop(0.38, 'rgba(4,5,16,0.42)');
   g.addColorStop(0.7, 'rgba(4,5,16,0.5)'); g.addColorStop(1, 'rgba(4,5,16,0.9)');
@@ -970,7 +1081,10 @@ function renderPause(c) {
 
 // ── Stage clear ─────────────────────────────────────────────
 // Rows count up one after another, the total lands, then a rank stamps.
+// Stages 1-8 share one tally card; beating the Warden earns its own finale.
 const CLEAR_T = { row: 0.25, step: 0.2, count: 0.32, total: 1.25, rank: 1.42 };
+const CLEAR_W = 440, CLEAR_H = 376;
+const CLEAR_TITLE = 'STAGE CLEAR';
 
 function stageRank(T) {
   const speed = clamp(T.timeBonus / (TUNE.timeBonusPar * 25), 0, 1);
@@ -979,64 +1093,123 @@ function stageRank(T) {
   const s = speed * 0.45 + field * 0.3 + lives * 0.25;
   return s >= 0.8 ? ['S', UIC.gold] : s >= 0.6 ? ['A', UIC.mint] : s >= 0.4 ? ['B', UIC.cyan] : ['C', UIC.soft];
 }
+// Largest title size (from `from` down to 20) that fits maxW.
+function fitSize(s, from, maxW, ls) {
+  let ts = from; while (ts > 20 && uiMeasure(UI_MEASURE, s, ts, 900, ls, true) > maxW) ts -= 2;
+  return ts;
+}
+function clearTitleSprite() {
+  const ts = fitSize(CLEAR_TITLE, 34, CLEAR_W - 216, 3);
+  return [ts, uiGlowSprite('clr:' + CLEAR_TITLE + ts, CLEAR_TITLE, ts, 900, 3, [UIC.mint], [18])];
+}
 
+// Tally motes live only in the field strips beside the card (field x below
+// SIDE_IN or above FIELD_W - SIDE_IN: the strips FX keeps its shimmer to),
+// so nothing ever twinkles over the card's edges.
+const SIDE_IN = 102;
+function sideX(u) {   // u in [0,1): left strip for u < 0.5, right strip otherwise
+  const v = (u < 0.5 ? u : u - 0.5) * 2, w = SIDE_IN - 18;
+  return FIELD_X + (u < 0.5 ? 10 + v * w : FIELD_W - SIDE_IN + 8 + v * w);
+}
+// True when a mote of radius r at (x, y) stays clear of every rect [x, y, w, h].
+function clearOf(x, y, r, rects) {
+  for (const q of rects) if (x + r > q[0] && x - r < q[0] + q[2] && y + r > q[1] && y - r < q[1] + q[3]) return false;
+  return true;
+}
 // Twinkles drifting up over the revealed painting (stateless, no allocation).
-function sparkles(c, t, a) {
+function sparkles(c, t, a, keep, n = 30, cols = [UIC.gold, UIC.mint, '#ffffff']) {
   c.save(); c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < n; i++) {
     const h1 = hash2(i, 7), h2 = hash2(i, 13), h3 = hash2(i, 29);
     const p = (t * (0.18 + h3 * 0.2) + h1) % 1, s = Math.sin(p * Math.PI);
-    const x = FIELD_X + 20 + h2 * (FIELD_W - 40), y = FIELD_Y + FIELD_H - 20 - p * (FIELD_H - 60) - h1 * 40;
-    const col = i % 3 === 0 ? UIC.gold : i % 3 === 1 ? UIC.mint : '#ffffff';
-    c.globalAlpha = a * s * 0.9; c.fillStyle = col;
+    const x = sideX(h2), y = FIELD_Y + FIELD_H - 20 - p * (FIELD_H - 60) - h1 * 40;
     const r = 1 + s * (2 + h3 * 3);
+    if (!clearOf(x, y, r * 2 + 2, keep)) continue;
+    c.globalAlpha = a * s * 0.9; c.fillStyle = cols[i % cols.length];
     c.fillRect(x - r * 2, y - 0.6, r * 4, 1.2); c.fillRect(x - 0.6, y - r * 2, 1.2, r * 4);
     c.fillRect(x - 1, y - 1, 2, 2);
   }
   c.restore();
 }
 
-function renderClear(c) {
-  const T = G.tally; if (!T) return;
-  const S = G.stateT, t = G.clock;
-  const k = uiEase.out(k01(S, 0, 0.35));
-  dimField(c, 0.32 * k);
-  vignette(c, '#000000', 0.45 * k, 0.4);
-  sparkles(c, t, k);
-  const w = T.final ? 470 : 440, h = 376, x = (VIEW_W - w) / 2, y = FIELD_Y + (FIELD_H - h) / 2 + (1 - k) * 20;
-  const accent = T.final ? UIC.gold : UIC.mint;
-  c.save(); c.globalAlpha = k;
-  uiPanel(c, x, y, w, h, accent);
-  // header: field gauge · title · rank
-  uiText(c, `${G.stageLabel()}  ·  ${stageName()}`, VIEW_W / 2, y + 32, 10, hexA(accent, 0.85), 'center', 800, 3, false, 'alphabetic');
-  const title = T.final ? 'THE WARDEN FALLS' : 'STAGE CLEAR';
-  let ts = 34; while (ts > 20 && uiMeasure(c, title, ts, 900, 3, true) > w - 216) ts -= 2;
-  const ke = uiEase.out(k01(S, 0.05, 0.45));
-  const spr = uiGlowSprite('clr:' + title + ts + accent, title, ts, 900, 3, [accent], [18]);
-  drawGlow(c, spr, VIEW_W / 2, y + 74 - ts * 0.36, ke * 0.8);
-  const tg = c.createLinearGradient(0, y + 74 - ts * 0.75, 0, y + 74);
-  tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, accent);
-  c.globalAlpha = k * ke;
-  uiText(c, title, VIEW_W / 2, y + 74, ts, tg, 'center', 900, 3 + 14 * (1 - ke), true, 'alphabetic');
-  c.globalAlpha = k;
-  // field gauge
-  const gx = x + 54, gy = y + 60, gr = 24, gf = T.frac * uiEase.out(k01(S, 0.1, 0.8));
+// Field gauge: a ring that fills to the captured fraction, with the goal tick.
+function fieldGauge(c, gx, gy, gr, gf, labelY) {
   c.save();
   c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,0.08)'; c.beginPath(); c.arc(gx, gy, gr, 0, 7); c.stroke();
   c.strokeStyle = UIC.mint; c.lineCap = 'round';
-  c.beginPath(); c.arc(gx, gy, gr, -Math.PI / 2, -Math.PI / 2 + gf * Math.PI * 2); c.stroke();
+  if (gf > 0.002) { c.beginPath(); c.arc(gx, gy, gr, -Math.PI / 2, -Math.PI / 2 + gf * Math.PI * 2); c.stroke(); }
   const ma = -Math.PI / 2 + TARGET * Math.PI * 2;
   c.strokeStyle = UIC.gold; c.lineWidth = 2; c.lineCap = 'butt';
   c.beginPath(); c.moveTo(gx + Math.cos(ma) * (gr - 6), gy + Math.sin(ma) * (gr - 6)); c.lineTo(gx + Math.cos(ma) * (gr + 6), gy + Math.sin(ma) * (gr + 6)); c.stroke();
   c.restore();
-  uiText(c, Math.round(gf * 100) + '%', gx, gy + 5, gf >= 0.995 ? 12 : 14, UIC.ink, 'center', 800, 0, true, 'alphabetic');
-  uiLabel(c, 'FIELD', gx, gy + gr + 18, UIC.dim, 'center', 9);
+  const p = pct(gf);
+  uiText(c, p + '%', gx, gy + 5, p >= 100 ? 12 : 14, UIC.ink, 'center', 800, 0, true, 'alphabetic');
+  uiLabel(c, 'FIELD', gx, labelY, UIC.dim, 'center', 9);
+}
 
-  hairline(c, x + 24, x + w - 24, y + 100, '#ffffff', 0.12);
+// Stage multiplier row: label left, a pill right.
+function multRow(c, T, lx, rx, yy, a) {
+  uiText(c, 'Stage multiplier', lx - (1 - a) * 12, yy, 14, UIC.soft, 'left', 600, 0, false, 'alphabetic');
+  const ms = multLabel(T.mult), mw = uiMeasure(c, ms, 13, 900) + 16;
+  roundRect(c, rx - mw, yy - 14, mw, 19, 9.5);
+  if (T.mult === 1) { c.strokeStyle = 'rgba(200,212,255,0.4)'; c.lineWidth = 1; c.stroke(); }
+  else { c.fillStyle = T.mult > 1 ? UIC.gold : UIC.red; c.fill(); }
+  uiText(c, ms, rx - mw / 2, yy - 4, 13, T.mult === 1 ? UIC.ink : '#140c00', 'center', 900);
+}
+
+// The total lands: scales down into place with a gold bloom and one shine.
+function totalLine(c, T, S, t0, lx, rx, yy, k, size, vx = rx) {
+  const pt = k01(S, t0, 0.3);
+  if (pt <= 0) return;
+  const sc = 1 + 0.6 * (1 - uiEase.back(pt)), burst = 1 - k01(S, t0, 0.7);
+  const tv = '+' + fmtNum(T.total), tw = uiMeasure(c, tv, size, 900, 1, true);
+  c.save();
+  if (burst > 0) { c.globalCompositeOperation = 'lighter'; uiGlow(c, vx - tw / 2, yy - 11, 60 + 90 * (1 - burst), UIC.gold, burst * 0.6); c.globalCompositeOperation = 'source-over'; }
+  c.globalAlpha = k * Math.min(1, pt * 3);
+  uiLabel(c, 'TOTAL', lx, yy - 4, UIC.gold, 'left', 12);
+  c.translate(vx - tw / 2, yy - size * 0.34); c.scale(sc, sc);
+  drawGlowText(c, tv, 0, size * 0.34, size, UIC.gold, 14, 1, 'center', 0.7);
+  uiText(c, tv, 0, size * 0.34, size, UIC.gold, 'center', 900, 1, true, 'alphabetic');
+  const sp = k01(S, t0 + 0.15, 0.45);
+  if (sp > 0 && sp < 1) {
+    const sx = -tw / 2 - 30 + (tw + 60) * sp;
+    const sg = c.createLinearGradient(sx - 26, 0, sx + 26, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.globalCompositeOperation = 'lighter';
+    uiText(c, tv, 0, size * 0.34, size, sg, 'center', 900, 1, true, 'alphabetic');
+  }
+  c.restore();
+}
+
+function renderClear(c) {
+  const T = G.tally; if (!T) return;
+  if (T.final) { renderFinalClear(c, T); return; }
+  const S = G.stateT, t = G.clock;
+  const k = uiEase.out(k01(S, 0, 0.35));
+  const w = CLEAR_W, h = CLEAR_H, x = (VIEW_W - w) / 2, y = FIELD_Y + (FIELD_H - h) / 2 + (1 - k) * 20;
+  const accent = UIC.mint;
+  dimField(c, 0.32 * k);
+  vignette(c, '#000000', 0.45 * k, 0.4);
+  sparkles(c, t, k, [[x - 24, y - 24, w + 48, h + 48]], 22);
+  c.save(); c.globalAlpha = k;
+  uiPanel(c, x, y, w, h, accent);
+  // header: field gauge · title · rank
+  uiText(c, `${G.stageLabel()}  ·  ${stageName()}`, VIEW_W / 2, y + 32, 10, hexA(accent, 0.85), 'center', 800, 3, false, 'alphabetic');
+  const [ts, spr] = clearTitleSprite();
+  const ke = uiEase.out(k01(S, 0.05, 0.45));
+  drawGlow(c, spr, VIEW_W / 2, y + 74 - ts * 0.36, ke * 0.8);
+  const tg = c.createLinearGradient(0, y + 74 - ts * 0.75, 0, y + 74);
+  tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, accent);
+  c.globalAlpha = k * ke;
+  uiText(c, CLEAR_TITLE, VIEW_W / 2, y + 74, ts, tg, 'center', 900, 3 + 14 * (1 - ke), true, 'alphabetic');
+  c.globalAlpha = k;
+  fieldGauge(c, x + 54, y + 60, 24, T.frac * uiEase.out(k01(S, 0.1, 0.8)), y + 102);
+
+  hairline(c, x + 24, x + w - 24, y + 112, '#ffffff', 0.12);
   // tally rows
   const rows = [
     ['Capture & bonuses', T.capture],
-    [`Field ${Math.round(T.frac * 100)}%`, T.pctBonus],
+    [`Field ${pct(T.frac)}%`, T.pctBonus],
     ['Speed bonus', T.timeBonus],
     ['Lives bonus', T.lifeBonus],
   ];
@@ -1044,52 +1217,17 @@ function renderClear(c) {
   rows.forEach(([l, v], i) => {
     const t0 = CLEAR_T.row + i * CLEAR_T.step, a = uiEase.out(k01(S, t0, 0.22));
     if (a <= 0) return;
-    const yy = y + 134 + i * 30, cnt = uiEase.out(k01(S, t0, CLEAR_T.count));
+    const yy = y + 140 + i * 29, cnt = uiEase.out(k01(S, t0, CLEAR_T.count));
     c.globalAlpha = k * a;
     uiText(c, l, lx - (1 - a) * 12, yy, 14, UIC.soft, 'left', 600, 0, false, 'alphabetic');
     uiText(c, '+' + fmtNum(v * cnt), rx, yy, 15, cnt < 1 ? '#fff3c4' : UIC.ink, 'right', 800, 0.5, true, 'alphabetic');
     c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(lx, yy + 9, rx - lx, 1);
   });
-  const mt = CLEAR_T.row + rows.length * CLEAR_T.step, ma2 = uiEase.out(k01(S, mt, 0.22));
-  if (ma2 > 0) {
-    const yy = y + 260;
-    c.globalAlpha = k * ma2;
-    uiText(c, 'Stage multiplier', lx - (1 - ma2) * 12, yy, 14, UIC.soft, 'left', 600, 0, false, 'alphabetic');
-    const ms = multLabel(T.mult), mw = uiMeasure(c, ms, 13, 900) + 16;
-    roundRect(c, rx - mw, yy - 14, mw, 19, 9.5);
-    if (T.mult === 1) { c.strokeStyle = 'rgba(200,212,255,0.4)'; c.lineWidth = 1; c.stroke(); }
-    else { c.fillStyle = T.mult > 1 ? UIC.gold : UIC.red; c.fill(); }
-    uiText(c, ms, rx - mw / 2, yy - 4, 13, T.mult === 1 ? UIC.ink : '#140c00', 'center', 900);
-  }
+  const ma2 = uiEase.out(k01(S, CLEAR_T.row + rows.length * CLEAR_T.step, 0.22));
+  if (ma2 > 0) { c.globalAlpha = k * ma2; multRow(c, T, lx, rx, y + 262, ma2); }
   c.globalAlpha = k;
   hairline(c, x + 24, x + w - 24, y + 280, accent, 0.35);
-  // the total lands
-  const pt = k01(S, CLEAR_T.total, 0.3);
-  if (pt > 0) {
-    const yy = y + 322, sc = 1 + 0.6 * (1 - uiEase.back(pt));
-    const burst = 1 - k01(S, CLEAR_T.total, 0.7);
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    if (burst > 0) uiGlow(c, rx - 70, yy - 11, 60 + 90 * (1 - burst), UIC.gold, burst * 0.6);
-    c.globalCompositeOperation = 'source-over';
-    c.globalAlpha = k * Math.min(1, pt * 3);
-    uiLabel(c, 'TOTAL', lx, yy - 4, UIC.gold, 'left', 12);
-    const tv = '+' + fmtNum(T.total);
-    const vspr = uiGlowSprite('tot:' + tv, tv, 32, 900, 1, [UIC.gold], [14]);
-    const tw = uiMeasure(c, tv, 32, 900, 1, true);
-    c.translate(rx - tw / 2, yy - 11); c.scale(sc, sc);
-    drawGlow(c, vspr, 0, 0, 0.7);
-    uiText(c, tv, 0, 11, 32, UIC.gold, 'center', 900, 1, true, 'alphabetic');
-    const sp = k01(S, CLEAR_T.total + 0.15, 0.45);
-    if (sp > 0 && sp < 1) {
-      const sx = -tw / 2 - 30 + (tw + 60) * sp;
-      const sg = c.createLinearGradient(sx - 26, 0, sx + 26, 0);
-      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.9)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-      c.globalCompositeOperation = 'lighter';
-      uiText(c, tv, 0, 11, 32, sg, 'center', 900, 1, true, 'alphabetic');
-    }
-    c.restore();
-  }
+  totalLine(c, T, S, CLEAR_T.total, lx, rx, y + 322, k, 32);
   // rank stamp
   const rk = k01(S, CLEAR_T.rank, 0.24);
   if (rk > 0) {
@@ -1108,7 +1246,7 @@ function renderClear(c) {
     uiText(c, L, 0, 9, 28, col, 'center', 900, 0, true, 'alphabetic');
     c.restore();
     c.globalAlpha = k * Math.min(1, rk * 2);
-    uiLabel(c, 'RANK', bx, by + 44, UIC.dim, 'center', 9);
+    uiLabel(c, 'RANK', bx, y + 102, UIC.dim, 'center', 9);
     c.globalAlpha = k;
   }
   // footer: +1 life and the prompt
@@ -1120,9 +1258,335 @@ function renderClear(c) {
   }
   if (S > 1.2) {
     c.globalAlpha = k * (0.65 + 0.35 * Math.sin(t * 4));
-    const lab = T.final ? 'continue' : 'next stage';
-    const lw = uiMeasure(c, lab, 11, 600), kw = uiMeasure(c, 'SPACE', 10, 800) + 12;
-    uiBind(c, [{ k: 'SPACE' }, lab], rx - (kw + 5 + lw) / 2, fy, UIC.soft);
+    clearPrompt(c, 'next stage', rx, fy);
+  }
+  c.restore();
+}
+function clearPrompt(c, lab, rx, fy) {
+  const lw = uiMeasure(c, lab, 11, 600), kw = uiMeasure(c, 'SPACE', 10, 800) + 12;
+  uiBind(c, [{ k: 'SPACE' }, lab], rx - (kw + 5 + lw) / 2, fy, UIC.soft);
+}
+
+// ── The final tally: the Warden is beaten ───────────────────
+// A gold finale: god-rays and an aurora behind a gilded card, a laurel
+// crest, "THE WARDEN / FALLS" set large, the boss bonus on its own row,
+// a run summary, and a solid gold rank seal that slams down.
+const FINAL_T = { crest: 0.05, title: 0.14, row: 0.36, step: 0.11, count: 0.3, total: 1.12, rank: 1.3, run: 1.42, foot: 1.55 };
+const FINAL_W = 500, FINAL_H = 424;
+const FINALE = { crest: null, rays: null, aurora: null };
+const CONFETTI_COL = ['#ffd84a', '#fff1b0', '#8dffb4', '#7fe8ff', '#ff8fc4', '#c99bff'];
+
+function uiCanvas(w, h, k) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
+  const g = cv.getContext('2d'); g.scale(k, k);
+  return [cv, g];
+}
+function goldGrad(g, y0, y1, a = 1) {
+  const gr = g.createLinearGradient(0, y0, 0, y1);
+  gr.addColorStop(0, `rgba(255,246,206,${a})`); gr.addColorStop(0.42, `rgba(255,214,84,${a})`);
+  gr.addColorStop(0.75, `rgba(222,150,36,${a})`); gr.addColorStop(1, `rgba(150,86,14,${a})`);
+  return gr;
+}
+// Laurel crest around a trophy medallion (132 x 100, medallion centre at 66, 52).
+function buildCrest() {
+  const W = 132, H = 100, [cv, g] = uiCanvas(W, H, 3), cx = W / 2, cy = 52, R = 25;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // laurel: two branches sweeping up from beneath the medallion
+  for (const s of [-1, 1]) {
+    const rr = R + 10;
+    g.strokeStyle = goldGrad(g, cy - rr, cy + rr, 0.9); g.lineWidth = 1.4;
+    g.beginPath(); g.arc(cx, cy, rr, Math.PI / 2 + s * 0.35, Math.PI / 2 + s * 2.75, s < 0); g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 2 + s * (0.42 + i * 0.3), z = 1 - i * 0.055;
+      const lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr, dir = a + s * Math.PI / 2;
+      for (const side of [1, -1]) {
+        g.save(); g.translate(lx, ly); g.rotate(dir - s * side * 0.62);
+        g.beginPath(); g.ellipse(6.2 * z, 0, 6.6 * z, 2.5 * z, 0, 0, 7);
+        g.fillStyle = goldGrad(g, -4, 4); g.fill();
+        g.strokeStyle = 'rgba(110,60,8,0.7)'; g.lineWidth = 0.6; g.stroke();
+        g.restore();
+      }
+    }
+  }
+  // ribbon tied beneath
+  g.fillStyle = goldGrad(g, cy + R, cy + R + 14);
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(cx, cy + R + 2); g.lineTo(cx + s * 13, cy + R + 13); g.lineTo(cx + s * 8, cy + R + 14); g.lineTo(cx + s * 10, cy + R + 9); g.closePath(); g.fill();
+  }
+  // medallion: gilt ring, dark enamel, trophy
+  const sh = g.createRadialGradient(cx, cy + 4, R * 0.6, cx, cy + 4, R + 8);
+  sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sh; g.beginPath(); g.arc(cx, cy + 4, R + 8, 0, 7); g.fill();
+  g.fillStyle = goldGrad(g, cy - R, cy + R); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 0.8; g.beginPath(); g.arc(cx, cy, R - 1.2, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+  const en = g.createRadialGradient(cx, cy - 8, 2, cx, cy, R - 4);
+  en.addColorStop(0, '#5a3209'); en.addColorStop(1, '#170b02');
+  g.fillStyle = en; g.beginPath(); g.arc(cx, cy, R - 4.5, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(120,64,6,0.9)'; g.lineWidth = 1; g.stroke();
+  // trophy cup
+  const tg = goldGrad(g, cy - 13, cy + 13);
+  g.fillStyle = tg; g.strokeStyle = tg;
+  g.beginPath(); g.moveTo(cx - 9, cy - 12); g.lineTo(cx + 9, cy - 12);
+  g.bezierCurveTo(cx + 9, cy - 1, cx + 5, cy + 3, cx, cy + 3); g.bezierCurveTo(cx - 5, cy + 3, cx - 9, cy - 1, cx - 9, cy - 12); g.fill();
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(cx - 9, cy - 7, 4, Math.PI * 0.5, Math.PI * 1.5); g.stroke();
+  g.beginPath(); g.arc(cx + 9, cy - 7, 4, -Math.PI * 0.5, Math.PI * 0.5); g.stroke();
+  g.fillRect(cx - 1.6, cy + 2.5, 3.2, 5);
+  roundRect(g, cx - 6, cy + 7, 12, 3, 1); g.fill();
+  roundRect(g, cx - 8, cy + 10, 16, 3, 1); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(cx - 4.6, cy - 6.5, 1.3, 3.6, 0.15, 0, 7); g.fill();
+  // a star on the cup
+  g.fillStyle = '#7a4306'; star(g, cx + 0.5, cy - 6, 3.4, 1.4, 5); g.fill();
+  // jewel on top of the ring
+  g.fillStyle = '#fff6d0'; g.beginPath(); g.moveTo(cx, cy - R - 5); g.lineTo(cx + 3.5, cy - R - 0.5); g.lineTo(cx, cy - R + 4); g.lineTo(cx - 3.5, cy - R - 0.5); g.closePath(); g.fill();
+  FINALE.crest = { cv, w: W, h: H, cx, cy };
+}
+function star(g, x, y, R, r, n) {
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  g.closePath();
+}
+// Soft gold god-rays (drawn additively, centred, at any size).
+function buildRays() {
+  const S = 256, [cv, g] = uiCanvas(S, S, 1), c0 = S / 2;
+  const gr = g.createRadialGradient(c0, c0, 0, c0, c0, c0);
+  gr.addColorStop(0, 'rgba(255,236,170,1)'); gr.addColorStop(0.2, 'rgba(255,214,100,0.8)');
+  gr.addColorStop(0.6, 'rgba(255,190,70,0.42)'); gr.addColorStop(1, 'rgba(255,170,50,0)');
+  g.filter = 'blur(1.5px)';
+  g.fillStyle = gr; g.beginPath();
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, wa = i % 2 ? 0.035 : 0.07;
+    g.moveTo(c0, c0); g.arc(c0, c0, c0 - 2, a - wa, a + wa); g.closePath();
+  }
+  g.fill();
+  FINALE.rays = cv;
+}
+// An aurora curtain: rays rising from a bright, wavering lower edge, mint
+// at the sides warming to gold in the middle, soft-edged.
+function buildAurora() {
+  const W = 384, H = 150, [cv, g] = uiCanvas(W, H, 1), N = 192;
+  g.filter = 'blur(2px)';
+  for (let i = 0; i < N; i++) {
+    const u = i / N, x = u * W;
+    const base = 104 + 16 * Math.sin(u * 7.3) + 7 * Math.sin(u * 17 + 1);
+    const len = 64 + 26 * Math.sin(u * 5.1 + 0.4) + 12 * Math.sin(u * 31);
+    const hue = 150 - 105 * Math.pow(Math.sin(u * Math.PI), 1.6);
+    const lum = 0.45 + 0.55 * Math.pow(Math.sin(u * 43 + Math.sin(u * 11) * 2), 2);
+    const gr = g.createLinearGradient(0, base - len, 0, base + 4);
+    gr.addColorStop(0, `hsla(${hue},100%,70%,0)`); gr.addColorStop(0.75, `hsla(${hue},100%,68%,${0.42 * lum})`);
+    gr.addColorStop(0.93, `hsla(${hue},100%,78%,${0.85 * lum})`); gr.addColorStop(1, `hsla(${hue},100%,70%,0)`);
+    g.fillStyle = gr; g.fillRect(x, base - len, W / N + 1, len + 4);
+  }
+  FINALE.aurora = cv;
+}
+
+// Confetti fluttering down the painting, kept off the card.
+function confetti(c, t, a, keep) {
+  c.save();
+  for (let i = 0; i < 40; i++) {
+    const h1 = hash2(i, 3), h2 = hash2(i, 11), h3 = hash2(i, 17), h4 = hash2(i, 23);
+    const p = (t * (0.07 + h3 * 0.07) + h1) % 1;
+    const x = sideX(h2) + Math.sin(t * (1.1 + h4) + i) * (4 + h4 * 6);
+    const y = FIELD_Y + 4 + p * (FIELD_H - 8);
+    if (!clearOf(x, y, 5, keep)) continue;
+    c.globalAlpha = a * Math.min(1, p * 10, (1 - p) * 10) * 0.9;
+    c.fillStyle = CONFETTI_COL[i % CONFETTI_COL.length];
+    c.save(); c.translate(x, y); c.rotate(t * (1.2 + h3 * 2) + i);
+    c.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(t * (2.5 + h4 * 3) + i * 1.7)));
+    c.fillRect(-4, -2, 8, 4);
+    c.restore();
+  }
+  c.restore();
+}
+
+function uiPanelFinal(c, x, y, w, h) {
+  c.save();
+  roundRect(c, x - 4, y + 6, w + 8, h + 12, 18); c.fillStyle = 'rgba(0,0,0,0.5)'; c.fill();
+  const g = c.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(44,28,12,0.97)'); g.addColorStop(0.45, 'rgba(24,14,8,0.97)'); g.addColorStop(1, 'rgba(13,8,6,0.98)');
+  roundRect(c, x, y, w, h, 14); c.fillStyle = g; c.fill();
+  const rg = c.createRadialGradient(x + w / 2, y, 0, x + w / 2, y, 300);
+  rg.addColorStop(0, 'rgba(255,200,90,0.15)'); rg.addColorStop(1, 'rgba(255,200,90,0)');
+  c.fillStyle = rg; c.fill();
+  c.strokeStyle = 'rgba(255,216,74,0.45)'; c.lineWidth = 1; c.stroke();
+  roundRect(c, x + 6, y + 6, w - 12, h - 12, 10); c.strokeStyle = 'rgba(255,216,74,0.14)'; c.stroke();
+  hairline(c, x + 12, x + w - 12, y, UIC.gold, 1, 2);
+  hairline(c, x + 40, x + w - 40, y + h - 1, UIC.gold, 0.55, 1);
+  // gold studs at the side midpoints
+  c.fillStyle = UIC.gold;
+  for (const sx of [x, x + w]) { c.beginPath(); c.moveTo(sx, y + h / 2 - 5); c.lineTo(sx + 3.5, y + h / 2); c.lineTo(sx, y + h / 2 + 5); c.lineTo(sx - 3.5, y + h / 2); c.closePath(); c.fill(); }
+  c.restore();
+  brackets(c, x, y, w, h, UIC.gold, 0.9, 16, 6);
+}
+
+// The rank seal: solid gold for S, slammed in with shockwaves, rays behind.
+function finalSeal(c, rank, col, bx, by, S, t, k) {
+  const rk = k01(S, FINAL_T.rank, 0.26);
+  if (rk <= 0) return;
+  const solid = rank === 'S';
+  c.save();
+  const ra = k01(S, FINAL_T.rank + 0.08, 0.5);
+  if (ra > 0) {
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = k * ra * 0.7;
+    c.translate(bx, by); c.rotate(t * 0.3); c.drawImage(FINALE.rays, -62, -62, 124, 124);
+  }
+  c.restore();
+  c.save();
+  for (const [d, r1] of [[0, 78], [0.12, 58]]) {
+    const q = k01(S, FINAL_T.rank + d, 0.6);
+    if (q > 0 && q < 1) {
+      c.globalAlpha = k * (1 - q) * 0.85; c.strokeStyle = shade(col, 0.4); c.lineWidth = 0.8 + 3 * (1 - q);
+      c.beginPath(); c.arc(bx, by, 30 + (r1 - 30) * uiEase.out(q), 0, 7); c.stroke();
+    }
+  }
+  c.translate(bx, by); c.rotate(-0.12 - 0.6 * (1 - rk));
+  const sc = 1 + 1.6 * (1 - uiEase.back(rk)); c.scale(sc, sc);
+  c.globalAlpha = k * Math.min(1, rk * 2);
+  c.globalCompositeOperation = 'lighter'; uiGlow(c, 0, 0, 50, col, 0.4); c.globalCompositeOperation = 'source-over';
+  const hex = r => { c.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); };
+  c.save(); c.rotate(t * 0.4); c.setLineDash([2, 4]); c.strokeStyle = hexA(col, 0.6); c.lineWidth = 1.2;
+  c.beginPath(); c.arc(0, 0, 35, 0, 7); c.stroke(); c.restore();
+  hex(29);
+  if (solid) { c.fillStyle = goldGrad(c, -29, 29); c.fill(); c.strokeStyle = '#fff3c4'; c.lineWidth = 1.5; c.stroke(); }
+  else { c.fillStyle = hexA(col, 0.18); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
+  hex(23.5); c.strokeStyle = solid ? 'rgba(110,60,6,0.55)' : hexA(col, 0.45); c.lineWidth = 1; c.stroke();
+  uiText(c, rank, 0, 12, 34, solid ? '#3a1d00' : col, 'center', 900, 0, true, 'alphabetic');
+  if (solid) uiText(c, rank, 0, 11, 34, 'rgba(255,250,225,0.35)', 'center', 900, 0, true, 'alphabetic');
+  c.restore();
+}
+
+function renderFinalClear(c, T) {
+  const S = G.stateT, t = G.clock, FT = FINAL_T;
+  const k = uiEase.out(k01(S, 0, 0.4));
+  const w = FINAL_W, h = FINAL_H, x = (VIEW_W - w) / 2, cx = VIEW_W / 2;
+  const y = FIELD_Y + (FIELD_H - h) / 2 + 20 + (1 - k) * 24;
+  const CR = FINALE.crest;
+  // keep-out zones for every mote: the card and the crest, with a margin
+  const keep = [[x - 22, y - 22, w + 44, h + 44], [cx - CR.w / 2 - 12, y - CR.cy - 16, CR.w + 24, CR.cy + 16]];
+
+  // ── behind the card: the painting, warmed and lit from behind ──
+  dimField(c, 0.3 * k);
+  vignette(c, '#000000', 0.5 * k, 0.38);
+  c.save();
+  c.beginPath(); c.rect(FIELD_X, FIELD_Y, FIELD_W, FIELD_H); c.clip();
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = 0.5 * k;
+  c.save(); c.translate(cx, y + h * 0.4); c.rotate(t * 0.05); c.drawImage(FINALE.rays, -600, -600, 1200, 1200); c.restore();
+  c.globalAlpha = 0.6 * k;
+  const sway = Math.sin(t * 0.4) * 30;
+  c.drawImage(FINALE.aurora, FIELD_X - 40 + sway, FIELD_Y - 10, FIELD_W + 80, 230);
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
+  confetti(c, t, k, keep);
+  sparkles(c, t, k, keep, 22, [UIC.gold, '#fff1b0', UIC.mint]);
+  c.restore();
+
+  c.save(); c.globalAlpha = k;
+  uiPanelFinal(c, x, y, w, h);
+  // crest: pops up out of the card's top edge
+  const kc = k01(S, FT.crest, 0.45);
+  if (kc > 0) {
+    const sc = uiEase.back(kc), my = y - 2;
+    c.save();
+    const fl = 1 - k01(S, FT.crest + 0.15, 0.6);
+    c.globalCompositeOperation = 'lighter';
+    uiGlow(c, cx, my, 46 + 30 * (1 - fl), UIC.gold, 0.35 + 0.4 * fl);
+    if (fl > 0 && fl < 1) { c.strokeStyle = `rgba(255,236,170,${fl * 0.8})`; c.lineWidth = 2; c.beginPath(); c.arc(cx, my, 30 + 50 * (1 - fl), 0, 7); c.stroke(); }
+    c.globalCompositeOperation = 'source-over';
+    c.translate(cx, my); c.scale(sc, sc);
+    c.drawImage(CR.cv, -CR.cx, -CR.cy, CR.w, CR.h);
+    c.restore();
+  }
+  // header: kicker, then THE WARDEN / FALLS
+  const kk = uiEase.out(k01(S, FT.title, 0.35));
+  c.globalAlpha = k * kk;
+  uiText(c, `FINAL STAGE  ·  ${stageName()}`, cx, y + 50, 10, hexA(UIC.gold, 0.85), 'center', 800, 3, false, 'alphabetic');
+  uiText(c, 'THE WARDEN', cx, y + 78, 17, '#ffeebc', 'center', 800, 9 + 8 * (1 - kk), true, 'alphabetic');
+  const kf = uiEase.out(k01(S, FT.title + 0.08, 0.45));
+  c.globalAlpha = k * kf;
+  const fy = y + 124, fs = 52;
+  drawGlow(c, UI_CACHE.get('fin:FALLS'), cx, fy - fs * 0.36, kf * (0.85 + 0.1 * Math.sin(t * 2.2)));
+  for (let i = 3; i >= 1; i--) uiText(c, 'FALLS', cx, fy + i * 1.4, fs, `rgba(70,34,0,${0.55 - i * 0.12})`, 'center', 900, 12 + 18 * (1 - kf), true, 'alphabetic');
+  uiText(c, 'FALLS', cx, fy, fs, goldGrad(c, fy - fs * 0.74, fy), 'center', 900, 12 + 18 * (1 - kf), true, 'alphabetic');
+  const sp = ((S - FT.title - 0.35) % 3.2) / 0.9;
+  if (S > FT.title + 0.35 && sp < 1) {
+    const fw = uiMeasure(c, 'FALLS', fs, 900, 12, true), sx = cx - fw / 2 - 50 + (fw + 100) * uiEase.inOut(sp);
+    const sg = c.createLinearGradient(sx - 36, 0, sx + 36, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.85)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.globalCompositeOperation = 'lighter';
+    uiText(c, 'FALLS', cx, fy, fs, sg, 'center', 900, 12, true, 'alphabetic');
+    c.globalCompositeOperation = 'source-over';
+  }
+  c.globalAlpha = k;
+  // field gauge (left) and rank seal (right) flank the title
+  fieldGauge(c, x + 70, y + 92, 25, T.frac * uiEase.out(k01(S, 0.15, 0.75)), y + 138);
+  const [rank, rcol] = stageRank(T);
+  finalSeal(c, rank, rcol, x + w - 70, y + 92, S, t, k);
+  if (S > FT.rank) { c.globalAlpha = k * uiEase.out(k01(S, FT.rank, 0.3)); uiLabel(c, 'RANK', x + w - 70, y + 138, UIC.dim, 'center', 9); c.globalAlpha = k; }
+
+  hairline(c, x + 24, x + w - 24, y + 152, UIC.gold, 0.28);
+  // rows: the kill bonus the rules reported is split out of the capture score
+  const bb = UIS.bossBonus > 0 && T.capture >= UIS.bossBonus ? UIS.bossBonus : 0;
+  const rows = [['Capture & bonuses', T.capture - bb]];
+  if (bb) rows.push(['Boss bonus', bb, true]);
+  rows.push([`Field ${pct(T.frac)}%`, T.pctBonus], ['Speed bonus', T.timeBonus], ['Lives bonus', T.lifeBonus]);
+  const lx = x + 38, rx = x + w - 38, ROW0 = 176, ROWH = 23;
+  rows.forEach(([l, v, boss], i) => {
+    const t0 = FT.row + i * FT.step, a = uiEase.out(k01(S, t0, 0.22));
+    if (a <= 0) return;
+    const yy = y + ROW0 + i * ROWH, cnt = uiEase.out(k01(S, t0, FT.count));
+    c.globalAlpha = k * a;
+    if (boss) {
+      roundRect(c, lx - 12, yy - 17, rx - lx + 24, 24, 6);
+      c.fillStyle = 'rgba(255,216,74,0.09)'; c.fill(); c.strokeStyle = 'rgba(255,216,74,0.28)'; c.lineWidth = 1; c.stroke();
+      const lw = uiMeasure(c, l, 14, 700);
+      uiText(c, l, lx - (1 - a) * 12, yy, 14, '#ffe08a', 'left', 700, 0, false, 'alphabetic');
+      const tag = 'WARDEN KILL', tw = uiMeasure(c, tag, 8, 800, 1.6) + 12, tx = lx + lw + 10;
+      roundRect(c, tx, yy - 11, tw, 13, 6.5); c.strokeStyle = hexA(UIC.pink, 0.7); c.stroke();
+      uiText(c, tag, tx + tw / 2, yy - 4.2, 8, '#ff9ccf', 'center', 800, 1.6);
+      uiText(c, '+' + fmtNum(v * cnt), rx, yy, 15, UIC.gold, 'right', 900, 0.5, true, 'alphabetic');
+    } else {
+      uiText(c, l, lx - (1 - a) * 12, yy, 14, UIC.soft, 'left', 600, 0, false, 'alphabetic');
+      uiText(c, '+' + fmtNum(v * cnt), rx, yy, 15, cnt < 1 ? '#fff3c4' : UIC.ink, 'right', 800, 0.5, true, 'alphabetic');
+      if (!(rows[i + 1] && rows[i + 1][2])) { c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(lx, yy + 8, rx - lx, 1); }
+    }
+  });
+  const ma = uiEase.out(k01(S, FT.row + rows.length * FT.step, 0.22));
+  if (ma > 0) { c.globalAlpha = k * ma; multRow(c, T, lx, rx, y + ROW0 + rows.length * ROWH + 2, ma); }
+  c.globalAlpha = k;
+  const hy = y + ROW0 + rows.length * ROWH + 16;
+  hairline(c, x + 24, x + w - 24, hy, UIC.gold, 0.5);
+  hairline(c, x + 60, x + w - 60, hy + 3, UIC.gold, 0.22);
+  totalLine(c, T, S, FT.total, lx, rx, hy + 39, k, 34);
+
+  // run summary: the whole campaign in one line
+  const kr = uiEase.out(k01(S, FT.run, 0.35));
+  if (kr > 0) {
+    const sy = hy + 53, sh = 28;
+    c.globalAlpha = k * kr;
+    roundRect(c, x + 24, sy, w - 48, sh, 8);
+    c.fillStyle = 'rgba(255,216,74,0.06)'; c.fill(); c.strokeStyle = 'rgba(255,216,74,0.22)'; c.lineWidth = 1; c.stroke();
+    const score = Math.round(G.score - T.total + T.total * uiEase.out(k01(S, FT.total, 0.55)));
+    const parts = [['RUN COMPLETE', null], ['STAGES', `${LEVELS.length}/${LEVELS.length}`], ['FINAL SCORE', fmtNum(score)]];
+    const sizes = parts.map(([lab, v]) => uiMeasure(c, lab, 9, 800, 2) + (v ? 6 + uiMeasure(c, v, 14, 900, 0.5, true) : 0));
+    const gap = 30, total = sizes.reduce((s1, s2) => s1 + s2, 0) + gap * (parts.length - 1);
+    let px = cx - total / 2;
+    const by = sy + sh / 2 + 4.5;
+    parts.forEach(([lab, v], i) => {
+      if (i) { c.fillStyle = hexA(UIC.gold, 0.5); c.beginPath(); c.arc(px - gap / 2, by - 3.5, 1.6, 0, 7); c.fill(); }
+      uiText(c, lab, px, by - 0.5, 9, v ? UIC.dim : UIC.gold, 'left', 800, 2, false, 'alphabetic');
+      if (v) uiText(c, v, px + uiMeasure(c, lab, 9, 800, 2) + 6, by + 1, 14, '#ffffff', 'left', 900, 0.5, true, 'alphabetic');
+      px += sizes[i] + gap;
+    });
+  }
+  // footer
+  const fyy = y + h - 18;
+  if (S > FT.foot) {
+    c.globalAlpha = k * uiEase.out(k01(S, FT.foot, 0.3));
+    uiText(c, 'ENDLESS MODE UNLOCKED', lx, fyy + 4, 9, UIC.mint, 'left', 800, 2.2, false, 'alphabetic');
+    c.globalAlpha = k * (0.65 + 0.35 * Math.sin(t * 4)) * uiEase.out(k01(S, FT.foot, 0.3));
+    clearPrompt(c, 'continue', rx, fyy);
   }
   c.restore();
 }
@@ -1196,3 +1660,75 @@ function renderVictory(c) {
   renderMenu(c);
   c.restore();
 }
+
+// ── Init: pre-build every cached sprite before the first frame ──
+// Glow text, the finale art and the title backdrop are all painted here,
+// so no screen pays a first-use cost when it appears.
+const TITLE_BG = { cv: null, k: 0, pan: 14 };
+function buildTitleBackdrop() {
+  const im = REVEAL_IMAGES[0];
+  if (!revealReady(0)) return;
+  const k = Math.max(1, viewScale), pan = TITLE_BG.pan, W = VIEW_W + pan * 2, H = VIEW_H;
+  const [cv, g] = uiCanvas(W, H, k);
+  const s = Math.max(VIEW_W / im.naturalWidth, VIEW_H / im.naturalHeight) * 1.04;
+  const w = im.naturalWidth * s, h = im.naturalHeight * s;
+  g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+  const vg = g.createLinearGradient(0, 0, 0, H);
+  vg.addColorStop(0, 'rgba(4,5,16,0.82)'); vg.addColorStop(0.38, 'rgba(4,5,16,0.42)');
+  vg.addColorStop(0.7, 'rgba(4,5,16,0.5)'); vg.addColorStop(1, 'rgba(4,5,16,0.9)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, VIEW_W * 0.72);
+  rg.addColorStop(0, 'rgba(2,3,10,0)'); rg.addColorStop(1, 'rgba(2,3,10,0.7)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  TITLE_BG.cv = cv; TITLE_BG.k = k;
+  uiFlush(cv);
+}
+
+// Rasterize a sprite now: canvases record draw calls lazily, and the first
+// frame to use one would otherwise pay for painting it.
+function uiFlush(cv) { cv.getContext('2d').getImageData(0, 0, 1, 1); }
+// Every font the UI sets, so glyphs are rasterized at load at the device scale.
+const UI_WARM = [
+  // [sizes, weight, display face, glyphs]
+  [[14], 500, false, 'lc'], [[11, 13, 14], 600, false, 'all'], [[9, 10, 11, 12, 14], 700, false, 'all'],
+  [[8, 9, 9.5, 10, 11, 15], 800, false, 'all'], [[9, 12, 13], 900, false, 'up'],
+  [[12, 14, 15, 17, 21], 800, true, 'up'], [[14, 15, 18, 24, 28, 32, 34, 38, 40, 52], 900, true, 'up'],
+  [[68, 76, 96], 900, true, 'logo'],
+];
+function uiWarmGlyphs() {
+  const k = Math.max(1, viewScale), cv = document.createElement('canvas');
+  cv.width = Math.ceil(900 * k); cv.height = Math.ceil(140 * k);
+  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  const up = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-%×/,.·:!&—', lc = 'abcdefghijklmnopqrstuvwxyz';
+  const sets = { up, lc, all: up + lc, logo: 'BARCKHEDVITOY' };
+  for (const [sizes, weight, disp, set] of UI_WARM) for (const size of sizes) {
+    uiSetFont(g, size, weight, disp);
+    let line = '', y = size + 2;
+    for (const ch of sets[set]) {
+      if (g.measureText(line + ch).width > 880) { g.fillText(line, 4, y); line = ''; y += size * 1.1; if (y > 136) { g.getImageData(0, 0, 1, 1); y = size + 2; } }
+      line += ch;
+    }
+    if (line) g.fillText(line, 4, y);
+    g.getImageData(0, 0, 1, 1);
+  }
+}
+
+function uiInit() {
+  if (UI_READY) return;
+  uiGlowSprite('logo', 'BARRACK', 96, 900, 12, ['#2bd4ff', '#ff4fd0'], [34, 12]);
+  for (const b of Object.values(BANNERS)) bannerSprite(b);
+  clearTitleSprite();
+  uiGlowSprite('fin:FALLS', 'FALLS', 52, 900, 12, [UIC.gold, '#fff1b0'], [22, 6]);
+  uiGlowSprite('over', 'BREACHED', 68, 900, 10, ['#ff2040'], [24]);
+  uiGlowSprite('victory', 'VICTORY', 76, 900, 14, ['#ffb020', '#ffffff'], [30, 8]);
+  buildGlowAtlas(32, UIC.gold, 14);
+  buildGlowAtlas(34, UIC.gold, 14);
+  buildCrest(); buildRays(); buildAurora();
+  for (const v of UI_CACHE.values()) uiFlush(v.cv);
+  uiFlush(FINALE.crest.cv); uiFlush(FINALE.rays); uiFlush(FINALE.aurora);
+  uiWarmGlyphs();
+  onRevealReady(0, buildTitleBackdrop);
+  UI_READY = true;
+}
+// game.js raises the first stateChange (to the title) once the canvas is sized.
+Bus.on('stateChange', uiInit);
