@@ -2,7 +2,7 @@
 
 A browser-based wall-building / territory-capture arcade game: fire walls to seal off empty space, trap the swarm, and capture 80% of the field to clear each stage. It draws on the 1996 Mac shareware game *Barrack* (Ambrosia Software) and the JezzBall genre, but its names, art, enemies and boss are original. It is meant as a base to grow into your own game.
 
-**Almost everything is procedural.** Sprites, effects, UI, sound effects and music are generated at runtime with Canvas 2D and WebAudio. The only image files are the nine painted backdrops in `assets/` (one per stage) that captured territory reveals. They were made with an image model at 5056×3392 and downscaled to 1536×1024. If one is missing, the game falls back to a procedurally generated landscape for that stage.
+**Almost everything is procedural.** Sprites, effects, UI, sound effects and music are generated at runtime with Canvas 2D and WebAudio. The only image files are the nine painted backdrops in `assets/` (one per stage) that captured territory reveals. They were made with an image model at 5056×3392, downscaled to 1536×1024 and stored as WebP (about 1.2 MB for all nine). Stage 1 loads first and the rest follow. If one is missing or still downloading, the game uses a procedurally generated landscape for that stage and swaps the painting in when it arrives.
 
 ## Play
 
@@ -71,15 +71,37 @@ Pickups drift around the field. Collect one by touching it with a growing wall, 
 
 ```
 index.html      canvas + script tags (no build step, no dependencies)
-assets/         stage1–9.jpg painted reveal backdrops (optional)
+assets/         stage1–9.webp painted reveal backdrops (optional)
+js/qa.js        QA bridge, inert unless the URL has ?qa=1
 js/config.js    ALL tuning: grid, speeds, enemies, gifts, stage list, palette
+js/bus.js       event bus: the rules emit events, presentation listens
 js/audio.js     WebAudio SFX synth + step-sequencer music
 js/world.js     grid + flood fill, tile physics, wall arms, enemies, boss, pickups
-js/render.js    procedural paintings, tiles, sprites, UI helpers
-js/game.js      state machine, rules, scoring, input, HUD, main loop
+js/render.js    procedural paintings, tiles, sprites, backdrop loading
+js/fx.js        particles, shockwaves, floating text, shake and flash
+js/scene.js     frame composition and playfield drawing (walls, cursor, sprites)
+js/ui.js        HUD, menus, title screen, intro / pause / clear / game-over overlays
+js/game.js      state machine, rules, scoring, input, main loop
+qa/             headless capture harness, verification gate, judge rubric
 ```
 
 To reskin the game, start with `config.js` (names, colours, stage list) and the `draw*` functions in `render.js`. `window.G` is exposed for poking at state from the console.
+
+## QA harness
+
+The game has no build step, so the checks run in headless Chromium through Playwright:
+
+```bash
+node qa/check.mjs
+```
+
+This is the verification gate. It syntax-checks every script and loads the game with `?qa=1`. It runs every capture scenario, then has a bot play all nine stages and on into Endless with invariant checks after every tick. It fails on any console or page error, broken backdrop, failed request or request that leaves localhost.
+
+```bash
+node qa/capture.mjs qa/out/latest
+```
+
+This writes the numbered screenshot suite (`00_title.png` … `07_stage_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`.
 
 ## Deploying
 

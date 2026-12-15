@@ -24,14 +24,29 @@ function makeLayer() {
 }
 
 // Painted backdrops (generated with an image model, downscaled to 2x field
-// resolution). If a file is missing or fails to load, the procedural painting
-// below is used instead — the game never depends on the assets.
-const REVEAL_IMAGES = Array.from({ length: 9 }, (_, i) => {
-  const im = new Image(); im.src = `assets/stage${i + 1}.jpg`; return im;
+// resolution). Stage 1 loads first, then the rest in parallel. If a file is
+// missing or still downloading, the procedural painting below stands in and
+// the real one swaps in when it arrives: the game never depends on assets.
+const REVEAL_IMAGES = Array.from({ length: 9 }, () => new Image());
+const REVEAL_LOADED = new Promise(resolve => {
+  const settle = im => new Promise(r => { im.onload = im.onerror = r; });
+  const first = settle(REVEAL_IMAGES[0]);
+  REVEAL_IMAGES[0].src = 'assets/stage1.webp';
+  first.then(() => Promise.all(REVEAL_IMAGES.slice(1).map((im, k) => {
+    const p = settle(im); im.src = `assets/stage${k + 2}.webp`; return p;
+  }))).then(resolve);
 });
+function revealReady(i) {
+  const im = REVEAL_IMAGES[i % REVEAL_IMAGES.length];
+  return !!(im.src && im.complete && im.naturalWidth);
+}
+function onRevealReady(i, fn) {
+  const im = REVEAL_IMAGES[i % REVEAL_IMAGES.length];
+  if (revealReady(i)) fn(); else im.addEventListener('load', fn, { once: true });
+}
 function revealFor(i, hue, boss) {
   const im = REVEAL_IMAGES[i % REVEAL_IMAGES.length];
-  if (im && im.complete && im.naturalWidth) {
+  if (revealReady(i)) {
     const [c, g] = makeLayer();
     g.drawImage(im, 0, 0, FIELD_W, FIELD_H);
     return c;
@@ -333,34 +348,4 @@ function drawGiftIcon(c, kind, x, y, s, color) {
       c.beginPath(); c.moveTo(0, -8); c.lineTo(7, -5); c.lineTo(6, 3); c.lineTo(0, 8); c.lineTo(-6, 3); c.lineTo(-7, -5); c.closePath(); c.fill(); break;
   }
   c.restore();
-}
-
-function roundRect(c, x, y, w, h, r) {
-  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
-}
-
-function panel(c, x, y, w, h, accent = '#7fe8ff') {
-  c.save();
-  roundRect(c, x, y, w, h, 12);
-  c.fillStyle = 'rgba(8,10,28,0.88)'; c.fill();
-  c.strokeStyle = accent; c.globalAlpha = 0.6; c.lineWidth = 1.5; c.stroke();
-  c.restore();
-}
-
-function text(c, s, x, y, size, color, align = 'center', weight = 700) {
-  c.font = `${weight} ${size}px ${FONT}`; c.fillStyle = color; c.textAlign = align; c.textBaseline = 'middle';
-  c.fillText(s, x, y);
-}
-
-function wrapText(c, s, x, y, maxW, lh, size, color, align = 'center') {
-  c.font = `500 ${size}px ${FONT}`;
-  const words = s.split(' '); let line = '', yy = y;
-  for (const w of words) {
-    const test = line ? line + ' ' + w : w;
-    if (c.measureText(test).width > maxW && line) { text(c, line, x, yy, size, color, align, 500); line = w; yy += lh; }
-    else line = test;
-  }
-  if (line) text(c, line, x, yy, size, color, align, 500);
-  return yy;
 }

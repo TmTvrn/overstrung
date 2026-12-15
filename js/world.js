@@ -254,9 +254,7 @@ class Warden {
     if (this.spawnT > 0) this.spawnT -= dt;
     if (this.dying >= 0) {
       this.dying += dt;
-      if (Math.random() < dt * 14) g.burst(this.x + rand(-24, 24), this.y + rand(-24, 24), ENEMY.warden.color, 10, 160);
       if (Math.random() < dt * 5) Sound.play('explode');
-      g.shake = Math.max(g.shake, 6);
       if (this.dying > 2.2) g.bossDefeated(this);
       return;
     }
@@ -270,7 +268,7 @@ class Warden {
     const rate = slow < 1 ? 0.25 : 1;
     // spark ring attack with telegraph
     this.sparkT -= dt * rate;
-    if (this.sparkT <= 0 && this.tele <= 0) { this.tele = 0.9; Sound.play('hatch'); }
+    if (this.sparkT <= 0 && this.tele <= 0) { this.tele = 0.9; Sound.play('hatch'); Bus.emit('bossTele', { boss: this }); }
     if (this.tele > 0) {
       this.tele -= dt * rate;
       if (this.tele <= 0) {
@@ -281,6 +279,7 @@ class Warden {
           g.sparks.push({ x: this.x + Math.cos(a) * this.r, y: this.y + Math.sin(a) * this.r, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, r: 4, life: 5 });
         }
         Sound.play('spark');
+        Bus.emit('bossSparks', { boss: this, n });
         this.sparkT = [0, 5.5, 4.6, 3.6][this.phase];
       }
     }
@@ -293,22 +292,28 @@ class Warden {
         const type = this.phase >= 3 && Math.random() < 0.5 ? 'skitter' : this.phase >= 2 && Math.random() < 0.3 ? 'seeker' : 'drifter';
         g.spawnEnemy(type, this.x, this.y, true);
         Sound.play('hatch');
+        Bus.emit('bossHatch', { boss: this, type });
       }
     }
   }
   setArea(a, g) {
-    if (a < this.area) this.hurt = 0.4;
+    if (a < this.area) { this.hurt = 0.4; Bus.emit('bossHurt', { boss: this }); }
     this.area = a;
     const hp = this.hp;
     const newPhase = hp <= 0.3 ? 3 : hp <= 0.62 ? 2 : 1;
     if (newPhase > this.phase) {
       this.phase = newPhase;
-      Sound.play('roar'); g.shake = 14;
+      Sound.play('roar');
+      Bus.emit('bossPhase', { boss: this, phase: this.phase });
       g.floatText(this.x, this.y - 34, this.phase === 2 ? 'THE WARDEN STIRS' : 'THE WARDEN RAGES', '#ff7ac0', 1.6);
       for (let i = 0; i < 2; i++) g.spawnEnemy('drifter', this.x, this.y, true);
       this.sparkT = 0.5;
     }
-    if (a <= this.killArea && this.dying < 0) { this.dying = 0; Sound.play('roar'); g.floatText(this.x, this.y - 34, 'CRUSHED!', '#fff', 2); }
+    if (a <= this.killArea && this.dying < 0) {
+      this.dying = 0; Sound.play('roar');
+      Bus.emit('bossCrushed', { boss: this });
+      g.floatText(this.x, this.y - 34, 'CRUSHED!', '#fff', 2);
+    }
   }
 }
 
@@ -321,7 +326,7 @@ class Pickup {
   }
   update(dt, g) {
     this.t += dt; this.life -= dt;
-    if (this.life <= 0) { this.dead = true; g.burst(this.x, this.y, '#556', 6, 60); return; }
+    if (this.life <= 0) { this.dead = true; Bus.emit('pickupExpire', { x: this.x, y: this.y }); return; }
     moveBody(this, dt, g.grid);
   }
   color() { return this.kind === 'coin' ? (this.value < 1 ? '#ff4d5e' : '#ffd84a') : GIFTS[this.value].color; }
