@@ -41,23 +41,23 @@ const TUNE = {
 // volatile bomb) plus a new hunter type.
 const ENEMY = {
   drifter: {
-    name: 'DRIFTER', r: 8, speed: 150, color: '#7fe8ff', glow: '#1fb8ff',
+    name: 'DRIFTER', r: 9, speed: 150, color: '#7fe8ff', glow: '#1fb8ff',
     desc: 'Bounces in straight lines. Breaks any wall still under construction.',
   },
   skitter: {
-    name: 'SKITTER', r: 8, speed: 160, color: '#ffd25a', glow: '#ff9d00',
+    name: 'SKITTER', r: 9, speed: 160, color: '#ffd25a', glow: '#ff9d00',
     desc: 'Jumpy. Darts in a new direction when you start a wall near it.',
   },
   splitter: {
-    name: 'SPLITTER', r: 9.5, speed: 112, color: '#8dff7a', glow: '#2bd14a',
+    name: 'SPLITTER', r: 10, speed: 112, color: '#8dff7a', glow: '#2bd14a',
     desc: 'Bursts into two Drifters if it breaks a wall, or if a wall seals right beside it.',
   },
   volatile: {
-    name: 'VOLATILE', r: 8.5, speed: 205, color: '#ff7a52', glow: '#ff2a1a',
+    name: 'VOLATILE', r: 9.5, speed: 205, color: '#ff7a52', glow: '#ff2a1a',
     desc: 'Fast and erratic. Trap it in a small pocket and it detonates, taking nearby enemies with it.',
   },
   seeker: {
-    name: 'SEEKER', r: 8, speed: 128, color: '#c99bff', glow: '#8a3dff',
+    name: 'SEEKER', r: 9, speed: 128, color: '#c99bff', glow: '#8a3dff',
     desc: 'Hunts the tips of your walls. Build far away from it, or bait it.',
   },
   warden: {

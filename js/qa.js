@@ -130,7 +130,9 @@ if (QA_ON) (function () {
         capturedPct: round(G.grid.frac() * 100, 1), targetPct: TARGET * 100,
         lives: G.lives, score: G.score, levelScore: G.levelScore, stageMult: G.levelMult, chain: G.chain,
         powerups: { overdrive: G.overdrive, stasis: round(Math.max(0, G.stasis)), lightning: G.lightning, shield: G.shield },
-        enemies: (G.state === 'title' ? G.deco : G.enemies).filter(e => !e.dead).map(e => {
+        // The title cast is drawn at fixed layout spots, so report types only.
+        titleCast: G.state === 'title' ? G.deco.map(e => e.type) : undefined,
+        enemies: (G.state === 'title' ? [] : G.enemies).filter(e => !e.dead).map(e => {
           const o = { type: e.type, x: Math.round(e.x), y: Math.round(e.y), spawning: e.spawnT > 0 || undefined };
           if (e.fuse >= 0) o.fuse = round(e.fuse);
           if (e.isolated) o.isolated = true;
