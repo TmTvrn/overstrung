@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 
 const SCENE_HUD_H = 66;
-const SCENE = { ox: 0, oy: 0, bg: {}, fill: {} };
+const SCENE = { ox: 0, oy: 0, bg: {}, fill: { known: new Uint8Array(COLS * ROWS) }, scratch: null };
 
 function render() {
   const c = ctx;
@@ -32,77 +32,137 @@ function render() {
   UI.drawOverlay(c);
 }
 
-// Device-resolution copy of a supersampled field layer, rebuilt only when
-// the layer or its key changes: a 1:1 blit is far cheaper than resampling
-// both full-field layers every frame.
-function sceneLayer(c, slot, src, key) {
-  const W = Math.round(FIELD_W * viewScale), H = Math.round(FIELD_H * viewScale), L = SCENE[slot];
-  if (!L.cv || L.cv.width !== W || L.cv.height !== H) { L.cv = document.createElement('canvas'); L.cv.width = W; L.cv.height = H; L.src = null; }
-  if (L.src !== src || L.key !== key) {
-    const g = L.cv.getContext('2d');
-    g.clearRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, W, H);
-    L.src = src; L.key = key;
+// ── field layers ─────────────────────────────────────────────
+// The backdrop and the captured tiles live in device-resolution canvases
+// blitted 1:1 each frame. Both are built when a level starts (not on its
+// first frame), and captured tiles are added one by one as they are shown,
+// so no frame ever pays for a full-field resample.
+function sceneSize() { return [Math.round(FIELD_W * viewScale), Math.round(FIELD_H * viewScale)]; }
+function sceneCanvas(L, W, H) {
+  if (L.cv && L.cv.width === W && L.cv.height === H) return false;
+  L.cv = document.createElement('canvas'); L.cv.width = W; L.cv.height = H; L.g = L.cv.getContext('2d'); L.src = null;
+  return true;
+}
+function sceneBgSync() {
+  const [W, H] = sceneSize(), L = SCENE.bg;
+  sceneCanvas(L, W, H);
+  if (L.src === G.bgLayer) return;
+  L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, W, H);
+  L.g.imageSmoothingQuality = 'high'; L.g.drawImage(G.bgLayer, 0, 0, W, H);
+  L.src = G.bgLayer;
+}
+// Each newly shown cell is drawn with the shared drawTile, mapped onto its
+// own whole-pixel rectangle so neighbouring tiles meet without seams.
+function sceneFillSync() {
+  const [W, H] = sceneSize(), L = SCENE.fill, sh = G.shown, kn = L.known, g = (sceneCanvas(L, W, H), L.g);
+  if (L.src !== G.reveal || L.layer !== G.fillLayer) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); kn.fill(0);
+    L.src = G.reveal; L.layer = G.fillLayer;
   }
-  c.save(); c.setTransform(1, 0, 0, 1, SCENE.ox, SCENE.oy); c.drawImage(L.cv, 0, 0); c.restore();
+  const sx = W / FIELD_W, sy = H / FIELD_H;
+  let n = 0;
+  for (let i = 0; i < sh.length; i++) {
+    if (sh[i] === kn[i]) continue;
+    kn[i] = sh[i]; n++;
+    const x = i % COLS, y = (i / COLS) | 0;
+    const x0 = Math.round(x * CELL * sx), x1 = Math.round((x + 1) * CELL * sx), y0 = Math.round(y * CELL * sy), y1 = Math.round((y + 1) * CELL * sy);
+    if (!sh[i]) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(x0, y0, x1 - x0, y1 - y0); continue; }
+    const kx = (x1 - x0) / CELL, ky = (y1 - y0) / CELL;
+    g.setTransform(kx, 0, 0, ky, x0 - x * CELL * kx, y0 - y * CELL * ky);
+    drawTile(g, G.reveal, x, y, x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1, G.hue);
+  }
+  return n;
+}
+function sceneBlit(c, L) { c.save(); c.setTransform(1, 0, 0, 1, SCENE.ox, SCENE.oy); c.drawImage(L.cv, 0, 0); c.restore(); }
+
+// Rasterise canvases now (a snapshot flushes their queued drawing), then
+// drop the snapshots again so later drawing needs no copy.
+function sceneFlush(...srcs) {
+  const s = SCENE.scratch || (SCENE.scratch = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'));
+  for (const src of srcs) s.drawImage(src, 0, 0, 1, 1, 0, 0, 1, 1);
+  s.clearRect(0, 0, 1, 1);
+}
+// Level start: build both layers and touch the backdrop painting now, so
+// its decode and rasterisation happen at load rather than mid-play.
+Bus.on('levelStart', () => {
+  if (typeof viewScale === 'undefined' || !G.bgLayer || !G.reveal) return;
+  sceneBgSync(); sceneFillSync();
+  sceneFlush(G.reveal, SCENE.bg.cv, SCENE.fill.cv);
+});
+// Every simulation tick (from FX.update): tiles revealed since the last
+// tick are drawn and rasterised right away, so a frame never has to catch
+// up on a whole capture's worth of tiles at once.
+function sceneTick() {
+  if (G.state === 'title' || !G.reveal || !SCENE.fill.cv || typeof viewScale === 'undefined') return;
+  if (sceneFillSync()) sceneFlush(SCENE.fill.cv);
+}
+
+// The player's aim (cursor, preview) only shows while they can act on it:
+// not in menus, overlays or the boss kill sequence.
+function sceneAiming() {
+  return G.state === 'play' && !(G.boss && G.boss.dying >= 0) && !(G.clearAt > 0);
 }
 
 function renderField(c) {
-  const t = G.clock;
-  let shown = 0;
-  for (let i = 0; i < G.shown.length; i++) shown += G.shown[i];   // new tiles are drawn only when a cell is shown
-  sceneLayer(c, 'bg', G.bgLayer, 0);
+  const t = G.clock, aim = sceneAiming();
+  sceneBgSync(); sceneBlit(c, SCENE.bg);
   FX.drawGrid(c);                       // captured tiles cover it, so it lives in open space only
-  sceneLayer(c, 'fill', G.fillLayer, shown);
+  sceneFillSync(); sceneBlit(c, SCENE.fill);
   scenePops(c);
   sceneEdges(c, t);
   if (G.stasis > 0) sceneStasis(c, t);
 
-  if (G.state === 'play' || G.state === 'paused') renderCursorPreview(c, t);
+  // the Warden first: its additive aura and lanes must never tint the swarm
+  if (G.boss) drawWarden(c, G.boss, t, G.cursor);
+  if (aim) renderCursorPreview(c, t);
   renderArms(c, t);
   for (const p of G.pickups) drawPickup(c, p, t);
   for (const e of G.enemies) drawEnemy(c, e, t, { showBlast: true });
-  if (G.boss) drawWarden(c, G.boss, t, G.cursor);
   sceneSparks(c);
   FX.drawWorld(c);
   FX.drawTexts(c);
-  if (G.state === 'play' || G.state === 'paused') renderCursor(c, t);
+  if (aim) renderCursor(c, t);
 }
 
-// Freshly captured cells flash: a white-hot tile frame that cools through
-// the stage hue over a light wash, so the painting shows through the wave.
+// Freshly captured cells: a thin bright tile frame on the reveal's leading
+// edge (cells shown in the last ~30 ms, about two cells deep) that cools to
+// nothing by 0.07 s over the lightest of washes, so the painting shows
+// straight through right behind the front (whose border line leads it).
 const POP_STYLE = { hue: -1, fill: [], line: [] };
+const POP_BANDS = [[0.03, 0.1, 0.6], [0.07, 0.035, 0.18]];   // [age limit, wash, frame]
 function scenePops(c) {
   const ps = G.pops;
   if (!ps.length) return;
-  if (POP_STYLE.hue !== G.hue) {
-    const h = G.hue | 0;
-    POP_STYLE.hue = G.hue;
-    POP_STYLE.fill = Array.from({ length: 6 }, (_, b) => `hsla(${h},100%,${Math.round(96 - 30 * b / 5)}%,${(0.5 * (1 - b / 6) ** 2).toFixed(3)})`);
-    POP_STYLE.line = Array.from({ length: 6 }, (_, b) => `hsla(${h},100%,${Math.round(100 - 22 * b / 5)}%,${(1 - b / 6).toFixed(3)})`);
+  const h = ((G.hue | 0) + 160) % 360;   // the captured-border tint
+  if (POP_STYLE.hue !== h) {
+    POP_STYLE.hue = h;
+    POP_STYLE.fill = POP_BANDS.map(b => `hsla(${h},100%,86%,${b[1]})`);
+    POP_STYLE.line = POP_BANDS.map(b => `hsla(${h},100%,90%,${b[2]})`);
   }
   c.save();
   c.globalCompositeOperation = 'lighter';
-  c.lineWidth = 1.5;
-  for (let b = 0; b < 6; b++) {
+  c.lineWidth = 1.1;
+  for (let b = 0, lo = 0; b < POP_BANDS.length; lo = POP_BANDS[b++][0]) {
+    const hi = POP_BANDS[b][0];
     c.beginPath();
     let any = false;
-    for (const p of ps) if (Math.min(5, (p.t / 0.35 * 6) | 0) === b) { c.rect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2); any = true; }
+    for (const p of ps) if (p.t >= lo && p.t < hi) { c.rect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2); any = true; }
     if (!any) continue;
-    c.fillStyle = POP_STYLE.fill[b]; c.fill();
-    if (b < 3) { c.strokeStyle = POP_STYLE.line[b]; c.stroke(); }   // the frame only while white-hot
+    if (POP_BANDS[b][1]) { c.fillStyle = POP_STYLE.fill[b]; c.fill(); }
+    c.strokeStyle = POP_STYLE.line[b]; c.stroke();
   }
   c.restore();
 }
 
-// The border between captured and open ground.
+// The border between captured and open ground: a steady line, no flicker.
 function sceneEdges(c, t) {
   if (G.edgeDirty) G.buildEdges();
   const h = ((G.hue | 0) + 160) % 360;
   c.save();
   c.globalCompositeOperation = 'lighter';
-  c.strokeStyle = `hsla(${h},90%,62%,${0.2 + 0.05 * Math.sin(t * 3)})`; c.lineWidth = 6; c.stroke(G.edgePath);
+  c.strokeStyle = `hsla(${h},80%,60%,${0.13 + 0.03 * Math.sin(t * 3)})`; c.lineWidth = 5; c.stroke(G.edgePath);
   c.globalCompositeOperation = 'source-over';
-  c.strokeStyle = `hsl(${h},100%,82%)`; c.lineWidth = 1.5; c.stroke(G.edgePath);
+  c.strokeStyle = `hsl(${h},85%,80%)`; c.lineWidth = 1.5; c.stroke(G.edgePath);
   c.restore();
 }
 
@@ -175,8 +235,31 @@ function sceneDanger(x0, y0, x1, y1, pad) {
   };
   for (const h of G.hostiles()) test(h.x, h.y, h.r);
   for (const s of G.sparks) if (!s.dead) test(s.x, s.y, s.r);
-  return out;
+  // merge overlaps, so no stretch is hatched twice
+  out.sort((p, q) => p[0] - q[0]);
+  const m = [];
+  for (const sp of out) { const l = m[m.length - 1]; if (l && sp[0] <= l[1]) l[1] = Math.max(l[1], sp[1]); else m.push(sp); }
+  return m;
 }
+
+// Danger along a guide: thin slanted hatch ticks that blink, outlined dark,
+// a warning that can never be mistaken for a built wall.
+const SCENE_HATCH = 7;
+function sceneHatch(c, x0, y0, ux, uy, spans, on) {
+  const nx = -uy, ny = ux;
+  c.beginPath();
+  for (const [a, b] of spans) {
+    for (let s = Math.ceil(a / SCENE_HATCH) * SCENE_HATCH; s <= b; s += SCENE_HATCH) {
+      const px = x0 + ux * s, py = y0 + uy * s;
+      c.moveTo(px - ux * 2.5 - nx * 5, py - uy * 2.5 - ny * 5); c.lineTo(px + ux * 2.5 + nx * 5, py + uy * 2.5 + ny * 5);
+    }
+  }
+  c.lineCap = 'butt';
+  c.globalAlpha = on ? 0.75 : 0.35; c.strokeStyle = '#000000'; c.lineWidth = 3.6; c.stroke();
+  c.globalAlpha = on ? 1 : 0.45; c.strokeStyle = on ? '#ff4a5e' : '#ffb3bb'; c.lineWidth = 1.6; c.stroke();
+  c.globalAlpha = 1;
+}
+const sceneBlink = t => Math.floor(t * 7) % 2 === 0;
 
 function sceneLine(c, x0, y0, x1, y1) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
 
@@ -199,7 +282,7 @@ function sceneCap(c, x, y, dx, dy, col) {
   c.restore();
 }
 
-// A dashed guide from (x0,y0) to (x1,y1), red over its danger stretches.
+// A dashed guide from (x0,y0) to (x1,y1), hatched over its danger stretches.
 function sceneGuide(c, x0, y0, x1, y1, col, alpha, flow, t) {
   const L = Math.hypot(x1 - x0, y1 - y0);
   if (L < 1) return false;
@@ -210,18 +293,12 @@ function sceneGuide(c, x0, y0, x1, y1, col, alpha, flow, t) {
   c.setLineDash([7, 6]); c.lineDashOffset = -t * flow;
   c.globalAlpha = alpha; c.strokeStyle = col; c.lineWidth = 2.2; sceneLine(c, x0, y0, x1, y1);
   c.setLineDash([]);
-  if (spans.length) {
-    const blink = 0.75 + 0.25 * Math.sin(t * 22);
-    c.globalAlpha = 1;
-    for (const [a, b] of spans) {
-      const ax = x0 + ux * a, ay = y0 + uy * a, bx = x0 + ux * b, by = y0 + uy * b;
-      c.strokeStyle = `rgba(255,40,70,${0.35 * blink})`; c.lineWidth = 8; sceneLine(c, ax, ay, bx, by);
-      c.strokeStyle = `rgba(255,80,100,${blink})`; c.lineWidth = 3; sceneLine(c, ax, ay, bx, by);
-    }
-  }
+  if (spans.length) sceneHatch(c, x0, y0, ux, uy, spans, sceneBlink(t));
   c.restore();
   return spans.some(([, b]) => b >= L - 1);
 }
+// End-cap colour: blinking red when danger reaches the stopping wall.
+const sceneCapCol = (hot, col, t) => hot ? (sceneBlink(t) ? '#ff4a5e' : '#ffc2c8') : col;
 
 function renderArms(c, t) {
   for (const a of G.arms) {
@@ -231,7 +308,7 @@ function renderArms(c, t) {
     const ex = (a.ox + 0.5 + a.dx * (n + 0.5)) * CELL, ey = (a.oy + 0.5 + a.dy * (n + 0.5)) * CELL;
     const col = a.fast ? '#ffc27a' : '#e4fbff';
     const hot = sceneGuide(c, tx, ty, ex, ey, col, 0.95, 70, t);
-    sceneCap(c, ex, ey, a.dx, a.dy, hot ? '#ff4a5e' : col);
+    sceneCap(c, ex, ey, a.dx, a.dy, sceneCapCol(hot, col, t));
   }
   for (const a of G.arms) if (!a.dead && !a.done) sceneBeam(c, a, t);
 }
@@ -297,8 +374,8 @@ function renderCursorPreview(c, t) {
   const ax = x - dx * (a + 0.5) * CELL, ay = y - dy * (a + 0.5) * CELL, bx = x + dx * (b + 0.5) * CELL, by = y + dy * (b + 0.5) * CELL;
   const col = G.overdrive > 0 ? '#ffc27a' : '#d8f7ff';
   const hotA = sceneGuide(c, x, y, ax, ay, col, 0.8, 40, t), hotB = sceneGuide(c, x, y, bx, by, col, 0.8, 40, t);
-  sceneCap(c, ax, ay, -dx, -dy, hotA ? '#ff4a5e' : col);
-  sceneCap(c, bx, by, dx, dy, hotB ? '#ff4a5e' : col);
+  sceneCap(c, ax, ay, -dx, -dy, sceneCapCol(hotA, col, t));
+  sceneCap(c, bx, by, dx, dy, sceneCapCol(hotB, col, t));
 }
 
 // High-contrast reticle: dark outline under a white (cyan-glowing) core,
