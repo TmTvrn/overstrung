@@ -39,7 +39,7 @@ const G = {
   freeze: 0,               // hit-stop: seconds of frozen simulation (FX keeps running)
   giftsLeft: 0, giftT: 0, coinT: 0,
   reveal: null, bgLayer: null, fillLayer: null, shown: new Uint8Array(COLS * ROWS),
-  pending: [], pops: [], edgePath: null, edgeDirty: true,
+  pending: [], pops: [],
   menu: null, tally: null, dyingT: 0, deco: [],
 
   // ── lifecycle ───────────────────────────────────────────
@@ -463,25 +463,12 @@ const G = {
     this.shown[i] = 1;
     const border = x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1;
     if (!border) this.pops.push({ x, y, t: 0 });
-    this.edgeDirty = true;
   },
   processPending() {
     if (!this.pending.length) return;
     const keep = [];
     for (const p of this.pending) { if (p.at <= this.clock) this.showCell(p.x, p.y); else keep.push(p); }
     this.pending = keep;
-  },
-  buildEdges() {
-    const p = new Path2D(), s = this.shown;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      if (!s[y * COLS + x]) continue;
-      const px = x * CELL, py = y * CELL;
-      if (x > 0 && !s[y * COLS + x - 1]) { p.moveTo(px, py); p.lineTo(px, py + CELL); }
-      if (x < COLS - 1 && !s[y * COLS + x + 1]) { p.moveTo(px + CELL, py); p.lineTo(px + CELL, py + CELL); }
-      if (y > 0 && !s[(y - 1) * COLS + x]) { p.moveTo(px, py); p.lineTo(px + CELL, py); }
-      if (y < ROWS - 1 && !s[(y + 1) * COLS + x]) { p.moveTo(px, py + CELL); p.lineTo(px + CELL, py + CELL); }
-    }
-    this.edgePath = p; this.edgeDirty = false;
   },
 
   // ── update ──────────────────────────────────────────────
