@@ -917,9 +917,9 @@ function titleBackdrop(c, t) {
 // splitter, volatile, seeker, drifter, skitter, seeker): four a side in a
 // zigzag, centres at least 110 px apart, between the tagline (y 214) and the
 // controls panel (y 476), outside the menu column (x 260-540). Each orbit
-// stays within DECO_ORBIT, so two sprites (about 30 px in radius at 2x)
-// never meet.
-const DECO_ORBIT = 9;
+// stays within DECO_ORBIT, so two sprites (about 30 px in radius at
+// DECO_SCALE) never meet.
+const DECO_ORBIT = 9, DECO_SCALE = 2.4;
 const DECO_SLOTS = [
   [66, 292, 0.0], [198, 424, 2.1], [734, 292, 4.4], [180, 316, 1.3],
   [88, 404, 3.2], [602, 424, 5.0], [712, 404, 0.7], [620, 316, 2.6],
@@ -928,7 +928,7 @@ const DECO_SLOTS = [
 function renderTitle(c) {
   const t = G.clock, T = G.stateT;
   titleBackdrop(c, t);
-  // The attract-mode swarm, full strength and two sizes up: the cast. Each
+  // The attract-mode swarm, full strength and drawn large: the cast. Each
   // member keeps its own berth beside the menu (DECO_SLOTS) and drifts in a
   // small orbit around it, so no two ever touch and none crosses the logo,
   // menu or controls; its live motion still drives facing, trail and gait.
@@ -936,7 +936,7 @@ function renderTitle(c) {
     const s = DECO_SLOTS[i];
     if (!s || e.dead) return;
     const ph = s[2], sx = s[0] + Math.sin(t * 0.55 + ph) * DECO_ORBIT, sy = s[1] + Math.sin(t * 0.8 + ph * 1.7) * DECO_ORBIT * 0.7;
-    c.save(); c.translate(sx, sy); c.scale(2, 2); c.translate(-e.x, -e.y);
+    c.save(); c.translate(sx, sy); c.scale(DECO_SCALE, DECO_SCALE); c.translate(-e.x, -e.y);
     drawEnemy(c, e, t); c.restore();
   });
   // veil so logo and menu always read over the swarm and painting
