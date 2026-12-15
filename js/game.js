@@ -38,7 +38,7 @@ const G = {
   overdrive: 0, stasis: 0, lightning: 0, shield: false,
   freeze: 0,               // hit-stop: seconds of frozen simulation (FX keeps running)
   giftsLeft: 0, giftT: 0, coinT: 0,
-  reveal: null, bgLayer: null, fillLayer: null, fillCtx: null, shown: new Uint8Array(COLS * ROWS),
+  reveal: null, bgLayer: null, fillLayer: null, shown: new Uint8Array(COLS * ROWS),
   pending: [], pops: [], edgePath: null, edgeDirty: true,
   menu: null, tally: null, dyingT: 0, deco: [],
 
@@ -70,7 +70,7 @@ const G = {
     // A backdrop still downloading swaps in as soon as it arrives.
     if (!revealReady(i)) onRevealReady(i, () => { if (this.levelIndex === i && this.state !== 'title') this.refreshReveal(); });
     this.bgLayer = genBackground(hue);
-    [this.fillLayer, this.fillCtx] = makeLayer();
+    this.fillLayer = { level: i };   // identity token: the scene keeps its own tile cache per level
     this.shown.fill(0); this.pending = []; this.pops = [];
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (this.grid.get(x, y)) this.showCell(x, y);
 
@@ -100,13 +100,9 @@ const G = {
     this.setState('intro');
   },
 
+  // The scene redraws shown cells whenever G.reveal changes identity.
   refreshReveal() {
     this.reveal = revealFor(this.levelIndex, this.hue, !!this.level.boss);
-    [this.fillLayer, this.fillCtx] = makeLayer();
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      if (!this.shown[y * COLS + x]) continue;
-      drawTile(this.fillCtx, this.reveal, x, y, x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1, this.hue);
-    }
   },
 
   setState(s) {
@@ -465,7 +461,6 @@ const G = {
     if (this.shown[i]) return;
     this.shown[i] = 1;
     const border = x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1;
-    drawTile(this.fillCtx, this.reveal, x, y, border, this.hue);
     if (!border) this.pops.push({ x, y, t: 0 });
     this.edgeDirty = true;
   },

@@ -756,13 +756,14 @@ Bus.on('bossSparks', ({ boss, n }) => {
   if (!boss) return;
   const list = G.sparks.slice(-(n || 0)).filter(s => Math.hypot(s.x - boss.x, s.y - boss.y) < boss.r + 24);
   for (const s of list) {
-    FX.bloom(s.x, s.y, 26, '#ff5fb4', 1, 0.34);
-    FX.bloom(s.x, s.y, 10, '#ffffff', 1, 0.2);
+    // Small, short muzzle pops: a full ring of big blooms stacks into a
+    // white disc that washes out the boss and any minion beside it.
+    FX.bloom(s.x, s.y, 14, '#ff5fb4', 0.55, 0.18);
     const sp = Math.hypot(s.vx, s.vy) || 1;
     for (let i = 0; i < 3; i++) FX.emit(s.x, s.y, s.vx / sp * fxRand(160, 320) + fxRand(-40, 40), s.vy / sp * fxRand(160, 320) + fxRand(-40, 40), fxRand(0.12, 0.25), i ? '#ff9ad0' : '#ffffff', 1.6, 1, 4);
   }
   FX.wave({ x: boss.x, y: boss.y, r0: boss.r, r1: boss.r * 2.6, life: 0.35, w: 3, color: '255,79,168' });
-  FX.bloom(boss.x, boss.y, boss.r * 2.5, '#ff4fa8', 0.8, 0.25);
+  FX.bloom(boss.x, boss.y, boss.r * 1.8, '#ff4fa8', 0.35, 0.2);
   FX.gridPush(boss.x, boss.y, 1400, boss.r * 7);
   FX.addShake(3);
 });
