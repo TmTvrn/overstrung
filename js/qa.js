@@ -191,16 +191,22 @@ if (QA_ON) (function () {
         QA.until(() => !G.arms.length, 3);
         QA.step(0.2);
       },
+      fuse() {
+        QA.volatilePocket();
+        QA.until(() => G.enemies.some(e => e.type === 'volatile' && e.fuse >= 0 && e.fuse < 0.4), 3);
+      },
       detonation() {
-        QA.start(5);              // stage 6: drifters + a Volatile
+        QA.volatilePocket();
         const v = G.enemies.find(e => e.type === 'volatile');
-        const ds = G.enemies.filter(e => e.type === 'drifter');
-        QA.place(v, 3, 3); QA.place(ds[0], 5, 4); QA.place(ds[1], 30, 15); QA.place(ds[2], 38, 22);
-        QA.wall(8, 16, 'v');
-        QA.wall(4, 7, 'h');       // seals a 42-cell pocket: the fuse lights
-        QA.aim(26, 16, 'v');
         QA.until(() => v.dead, 3);
         QA.step(0.1);
+      },
+      bossPhase1() {
+        QA.start(8);              // stage 9, opening minute: the Warden at full strength
+        G.enemies.forEach(e => QA.place(e, 30, 22));
+        QA.wall(7, 12, 'v');
+        QA.aim(12, 24, 'h');
+        QA.until(() => G.boss.tele > 0 && G.boss.tele < (G.boss.teleMax || 0.9) * 0.5, 8);
       },
       bossWindup() {
         QA.bossToRage();
@@ -228,6 +234,24 @@ if (QA_ON) (function () {
         QA.wall(9, 12, 'v');
         QA.step(1.7);
       },
+      finalClear() {
+        QA.scenarios.bossDefeat();
+        QA.until(() => G.state === 'clear', 4);
+        QA.step(1.9);
+      },
+    },
+    // Stage 6 staged mid-stage: a Volatile and a drifter sealed into a
+    // 7x8 pocket (56 cells, under the 64-cell trap limit) left of centre.
+    volatilePocket() {
+      QA.start(5);
+      const v = G.enemies.find(e => e.type === 'volatile');
+      const ds = G.enemies.filter(e => e.type === 'drifter');
+      QA.place(v, 18, 14); QA.place(ds[0], 20, 17); QA.place(ds[1], 34, 8); QA.place(ds[2], 40, 24);
+      QA.wall(15, 16, 'v'); QA.wall(23, 16, 'v');
+      QA.wall(19, 11, 'h');
+      QA.settle();
+      QA.wall(19, 20, 'h');     // seals the pocket: the fuse lights
+      QA.aim(33, 17, 'v');
     },
     bossToRage() {
       QA.start(8);                // stage 9: The Warden

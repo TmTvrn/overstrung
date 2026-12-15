@@ -165,7 +165,7 @@ class Enemy {
     this.baseSpeed = d.speed * speedMul;
     [this.vx, this.vy] = randomDiagonal(this.baseSpeed);
     this.dead = false; this.t = Math.random() * 10; this.burst = 0;
-    this.fuse = -1; this.isolated = false; this.spawnT = 0.6;
+    this.fuse = -1; this.isolated = false; this.pocket = INTERIOR; this.spawnT = 0.6;
     this.trail = [];
     this.nextJitter = rand(0.3, 0.9);
   }

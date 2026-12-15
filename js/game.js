@@ -258,7 +258,7 @@ const G = {
       const n = new Enemy('drifter', e.x, e.y, this.level.speedMul || 1);
       const aa = a + s * 0.9;
       n.vx = Math.cos(aa) * n.baseSpeed; n.vy = Math.sin(aa) * n.baseSpeed; n.spawnT = 0.35;
-      unstick(n, this.grid);
+      n.pocket = e.pocket; unstick(n, this.grid);
       this.enemies.push(n);
     }
   },
@@ -266,6 +266,7 @@ const G = {
   spawnEnemy(type, x, y, fromBoss) {
     const e = new Enemy(type, x, y, this.level.speedMul || 1);
     if (fromBoss) e.spawnT = 0.6;
+    if (this.boss) e.pocket = this.boss.area;
     unstick(e, this.grid);
     this.enemies.push(e);
     Bus.emit('spawn', { x, y, type, fromBoss: !!fromBoss });
@@ -324,6 +325,7 @@ const G = {
     for (const e of this.enemies) {
       if (e.dead || e._region < 0) continue;
       const size = R.sizes[e._region];
+      e.pocket = size;            // cells in its region: drives the Volatile's trap meter
       if (e.type === 'volatile' && e.fuse < 0 && size <= TUNE.volatileTrapCells) {
         e.fuse = TUNE.volatileFuse;
         Sound.play('trapped');
@@ -380,7 +382,7 @@ const G = {
     this.addScore(bonus);
     // reveal everything that's left
     for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
-      if (this.grid.fill(x, y)) this.queueShow(x, y, Math.min(1.2, Math.hypot((x + .5) * CELL - b.x, (y + .5) * CELL - b.y) / 500));
+      if (this.grid.fill(x, y)) this.queueShow(x, y, Math.min(0.55, Math.hypot((x + .5) * CELL - b.x, (y + .5) * CELL - b.y) / 1100));   // rides the kill shockwave (1100 px/s)
     }
     this.boss = null;
     this.clearAt = this.clock + 1.4;

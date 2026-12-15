@@ -40,11 +40,13 @@ The judge scores **only what rendered** in the round's screenshots and what `tel
 | `01_stage_intro.png` | Intro card for a stage that introduces a new enemy (the Volatile). |
 | `02_wall_build.png` | Mid-stage (every enemy type present), a wall growing from the cursor, with pickups on the field. |
 | `03_capture_burst.png` | The frames just after a large capture: reveal wave, score pop, chain. |
-| `04_volatile_detonation.png` | A trapped Volatile detonating and taking a neighbour with it. |
-| `05_boss_windup.png` | The Warden in its final phase, winding up an attack (the telegraph). |
-| `06_boss_volley.png` | The same attack a moment later: the spark volley in flight. |
-| `07_boss_defeat.png` | Moments after the Warden is crushed: the climax. |
-| `08_stage_clear.png` | The stage-clear tally overlay. |
+| `04_volatile_fuse.png` | A Volatile just sealed in a small pocket with a neighbour: its fuse burning (the telegraph). |
+| `05_volatile_detonation.png` | A moment later: the Volatile detonates and takes the neighbour with it. |
+| `06_boss_phase1.png` | Early in the boss stage: the Warden at full strength (phase 1), winding up its first attack. |
+| `07_boss_windup.png` | Later: the Warden in its final phase (phase 3), winding up an attack (the telegraph). |
+| `08_boss_volley.png` | The same attack a moment later: the spark volley in flight. |
+| `09_boss_defeat.png` | Moments after the Warden is crushed: the climax. |
+| `10_final_clear.png` | The final tally after beating the Warden: the payoff. |
 
 ## Required output format
 
