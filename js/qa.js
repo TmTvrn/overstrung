@@ -134,7 +134,12 @@ if (QA_ON) (function () {
           if (e.isolated) o.isolated = true;
           return o;
         }),
-        boss: b ? { hp: round(b.hp, 3), phase: b.phase, area: b.area, telegraph: round(Math.max(0, b.tele)), dying: b.dying >= 0 ? round(b.dying) : null, x: Math.round(b.x), y: Math.round(b.y) } : null,
+        boss: b ? {
+          hp: round(b.hp, 3), phase: b.phase, area: b.area, r: b.r, x: Math.round(b.x), y: Math.round(b.y),
+          windup: b.tele > 0 ? { left: round(b.tele), of: round(b.teleMax || 0) } : null,
+          volley: b.volley ? { n: b.volley.n, rings: b.volley.rings, speed: b.volley.speed } : null,
+          dying: b.dying >= 0 ? round(b.dying) : null,
+        } : null,
         sparks: G.sparks.length,
         arms: G.arms.map(a => ({ dir: [a.dx, a.dy], cells: a.covered, complete: !!a.complete, dead: !!a.dead, done: !!a.done })),
         pickups: G.pickups.map(p => ({ kind: p.kind, value: p.value })),
@@ -193,10 +198,14 @@ if (QA_ON) (function () {
         QA.until(() => v.dead, 3);
         QA.step(0.1);
       },
-      bossRage() {
+      bossWindup() {
+        QA.bossToRage();
+        QA.until(() => G.boss.tele > 0 && G.boss.tele < (G.boss.teleMax || 0.9) * 0.35, 4);
+      },
+      bossVolley() {
         QA.bossToRage();
         QA.until(() => G.sparks.length > 0, 4);
-        QA.step(0.18);
+        QA.step(0.3);
       },
       bossDefeat() {
         QA.bossToRage();

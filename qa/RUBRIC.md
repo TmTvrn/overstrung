@@ -41,9 +41,10 @@ The judge scores **only what rendered** in the round's screenshots and what `tel
 | `02_wall_build.png` | Mid-stage (every enemy type present), a wall growing from the cursor, with pickups on the field. |
 | `03_capture_burst.png` | The frames just after a large capture: reveal wave, score pop, chain. |
 | `04_volatile_detonation.png` | A trapped Volatile detonating and taking a neighbour with it. |
-| `05_boss_rage.png` | The Warden boss in its final phase, just after firing a spark ring. |
-| `06_boss_defeat.png` | Moments after the Warden is crushed: the climax. |
-| `07_stage_clear.png` | The stage-clear tally overlay. |
+| `05_boss_windup.png` | The Warden in its final phase, winding up an attack (the telegraph). |
+| `06_boss_volley.png` | The same attack a moment later: the spark volley in flight. |
+| `07_boss_defeat.png` | Moments after the Warden is crushed: the climax. |
+| `08_stage_clear.png` | The stage-clear tally overlay. |
 
 ## Required output format
 

@@ -56,7 +56,8 @@ export const SHOTS = [
   ['02_wall_build', 'build'],
   ['03_capture_burst', 'capture'],
   ['04_volatile_detonation', 'detonation'],
-  ['05_boss_rage', 'bossRage'],
-  ['06_boss_defeat', 'bossDefeat'],
-  ['07_stage_clear', 'clear'],
+  ['05_boss_windup', 'bossWindup'],
+  ['06_boss_volley', 'bossVolley'],
+  ['07_boss_defeat', 'bossDefeat'],
+  ['08_stage_clear', 'clear'],
 ];

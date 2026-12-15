@@ -101,7 +101,7 @@ This is the verification gate. It syntax-checks every script and loads the game 
 node qa/capture.mjs qa/out/latest
 ```
 
-This writes the numbered screenshot suite (`00_title.png` … `07_stage_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`.
+This writes the numbered screenshot suite (`00_title.png` … `08_stage_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`.
 
 ## Deploying
 
