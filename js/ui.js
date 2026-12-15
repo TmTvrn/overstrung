@@ -138,10 +138,13 @@ function dimField(c, a) {
   if (a <= 0) return;
   c.fillStyle = `rgba(3,4,12,${a})`; c.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
 }
-function vignette(c, color, a, inner = 0.35) {
+// With fieldOnly, the HUD strip is left untouched so it stays crisp.
+function vignette(c, color, a, inner = 0.35, fieldOnly = false) {
+  if (a <= 0) return;
   const g = c.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * inner, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.72);
   g.addColorStop(0, hexA(color, 0)); g.addColorStop(1, hexA(color, a));
-  c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
+  c.fillStyle = g;
+  if (fieldOnly) c.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H); else c.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
 // Radial glow in the current alpha (render.js glow() resets globalAlpha).
@@ -283,24 +286,44 @@ function sheen(c, x, y, w, h, p, a = 0.35, color = '#ffffff', bw = 60) {
 // Every timer is in simulation seconds (G.clock), so the fixed-step QA
 // captures and the live game animate identically.
 const UIS = {
-  score: { from: 0, to: 0, t0: -99, gain: 0, gainT: -99 },
+  // The HUD score is always the true score (G.score + levelScore), never a
+  // rolling counter, so a still frame matches telemetry. The gold "+N" is the
+  // current award batch: every rise in levelScore (the only thing awards
+  // touch) adds to it while awards keep coming within BATCH_GAP of each
+  // other, and it shows until BATCH_SHOW after the last one. Banking at the
+  // tally or game over moves points into G.score: that is not an award, so it
+  // ends the batch instead of adding to it.
+  score: { bank: 0, lv: 0, base: 0, batch: 0, last: -99, pendT: -99 },
   goalT: -99, chainT: -99, lostT: -99, lostIdx: 0, lifeT: -99,
   trail: { from: 1, t0: -99 },
   rotA: 0, lastClock: 0,
   bossBonus: 0,            // the kill bonus this stage, as the rules reported it (bossDefeated)
 };
+// BATCH_GAP sits just under the Volatile's fuse (1.3 s), so the capture that
+// traps one and its detonation read as two awards, as their popups do (a
+// capture's "+pts" is gone before the blast); awards closer together than
+// that land as one burst on screen and count as one.
+const BATCH_GAP = 1.28, BATCH_SHOW = 1.5, BATCH_FADE = 0.3;
 function scoreTarget() { return G.score + Math.round(G.levelScore); }
-function scoreNow() {
-  const S = UIS.score, k = k01(G.clock, S.t0, 0.3);
-  return k >= 1 ? S.to : S.from + (S.to - S.from) * uiEase.expo(k);
-}
 function scoreSync(snap) {
-  const S = UIS.score, target = scoreTarget();
-  if (snap) { S.from = S.to = target; S.t0 = -99; S.gain = 0; S.gainT = -99; return; }
-  if (target === S.to) return;
-  const delta = target - S.to;
-  S.from = scoreNow(); S.to = target; S.t0 = G.clock;
-  if (delta > 0) { S.gain = (G.clock - S.gainT < 1.2 ? S.gain : 0) + delta; S.gainT = G.clock; }
+  const S = UIS.score, bank = G.score, lv = Math.round(G.levelScore);
+  if (snap || bank !== S.bank || lv < S.lv) {   // new run, new stage, banked or reset: no batch
+    S.bank = bank; S.lv = lv; S.base = bank + lv; S.batch = 0; S.last = S.pendT = -99;
+    return;
+  }
+  if (lv === S.lv) return;
+  // an award announced just before the rules add it (detonate, bossDefeated)
+  // is dated from its announcement
+  const t = G.clock - S.pendT < 0.5 ? S.pendT : G.clock;
+  if (t - S.last > BATCH_GAP) { S.batch = 0; S.base = bank + S.lv; }
+  S.batch += lv - S.lv; S.last = t; S.lv = lv; S.pendT = -99;
+}
+// The batch while it lasts (0 once it lapses), and its opacity.
+function scoreBatch() {
+  const S = UIS.score, age = G.clock - S.last;
+  if (S.batch <= 0 || age < 0 || age >= BATCH_SHOW) return [0, 0];
+  if (!(G.state === 'play' || G.state === 'dying' || G.state === 'paused')) return [0, 0];
+  return [S.batch, clamp((BATCH_SHOW - age) / BATCH_FADE, 0, 1)];
 }
 function bossTrail(hp) {
   const T = UIS.trail;
@@ -314,7 +337,12 @@ Bus.on('levelStart', () => {
   UIS.bossBonus = 0;
   Banner.cur = null;
 });
-for (const ev of ['capture', 'massive', 'lockdown', 'detonate', 'pickup', 'levelClear', 'bossDefeated', 'kill', 'stateChange']) Bus.on(ev, () => scoreSync());
+// Sample the score on every rules event (plus every HUD frame), so each award
+// is dated to the tick it landed on even when nothing renders in between.
+for (const ev of ['launch', 'armBreak', 'armComplete', 'capture', 'massive', 'split', 'spawn', 'trapped', 'lockdown',
+  'detonate', 'kill', 'pickup', 'pickupSpawn', 'pickupExpire', 'sparkDie', 'bossTele', 'bossSparks', 'bossHatch',
+  'bossHurt', 'bossPhase', 'bossCrushed', 'bossDefeated', 'levelClear', 'gameOver', 'stateChange']) Bus.on(ev, () => scoreSync());
+for (const ev of ['detonate', 'bossDefeated']) Bus.on(ev, () => { UIS.score.pendT = G.clock; });
 Bus.on('capture', ({ chain }) => {
   if (chain > 1) UIS.chainT = G.clock;
   if (G.level && !G.level.boss && UIS.goalT < 0 && G.grid.frac() >= TARGET) UIS.goalT = G.clock;
@@ -346,8 +374,8 @@ const Banner = {
   // o: a BANNERS entry plus { sub, value, hold, out, fx, fy } (fx/fy: the boss, field px)
   show(o) {
     const b = Object.assign({ t0: G.clock, hold: 1.1, out: 0.2, accent: UIC.pink, sub: '', value: '', size: 34 }, o);
-    b.H = b.value ? 84 : 62;
-    b.y = bannerY(b.H, o.fx, o.fy);
+    b.H = b.value ? 84 : 58;
+    b.y = bannerY(b.H, o.fx, o.fy, o.far);
     this.cur = b;
   },
   // Start the exit now, finishing within `within` seconds.
@@ -375,27 +403,35 @@ function regionSpan(fx, fy) {
   return [y0 * CELL, (y1 + 1) * CELL];
 }
 // Centre line (view y) for a band of height H, clear of the boss's territory.
-function bannerY(H, fx, fy) {
+// Of the open strips above and below the territory, the band takes the
+// larger, or with `far` (the Warden still alive) the one that puts it
+// farthest from the Warden; inside it, it keeps BANNER_CLEAR px from the
+// territory's edge where the strip allows: the Warden's light pool and glow
+// spill a little past its walls, and its lanes end at them.
+const BANNER_CLEAR = 52, BANNER_EDGE = 10;
+function bannerY(H, fx, fy, far) {
   if (fy == null) return FIELD_Y + FIELD_H / 2;
   const span = regionSpan(fx, fy) || [fy, fy];
   const aura = 46;   // the Warden's body and halo, even when it hugs a wall
   const top = clamp(Math.min(span[0], fy - aura), 0, FIELD_H), bot = clamp(Math.max(span[1], fy + aura), 0, FIELD_H);
-  const above = top, below = FIELD_H - bot, need = H + 16;
-  let cy;
-  if (above >= need || below >= need) cy = above > below ? top / 2 : bot + below / 2;
-  else cy = fy > FIELD_H / 2 ? H / 2 + 4 : FIELD_H - H / 2 - 4;   // no clear strip: hug the far edge
-  return FIELD_Y + cy;
+  const need = H + 16, lo = H / 2 + BANNER_EDGE, hi = FIELD_H - H / 2 - BANNER_EDGE;
+  const opts = [];   // [centre, strip height]
+  if (top >= need) opts.push([clamp(Math.min(top / 2, top - BANNER_CLEAR - H / 2), lo, hi), top]);
+  if (FIELD_H - bot >= need) opts.push([clamp(Math.max((bot + FIELD_H) / 2, bot + BANNER_CLEAR + H / 2), lo, hi), FIELD_H - bot]);
+  if (!opts.length) return FIELD_Y + (fy > FIELD_H / 2 ? lo : hi);   // no clear strip: hug the far edge
+  const pick = opts.reduce((a, b) => (far ? Math.abs(b[0] - fy) > Math.abs(a[0] - fy) + 24 : b[1] > a[1]) ? b : a);
+  return FIELD_Y + pick[0];
 }
 
 Bus.on('bossPhase', ({ boss, phase }) => {
   const rage = phase >= 3;
   Banner.show(Object.assign({}, rage ? BANNERS.rages : BANNERS.stirs, {
     sub: rage ? 'FINAL PHASE  ·  CRUSH IT' : `PHASE ${ROMAN[phase] || phase}  ·  FASTER  ·  MORE SPARKS`,
-    hold: 1.1, fx: boss ? boss.x : null, fy: boss ? boss.y : null,
+    hold: 1.1, fx: boss ? boss.x : null, fy: boss ? boss.y : null, far: true,
   }));
 });
 Bus.on('bossCrushed', ({ boss }) => {
-  Banner.show(Object.assign({}, BANNERS.crushed, { sub: 'NOWHERE LEFT TO RUN', hold: 1.2, fx: boss ? boss.x : null, fy: boss ? boss.y : null }));
+  Banner.show(Object.assign({}, BANNERS.crushed, { sub: 'NOWHERE LEFT TO RUN', hold: 1.2, fx: boss ? boss.x : null, fy: boss ? boss.y : null, far: true }));
 });
 Bus.on('bossDefeated', ({ x, y, bonus }) => {
   UIS.bossBonus = bonus != null ? bonus : 0;
@@ -487,7 +523,7 @@ function renderBanner(c) {
 
 function dyingVignette(c) {
   const k = clamp(G.stateT / 0.6, 0, 1);
-  vignette(c, '#ff2040', 0.55 * k, 0.2);
+  vignette(c, '#ff2040', 0.55 * k, 0.2, true);
 }
 
 // ── HUD ─────────────────────────────────────────────────────
@@ -539,26 +575,47 @@ function hudStage(c, x) {
 }
 
 const DIGIT_PITCH = {};
-function hudDigits(c, v, x, y, size, minLen, color, lead0) {
+// Fixed-pitch digits with dim leading zeros. With `from`, the digits that
+// differ from it (everything from the first change on) are lit by `hot`.
+function hudDigits(c, v, x, y, size, minLen, color, lead0, from = null, hot = 0) {
   const s = String(Math.max(0, Math.round(v))), str = s.padStart(minLen, '0');
   uiSetFont(c, size, 800, true);
   const p = DIGIT_PITCH[size] || (DIGIT_PITCH[size] = c.measureText('0').width);
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const lead = str.length - s.length;
+  let i0 = str.length;
+  if (from != null && hot > 0) {
+    const fs = String(Math.max(0, Math.round(from))).padStart(str.length, '0');
+    i0 = 0; while (i0 < str.length && str[i0] === fs[i0]) i0++;
+  }
+  if (i0 < str.length) {   // a warm underglow behind the changed run
+    const gx = x + p * (i0 + str.length) / 2, gw = p * (str.length - i0) / 2 + 8;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    c.translate(gx, y - size * 0.36); c.scale(gw, size * 0.62);
+    uiGlow(c, 0, 0, 1, UIC.gold, 0.28 * hot);
+    c.restore();
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  }
+  const warm = `rgb(${Math.round(238 + 17 * hot)},243,${Math.round(255 - 70 * hot)})`;   // ink → #fff3b9
   for (let i = 0; i < str.length; i++) {
-    c.fillStyle = i < lead ? lead0 : color;
+    c.fillStyle = i < lead ? lead0 : i >= i0 ? warm : color;
     c.fillText(str[i], x + p * (i + 0.5), y);
   }
 }
 
 function hudScore(c, x, w) {
-  const S = UIS.score, v = scoreNow(), rolling = v !== S.to;
-  const ga = G.clock - S.gainT;
-  if (S.gain > 0 && ga < 1.3) {
-    c.save(); c.globalAlpha = clamp((1.3 - ga) / 0.35, 0, 1);
-    uiText(c, '+' + fmtNum(S.gain), x, HUDL.lab - 2 * (1 - k01(ga, 0, 0.15)), 11, UIC.gold, 'left', 800, 0.5, false, 'alphabetic');
+  const S = UIS.score, v = S.bank + S.lv;
+  // The batch replaces the label while it lasts, unless it would just repeat
+  // the score (a stage's opening captures on a fresh run).
+  const [gain, ga] = scoreBatch(), show = gain > 0 && gain < v * 0.9;
+  const la = show ? 1 - ga : 1;
+  if (la > 0) { c.save(); c.globalAlpha *= la; uiLabel(c, 'SCORE', x, HUDL.lab); c.restore(); }
+  if (show) {
+    const pop = 1 - uiEase.out(k01(G.clock, S.last, 0.2));   // each award in the batch kicks it up
+    c.save(); c.globalAlpha *= ga;
+    uiText(c, '+' + fmtNum(gain), x, HUDL.lab - 3 * pop, 11, pop > 0.5 ? '#fff1b0' : UIC.gold, 'left', 800, 0.5, false, 'alphabetic');
     c.restore();
-  } else uiLabel(c, 'SCORE', x, HUDL.lab);
+  }
   // stage multiplier pill, right-aligned on the label row
   const m = G.levelMult, ms = multLabel(m);
   const pw = uiMeasure(c, ms, 10, 800) + 10, px = x + w - pw, py = HUDL.lab - 10;
@@ -566,7 +623,9 @@ function hudScore(c, x, w) {
   if (m === 1) { c.strokeStyle = 'rgba(160,175,230,0.35)'; c.lineWidth = 1; c.stroke(); }
   else { c.fillStyle = m > 1 ? UIC.gold : UIC.red; c.fill(); }
   uiText(c, ms, px + pw / 2, py + 6.8, 10, m === 1 ? UIC.dim : '#140c00', 'center', 800);
-  hudDigits(c, v, x, HUDL.val, 21, 7, rolling ? '#fff3c4' : UIC.ink, 'rgba(200,212,255,0.2)');
+  // digits the current batch changed glow warm, then cool back to ink
+  const age = G.clock - S.last, hot = S.batch > 0 && age >= 0 && age < 1.2 ? 1 - age / 1.2 : 0;
+  hudDigits(c, v, x, HUDL.val, 21, 7, UIC.ink, 'rgba(200,212,255,0.2)', hot > 0 ? S.base : null, hot);
 }
 
 function barTrack(c, x, y, w, h) {
@@ -697,13 +756,16 @@ function hudBossDown(c, x, w, y, h) {
   c.strokeStyle = hexA(UIC.gold, 0.35); c.lineWidth = 1; c.stroke();
 }
 
+// The chain exactly as the rules hold it: G.chain is the count, G.chainT the
+// seconds left to extend it (the ring). No chain running (G.chain 0, as after
+// the tally) shows a faint dash in an empty ring.
 function hudChain(c, cx) {
   const cy = HUDL.mid, r = 12, t = G.clock;
   uiLabel(c, 'CHAIN', cx, HUDL.lab, UIC.dim, 'center');
-  const live = G.state === 'play' && G.chain >= 1 && G.clock - G.lastCapture < TUNE.chainWindow;
-  const k = live ? clamp(1 - (G.clock - G.lastCapture) / TUNE.chainWindow, 0, 1) : 0;
-  const hot = live && G.chain >= 2;
-  const pulse = 1 - k01(t, UIS.chainT, 0.35);
+  const n = G.chain | 0, live = n >= 1;
+  const k = live ? clamp(G.chainT / TUNE.chainWindow, 0, 1) : 0;
+  const hot = n >= 2;
+  const pulse = live ? 1 - k01(t, UIS.chainT, 0.35) : 0;
   c.save();
   c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 3;
   c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
@@ -713,8 +775,8 @@ function hudChain(c, cx) {
     c.strokeStyle = col; c.lineWidth = 3; c.lineCap = 'round';
     c.beginPath(); c.arc(cx, cy, r + pulse * 3, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke();
   }
-  const s = '×' + (live ? G.chain : 1);
-  uiText(c, s, cx + 0.5, cy + 0.5, 12 + pulse * 3, hot ? UIC.gold : live ? UIC.ink : UIC.faint, 'center', 800, 0, true);
+  if (live) uiText(c, '×' + n, cx + 0.5, cy + 0.5, 12 + pulse * 3, hot ? UIC.gold : UIC.ink, 'center', 800, 0, true);
+  else { c.fillStyle = UIC.faint; c.fillRect(cx - 4, cy - 0.75, 8, 1.5); }
   c.restore();
 }
 
@@ -851,18 +913,32 @@ function titleBackdrop(c, t) {
   vignette(c, '#02030a', 0.7, 0.3);
 }
 
+// Berths for the title cast [x, y, phase], by G.deco index (drifter, skitter,
+// splitter, volatile, seeker, drifter, skitter, seeker): four a side in a
+// zigzag, centres at least 110 px apart, between the tagline (y 214) and the
+// controls panel (y 476), outside the menu column (x 260-540). Each orbit
+// stays within DECO_ORBIT, so two sprites (about 30 px in radius at 2x)
+// never meet.
+const DECO_ORBIT = 9;
+const DECO_SLOTS = [
+  [66, 292, 0.0], [198, 424, 2.1], [734, 292, 4.4], [180, 316, 1.3],
+  [88, 404, 3.2], [602, 424, 5.0], [712, 404, 0.7], [620, 316, 2.6],
+];
+
 function renderTitle(c) {
   const t = G.clock, T = G.stateT;
   titleBackdrop(c, t);
   // The attract-mode swarm, full strength and two sizes up: the cast. Each
-  // half of the field maps onto a stage beside the menu, so the swarm
-  // flanks the logo and menu instead of crossing them.
-  for (const e of G.deco) {
-    const left = e.x < FIELD_W / 2, u = left ? e.x / (FIELD_W / 2) : (e.x - FIELD_W / 2) / (FIELD_W / 2);
-    const sx = left ? 34 + u * 196 : 570 + u * 196, sy = 250 + (e.y / FIELD_H) * 205;
+  // member keeps its own berth beside the menu (DECO_SLOTS) and drifts in a
+  // small orbit around it, so no two ever touch and none crosses the logo,
+  // menu or controls; its live motion still drives facing, trail and gait.
+  G.deco.forEach((e, i) => {
+    const s = DECO_SLOTS[i];
+    if (!s || e.dead) return;
+    const ph = s[2], sx = s[0] + Math.sin(t * 0.55 + ph) * DECO_ORBIT, sy = s[1] + Math.sin(t * 0.8 + ph * 1.7) * DECO_ORBIT * 0.7;
     c.save(); c.translate(sx, sy); c.scale(2, 2); c.translate(-e.x, -e.y);
     drawEnemy(c, e, t); c.restore();
-  }
+  });
   // veil so logo and menu always read over the swarm and painting
   const vg = c.createRadialGradient(VIEW_W / 2, 250, 40, VIEW_W / 2, 250, 330);
   vg.addColorStop(0, 'rgba(3,4,12,0.55)'); vg.addColorStop(1, 'rgba(3,4,12,0)');
@@ -1010,7 +1086,7 @@ function renderIntro(c) {
   const goal = boss ? 'CRUSH THE WARDEN' : `CAPTURE ${Math.round(TARGET * 100)}%`;
   const gw = uiMeasure(c, goal, 14, 800, 1.5, true);
   uiLabel(c, 'GOAL', x + w - 34, y + 36, UIC.dim, 'right');
-  uiText(c, goal, x + w - 34, y + 66, 14, boss ? UIC.pink : UIC.mint, 'right', 800, 1.5, true, 'alphabetic');
+  uiText(c, goal, x + w - 34, y + 70, 14, boss ? UIC.pink : UIC.mint, 'right', 800, 1.5, true, 'alphabetic');
   const k1 = uiEase.out(k01(T, 0.08, 0.45));
   let ns = 30; while (ns > 18 && uiMeasure(c, stageName(), ns, 900, 2, true) > w - 68 - gw - 24) ns -= 2;
   c.globalAlpha = k * k1;
@@ -1189,7 +1265,7 @@ function renderClear(c) {
   const w = CLEAR_W, h = CLEAR_H, x = (VIEW_W - w) / 2, y = FIELD_Y + (FIELD_H - h) / 2 + (1 - k) * 20;
   const accent = UIC.mint;
   dimField(c, 0.32 * k);
-  vignette(c, '#000000', 0.45 * k, 0.4);
+  vignette(c, '#000000', 0.45 * k, 0.4, true);
   sparkles(c, t, k, [[x - 24, y - 24, w + 48, h + 48]], 22);
   c.save(); c.globalAlpha = k;
   uiPanel(c, x, y, w, h, accent);
@@ -1467,7 +1543,7 @@ function renderFinalClear(c, T) {
 
   // ── behind the card: the painting, warmed and lit from behind ──
   dimField(c, 0.3 * k);
-  vignette(c, '#000000', 0.5 * k, 0.38);
+  vignette(c, '#000000', 0.5 * k, 0.38, true);
   c.save();
   c.beginPath(); c.rect(FIELD_X, FIELD_Y, FIELD_W, FIELD_H); c.clip();
   c.globalCompositeOperation = 'lighter';
