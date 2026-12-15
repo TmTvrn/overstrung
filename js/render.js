@@ -195,14 +195,15 @@ const SPR = {
   tex: new Map(),
   lanePre: false, laneWarden: false,    // which pass drew the Warden's lanes this frame
   // Warden palette per phase. 1: composed, glossy magenta armour. 2: hot
-  // orange, cracked. 3: furious, charred black plates with red-hot edges.
+  // orange, cracked. 3: furious, charred black plates with white-hot edges
+  // around a white-hot core and eye, so it never melts into a red field.
   ward: [null,
     { rim: '#ff4fa8', lite: '#ffc2e2', glow: '#ff0077', deep: '#2a0219', mid: '#a0124f', iris: '#e01274', aura: '#ff1a8c', hot: '#ffd6ec', fade: 'rgba(255,0,119,0)',
       plate: ['#3a0628', '#a0124f', '#ff4fa8', '#ffd0e8'], edge: '#ffc2e2', molten: '#ff4fa8', lane: '#ff3d9e', laneLite: '#ffc8e6' },
     { rim: '#ff8a2a', lite: '#ffd9a8', glow: '#ff4d00', deep: '#2c0c02', mid: '#a83a06', iris: '#ff6a00', aura: '#ff5a10', hot: '#ffe2b0', fade: 'rgba(255,77,0,0)',
       plate: ['#2c0c02', '#8a2e04', '#ff7a1a', '#ffcf90'], edge: '#ffd9a8', molten: '#ff8a2a', lane: '#ff6a10', laneLite: '#ffdcb0' },
     { rim: '#ff3a2a', lite: '#ffd0c8', glow: '#ff1408', deep: '#160202', mid: '#5a0806', iris: '#ff1a1a', aura: '#ff2a14', hot: '#ffa048', fade: 'rgba(255,20,8,0)',
-      plate: ['#0c0202', '#260404', '#560a08', '#ff4a2a'], edge: '#ff6a4a', molten: '#ff4a14', lane: '#ff2a1a', laneLite: '#ffc4b8' }],
+      plate: ['#080101', '#1e0303', '#4a0806', '#ff6a2a'], edge: '#ffa070', molten: '#ff4a14', lane: '#ff2a1a', laneLite: '#ffc4b8' }],
 };
 
 // Cached radial textures, so a glow costs one drawImage instead of a new
@@ -252,6 +253,19 @@ function sprHalo(c, x, y, r, color, a) {
   c.globalAlpha = a0 * Math.min(1, a);
   sprDisc(c, 'h', x, y, r, color);
   c.globalAlpha = a0;
+}
+
+// Light, not a disc: a pool with a steep, smooth falloff (no visible edge)
+// around the origin, in the current blend mode. Colour is a #rrggbb hex.
+function sprLight(c, r, color, a) {
+  if (!(r > 0) || !(a > 0)) return;
+  const n = parseInt(color.slice(1), 16), rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+  g.addColorStop(0, `rgba(${rgb},${Math.min(1, a).toFixed(3)})`);
+  g.addColorStop(0.3, `rgba(${rgb},${(a * 0.42).toFixed(3)})`);
+  g.addColorStop(0.62, `rgba(${rgb},${(a * 0.12).toFixed(3)})`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2);
 }
 
 function glow(c, x, y, r, color, a = 0.5) {
@@ -328,7 +342,7 @@ function drawEnemy(c, e, t, opts = {}) {
   sprHalo(c, 0, 0, r * 2.5, d.glow, 0.42);
   c.globalCompositeOperation = 'source-over';
   const a0 = c.globalAlpha;
-  c.globalAlpha = a0 * 0.72; sprDisc(c, 's', 0, 0, r * 1.7, '#000000'); c.globalAlpha = a0;
+  c.globalAlpha = a0 * 0.9; sprDisc(c, 's', 0, 0, r * 1.6, '#000000'); c.globalAlpha = a0;
   switch (e.type) {
     case 'drifter': sprDrifter(c, r, T, hx, hy, d); break;
     case 'skitter': sprSkitter(c, e, r, T, ang, d); break;
@@ -385,49 +399,66 @@ function sprDrifter(c, r, T, hx, hy, d) {
   }
 }
 
-// Skitter: a jittery six-legged bug with one big eye; it streaks when bolting.
-// Legs and antennae reach the hit circle and stop there.
+// Skitter: a wasp-striped beetle seen from above, long body pointing where
+// it runs: a small head with mandibles in front, a big striped abdomen
+// behind, six jointed legs splayed out to the sides in a tripod gait. No
+// part of it is radial, so it can never read as the Volatile's spiked disc.
+// It streaks when bolting. Legs, head and tail stay inside the hit circle.
 function sprSkitter(c, e, r, T, ang, d) {
-  const fast = e.burst > 0;
+  const fast = e.burst > 0, TAU = SPR.TAU;
   c.rotate(ang);
   if (fast) {
     c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = d.glow; c.lineWidth = 1.2; c.lineCap = 'round';
+    c.strokeStyle = d.glow; c.lineWidth = 1.3; c.lineCap = 'round';
     c.beginPath();
-    for (let k = 0; k < 3; k++) { const y = (k - 1) * r * 0.42; c.moveTo(-r * 0.95, y); c.lineTo(-r * (2 + (k % 2) * 0.7), y); }
+    for (let k = 0; k < 3; k++) { const y = (k - 1) * r * 0.34; c.moveTo(-r * 0.98, y); c.lineTo(-r * (2 + (k % 2) * 0.7), y); }
     c.stroke();
     c.globalCompositeOperation = 'source-over';
   }
-  // legs: jointed, knees out and feet swept back, alternating gait
-  const gait = T * (fast ? 36 : 15);
+  // legs: hips on the flanks, knees out wide, feet reaching fore and aft;
+  // alternate tripods swing in turn
+  const gait = T * (fast ? 34 : 14);
   c.beginPath();
   for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 3; i++) {
-    // grouped on the flanks (front and back stay clear) so it reads as a bug
-    const a = s * (Math.PI / 2 + (i - 1) * 0.72 + Math.sin(gait + i * 2.1 + (s > 0 ? Math.PI : 0)) * 0.15);
-    const ft = a + s * (0.3 + i * 0.1);
-    c.moveTo(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36);
-    c.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9);
-    c.lineTo(Math.cos(ft) * r * 1.08, Math.sin(ft) * r * 1.08);
+    const sw = Math.sin(gait + (i % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)) * r * 0.12;
+    const hx = r * (0.2 - i * 0.24), kx = r * (0.3 - i * 0.34) + sw * 0.5, fx = r * (0.56 - i * 0.62) + sw;
+    c.moveTo(hx, s * r * 0.3);
+    c.lineTo(kx, s * r * 0.78);
+    c.lineTo(fx, s * r * (0.9 - Math.abs(i - 1) * 0.08));
   }
-  // antennae
+  // mandibles
   for (let s = -1; s <= 1; s += 2) {
-    const tw = Math.sin(T * 9 + s) * 0.08;
-    c.moveTo(r * 0.55, s * r * 0.16); c.quadraticCurveTo(r * 0.86, s * r * 0.2, r * 0.95, s * r * (0.38 + tw));
+    const tw = Math.sin(T * 9 + s) * 0.05;
+    c.moveTo(r * 0.8, s * r * 0.14); c.quadraticCurveTo(r * 1.0, s * r * 0.2, r * 0.97, s * r * (0.02 + tw));
   }
   c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = SPR.KEY; c.lineWidth = 3.4; c.stroke();
-  c.strokeStyle = '#ffc21a'; c.lineWidth = 1.8; c.stroke();
-  // body
-  c.beginPath(); c.ellipse(0, 0, r * 0.76, r * 0.52, 0, 0, SPR.TAU);
-  const g = c.createRadialGradient(-r * 0.25, -r * 0.24, r * 0.08, 0, 0, r * 0.76);
-  g.addColorStop(0, '#fff2a0'); g.addColorStop(0.42, '#ffc000'); g.addColorStop(1, '#b04c00');
-  sprBody(c, g, '#ffef9a', 3.4, 1.3, d.glow);
-  // the eye: wide when calm, pinned when bolting
+  c.strokeStyle = SPR.KEY; c.lineWidth = 3.8; c.stroke();
+  c.strokeStyle = '#ffc21a'; c.lineWidth = 2.1; c.stroke();
+  // abdomen: a long egg, tapering to the tail
+  c.beginPath();
+  c.moveTo(r * 0.34, 0);
+  c.bezierCurveTo(r * 0.34, -r * 0.68, -r * 0.66, -r * 0.72, -r * 0.98, 0);
+  c.bezierCurveTo(-r * 0.66, r * 0.72, r * 0.34, r * 0.68, r * 0.34, 0);
+  c.closePath();
+  const g = c.createLinearGradient(0, -r * 0.56, 0, r * 0.56);
+  g.addColorStop(0, '#fff6b0'); g.addColorStop(0.4, '#ffcc10'); g.addColorStop(1, '#c06000');
+  sprBody(c, g, '#fff2a0', 3.6, 1.3, d.glow);
+  // wasp bands across the abdomen, clipped to it
+  c.save(); c.clip();
+  c.strokeStyle = '#2a1000'; c.lineWidth = r * 0.17; c.lineCap = 'butt';
+  c.beginPath();
+  for (const x of [-r * 0.06, -r * 0.46]) { c.moveTo(x - r * 0.12, -r * 0.8); c.quadraticCurveTo(x + r * 0.12, 0, x - r * 0.12, r * 0.8); }
+  c.stroke();
+  c.restore();
+  // head: a darker amber bead with two bright eyes looking ahead
+  c.beginPath(); c.ellipse(r * 0.58, 0, r * 0.32, r * 0.3, 0, 0, TAU);
+  const hg = c.createLinearGradient(0, -r * 0.28, 0, r * 0.28);
+  hg.addColorStop(0, '#ffe070'); hg.addColorStop(1, '#a04800');
+  sprBody(c, hg, '#ffe68a', 3.2, 1.2);
+  c.fillStyle = '#1a0800';
+  c.beginPath(); c.arc(r * 0.66, -r * 0.13, r * 0.12, 0, TAU); c.arc(r * 0.66, r * 0.13, r * 0.12, 0, TAU); c.fill();
   c.fillStyle = '#ffffff';
-  c.beginPath(); c.arc(r * 0.16, 0, r * 0.36, 0, SPR.TAU); c.fill();
-  c.strokeStyle = '#5a2c00'; c.lineWidth = 0.9; c.stroke();
-  c.fillStyle = '#1a0c00';
-  c.beginPath(); c.arc(r * 0.28, Math.sin(T * 3) * r * 0.05, r * (fast ? 0.11 : 0.18), 0, SPR.TAU); c.fill();
+  c.beginPath(); c.arc(r * 0.7, -r * 0.15, r * 0.05, 0, TAU); c.arc(r * 0.7, r * 0.11, r * 0.05, 0, TAU); c.fill();
 }
 
 // Splitter: a cell mid-mitosis. Two lobes, two nuclei, a pulsing seam.
@@ -487,13 +518,14 @@ function sprVolatile(c, e, r, T, d) {
     c.arc(0, 0, br, a + hw, a + SPR.TAU / n - hw);
   }
   c.closePath();
-  // a dark shell between a hot core and bright spikes reads as a mine
+  // a dark shell between a hot core and bright red spikes reads as a mine;
+  // the pale rim and a heavy keyline cut it out of lava, hatch or tint
   const g = c.createRadialGradient(0, 0, r * 0.1, 0, 0, tip);
-  g.addColorStop(0, hot ? '#ffffff' : '#fff1a0'); g.addColorStop(0.2, hot ? '#ffe0d0' : '#ffb040');
-  g.addColorStop(0.32, hot ? '#ff6040' : '#e0380c'); g.addColorStop(0.42, hot ? '#ff3020' : '#3a0604');
-  g.addColorStop(0.58, hot ? '#ff3020' : '#4e0e04'); g.addColorStop(0.68, hot ? '#ffd0c0' : '#ff5a14');
-  g.addColorStop(1, hot ? '#ffffff' : '#ffb028');
-  sprBody(c, g, hot ? '#ffffff' : '#ffc860', 3.6, 1.3, d.glow);
+  g.addColorStop(0, hot ? '#ffffff' : '#fff4c0'); g.addColorStop(0.2, hot ? '#ffe0d0' : '#ffb040');
+  g.addColorStop(0.32, hot ? '#ff6040' : '#e02a0c'); g.addColorStop(0.42, hot ? '#ff3020' : '#300404');
+  g.addColorStop(0.58, hot ? '#ff3020' : '#460a04'); g.addColorStop(0.68, hot ? '#ffd0c0' : '#ff2a12');
+  g.addColorStop(1, hot ? '#ffffff' : '#ff6a3a');
+  sprBody(c, g, hot ? '#ffffff' : '#ffd8c4', 4.2, 1.4, d.glow);
   // rivets on the shell
   c.fillStyle = hot ? '#ffffff' : '#ffb070';
   c.beginPath();
@@ -556,30 +588,35 @@ function sprGroundPass(c, t) {
 }
 
 // The Volatile's true reach while its fuse burns. Built to read over the
-// brightest painting: the zone is darkened and hatched, shock rings race
-// out to its rim (faster as the fuse burns), the rim is a hot line on a
-// dark keyline, and the fuse that is left sweeps away along it in amber.
+// brightest painting, without ever out-reding the mine itself: the zone is
+// darkened and hatched in smoked amber (dark bands, each with a thin amber
+// edge), amber shock rings race out to its rim (faster as the fuse burns),
+// the rim is a hot line on a dark keyline, and the fuse that is left sweeps
+// away along it in gold.
 function sprBlastZone(c, e, T) {
   const R = TUNE.volatileBlast, F = TUNE.volatileFuse, x = e.x, y = e.y, TAU = SPR.TAU;
   const k = clamp(1 - e.fuse / F, 0, 1), hot = sprBeat(k);
   c.save();
   c.beginPath(); c.rect(0, 0, FIELD_W, FIELD_H); c.clip();   // never spill over the HUD
   c.beginPath(); c.arc(x, y, R, 0, TAU);
-  c.fillStyle = `rgba(14,0,10,${(0.36 + 0.14 * k).toFixed(3)})`; c.fill();
+  c.fillStyle = `rgba(10,5,2,${(0.42 + 0.14 * k).toFixed(3)})`; c.fill();
   c.save(); c.clip();
-  c.globalCompositeOperation = 'lighter';
-  // hazard hatch, marching
-  const hs = 15, hw = 5.5, sh = (T * 22) % hs;
+  // hazard hatch, marching: smoked bands with an amber leading edge
+  const hs = 15, hw = 6, sh = (T * 22) % hs;
   c.beginPath();
   for (let s = -2 * R - hs + sh; s < 2 * R; s += hs) {
     c.moveTo(x + s - R, y - R); c.lineTo(x + s + hw - R, y - R); c.lineTo(x + s + hw + R, y + R); c.lineTo(x + s + R, y + R); c.closePath();
   }
-  c.fillStyle = `rgba(255,56,24,${(0.12 + 0.14 * k + 0.07 * hot).toFixed(3)})`; c.fill();
+  c.fillStyle = `rgba(0,0,0,${(0.3 + 0.1 * k).toFixed(3)})`; c.fill();
+  c.beginPath();
+  for (let s = -2 * R - hs + sh; s < 2 * R; s += hs) { c.moveTo(x + s - R, y - R); c.lineTo(x + s + R, y + R); }
+  c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = `rgba(255,170,40,${(0.16 + 0.14 * k + 0.08 * hot).toFixed(3)})`; c.lineWidth = 1.3; c.stroke();
   // the blast, previewed: shock rings race from the core to the rim
   c.lineWidth = 2.5;
   for (let j = 0; j < 2; j++) {
     const f = (T * (1.1 + 3.4 * k) + j * 0.5) % 1;
-    c.strokeStyle = `rgba(255,150,70,${(0.6 * (1 - f) * (0.45 + 0.55 * k)).toFixed(3)})`;
+    c.strokeStyle = `rgba(255,196,90,${(0.5 * (1 - f) * (0.45 + 0.55 * k)).toFixed(3)})`;
     c.beginPath(); c.arc(x, y, Math.max(1, R * f), 0, TAU); c.stroke();
   }
   c.restore();
@@ -685,15 +722,19 @@ function sprSeeker(c, r, T, ang, d) {
 }
 
 // ── The Warden ──────────────────────────────────────────────
-// Drawn from b.r. Layers, outside in: a compact presence (aura, god-rays,
-// heartbeat, orbit ring; compact so it never washes over the swarm), a dark
-// moat, thorns, an octagon of armour plates, the core and an eye that tracks
-// the cursor. Each phase changes the silhouette as well as the palette:
+// Drawn from b.r. Layers, outside in: a compact presence (soft light, god-
+// rays, heartbeat, orbit ring; compact so it never washes over the swarm), a
+// dark moat around a crisp dark outline disc that cuts the body out of any
+// field, lane or flame, thorns, an octagon of armour plates, the core and an
+// eye that tracks the cursor. Each phase changes the silhouette as well as
+// the palette:
 //   1 composed: glossy magenta plates, all intact, long calm orbit arcs, rays.
 //   2 hot orange: cracked, two plates shed, four thorns break out.
-//   3 furious: charred black plates rattling loose with red-hot edges, four
-//     shed (a molten core shows through), a ring of flickering thorns and
-//     flames turns it into a spiked star, and a brow slams down into a scowl.
+//   3 furious: charred black plates rattling loose, white-hot along their
+//     outer edges, four shed (a white-hot seam shows through), a ring of
+//     flickering hot-rimmed thorns and flames (behind the shell) turn it
+//     into a spiked star, a brow slams down into a scowl, and the core and
+//     eye burn white-hot: high contrast on phase 3's red arena.
 // Dying escalates until the shell bursts apart in light.
 function drawWarden(c, b, t, cursor) {
   const r = b.r, T = b.t || t, TAU = SPR.TAU;
@@ -725,10 +766,8 @@ function drawWarden(c, b, t, cursor) {
   // the charge; it backs off while a ring fires, so it never stacks with the
   // muzzle flash
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = a0 * [0, 0.4, 0.44, 0.48][ph] * flick * (1 - 0.5 * rec) * (1 + 0.6 * ch);
-  sprDisc(c, 'g', 0, 0, r * (2.3 + ph * 0.3 + 0.3 * ch), P.aura);
-  c.globalAlpha = a0;
-  sprHalo(c, 0, 0, r * 1.8, P.rim, (0.3 + 0.35 * ch) * (1 - 0.5 * rec));
+  sprLight(c, r * (2.3 + ph * 0.3 + 0.3 * ch), P.aura, [0, 0.4, 0.4, 0.3][ph] * flick * (1 - 0.5 * rec) * (1 + 0.6 * ch));
+  sprHalo(c, 0, 0, r * 1.8, P.rim, (ph === 3 ? 0.2 : 0.3 + 0.35 * ch) * (1 - 0.5 * rec));
   if (ph < 3) sprWardenRays(c, r, T, ph, P);
   // heartbeat ring (idle only: a wind-up draws energy in, not out)
   const beat = [0, 1.9, 1.25, 0.7][ph], bf = (T / beat) % 1;
@@ -738,25 +777,43 @@ function drawWarden(c, b, t, cursor) {
   c.globalAlpha = a0 * (1 - 0.7 * ch);
   sprWardenOrbit(c, r, T, ph, P);
   c.globalAlpha = a0;
+  // phase 3: flames lick out from behind the shell (aura, not body)
+  if (ph === 3 && dk < 0) sprWardenFlames(c, r, T, P, flick);
   c.globalCompositeOperation = 'source-over';
-  // dark moat: separates the rim from a bright painting behind it
-  const moat = c.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 1.4);
-  moat.addColorStop(0, 'rgba(0,0,0,0.85)'); moat.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = moat; c.beginPath(); c.arc(0, 0, r * 1.4, 0, TAU); c.fill();
+  // dark moat, then a crisp dark outline disc: the body's silhouette is cut
+  // out of any painting, field tint, lane or flame behind it
+  const moat = c.createRadialGradient(0, 0, r * 1.05, 0, 0, r * 1.5);
+  moat.addColorStop(0, 'rgba(0,0,0,0.7)'); moat.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = moat; c.beginPath(); c.arc(0, 0, r * 1.5, 0, TAU); c.fill();
+  c.fillStyle = '#060004'; c.globalAlpha = a0 * (dk >= 0 ? 0.95 * (1 - dk) : 0.95);
+  c.beginPath(); c.arc(0, 0, r * 1.1, 0, TAU); c.fill();
+  c.globalAlpha = a0;
   if (ph > 1 && dk < 0) sprWardenThorns(c, r, T, ph, P, rot);
 
   // core: dark shell with energy that brightens with phase and wind-up
   const coreHot = Math.max(ph === 3 ? 0.75 : ph === 2 ? 0.4 : 0.12, ch, dk >= 0 ? 0.5 + dk * 0.5 : 0);
   const cg = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.7);
-  cg.addColorStop(0, ph === 3 ? '#ff7a2a' : ch > 0.25 ? P.rim : P.mid); cg.addColorStop(0.65, P.deep); cg.addColorStop(1, '#050005');
+  if (ph === 3) { cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.3, '#ffd27a'); cg.addColorStop(0.62, '#c42a08'); }
+  else { cg.addColorStop(0, ch > 0.25 ? P.rim : P.mid); cg.addColorStop(0.65, P.deep); }
+  cg.addColorStop(1, '#050005');
   c.fillStyle = cg; c.beginPath(); c.arc(0, 0, r * 0.7, 0, TAU); c.fill();
   c.globalCompositeOperation = 'lighter';
-  sprHalo(c, 0, 0, r * (0.8 + coreHot * 0.35), ph === 1 && tp < 0 ? P.rim : ph === 3 ? P.molten : P.hot, 0.28 + coreHot * 0.32);
+  // phase 3 burns white-hot inside a black shell: its core light stays
+  // tight and pale, so the body never melts into a red field
+  if (ph === 3 && dk < 0) sprHalo(c, 0, 0, r * 0.72, '#ffd27a', 0.3 + 0.25 * ch);
+  else sprHalo(c, 0, 0, r * (0.8 + coreHot * 0.35), ph === 1 && tp < 0 ? P.rim : P.hot, 0.28 + coreHot * 0.32);
   sprWardenVeins(c, r, T, ph, P, coreHot);
-  if (ph > 1 || dk >= 0) {
+  if (ph === 3 && dk < 0) {
+    // exposed core energy through the shed plates: a thin white-hot seam
+    // in a narrow molten glow
+    c.beginPath(); c.arc(0, 0, r * 0.82, 0, TAU);
+    c.strokeStyle = P.molten; c.lineWidth = r * 0.16; c.globalAlpha = a0 * (0.35 + 0.2 * flick + 0.2 * ch); c.stroke();
+    c.strokeStyle = '#fff0c8'; c.lineWidth = 1.6; c.globalAlpha = a0 * (0.7 + 0.3 * flick); c.stroke();
+    c.globalAlpha = a0;
+  } else if (ph > 1 || dk >= 0) {
     // exposed core energy: a molten band that shows through shed plates
     c.strokeStyle = P.molten; c.lineWidth = r * 0.26;
-    c.globalAlpha = a0 * (ph === 3 ? 0.5 + 0.25 * flick : 0.45);
+    c.globalAlpha = a0 * 0.45;
     c.beginPath(); c.arc(0, 0, r * 0.82, 0, TAU); c.stroke();
     c.strokeStyle = P.rim; c.lineWidth = r * 0.36; c.globalAlpha = a0 * 0.35;
     c.stroke();
@@ -765,13 +822,20 @@ function drawWarden(c, b, t, cursor) {
   if (tp >= 0) {
     // wind-up: the core blazes beneath the shell and light floods the seams
     // between the plates as they lift
-    sprHalo(c, 0, 0, r * (0.85 + 0.4 * tp), P.hot, 0.25 + 0.45 * tp);
-    c.strokeStyle = ph === 3 ? P.glow : P.rim; c.lineWidth = r * 0.34;
-    c.globalAlpha = a0 * (ph === 3 ? 0.15 + 0.35 * tp : 0.3 + 0.6 * tp) * flick;
+    sprHalo(c, 0, 0, r * (0.85 + 0.4 * tp) * (ph === 3 ? 0.8 : 1), ph === 3 ? '#ffffff' : P.hot, (0.25 + 0.45 * tp) * (ph === 3 ? 0.6 : 1));
+    c.strokeStyle = ph === 3 ? P.hot : P.rim; c.lineWidth = r * (ph === 3 ? 0.14 : 0.34);
+    c.globalAlpha = a0 * (ph === 3 ? 0.2 + 0.4 * tp : 0.3 + 0.6 * tp) * flick;
     c.beginPath(); c.arc(0, 0, r * 0.84, 0, TAU); c.stroke();
     c.globalAlpha = a0;
   }
   c.globalCompositeOperation = 'source-over';
+  if (dk < 0) {
+    // the crisp dark outline: whatever glows inside, the body's edge is
+    // cut cleanly out of the field, the lanes and its own flames
+    c.beginPath(); c.arc(0, 0, r * 1.06, 0, TAU);
+    c.strokeStyle = '#060004'; c.globalAlpha = a0 * 0.95; c.lineWidth = r * 0.12; c.stroke();
+    c.globalAlpha = a0;
+  }
 
   // death throes: light bursts out from behind the breaking shell
   if (dk >= 0) { c.globalCompositeOperation = 'lighter'; sprWardenDeathLight(c, r, T, P, dk); c.globalCompositeOperation = 'source-over'; }
@@ -951,7 +1015,7 @@ function sprWardenThorns(c, r, T, ph, P, rot) {
   }
   const g = c.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.7);
   g.addColorStop(0, P.deep); g.addColorStop(1, P.rim);
-  sprBody(c, g, P.rim, 3.4, 1.3, ph === 3 ? P.glow : null);
+  sprBody(c, g, ph === 3 ? P.edge : P.rim, 3.4, 1.3, ph === 3 ? P.glow : null);
 }
 
 // The armour: an octagon of heavy bevelled plates. Cracked in phase 2+, shed
@@ -1005,6 +1069,17 @@ function sprWardenArmour(c, r, T, ph, P, dk, hurt, flick, rot, fl = 0) {
     // the gradient travels with a flying plate (paths are fixed when built)
     c.save(); c.translate(ox, oy); c.fillStyle = hurt > 0.45 ? '#ffffff' : g; c.fill(); c.restore();
     c.strokeStyle = hurt > 0 ? '#ffffff' : P.edge; c.lineWidth = 1.4; c.stroke();
+    if (ph === 3 && dk < 0) {
+      // charred plates, white-hot along their outer edge
+      c.save(); c.translate(ox, oy);
+      if (tilt) { const [px, py] = pol(am, rs); c.translate(px, py); c.rotate(tilt); c.translate(-px, -py); }
+      c.beginPath(); c.moveTo(...pol(a + 0.03, r - 0.6)); c.lineTo(...pol(a + w - 0.03, r - 0.6));
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = P.hot; c.globalAlpha = a0 * 0.55 * flick; c.lineWidth = 3.2; c.stroke();
+      c.strokeStyle = '#ffffff'; c.globalAlpha = a0; c.lineWidth = 1.5; c.stroke();
+      c.globalCompositeOperation = 'source-over';
+      c.restore();
+    }
     if (fl > 0) {
       // and flares their edges, hotter as the charge builds
       c.globalCompositeOperation = 'lighter';
@@ -1038,23 +1113,24 @@ function sprWardenArmour(c, r, T, ph, P, dk, hurt, flick, rot, fl = 0) {
   c.strokeStyle = P.rim; c.lineWidth = 1.2; c.globalAlpha = a0 * (dk >= 0 ? 1 - dk : 0.9);
   c.beginPath(); c.arc(0, 0, ri - 1, 0, TAU); c.stroke();
   c.globalAlpha = a0;
-  // phase 3: flames lick out off the plates (additive: aura, not body)
-  if (rattle) {
-    c.globalCompositeOperation = 'lighter';
-    const fg = c.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.95);
-    fg.addColorStop(0, P.molten); fg.addColorStop(0.4, P.glow); fg.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = fg; c.globalAlpha = a0 * 0.65 * flick;
-    c.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const a = -T * 0.9 + i / 16 * TAU, l = r * (1.35 + 0.5 * sprNoise(Math.floor(T * 12) + i * 3.3)), fw = 0.1;
-      c.moveTo(...pol(a - fw, r * 0.9));
-      c.quadraticCurveTo(...pol(a, r * 1.15), ...pol(a + 0.14, l));
-      c.quadraticCurveTo(...pol(a + 0.05, r * 1.1), ...pol(a + fw, r * 0.9));
-    }
-    c.fill();
-    c.globalAlpha = a0;
-    c.globalCompositeOperation = 'source-over';
+}
+
+// Phase 3: flames lick out from behind the shell, past its dark outline
+// (additive, drawn before the body: aura, never over it).
+function sprWardenFlames(c, r, T, P, flick) {
+  const TAU = SPR.TAU, a0 = c.globalAlpha, pol = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
+  const fg = c.createRadialGradient(0, 0, r * 0.95, 0, 0, r * 2.05);
+  fg.addColorStop(0, P.hot); fg.addColorStop(0.35, P.glow); fg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = fg; c.globalAlpha = a0 * 0.7 * flick;
+  c.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = -T * 0.9 + i / 16 * TAU, l = r * (1.45 + 0.5 * sprNoise(Math.floor(T * 12) + i * 3.3)), fw = 0.11;
+    c.moveTo(...pol(a - fw, r * 0.95));
+    c.quadraticCurveTo(...pol(a, r * 1.2), ...pol(a + 0.14, l));
+    c.quadraticCurveTo(...pol(a + 0.05, r * 1.15), ...pol(a + fw, r * 0.95));
   }
+  c.fill();
+  c.globalAlpha = a0;
 }
 
 // The eye: an almond with a striated iris and a slit pupil that tracks the
@@ -1074,11 +1150,11 @@ function sprWardenEye(c, b, r, T, ph, P, cursor, tp, dk, hurt) {
     c.moveTo(-w, 0); c.quadraticCurveTo(0, -h * 2, w, 0); c.quadraticCurveTo(0, h * 2, -w, 0); c.closePath();
   };
   c.globalCompositeOperation = 'lighter';
-  sprHalo(c, 0, 0, r * (0.9 + 0.5 * Math.max(0, tp)), tp >= 0 ? P.hot : P.rim, 0.5 + 0.5 * Math.max(0, tp));
+  sprHalo(c, 0, 0, r * (0.9 + 0.5 * Math.max(0, tp)), tp >= 0 || ph === 3 ? P.hot : P.rim, (ph === 3 ? 0.7 : 0.5) + 0.5 * Math.max(0, tp));
   c.globalCompositeOperation = 'source-over';
   almond();
   c.strokeStyle = SPR.KEY; c.lineWidth = 3.2; c.stroke();
-  c.fillStyle = hurt > 0.45 ? '#ffffff' : ph === 3 ? '#ffe4dc' : ph === 2 ? '#fff2e0' : '#ffeef6'; c.fill();
+  c.fillStyle = hurt > 0.45 ? '#ffffff' : ph === 3 ? '#fffaf0' : ph === 2 ? '#fff2e0' : '#ffeef6'; c.fill();
   c.save(); c.clip();
   if (ph > 1 || dk >= 0) {
     // bloodshot: veins creep in from the corners as it angers
@@ -1094,8 +1170,12 @@ function sprWardenEye(c, b, r, T, ph, P, cursor, tp, dk, hurt) {
   }
   const ix = Math.cos(ea) * r * 0.22 * ed, iy = Math.sin(ea) * r * 0.1 * ed, ir = r * 0.3;
   const ig = c.createRadialGradient(ix, iy, ir * 0.15, ix, iy, ir);
-  const irisC = tp > 0.55 ? '#ffffff' : tp >= 0 ? P.hot : P.iris;
-  ig.addColorStop(0, ph === 3 || tp >= 0 ? '#ffffff' : P.lite); ig.addColorStop(0.5, irisC); ig.addColorStop(1, shade(P.iris, -0.55));
+  // phase 3 burns white-hot from the pupil out: white, then yellow, then red
+  const irisC = tp > 0.55 ? '#ffffff' : ph === 3 ? '#ffc838' : tp >= 0 ? P.hot : P.iris;
+  ig.addColorStop(0, ph === 3 || tp >= 0 ? '#ffffff' : P.lite);
+  if (ph === 3 && tp <= 0.55) { ig.addColorStop(0.3, '#fff6c8'); ig.addColorStop(0.62, irisC); ig.addColorStop(0.86, '#ff5a14'); }
+  else ig.addColorStop(0.5, irisC);
+  ig.addColorStop(1, shade(P.iris, -0.55));
   c.fillStyle = ig; c.beginPath(); c.arc(ix, iy, ir, 0, TAU); c.fill();
   c.strokeStyle = 'rgba(40,0,10,0.45)'; c.lineWidth = 0.8;
   c.beginPath();
@@ -1108,7 +1188,7 @@ function sprWardenEye(c, b, r, T, ph, P, cursor, tp, dk, hurt) {
   c.beginPath(); c.arc(ix - ir * 0.42, iy - ir * 0.42, r * 0.065, 0, TAU); c.fill();
   c.restore();
   almond();
-  c.strokeStyle = ph === 3 ? P.rim : P.lite; c.lineWidth = 1.3; c.stroke();
+  c.strokeStyle = ph === 3 ? '#ffd8a0' : P.lite; c.lineWidth = 1.3; c.stroke();
   return [ix, iy];
 }
 
@@ -1122,7 +1202,7 @@ function sprWardenBrow(c, r, P, hurt) {
     c.lineTo(s * r * 0.72, -r * 0.84);
     c.closePath();
   }
-  sprBody(c, hurt > 0.45 ? '#ffffff' : '#1c0204', P.rim, 3.2, 1.5);
+  sprBody(c, hurt > 0.45 ? '#ffffff' : '#140102', P.edge, 3.2, 1.5);
 }
 
 // Death throes: plates fly (in the armour pass), the core goes white-hot,
@@ -1170,15 +1250,23 @@ function sprWardenDeathCracks(c, r, P, k) {
 // C2 volley telegraph: the lanes of the next ring to fire, and only that
 // ring: ring 0 through the wind-up, then each following ring in the gap
 // before its turn (b.ringsLeft / b.ringT); none once the last has fired.
-// One danger language throughout: a slim dark underlay that cuts the grid, a
-// soft band and a fine core line in the phase's colour, chevrons streaming
-// outward the way the sparks will fly to a tick on the wall that stops them,
-// and spark ghosts on the rim. A ring's lanes gather weight as its moment
-// nears, boldest just before it fires, yet stay slim, so the wedges between
-// them read as open, safe field. The instant a ring fires its lanes go: each
-// spark swallows its own lane as it launches and the rest fades within a
-// few frames, so lanes never trail sparks already in flight.
-const LANE_OUT = 0.06;     // seconds a fired ring's lanes take to fade
+// Two states, never confused:
+//   ARMED (the wind-up, and a queued ring's last LANE_ARM seconds): a hot
+//   white-yellow core line on a dark underlay, the phase colour only as an
+//   outer glow, so it reads on any tint, phase 3's red included. Chevrons
+//   stream outward the way the sparks will fly to a tick on the wall that
+//   stops them, spark ghosts sit on the rim, and it all pulses, faster as
+//   the moment nears.
+//   QUEUED (a later ring still waiting): a thin, dim dotted line and hollow
+//   ghosts, no glow and no chevrons: "not yet".
+// The lanes stay slim, so the wedges between them read as open, safe field.
+// The instant a ring fires its lanes go: each spark swallows its own lane
+// as it launches and the rest fades within a few frames, so lanes never
+// trail sparks already in flight.
+const LANE_OUT = 0.06;       // seconds a fired ring's lanes take to fade
+const LANE_ARM = 0.09;       // a queued ring arms this long before it fires
+const LANE_HOT = '#fff8dc';  // the armed core: white-hot, a touch of yellow
+const LANE_INK = '#06000a';  // underlay
 function sprLanesLive(b) {
   return !!(b.volley && (b.tele > 0 || b.ringsLeft > 0 || b.recoil > 1 - LANE_OUT * 4));
 }
@@ -1189,13 +1277,11 @@ function sprWardenLanes(c, b, P, T) {
   const gap = ENEMY.warden.ringGap || 0.22, teleMax = b.teleMax > 0 ? b.teleMax : 0.9;
   const left = clamp(b.ringsLeft | 0, 0, rings), winding = b.tele > 0;
   const grid = typeof G !== 'undefined' && G.grid, maxL = 900;
-  const bands = [[r + 3, r + 130, 1], [r + 130, r + 290, 0.8], [r + 290, maxL, 0.62]];
-  const sp = 24, flow = (T * 120) % sp;
+  const bands = [[r + 3, r + 130, 1], [r + 130, r + 290, 0.82], [r + 290, maxL, 0.66]];
+  const sp = 24, flow = (T * 120) % sp, gd = r * 1.3 + 8;
   const a0 = c.globalAlpha;
-  // one ring's lanes: u (0 → 1 as it comes due) sets their weight, s their
-  // opacity, and they start `from` px out from the centre
-  const ring = (k, u, s, from, ghosts) => {
-    // ray-cast each lane to the first solid cell: sparks die there
+  // ray-cast each of ring k's lanes to the first solid cell: sparks die there
+  const cast = k => {
     const L = [];
     for (let i = 0; i < n; i++) {
       const a = off + k * step + i / n * TAU, dx = Math.cos(a), dy = Math.sin(a);
@@ -1208,71 +1294,98 @@ function sprWardenLanes(c, b, P, T) {
       }
       L.push(dx, dy, len);
     }
+    return L;
+  };
+  const path = (L, lo, d1) => {
+    c.beginPath();
+    let any = false;
+    for (let i = 0; i < L.length; i += 3) {
+      const dx = L[i], dy = L[i + 1], e = Math.min(L[i + 2], d1);
+      if (e <= lo) continue;
+      c.moveTo(b.x + dx * lo, b.y + dy * lo); c.lineTo(b.x + dx * e, b.y + dy * e); any = true;
+    }
+    return any;
+  };
+  const ghostPath = (L, rr) => {
+    c.beginPath();
+    for (let i = 0; i < L.length; i += 3) {
+      const x = b.x + L[i] * gd, y = b.y + L[i + 1] * gd;
+      c.moveTo(x + rr, y); c.arc(x, y, rr, 0, TAU);
+    }
+  };
+  // armed: u (0 → 1 as it comes due) sets the weight and the pulse rate, s
+  // the opacity; the lanes start `from` px out from the centre
+  const armed = (L, u, s, from, ghosts) => {
+    const pulse = 0.5 + 0.5 * Math.sin(T * TAU * (2.5 + 6 * u));
     for (const [d0, d1, bf] of bands) {
-      const lo = Math.max(d0, from), w = s * bf;
-      if (lo >= d1) continue;
-      c.beginPath();
-      let any = false;
-      for (let i = 0; i < L.length; i += 3) {
-        const dx = L[i], dy = L[i + 1], e = Math.min(L[i + 2], d1);
-        if (e <= lo) continue;
-        c.moveTo(b.x + dx * lo, b.y + dy * lo); c.lineTo(b.x + dx * e, b.y + dy * e); any = true;
-      }
-      if (!any) continue;
-      c.globalCompositeOperation = 'source-over';
-      c.strokeStyle = '#05000a'; c.globalAlpha = a0 * 0.55 * w; c.lineWidth = 3.2 + 1.6 * u; c.stroke();
-      c.globalCompositeOperation = 'lighter';
-      c.strokeStyle = P.glow; c.globalAlpha = a0 * (0.1 + 0.24 * u) * w; c.lineWidth = 3 + 3 * u; c.stroke();
-      c.strokeStyle = P.lane; c.globalAlpha = a0 * (0.55 + 0.45 * u) * w; c.lineWidth = 1 + 0.9 * u; c.stroke();
+      const lo = Math.max(d0, from), w = s * bf, sc = s * (0.82 + 0.18 * bf);
+      if (lo >= d1 || !path(L, lo, d1)) continue;
       // chevrons streaming outward, and the tick where the lane meets a wall
-      c.beginPath();
+      const ch = new Path2D();
       for (let i = 0; i < L.length; i += 3) {
         const dx = L[i], dy = L[i + 1], len = L[i + 2], e = Math.min(len - 7, d1);
         for (let d = r + 10 + flow + Math.max(0, Math.ceil((lo - r - 10 - flow) / sp)) * sp; d < e; d += sp) {
           if (d < lo) continue;
           const px = b.x + dx * d, py = b.y + dy * d;
-          c.moveTo(px - dx * 2.6 - dy * 3.2, py - dy * 2.6 + dx * 3.2); c.lineTo(px + dx * 1.8, py + dy * 1.8); c.lineTo(px - dx * 2.6 + dy * 3.2, py - dy * 2.6 - dx * 3.2);
+          ch.moveTo(px - dx * 3 - dy * 3.6, py - dy * 3 + dx * 3.6); ch.lineTo(px + dx * 2, py + dy * 2); ch.lineTo(px - dx * 3 + dy * 3.6, py - dy * 3 - dx * 3.6);
         }
         if (len < maxL && len > lo && len <= d1) {
           const px = b.x + dx * (len - 1), py = b.y + dy * (len - 1);
-          c.moveTo(px - dy * 4.5, py + dx * 4.5); c.lineTo(px + dy * 4.5, py - dx * 4.5);
+          ch.moveTo(px - dy * 5, py + dx * 5); ch.lineTo(px + dy * 5, py - dx * 5);
         }
       }
-      c.strokeStyle = P.laneLite; c.globalAlpha = a0 * (0.3 + 0.7 * u) * w; c.lineWidth = 1.3; c.stroke();
+      // outer glow in the phase colour, a dark underlay under line and
+      // chevrons alike, then the hot core with a bloom of its own
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = P.glow; c.globalAlpha = a0 * Math.min(1, (0.42 + 0.36 * u) * (0.75 + 0.25 * pulse) * w); c.lineWidth = 7.5 + 3 * u; c.stroke();
+      c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = LANE_INK; c.globalAlpha = a0 * 0.85 * w; c.lineWidth = 4.4 + 1.2 * u; c.stroke();
+      c.lineWidth = 3.8; c.stroke(ch);
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = LANE_HOT; c.globalAlpha = a0 * (0.22 + 0.2 * pulse) * sc; c.lineWidth = 3.4 + u; c.stroke();
+      c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = LANE_HOT; c.globalAlpha = a0 * sc; c.lineWidth = (1.5 + 0.6 * u) * (0.9 + 0.2 * pulse); c.stroke();
+      c.lineWidth = 1.7; c.stroke(ch);
     }
     if (ghosts) {
-      // spark ghosts just off the shell (outside the charge meter), one
-      // on each lane this ring will fire down
-      const gd = r * 1.3 + 8, rr = 1.4 + 1.6 * u;
-      c.beginPath();
-      for (let i = 0; i < L.length; i += 3) {
-        const x = b.x + L[i] * gd, y = b.y + L[i + 1] * gd;
-        c.moveTo(x + rr + 1.2, y); c.arc(x, y, rr + 1.2, 0, TAU);
-      }
-      c.globalCompositeOperation = 'source-over';
-      c.fillStyle = '#05000a'; c.globalAlpha = a0 * 0.7 * s; c.fill();
-      c.beginPath();
-      for (let i = 0; i < L.length; i += 3) {
-        const x = b.x + L[i] * gd, y = b.y + L[i + 1] * gd;
-        c.moveTo(x + rr, y); c.arc(x, y, rr, 0, TAU);
-      }
-      c.globalCompositeOperation = 'lighter';
-      c.fillStyle = P.laneLite; c.globalAlpha = a0 * s * (0.5 + 0.5 * u); c.fill();
+      // spark ghosts just off the shell (outside the charge meter), one on
+      // each lane this ring will fire down
+      const rr = 1.7 + 1.6 * u;
+      ghostPath(L, rr + 1.3);
+      c.fillStyle = LANE_INK; c.globalAlpha = a0 * 0.8 * s; c.fill();
+      ghostPath(L, rr);
+      c.fillStyle = LANE_HOT; c.globalAlpha = a0 * s; c.fill();
     }
+  };
+  // queued: thin dim dots drifting outward, hollow ghosts
+  const queued = (L, s, from) => {
+    c.setLineDash([0.01, 7]); c.lineDashOffset = -T * 14;
+    for (const [d0, d1, bf] of bands) {
+      const lo = Math.max(d0, from), w = s * (0.85 + 0.15 * bf);
+      if (lo >= d1 || !path(L, lo, d1)) continue;
+      c.strokeStyle = LANE_INK; c.globalAlpha = a0 * 0.6 * w; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = P.laneLite; c.globalAlpha = a0 * 0.7 * w; c.lineWidth = 2; c.stroke();
+    }
+    c.setLineDash([]); c.lineDashOffset = 0;
+    ghostPath(L, 2.6);
+    c.strokeStyle = LANE_INK; c.globalAlpha = a0 * 0.6 * s; c.lineWidth = 2.8; c.stroke();
+    c.strokeStyle = P.laneLite; c.globalAlpha = a0 * 0.55 * s; c.lineWidth = 1; c.stroke();
   };
   c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
   // the ring that just fired: gone the instant it launches, its sparks
   // swallowing the lanes from the rim out as the rest fades
   const since = (1 - clamp(b.recoil || 0, 0, 1)) / 4, kf = rings - left - 1;
-  if (!winding && b.recoil > 0 && kf >= 0 && since < LANE_OUT) ring(kf, 0.5 * (1 - since / LANE_OUT), 1 - since / LANE_OUT, r + speed * since + 6, false);
+  if (!winding && b.recoil > 0 && kf >= 0 && since < LANE_OUT) armed(cast(kf), 0.5 * (1 - since / LANE_OUT), 1 - since / LANE_OUT, r + speed * since + 6, false);
   // the ring that fires next
   if (winding) {
     const u = clamp(1 - b.tele / teleMax, 0, 1);
-    ring(0, u, clamp((teleMax - b.tele) / 0.1, 0, 1) * (0.7 + 0.3 * u), r + 3, true);
+    armed(cast(0), u, clamp((teleMax - b.tele) / 0.1, 0, 1) * (0.75 + 0.25 * u), r + 3, true);
   } else if (left > 0) {
-    const u = clamp(1 - (+b.ringT || 0) / gap, 0, 1);
-    ring(rings - left, u, clamp((gap - (+b.ringT || 0)) / 0.04, 0, 1) * (0.7 + 0.3 * u), r + 3, true);
+    const rt = Math.max(0, +b.ringT || 0), L = cast(rings - left);
+    const s = clamp((gap - rt) / 0.04, 0, 1), arm = clamp((LANE_ARM + 0.02 - rt) / 0.02, 0, 1);
+    if (arm < 1) queued(L, s * (1 - arm), r + 3);
+    if (arm > 0) armed(L, 0.6 + 0.4 * clamp(1 - rt / LANE_ARM, 0, 1), s * arm, r + 3, true);
   }
   c.restore();
   c.globalAlpha = a0;
@@ -1291,6 +1404,8 @@ function drawPickup(c, p, t) {
   c.globalCompositeOperation = 'lighter';
   sprHalo(c, 0, 0, 24, col, 0.4);
   c.globalCompositeOperation = 'source-over';
+  // a compact dark backing, as under every enemy: it reads on any ground
+  c.globalAlpha = fade * 0.75; sprDisc(c, 's', 0, 0, 17, '#000000'); c.globalAlpha = fade;
   if (p.kind === 'coin') {
     // a medallion that rocks rather than spins edge-on: its value always reads
     const bad = p.value < 1, sx = 0.8 + 0.2 * Math.cos(ph * 0.8), R = 11.2;
@@ -1380,7 +1495,7 @@ function drawGiftIcon(c, kind, x, y, s, color) {
 // compiling a sprite function or first-use setup. Drawing into the scratch
 // canvas makes the browser rasterize the textures now too.
 (function sprWarm() {
-  const halo = new Set(['#ffffff', '#ff3a1a', '#d070ff', '#ff3df2', '#ffd84a', '#ff4d5e']), aura = new Set();
+  const halo = new Set(['#ffffff', '#ff3a1a', '#d070ff', '#ff3df2', '#ffd84a', '#ff4d5e', '#ffd27a']), aura = new Set();
   for (const k in ENEMY) halo.add(ENEMY[k].glow);
   for (const k in GIFTS) halo.add(GIFTS[k].color);
   for (const P of SPR.ward) if (P) { halo.add(P.rim); halo.add(P.hot); halo.add(P.molten); aura.add(P.aura); }
