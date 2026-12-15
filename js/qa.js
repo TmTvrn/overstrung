@@ -142,6 +142,7 @@ if (QA_ON) (function () {
           hp: round(b.hp, 3), phase: b.phase, area: b.area, r: b.r, x: Math.round(b.x), y: Math.round(b.y),
           windup: b.tele > 0 ? { left: round(b.tele), of: round(b.teleMax || 0) } : null,
           volley: b.volley ? { n: b.volley.n, rings: b.volley.rings, speed: b.volley.speed } : null,
+          ringsQueued: b.ringsLeft || 0, nextRingIn: b.ringsLeft ? round(b.ringT || 0) : null,
           dying: b.dying >= 0 ? round(b.dying) : null,
         } : null,
         sparks: G.sparks.length,
