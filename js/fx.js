@@ -19,11 +19,12 @@ function fxRand(a = 0, b = 1) {
 const FX = {
   particles: [], rings: [], texts: [], outlines: [], blooms: [], beams: [],
   fires: [], zones: [], walls: [], fieldFlash: null,
-  shake: 0, flash: 0, flash0: 1, flashDecay: 1, flashColor: '#ff2040', flashTo: '#ff2040',
+  shake: 0, flash: 0, flash0: 1, flashDecay: 1, flashColor: '#ff2040', flashTo: '#ff2040', flashPow: 1, flashCap: 0.3,
   MAX_PARTICLES: 1100, HARD_CAP: 1500, MAX_TEXTS: 24,
   FLASH_MAX: 0.3,     // a full-screen flash never covers more than this: the art must survive the peak
   BLOOM_BUDGET: 1.1,  // summed bloom strength per frame; more than this is scaled down
   throeT: 0, gridDimV: 1,
+  kill: null,         // the Warden's defeat: { x, y, r, t } while its climax plays
 
   // Reactive grid: a spring lattice with one node per cell corner. Nodes
   // hold a displacement from rest; neighbours pull on each other (so kicks
@@ -37,7 +38,7 @@ const FX = {
 
   reset() {
     this.particles = []; this.rings = []; this.texts = []; this.outlines = []; this.blooms = []; this.beams = [];
-    this.fires = []; this.zones = []; this.walls = []; this.fieldFlash = null;
+    this.fires = []; this.zones = []; this.walls = []; this.fieldFlash = null; this.kill = null;
     this.gdx.fill(0); this.gdy.fill(0); this.gvx.fill(0); this.gvy.fill(0);
     this.syncKnown();
   },
@@ -106,6 +107,22 @@ const FX = {
       this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, fxRand(0.9, 2.2), ecol, fxRand(1.5, 3), 3, 2.6);
     }
   },
+  // The Warden's shell breaking up: n curved plates from its rim, each
+  // flung outward from where it sat, spinning, plus dark rock-like chips.
+  shell(x, y, r, n) {
+    const a0 = fxRand(0, 6.28);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i / n * 6.283 + fxRand(-0.12, 0.12), sp = fxRand(260, 640), ro = r * fxRand(0.62, 0.9);
+      if (this.particles.length >= this.HARD_CAP) return;
+      const life = fxRand(1.3, 2);
+      this.particles.push({ x: x + Math.cos(a) * r * 0.8, y: y + Math.sin(a) * r * 0.8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life,
+        color: '#ff4fa8', size: ro, kind: 6, drag: 1.5, delay: 0, rot: a + fxRand(-0.4, 0.4), vr: fxRand(5, 11) * (i % 2 ? 1 : -1), span: fxRand(0.7, 1.1) });
+    }
+    for (let i = 0; i < n; i++) {
+      const a = fxRand(0, 6.28), sp = fxRand(160, 520);
+      this.emit(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, Math.cos(a) * sp, Math.sin(a) * sp, fxRand(0.8, 1.4), i % 3 ? '#ff4fa8' : '#ffd0e8', fxRand(2.4, 4.4), 5, 2);
+    }
+  },
   sparkle(x, y, color, delay = 0, life = fxRand(0.5, 1), size = fxRand(1.4, 2.4)) {
     this.emit(x, y, fxRand(-12, 12), fxRand(-30, -6), life, color, size, 4, 1.5, delay);
   },
@@ -141,8 +158,23 @@ const FX = {
   },
   addShake(n) { this.shake = Math.max(this.shake, n); },
   // Full-screen flash; with `to` it fades through a second colour. A weaker
-  // flash never cuts a stronger one short.
-  setFlash(a, color, to = color, decay = 1) { if (a < this.flash) return; this.flash = a; this.flash0 = a || 1; this.flashColor = color; this.flashTo = to; this.flashDecay = decay; },
+  // flash never cuts a stronger one short. `pow` steepens the drawn curve
+  // (a white-hot peak that is gone in a few frames while its energy, the
+  // `flash` value, runs down), `cap` bounds its strongest frame.
+  setFlash(a, color, to = color, decay = 1, pow = 1, cap = this.FLASH_MAX) {
+    if (a < this.flash) return;
+    this.flash = a; this.flash0 = a || 1; this.flashColor = color; this.flashTo = to; this.flashDecay = decay; this.flashPow = pow; this.flashCap = cap;
+  },
+  // How far the backdrop and captured art step back for the Warden's kill
+  // (0..1): building through its death throes, deepest from the defeat
+  // until the burst has bloomed, then lifting so the painting comes back.
+  killDim() {
+    const b = G.boss, k = this.kill;
+    if (b && b.dying >= 0) return Math.min(1, b.dying / 0.35) * (0.32 + 0.3 * clamp(b.dying / 2.2, 0, 1));
+    if (!k || G.state === 'title') return 0;
+    const t = k.t;
+    return t < 0.8 ? 0.9 : t < 1.35 ? 0.9 * (1 - fxSmooth((t - 0.8) / 0.55)) : 0;
+  },
   // A tinted wash over the playfield only (under the sprites, never the HUD).
   flashField(color, a, life) {
     const f = this.fieldFlash;
@@ -259,16 +291,20 @@ const FX = {
     const gd = this.gridDim();
     this.gridDimV += (gd - this.gridDimV) * Math.min(1, dt * (gd < this.gridDimV ? 9 : 3));
 
-    const ps = this.particles; let n = 0;
+    const ps = this.particles; let n = 0, trail = null;
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i];
       if (p.delay > 0) { p.delay -= dt; ps[n++] = p; continue; }
       const f = Math.max(0, 1 - dt * p.drag);
       p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt;
       if (p.life > 0) ps[n++] = p;
+      // armour plates smoke as they fly: a trail of hot embers behind each
+      if (p.kind === 6 && p.life > 0.3 && fxRand() < dt * 40 && p.vx * p.vx + p.vy * p.vy > 3600) (trail || (trail = [])).push(p);
     }
     ps.length = n;
+    if (trail) for (const p of trail) this.emit(p.x, p.y, p.vx * 0.15, p.vy * 0.15, fxRand(0.25, 0.5), fxRand() < 0.3 ? '#ffd0e8' : '#ff4fa8', fxRand(1.2, 2.2), 3, 3);
     if (n > this.MAX_PARTICLES) ps.splice(0, n - this.MAX_PARTICLES);
+    if (this.kill) this.kill.t += dt;
 
     for (const t of this.texts) { t.age += dt; t.life -= dt; }
     if (this.texts.some(t => t.life <= 0)) this.texts = this.texts.filter(t => t.life > 0);
@@ -407,12 +443,12 @@ const FX = {
     const g = cv.getContext('2d'); g.scale(S, S);
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const cx = W / 2, cy = H / 2 + size * 0.04;
-    if (big) { // a dark plate keeps headline texts readable over bright paintings
-      const px = cx - tw / 2 - 8, py = cy - size * 0.68, pw = tw + 16, ph = size * 1.36, r = 6;
+    { // every text sits on a dark plate, so it reads over any painting, blast or hatch
+      const ex = big ? 8 : 6, px = cx - tw / 2 - ex, py = cy - size * (big ? 0.68 : 0.64), pw = tw + ex * 2, ph = size * (big ? 1.36 : 1.28), r = big ? 6 : 5;
       g.beginPath(); g.moveTo(px + r, py); g.arcTo(px + pw, py, px + pw, py + ph, r); g.arcTo(px + pw, py + ph, px, py + ph, r);
       g.arcTo(px, py + ph, px, py, r); g.arcTo(px, py, px + pw, py, r); g.closePath();
-      g.fillStyle = 'rgba(4,5,16,0.62)'; g.fill();
-      g.strokeStyle = color; g.globalAlpha = 0.55; g.lineWidth = 1.2; g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = big ? 'rgba(4,5,16,0.66)' : 'rgba(4,5,16,0.58)'; g.fill();
+      g.strokeStyle = color; g.globalAlpha = big ? 0.55 : 0.3; g.lineWidth = big ? 1.2 : 1; g.stroke(); g.globalAlpha = 1;
     }
     g.shadowColor = color; g.shadowBlur = size * 0.8; g.fillStyle = color; g.fillText(s, cx, cy);
     g.shadowBlur = 0; g.shadowColor = 'transparent';
@@ -449,11 +485,16 @@ const FX = {
     // Segments sort into a brightness bucket by bend and, in the boss fight,
     // into one of four distance bands around the Warden (solid strokes, no
     // per-pixel gradients: the light falls off in steps too fine to see).
-    const NB = 2 + R.length, NL = L ? 4 : 1, paths = [];
+    const LB = this.LIGHT_BANDS, NB = 2 + R.length, NL = L ? LB.length + 1 : 1, paths = [];
     const path = k => paths[k] || (paths[k] = new Path2D());
     const bucket = (major, e) => { let b = major ? 1 : 0; for (let i = 0; i < R.length && e > R[i][0]; i++) b = i + 2; return b; };
-    const b1 = L ? (L.R / 3) ** 2 : 0, b2 = b1 * 4, b3 = b1 * 9;
-    const band = (x, y) => { if (!L) return 0; const ox = x - L.x, oy = y - L.y, d = ox * ox + oy * oy; return d < b1 ? 0 : d < b2 ? 1 : d < b3 ? 2 : 3; };
+    const bd = L ? LB.map(k => (L.R * k) ** 2) : null;
+    const band = (x, y) => {
+      if (!L) return 0;
+      const ox = x - L.x, oy = y - L.y, d = ox * ox + oy * oy;
+      let n = 0; while (n < bd.length && d >= bd[n]) n++;
+      return n;
+    };
     const S = 2;   // a line every other cell; the lattice under it is per cell
     for (let j = S; j < GY - 1; j += S) {
       let prev = -1;
@@ -479,12 +520,13 @@ const FX = {
     // colour (softer than its lanes).
     const ice = G.stasis > 0, h = ice ? 195 : fxMixHue(G.hue | 0, 218, 0.72), sat = ice ? 70 : 24, d = this.gridDimV;
     const dw = d * (0.5 + 0.5 * d);   // a dimmed grid keeps its motion but not its bright warp highlights
+    // the light falls off smoothly over the distance bands, so no band edge
+    // shows as a ring on the lattice
     const col = (sx, l, a, n) => {
-      if (!L || n >= 3 || ice) return `hsla(${h},${sat + sx}%,${l}%,${a.toFixed(3)})`;
-      const lit = Math.min(0.32, a * (1 + 1.4 * L.I)), mid = Math.min(0.26, a * (1 + 0.6 * L.I));
-      if (n === 0) return `hsla(${L.hue},60%,${Math.min(66, l)}%,${lit.toFixed(3)})`;
-      if (n === 1) return `hsla(${L.hue},42%,${Math.min(70, l)}%,${((lit + mid) / 2).toFixed(3)})`;
-      return `hsla(${fxMixHue(L.hue, h, 0.5)},${30 + sx / 2}%,${l}%,${((mid + a) / 2).toFixed(3)})`;
+      const w = L && !ice ? this.LIGHT_W[n] : 0, s0 = sat + sx;
+      if (!w) return `hsla(${h},${s0}%,${l}%,${a.toFixed(3)})`;
+      const al = Math.min(0.2 + 0.12 * w, a * (1 + 1.4 * L.I * w));
+      return `hsla(${fxMixHue(h, L.hue, Math.min(1, w * 1.3))},${Math.round(s0 + (60 - s0) * w)}%,${Math.round(Math.min(l, 66 + 30 * (1 - w)))}%,${al.toFixed(3)})`;
     };
     c.save();
     c.lineJoin = 'round';
@@ -500,6 +542,10 @@ const FX = {
     }
     c.restore();
   },
+  // The Warden's light on the lattice: band edges (as fractions of its reach)
+  // and the light weight of each band, nearest first.
+  LIGHT_BANDS: [0.13, 0.24, 0.36, 0.5, 0.66, 0.85],
+  LIGHT_W: [1, 0.84, 0.66, 0.48, 0.31, 0.15, 0],
   // [bend threshold (sum of two nodes, px), alpha, lightness, width]
   GRID_RAMP: [[3, 0.15, 64, 1.1], [6, 0.21, 70, 1.25], [10, 0.28, 76, 1.4], [16, 0.36, 82, 1.6], [26, 0.45, 88, 1.8]],
   // Grid strength: full in a normal stage, a little lower in the boss fight
@@ -525,11 +571,18 @@ const FX = {
   },
 
   // Particles, shockwaves, sweeps and blooms, in field coordinates.
+  // Rings, sweeps, fire and light stay inside the arena's frame (a ring
+  // meets the wall like light would); only flung debris and sparks may
+  // cross it. The sweep of a new border sits under any fire.
   drawWorld(c) {
     c.save();
+    c.save();
+    c.beginPath(); c.rect(CELL, CELL, FIELD_W - CELL * 2, FIELD_H - CELL * 2); c.clip();
+    c.globalCompositeOperation = 'lighter';
+    this.drawOutlines(c);
+    c.globalCompositeOperation = 'source-over';
     this.drawShadows(c);
     this.drawFires(c);
-    this.drawChunks(c);
     c.globalCompositeOperation = 'lighter';
     // blooms share one brightness budget, so stacked glows never wash out the art
     let sum = 0;
@@ -552,8 +605,10 @@ const FX = {
       }
     }
     c.globalAlpha = 1;
-    this.drawOutlines(c);
     this.drawRings(c);
+    c.restore();
+    this.drawChunks(c);
+    c.globalCompositeOperation = 'lighter';
     this.drawParticles(c);
     c.restore();
   },
@@ -598,7 +653,9 @@ const FX = {
   // so they stay solid over bright paintings.
   drawChunks(c) {
     c.lineJoin = 'round';
+    let plates = false;
     for (const p of this.particles) {
+      if (p.kind === 6) plates = true;
       if (p.kind !== 5 || p.delay > 0) continue;
       const a = p.life / p.max, s = p.size, cs = Math.cos(p.rot) * s, sn = Math.sin(p.rot) * s;
       c.globalAlpha = Math.min(1, a * 2.5);
@@ -609,6 +666,38 @@ const FX = {
       c.strokeStyle = p.color; c.lineWidth = 1.3; c.stroke();
     }
     c.globalAlpha = 1;
+    if (plates) this.drawPlates(c);
+  },
+  // The Warden's armour, thrown off as it dies: curved plates (a slice of
+  // its ring), charred dark with a hot pink rim that cools as they fly,
+  // spinning outward. Solid bodies first, then their glowing edges.
+  drawPlates(c) {
+    const ps = this.particles;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) c.globalCompositeOperation = 'lighter';
+      for (const p of ps) {
+        if (p.kind !== 6 || p.delay > 0) continue;
+        const a = p.life / p.max, ro = p.size, ri = ro * 0.58, w = p.span, m = (ro + ri) / 2;
+        c.save();
+        c.translate(p.x, p.y); c.rotate(p.rot);
+        c.beginPath(); c.arc(-m, 0, ro, -w / 2, w / 2); c.arc(-m, 0, ri, w / 2, -w / 2, true); c.closePath();
+        if (!pass) {
+          c.globalAlpha = Math.min(1, a * 3);
+          c.fillStyle = '#1a0512'; c.fill();
+          c.strokeStyle = 'rgba(2,0,6,0.9)'; c.lineWidth = 3; c.stroke();
+          c.strokeStyle = p.color; c.lineWidth = 1.4; c.stroke();
+        } else {
+          // the outer edge glows hot: white-pink fresh off the shell, pink as it cools
+          const hot = Math.min(1, a * 1.6);
+          c.globalAlpha = Math.min(1, a * 3) * (0.45 + 0.55 * hot);
+          c.beginPath(); c.arc(-m, 0, ro, -w / 2, w / 2);
+          c.strokeStyle = hot > 0.6 ? '#ffd6ec' : '#ff5fb4'; c.lineWidth = 1.6; c.stroke();
+          c.globalAlpha *= 0.5; c.strokeStyle = '#ff2a8c'; c.lineWidth = 5; c.stroke();
+        }
+        c.restore();
+      }
+    }
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   },
   // A brief tinted wash over the playfield (scene draws it under the sprites).
   drawFieldFlash(c) {
@@ -616,7 +705,7 @@ const FX = {
     if (!f) return;
     const a = f.a * (1 - f.t / f.life) ** 1.5;
     c.save(); c.globalCompositeOperation = 'lighter';
-    c.fillStyle = `rgba(${f.rgb},${a.toFixed(3)})`; c.fillRect(0, 0, FIELD_W, FIELD_H);
+    c.fillStyle = `rgba(${f.rgb},${a.toFixed(3)})`; c.fillRect(CELL, CELL, FIELD_W - CELL * 2, FIELD_H - CELL * 2);
     c.restore();
   },
 
@@ -645,7 +734,52 @@ const FX = {
     const k = Math.min(1, r.t / r.life), g = Math.min(1, r.t / r.grow), e = r.lin ? g : 1 - (1 - g) ** 3;
     r.R = Math.max(0.5, r.r0 + (r.r1 - r.r0) * e);
     r.av = (r.fade === 'late' ? 1 - k * k * k : (1 - k) ** 1.5) * r.a;
+    // within reach of the arena frame: strokes fade out along it (ringArc)
+    r.near = r.R + 22 > Math.min(r.x, FIELD_W - r.x, r.y, FIELD_H - r.y) - CELL - this.RING_EDGE;
     return k;
+  },
+  RING_EDGE: 56,   // px over which a ring fades out before the arena frame
+  // How much of a ring shows at angle `am`: nothing at the arena frame,
+  // full strength RING_EDGE px inside it.
+  ringFade(r, R, am) {
+    const px = r.x + Math.cos(am) * R, py = r.y + Math.sin(am) * R;
+    const f = clamp((Math.min(px, FIELD_W - px, py, FIELD_H - py) - CELL) / this.RING_EDGE, 0, 1);
+    return f * f;
+  },
+  // Stroke a ring in one colour. Near the frame its alpha follows the frame
+  // around the ring (a conic gradient: one seamless stroke), so the ring
+  // dissolves into the wall rather than being cut flat by it.
+  ringArc(c, r, R, rgb, al) {
+    if (r.near && c.createConicGradient) {
+      const n = clamp(Math.ceil(R * 6.2832 / 14), 24, 160), g = c.createConicGradient(0, r.x, r.y);
+      let any = false;
+      for (let i = 0; i <= n; i++) {
+        const f = this.ringFade(r, R, i / n * 6.2832);
+        if (f > 0) any = true;
+        g.addColorStop(i / n, `rgba(${rgb},${(al * f).toFixed(3)})`);
+      }
+      if (!any) return;
+      c.strokeStyle = g;
+    } else c.strokeStyle = `rgba(${rgb},${al})`;
+    c.beginPath(); c.arc(r.x, r.y, R, 0, 7); c.stroke();
+  },
+  // A band (its own radial-gradient style) near the frame: short arcs, each
+  // as strong as the frame allows; clear stretches merge into one arc.
+  ringBand(c, r, R) {
+    if (!r.near) { c.beginPath(); c.arc(r.x, r.y, R, 0, 7); c.stroke(); return; }
+    const n = clamp(Math.ceil(R * 6.2832 / 10), 24, 240), st = 6.2832 / n, ga = c.globalAlpha;
+    let run = -1;
+    const flush = i => { if (run >= 0) { c.globalAlpha = ga; c.beginPath(); c.arc(r.x, r.y, R, run * st, i * st); c.stroke(); run = -1; } };
+    for (let i = 0; i < n; i++) {
+      const f = this.ringFade(r, R, (i + 0.5) * st);
+      if (f >= 1) { if (run < 0) run = i; continue; }
+      flush(i);
+      if (f <= 0) continue;
+      c.globalAlpha = ga * f;
+      c.beginPath(); c.arc(r.x, r.y, R, i * st, (i + 1) * st); c.stroke();
+    }
+    flush(n);
+    c.globalAlpha = ga;
   },
   // Dark backing under bright rings (drawn normally, before the additive
   // pass): a shadow band just outside the ring and an optional dark disc.
@@ -656,8 +790,8 @@ const FX = {
       const R = r.R, a = r.av;
       if (r.dark) { c.fillStyle = `rgba(6,7,20,${(r.dark * a).toFixed(3)})`; c.beginPath(); c.arc(r.x, r.y, R, 0, 7); c.fill(); }
       if (r.shadow) {
-        c.strokeStyle = `rgba(4,3,12,${(r.shadow * a).toFixed(3)})`; c.lineWidth = r.w * 1.6 + 3;
-        c.beginPath(); c.arc(r.x, r.y, R + r.w * 0.9 + 1, 0, 7); c.stroke();
+        c.lineWidth = r.w * 1.6 + 3;
+        this.ringArc(c, r, R + r.w * 0.9 + 1, '4,3,12', +(r.shadow * a).toFixed(3));
       }
     }
   },
@@ -679,18 +813,17 @@ const FX = {
         const bw = Math.min(R, r.band * (1 - 0.45 * k)), grd = c.createRadialGradient(r.x, r.y, R - bw, r.x, r.y, R);
         grd.addColorStop(0, `rgba(${r.color},0)`); grd.addColorStop(0.55, `rgba(${r.color},${a * 0.22})`);
         grd.addColorStop(0.88, `rgba(${r.color},${a * 0.62})`); grd.addColorStop(1, `rgba(${r.color},${a * 0.9})`);
-        c.strokeStyle = grd; c.lineWidth = bw; c.beginPath(); c.arc(r.x, r.y, R - bw / 2, 0, 7); c.stroke();
+        c.strokeStyle = grd; c.lineWidth = bw; this.ringBand(c, r, R - bw / 2);
       }
-      c.beginPath(); c.arc(r.x, r.y, R, 0, 7);
-      c.strokeStyle = `rgba(${r.color},${a * 0.28})`; c.lineWidth = Math.min(20, r.w * 3); c.stroke();
-      c.strokeStyle = `rgba(${r.core},${a})`; c.lineWidth = Math.max(1, r.w * (1 - 0.6 * k)); c.stroke();
+      c.lineWidth = Math.min(20, r.w * 3); this.ringArc(c, r, R, r.color, a * 0.28);
+      c.lineWidth = Math.max(1, r.w * (1 - 0.6 * k)); this.ringArc(c, r, R, r.core, a);
     }
   },
 
   drawParticles(c) {
     c.lineCap = 'round';
     for (const p of this.particles) {
-      if (p.delay > 0 || p.kind === 5) continue;
+      if (p.delay > 0 || p.kind >= 5) continue;
       const a = p.life / p.max;
       switch (p.kind) {
         case 1: { // streak: a line along the velocity, longer when faster
@@ -723,17 +856,19 @@ const FX = {
     c.globalAlpha = 1;
   },
 
-  // Floating score / status text, in field coordinates.
+  // Floating score / status text, in field coordinates: the top layer of the
+  // field, over sprites, telegraphs and FX. A text holds full strength and
+  // leaves in a quick shrink-and-fade, never lingering as a see-through ghost.
   drawTexts(c) {
     c.save();
     for (const tx of this.texts) {
-      const a = tx.age, sp = tx.sp;
+      const a = tx.age, sp = tx.sp, out = clamp(tx.life / Math.min(0.1, tx.max * 0.2), 0, 1);
       // punchy scale-in that settles fast; the overshoot stays inside the field
-      const pop = a < 0.07 ? 0.45 + 0.65 * (a / 0.07) : a < 0.18 ? 1.1 - 0.1 * ((a - 0.07) / 0.11) : 1;
+      const pop = (a < 0.07 ? 0.45 + 0.65 * (a / 0.07) : a < 0.18 ? 1.1 - 0.1 * ((a - 0.07) / 0.11) : 1) * (0.75 + 0.25 * out);
       const lift = tx.rise * (1 - Math.min(1, a / 0.6)) ** 2;
       const w = sp.w * pop, h = sp.h * pop, m = (sp.w - sp.bw) / 2 * pop - 4;
       const x = clamp(tx.x - w / 2, -m, FIELD_W + m - w), y = tx.y + lift - h / 2;
-      c.globalAlpha = clamp(tx.life / (tx.max * 0.3), 0, 1);
+      c.globalAlpha = Math.min(1, out * 2);
       c.drawImage(sp.cv, x, y, w, h);
       if (a < 0.16) { // a white-hot flare on arrival
         c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - a / 0.16;
@@ -747,9 +882,11 @@ const FX = {
   // Full-screen flash, in view coordinates, capped so the art always survives.
   drawFlash(c) {
     if (this.flash <= 0) return;
-    const k = clamp(1 - this.flash / this.flash0, 0, 1);
+    const left = clamp(this.flash / this.flash0, 0, 1), k = 1 - left;
     const a = this.rgb(this.flashColor).split(','), b = this.rgb(this.flashTo).split(',');
-    c.save(); c.globalAlpha = Math.min(this.FLASH_MAX, this.flash * 0.6);
+    const al = Math.min(this.flashCap, this.flash0 * 0.6 * left ** this.flashPow);
+    if (al < 0.004) return;
+    c.save(); c.globalAlpha = al;
     c.fillStyle = `rgb(${lerp(+a[0], +b[0], k) | 0},${lerp(+a[1], +b[1], k) | 0},${lerp(+a[2], +b[2], k) | 0})`;
     c.fillRect(0, 0, VIEW_W, VIEW_H); c.restore();
   },
@@ -758,6 +895,7 @@ const FX = {
 // ── helpers ───────────────────────────────────────────────────
 const fxTint = () => `hsl(${((G.hue | 0) + 160) % 360},100%,72%)`;   // matches the captured-border hue
 const fxEnemy = type => (ENEMY[type] || ENEMY.drifter).color;
+const fxSmooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 // Hue a moved k of the way toward hue b, the short way round.
 function fxMixHue(a, b, k) { const d = ((b - a) % 360 + 540) % 360 - 180; return Math.round((a + d * k + 360) % 360); }
 // "MASSIVE! +1000" seen n times -> "MASSIVE ×n  +n000"; "SPLIT!" -> "SPLIT ×n".
@@ -776,6 +914,7 @@ for (const col of ['#ffffff', '#ff3d9e', '#ff4fa8', '#ff5fb4', '#ff2a40', '#ff3a
   '#3fe0ff', '#bff4ff', '#ff9a3c', '#ffb15c', '#ffc27a', '#e4fbff', '#d8f7ff', '#ffd2a0', '#7fffd4', '#8dffb4', '#ffd84a',
   '#58e6ff', '#8ff4ff', '#ff8a3a', '#ffd27a', '#9fe6ff', '#ff6ab8', '#ffd0a0', '#7a86b0',
   '#ff6a14', '#ff5a14', '#ffb347', '#ff4a14', '#ffc04a', '#ffc21a', '#ffb000', '#ffe27a', '#fff0b0',
+  '#ff1f8f', '#ffd0e8', '#ffd6ec', '#ff2a8c',
   ...Object.values(ENEMY).map(e => e.color)]) FX.glowSprite(col);
 
 // ── event reactions ───────────────────────────────────────────
@@ -845,13 +984,11 @@ Bus.on('capture', ev => {
   FX.syncKnown();
   // a capture the blast itself sealed leaves the moment to the fire
   const blast = !ev.origin && FX.fires.some(f => f.t < 0.05 && Math.hypot(f.x - x, f.y - y) < 4);
-  if (blast) {
-    if (region.length) FX.outline(region, x, y, k, tint);
-    return;
-  }
+  if (blast) return;   // (its reveal front still sweeps the pocket, under the fire)
   FX.zone(x, y, 18 + 10 * kk, 0.5);
-  FX.wave({ x, y, r0: 10, r1: 130 + 420 * kk, life: 0.5 + 0.35 * kk, w: 2.5 + 2.5 * kk, band: 12 + 30 * kk, color: deep, core: lite, a: 0.95, shadow: 0.55 });
-  FX.wave({ x, y, r0: 6, r1: 80 + 280 * kk, life: 0.45 + 0.3 * kk, delay: 0.07, w: 1.6 + 1.4 * kk, band: 6 + 14 * kk, color: FX.rgb(alt), core: lite, a: 0.7, shadow: 0.35 });
+  // compact rings that are spent well before the arena's frame; the reveal
+  // front (scene) carries the sweep across the land itself
+  FX.wave({ x, y, r0: 8, r1: 60 + 90 * kk, life: 0.34 + 0.1 * kk, w: 2.5 + 1.5 * kk, band: 10 + 12 * kk, color: deep, core: lite, a: 0.9, shadow: 0.5 });
   if (k > 0.5) FX.wave({ x, y, r0: 4, r1: 40 + 60 * kk, life: 0.3, grow: 0.12, w: 4, color: deep, core: lite, a: 0.8 });
   FX.bloom(x, y, 40 + 50 * kk, tint, 0.6, 0.3);
   FX.flashField(tint, 0.05 + 0.09 * kk, 0.32 + 0.12 * kk);
@@ -893,7 +1030,7 @@ Bus.on('massive', ({ x, y }) => {
 // flame streaks and lingering embers in the Volatile's own colours.
 Bus.on('detonate', ({ x, y, radius }) => {
   const R = radius || TUNE.volatileBlast;
-  FX.addShake(20); FX.setFlash(0.26, '#ff8a2a', '#ff2a10', 3.5);
+  FX.addShake(20); FX.setFlash(0.36, '#ffb060', '#ff2a10', 2.2, 2);
   FX.zone(x, y, R + 4, 0.8);
   // the trap is sprung: its TRAPPED! tag gives way to the blast's own labels
   for (const t of FX.texts) if (/^TRAPPED/.test(t.s) && Math.hypot(t.x - x, t.y - y) < R * 1.6) t.life = Math.min(t.life, 0.08);
@@ -998,15 +1135,21 @@ Bus.on('bossCrushed', ({ boss }) => {
 // starburst, a debris field, lingering embers and a grid slam. Every bright
 // ring has a dark shadow edge, so the art keeps its detail and contrast.
 Bus.on('bossDefeated', ({ x, y }) => {
-  const tint = `hsl(${G.hue | 0},100%,64%)`;
-  FX.shake = Math.max(FX.shake, 28); FX.setFlash(0.45, '#fff0f8', tint, 3.4);
+  const tint = `hsl(${G.hue | 0},100%,64%)`, r = (G.boss && G.boss.r) || 28;
+  FX.kill = { x, y, r, t: 0 };   // the field steps back into the dark while the burst blooms (scene)
+  // white-hot for two or three frames (capped), then a pink afterglow
+  FX.shake = Math.max(FX.shake, 28); FX.setFlash(1, '#ffffff', '#ffd6ec', 3, 6, 0.5);
+  for (const t of FX.texts) t.life = Math.min(t.life, 0.1);   // the banner and the burst own the moment
   FX.wave({ x, y, r0: 0, r1: 1100 * 1.05, life: 1.05, lin: true, w: 5, color: '255,79,168', core: '255,255,255', shadow: 0.7, fade: 'late' });
   FX.wave({ x, y, r0: 0, r1: 1100 * 0.9, life: 0.9, lin: true, delay: 0.12, w: 2.4, color: '255,216,74', core: '255,244,210', shadow: 0.4, fade: 'late' });
   FX.wave({ x, y, r0: 0, r1: 1100 * 0.75, life: 0.75, lin: true, delay: 0.24, w: 1.4, color: FX.rgb(tint), core: '255,210,235', a: 0.7 });
-  FX.wave({ x, y, r0: 10, r1: 150, life: 0.5, grow: 0.12, fill: true, w: 4, color: '255,79,168', core: '255,235,245' });
-  FX.bloom(x, y, 240, '#ff4fa8', 0.5, 0.55);
-  FX.bloom(x, y, 90, '#ffffff', 0.7, 0.28);
+  FX.wave({ x, y, r0: 10, r1: 150, life: 0.34, grow: 0.1, fill: true, w: 4, color: '255,79,168', core: '255,235,245' });
+  // a magenta bloom with a white-hot heart that outlasts the flash (soft
+  // light, no disc edge), so the still frames after the kill glow
+  FX.bloom(x, y, 290, '#ff1f8f', 0.8, 1.15);
+  FX.bloom(x, y, 80, '#ffffff', 1, 0.65);
   FX.rays(x, y, 12, 480, 8, '#ff7ac0', 0.7);
+  FX.shell(x, y, r, 12);   // its armour flies apart
   FX.debris(x, y, 150, ['#ffffff', '#ff4fa8', '#ff9ad0', tint, '#ffd84a'], 260, 1150, 0);
   for (let i = 0; i < 70; i++) { // embers that drift and linger after the blast
     const a = fxRand(0, 6.28), s = fxRand(30, 260);
