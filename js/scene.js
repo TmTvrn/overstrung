@@ -7,9 +7,11 @@
 
 const SCENE_HUD_H = 66;
 const SCENE = {
-  ox: 0, oy: 0, bg: {}, fill: { known: new Uint8Array(COLS * ROWS) }, scratch: null,
+  ox: 0, oy: 0, bg: {}, fill: { known: new Uint8Array(COLS * ROWS) }, ghost: {}, scratch: null,
   edge: { gen: 0, key: '', path: null, open: [0, 0, 0, 0] },   // the territory border (from the grid's filled state) and the open field's bounds
-  claim: { key: '', pat: null, at: -99 },       // the "claimed" texture and the last capture time
+  claim: { at: -99 },                           // the last capture time
+  waves: [],                                    // reveal fronts in flight: { x, y, t0, v, end, path, rgb }
+  popRgb: '255,255,255', mask: new Uint8Array(COLS * ROWS),
 };
 
 function render() {
@@ -89,12 +91,42 @@ function sceneFlush(...srcs) {
 // Level start: build both layers and touch the backdrop painting now, so
 // its decode and rasterisation happen at load rather than mid-play.
 Bus.on('levelStart', () => {
-  SCENE.edge.gen++; SCENE.claim.at = -99;
+  SCENE.edge.gen++; SCENE.claim.at = -99; SCENE.waves.length = 0; SCENE.popRgb = sceneTintRgb(80);
   if (typeof viewScale === 'undefined' || !G.bgLayer || !G.reveal) return;
-  sceneBgSync(); sceneFillSync(); sceneClaimPattern();
-  sceneFlush(G.reveal, SCENE.bg.cv, SCENE.fill.cv);
+  sceneBgSync(); sceneFillSync(); sceneGhostSync();
+  sceneFlush(G.reveal, SCENE.bg.cv, SCENE.fill.cv, SCENE.ghost.cv);
 });
-Bus.on('capture', () => { SCENE.claim.at = G.clock; });
+// A capture's land is claimed at once (the dimmed painting) and revealed by
+// a front that rides the tile schedule outward from the sealing wall (cells
+// show at d / 900 s, never later than 0.6 s).
+Bus.on('capture', ev => {
+  SCENE.claim.at = G.clock; SCENE.popRgb = sceneTintRgb(80);
+  if (Array.isArray(ev.region) && ev.region.length) sceneWave(ev.x, ev.y, 900, 0.6, ev.region, sceneTintRgb(74));
+});
+// The Warden's kill reveals all that is left at 1100 px/s from where it died.
+Bus.on('bossDefeated', ({ x, y }) => {
+  const g = G.grid.c, cells = [];
+  for (let yy = 1; yy < ROWS - 1; yy++) for (let xx = 1; xx < COLS - 1; xx++) if (!g[yy * COLS + xx]) cells.push(yy * COLS + xx);
+  SCENE.popRgb = '255,150,215';
+  if (cells.length) sceneWave(x, y, 1100, 0.55, cells, '255,110,196');
+});
+function sceneTintRgb(l) { return FX.rgb(`hsl(${((G.hue | 0) + 160) % 360},100%,${l}%)`); }
+// A reveal front over a set of cells, clipped to them (rows merged into runs).
+function sceneWave(x, y, v, end, cells, rgb) {
+  const m = SCENE.mask, path = new Path2D();
+  m.fill(0);
+  for (const i of cells) m[i] = 1;
+  for (let yy = 0; yy < ROWS; yy++) {
+    let run = -1;
+    for (let xx = 0; xx <= COLS; xx++) {
+      const on = xx < COLS && m[yy * COLS + xx];
+      if (on && run < 0) run = xx;
+      else if (!on && run >= 0) { path.rect(run * CELL, yy * CELL, (xx - run) * CELL, CELL); run = -1; }
+    }
+  }
+  SCENE.waves.push({ x, y, t0: G.clock, v, end, path, rgb });
+  if (SCENE.waves.length > 4) SCENE.waves.shift();
+}
 // Every simulation tick (from FX.update): tiles revealed since the last
 // tick are drawn and rasterised right away, so a frame never has to catch
 // up on a whole capture's worth of tiles at once.
@@ -109,59 +141,82 @@ function sceneAiming() {
   return G.state === 'play' && !(G.boss && G.boss.dying >= 0) && !(G.clearAt > 0);
 }
 
+// Layers, bottom to top: the ground (backdrop, the Warden's light, the live
+// grid, captured art, claimed land), the kill's darkening, reveal light,
+// the territory border; then sparks, the Warden over them, the player's
+// guides, pickups and the swarm over all of those; then FX; then floating
+// texts, the top layer of the field (only the reticle sits above them).
 function renderField(c) {
-  const t = G.clock, aim = sceneAiming(), L = FX.lightOf();
+  const t = G.clock, aim = sceneAiming(), L = FX.lightOf(), dim = FX.killDim();
   sceneBgSync(); sceneBlit(c, SCENE.bg);
   if (L) sceneArenaLight(c, L);         // the Warden lights its arena (captured art covers it)
   FX.drawGrid(c);                       // open space only: claimed cells skip it
   sceneFillSync(); sceneBlit(c, SCENE.fill);
-  sceneClaimed(c);                      // taken but not yet revealed: claimed at once
-  scenePops(c);
+  sceneClaimed(c);                      // taken but not yet revealed: the painting, dimmed
+  if (dim > 0.003) sceneKillDim(c, dim);
+  scenePops(c);                         // reveal light: always under every blast
+  sceneFronts(c);
   FX.drawFieldFlash(c);
   if (L) sceneVignette(c, L);
   sceneEdges(c, t);
   if (G.stasis > 0) sceneStasis(c, t);
 
-  // the Warden first: its additive aura and lanes must never tint the swarm
+  // the Warden over its own sparks; its additive aura and lanes never tint the swarm
+  sceneSparks(c);
   if (G.boss) drawWarden(c, G.boss, t, G.cursor);
   if (aim) renderCursorPreview(c, t);
   renderArms(c, t);
   for (const p of G.pickups) drawPickup(c, p, t);
   for (const e of G.enemies) drawEnemy(c, e, t, { showBlast: true });
-  sceneSparks(c);
   FX.drawWorld(c);
   FX.drawTexts(c);
   if (aim) renderCursor(c, t);
 }
 
-// Freshly captured cells: a thin bright tile frame on the reveal's leading
-// edge (cells shown in the last ~30 ms, about two cells deep) that cools to
-// nothing by 0.07 s over the lightest of washes, so the painting shows
-// straight through right behind the front (whose border line leads it).
-const POP_STYLE = { hue: -1, fill: [], line: [] };
-const POP_BANDS = [[0.03, 0.1, 0.6], [0.07, 0.035, 0.18]];   // [age limit, wash, frame]
+// Reveal light. Freshly shown cells flare in the capture colour and cool
+// within 0.06 s, filled (never outlined, so no tile lattice is left
+// behind) and under every blast.
+const POP_BANDS = [[0.03, 0.13], [0.06, 0.05]];   // [age limit, glow]
 function scenePops(c) {
   const ps = G.pops;
   if (!ps.length) return;
-  const h = ((G.hue | 0) + 160) % 360;   // the captured-border tint
-  if (POP_STYLE.hue !== h) {
-    POP_STYLE.hue = h;
-    POP_STYLE.fill = POP_BANDS.map(b => `hsla(${h},100%,86%,${b[1]})`);
-    POP_STYLE.line = POP_BANDS.map(b => `hsla(${h},100%,90%,${b[2]})`);
-  }
   c.save();
   c.globalCompositeOperation = 'lighter';
-  c.lineWidth = 1.1;
   for (let b = 0, lo = 0; b < POP_BANDS.length; lo = POP_BANDS[b++][0]) {
     const hi = POP_BANDS[b][0];
-    c.beginPath();
     let any = false;
-    for (const p of ps) if (p.t >= lo && p.t < hi) { c.rect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2); any = true; }
-    if (!any) continue;
-    if (POP_BANDS[b][1]) { c.fillStyle = POP_STYLE.fill[b]; c.fill(); }
-    c.strokeStyle = POP_STYLE.line[b]; c.stroke();
+    c.beginPath();
+    for (const p of ps) if (p.t >= lo && p.t < hi) { c.rect(p.x * CELL, p.y * CELL, CELL, CELL); any = true; }
+    if (any) { c.fillStyle = `rgba(${SCENE.popRgb},${POP_BANDS[b][1]})`; c.fill(); }
   }
   c.restore();
+}
+// The leading edge of each reveal: a bright additive arc in the capture
+// colour with a white-hot rim, riding the tile schedule and clipped to the
+// land being revealed, so it sweeps the painting open and nothing else.
+function sceneFronts(c) {
+  const ws = SCENE.waves;
+  if (!ws.length) return;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (const w of ws) {
+    const t = G.clock - w.t0, R = w.v * Math.min(t, w.end), a = t <= w.end ? Math.min(1, t / 0.04) : 1 - (t - w.end) / 0.12;
+    if (a <= 0 || R < 3) continue;
+    // a crisp rim on the front, its light thrown ahead onto the claimed
+    // (still dim) land; little behind it, where the art is already bright
+    const r0 = Math.max(0, R - 10), r1 = R + 34, k = (R - r0) / (r1 - r0);
+    const g = c.createRadialGradient(w.x, w.y, r0, w.x, w.y, r1);
+    g.addColorStop(0, `rgba(${w.rgb},0)`); g.addColorStop(k * 0.6, `rgba(${w.rgb},${(0.22 * a).toFixed(3)})`);
+    g.addColorStop(k, `rgba(255,255,255,${(0.62 * a).toFixed(3)})`); g.addColorStop(k + 0.08, `rgba(${w.rgb},${(0.42 * a).toFixed(3)})`);
+    g.addColorStop(k + 0.35, `rgba(${w.rgb},${(0.15 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${w.rgb},0)`);
+    c.save();
+    c.clip(w.path);
+    c.strokeStyle = g; c.lineWidth = r1 - r0;
+    c.beginPath(); c.arc(w.x, w.y, (r0 + r1) / 2, 0, 7); c.stroke();
+    c.restore();
+  }
+  c.restore();
+  if (ws.some(w => G.clock - w.t0 > w.end + 0.12)) SCENE.waves = ws.filter(w => G.clock - w.t0 <= w.end + 0.12);
 }
 
 // The border between claimed and open ground, traced from the grid itself
@@ -207,25 +262,31 @@ function sceneEdges(c, t) {
   c.restore();
 }
 
-// Claimed but not yet revealed: on the capture frame every newly taken cell
-// gets the claim treatment (a wash in the capture tint under a fine diagonal
-// hatch and a faint cell lattice), unlike both the open field and the art.
-// It flares as the capture lands, then holds until the reveal wave paints
-// the art over it, cell by cell.
-function sceneClaimPattern() {
-  const h = ((G.hue | 0) + 160) % 360, vs = viewScale, key = h + ':' + vs, C = SCENE.claim;
-  if (C.key === key && C.pat) return C.pat;
-  const N = Math.max(8, Math.round(CELL * vs)), cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const g = cv.getContext('2d');
-  g.strokeStyle = `hsla(${h},100%,70%,0.7)`; g.lineWidth = Math.max(1, vs * 0.9); g.lineCap = 'square';
-  g.beginPath();
-  for (let k = -N; k <= N; k += N / 3) { g.moveTo(k, N); g.lineTo(k + N, 0); }
-  g.stroke();
-  g.strokeStyle = `hsla(${h},100%,82%,0.3)`; g.lineWidth = 1; g.strokeRect(0.5, 0.5, N - 1, N - 1);
-  C.pat = ctx.createPattern(cv, 'repeat');
-  C.pat.setTransform(new DOMMatrix([CELL / N, 0, 0, CELL / N, 0, 0]));
-  C.key = key;
-  return C.pat;
+// Claimed but not yet revealed: the land reads as taken on the capture
+// frame, as the painting itself at partial strength (muted and dimmed),
+// with a brief flare in the capture colour. The reveal then brings each
+// tile up to full brightness behind its leading edge.
+// The ghost is half the field's device resolution: a soft, slightly out of
+// focus painting (the reveal snaps it sharp), and a quarter of the cost to
+// build at level start.
+const SCENE_GHOST_A = 0.46;
+function sceneGhostSync() {
+  const [FW, FH] = sceneSize(), W = Math.ceil(FW / 2), H = Math.ceil(FH / 2), L = SCENE.ghost;
+  if (sceneCanvas(L, W, H) || L.vs !== viewScale) L.pat = null;
+  if (L.src !== G.reveal) {
+    const g = L.g;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingQuality = 'high'; g.drawImage(G.reveal, 0, 0, W, H);
+    g.globalCompositeOperation = 'saturation'; g.globalAlpha = 0.4; g.fillStyle = '#808080'; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = 'rgba(4,6,18,0.14)'; g.fillRect(0, 0, W, H);
+    L.src = G.reveal; L.pat = null;   // a pattern holds a snapshot: make a fresh one
+  }
+  if (!L.pat) {
+    L.pat = ctx.createPattern(L.cv, 'no-repeat'); L.vs = viewScale;
+    L.pat.setTransform(new DOMMatrix([FIELD_W / W, 0, 0, FIELD_H / H, 0, 0]));
+  }
+  return L.pat;
 }
 function sceneClaimed(c) {
   if (!G.pending.length) return;
@@ -240,48 +301,67 @@ function sceneClaimed(c) {
     }
   }
   if (!any) return;
-  const h = ((G.hue | 0) + 160) % 360, f = clamp(1 - (G.clock - SCENE.claim.at) / 0.32, 0, 1);
+  const f = clamp(1 - (G.clock - SCENE.claim.at) / 0.3, 0, 1);
   c.save();
-  c.fillStyle = 'rgba(3,4,12,0.62)'; c.fill(path);                    // the open-field grid goes quiet
-  c.globalCompositeOperation = 'lighter';
-  c.fillStyle = `hsla(${h},100%,50%,${(0.05 + 0.2 * f * f).toFixed(3)})`; c.fill(path);
-  c.globalAlpha = 0.6 + 0.4 * f; c.fillStyle = sceneClaimPattern(); c.fill(path);
+  c.globalAlpha = SCENE_GHOST_A; c.fillStyle = sceneGhostSync(); c.fill(path);
+  if (f > 0) {
+    c.globalAlpha = 1; c.globalCompositeOperation = 'lighter';
+    c.fillStyle = `rgba(${SCENE.popRgb},${(0.14 * f * f).toFixed(3)})`; c.fill(path);
+  }
   c.restore();
 }
 
-// The Warden's presence on its arena: a soft pool of light in its phase
-// colour around it (under the grid and the captured art), which swells and
-// beats with a wind-up's charge, plus rings of light that gather in onto
-// it as the charge completes.
+// The Warden's kill: the ground steps back into a dark, cool, colourless
+// shade under the burst (figure and ground), then the painting returns.
+function sceneKillDim(c, k) {
+  c.save();
+  c.globalCompositeOperation = 'saturation'; c.globalAlpha = Math.min(1, k * 1.05);
+  c.fillStyle = '#808080'; c.fillRect(0, 0, FIELD_W, FIELD_H);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.fillStyle = `rgba(5,9,34,${(0.66 * k).toFixed(3)})`; c.fillRect(0, 0, FIELD_W, FIELD_H);
+  c.restore();
+}
+
+// The Warden's presence on its arena: light, not a disc. A soft pool in its
+// phase colour with a bright heart and a long falloff (no edge anywhere),
+// under the grid and the captured art, which swells and beats with a
+// wind-up's charge; while it charges, motes of light stream in onto it.
+const SCENE_LIGHT_S = [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.27, 0.35, 0.45, 0.56, 0.68, 0.8, 0.9, 1];
+const SCENE_LIGHT_F = SCENE_LIGHT_S.map(s => 1 / (1 + (s / 0.15) ** 2) * (1 - s) ** 1.6);
 function sceneArenaLight(c, L) {
   const R = L.R, a = L.I, W = R * 1.55, o = (sceneEdgePath(), SCENE.edge.open);
   const x0 = Math.max(o[0], L.x - W), y0 = Math.max(o[1], L.y - W), x1 = Math.min(o[2], L.x + W), y1 = Math.min(o[3], L.y + W);
   if (x1 <= x0 || y1 <= y0) return;   // captured art would cover all of it
   c.save();
   c.globalCompositeOperation = 'lighter';
-  // a bright pool around it with a long faint tail that tints the arena,
-  // filled only where the field is still open
-  const g = c.createRadialGradient(L.x, L.y, 0, L.x, L.y, W);
-  g.addColorStop(0, `rgba(${L.rgb},${(0.3 * a).toFixed(3)})`);
-  g.addColorStop(0.2, `rgba(${L.rgb},${(0.15 * a).toFixed(3)})`);
-  g.addColorStop(0.43, `rgba(${L.rgb},${(0.06 * a).toFixed(3)})`);
-  g.addColorStop(0.72, `rgba(${L.rgb},${(0.026 * a).toFixed(3)})`);
-  g.addColorStop(1, `rgba(${L.rgb},0)`);
+  // a hotter phase burns redder, not brighter: its ground stays dark so the
+  // Warden and its red lanes keep their contrast
+  const g = c.createRadialGradient(L.x, L.y, 0, L.x, L.y, W), pk = (L.ph >= 3 ? 0.2 : 0.28) * a;
+  for (let i = 0; i < SCENE_LIGHT_S.length; i++) g.addColorStop(SCENE_LIGHT_S[i], `rgba(${L.rgb},${(pk * SCENE_LIGHT_F[i]).toFixed(4)})`);
   c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
-  if (L.tp > 0) {
-    // rings of light drawn in from the arena onto the Warden, quicker and
-    // brighter as the charge completes
-    for (let j = 0; j < 3; j++) {
-      const u = (L.tp * 2.2 + j / 3) % 1, rr = lerp(R * 0.9, 34, u ** 0.9), bw = 6 + 12 * (1 - u);
-      const ra = (0.16 + 0.34 * L.tp) * Math.sin(Math.PI * u);
-      const rg = c.createRadialGradient(L.x, L.y, Math.max(0, rr - bw), L.x, L.y, rr + 1.5);
-      rg.addColorStop(0, `rgba(${L.rgb},0)`); rg.addColorStop(0.65, `rgba(${L.rgb},${(ra * 0.3).toFixed(3)})`);
-      rg.addColorStop(0.92, `rgba(${L.rgb},${ra.toFixed(3)})`); rg.addColorStop(1, `rgba(${L.rgb},0)`);
-      c.strokeStyle = rg; c.lineWidth = bw + 1.5;
-      c.beginPath(); c.arc(L.x, L.y, rr - bw / 2 + 0.75, 0, 7); c.stroke();
+  if (L.tp > 0) sceneCharge(c, L);
+  c.restore();
+}
+// Charge: tapered streaks of light drawn in from the arena onto the
+// Warden, quickening as they near it, more and brighter as the wind-up
+// completes. Under every sprite.
+function sceneCharge(c, L) {
+  const T = G.clock, rIn = 40, rOut = 70 + L.R * 0.42, n = Math.round(8 + 10 * L.tp);
+  for (let pass = 0; pass < 2; pass++) {
+    c.fillStyle = pass ? 'rgb(255,226,242)' : `rgb(${L.rgb})`;
+    for (let j = 0; j < n; j++) {
+      const u = (T * (0.9 + 0.8 * L.tp) + j * 0.618) % 1, th = j * 2.39996 + 0.2 * Math.sin(T * 0.6 + j);
+      const e = u * u, r = lerp(rOut, rIn, e), len = 10 + 34 * e, w = (pass ? 0.9 : 2.6) * (0.6 + 0.6 * e);
+      const al = L.tp * Math.sin(Math.PI * Math.min(1, u * 1.1)) * (pass ? 0.7 : 0.3);
+      if (al <= 0.01) continue;
+      const ux = Math.cos(th), uy = Math.sin(th), hx = L.x + ux * r, hy = L.y + uy * r;
+      c.globalAlpha = al;
+      c.beginPath();
+      c.moveTo(hx + ux * len, hy + uy * len); c.lineTo(hx - uy * w, hy + ux * w); c.lineTo(hx - ux * w, hy - uy * w); c.lineTo(hx + uy * w, hy - ux * w);
+      c.closePath(); c.fill();
     }
   }
-  c.restore();
+  c.globalAlpha = 1;
 }
 // A subtle vignette that frames the arena and leans toward the Warden.
 function sceneVignette(c, L) {
