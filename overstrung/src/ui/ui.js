@@ -47,7 +47,7 @@ export class Ui {
     if ((this.waveFor -= dt) <= 0) this.wave.want = 0;
     if (this.over) { this.over += dt; if (this.over > this.after) this.end.want = 1; }
     // One hint at a time, only while the first wave is teaching, and never under a wave's name.
-    this.hintAge += dt; const h = play && W.wave <= 1 && this.waveFor < 0 && HINTS[this.step]; if (h && this.hint.shown < 0.02) { this.hint.small.textContent = h.say; this.hint.now = h; } this.hint.want = h && this.hint.now === h && (this.hintAge > 0.5 || this.step === 0) ? 1 : 0;
+    this.hintAge += dt; const h = play && W.wave === 1 && this.waveFor < 0 && this.wave.shown < 0.02 && HINTS[this.step]; if (h && this.hint.shown < 0.02) { this.hint.small.textContent = h.say; this.hint.now = h; } this.hint.want = h && this.hint.now === h && (this.hintAge > 0.5 || this.step === 0) ? 1 : 0;
     for (const l of this.lines) {
       l.shown = clamp(l.shown + (l.want ? dt / l.rise : -dt / l.fall)); const k = ease(l.shown) * (l.dim ?? 1); l.box.style.opacity = k; l.box.style.visibility = k > 0.002 ? 'visible' : 'hidden'; if (k <= 0.002) continue;
       l.box.style.transform = `translate(-50%, -50%) translate(0, ${(l.z - tz) * U}em)`; l.glint += dt; if (l.big) l.big.style.setProperty('--glint', `${-20 + ((l.glint * 62) % (l === this.card ? 420 : 9e9))}%`);
