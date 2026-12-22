@@ -30,15 +30,15 @@ function hands() {
   return I;
 }
 function wake() { if (ctx) return ctx.resume(); try { ctx = new AudioContext({ sampleRate: 48000 }); const gain = ctx.createGain(); gain.connect(ctx.destination); sound = new Audio(ctx, gain); sound.gain = gain; } catch { /* silent, then */ } }
-function begin() { const heard = []; W = createWorld({ seed: (Math.random() * 1e9) | 0, wave: Number(Q.get('wave')) || 0 }); W.heard = heard; W.over = 0; I.fire = false; I.dash = false; ui.title(false); stage.reset?.(); sound?.reset?.(); }
+function begin() { if (!window.ready) return; const heard = []; W = createWorld({ seed: (Math.random() * 1e9) | 0, wave: Number(Q.get('wave')) || 0 }); W.heard = heard; W.over = 0; I.fire = false; I.dash = false; ui.title(false); stage.reset?.(); sound?.reset?.(); }
 
 /** One tick of the game: rules, then ears. Everything it says is kept for the next picture. */
 function tick(input) { if (W.mode === 'title') { W.t += DT; return; } step(W, input); I.dash = false; if (W.mode !== 'play') W.over = (W.over || 0) + DT; W.heard.push(...W.events); }
 
 // ── Go ──────────────────────────────────────────────────────────────────────
 function fit() { const w = Math.min(innerWidth, (innerHeight * 16) / 9), h = (w * 9) / 16; box.style.width = `${w}px`; box.style.height = `${h}px`; box.style.fontSize = `${h / 45}px`; stage.resize(w, h, Math.min(devicePixelRatio || 1, Number(Q.get('dpr')) || 1.5)); }
-try { stage = new Stage(canvas); } catch (e) { $('sorry').style.display = 'grid'; throw e; }
-ui = new Ui($('lettering')); await stage.load(); fit(); if (stage.project) ui.project = (x, y, z) => stage.project(x, y, z); addEventListener('resize', fit); ui.title(true);
+try { stage = new Stage(canvas); } catch (e) { $('sorry').style.display = 'grid'; $('wait').remove(); throw e; }
+ui = new Ui($('lettering')); await stage.load(v => { $('wait').style.setProperty('--v', v); }); $('wait').remove(); fit(); if (stage.project) ui.project = (x, y, z) => stage.project(x, y, z); addEventListener('resize', fit); ui.title(true);
 if (Q.has('test')) window.game = { get W() { return W; }, I, stage };          // tools/check.mjs looks in here
 if (Q.has('film')) window.film = { // tools/film.mjs drives this by hand
   get W() { return W; }, stage, ui, fit,

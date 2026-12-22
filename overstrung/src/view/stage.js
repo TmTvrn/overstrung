@@ -24,7 +24,8 @@ export class Stage {
   }
 
   async load(progress = () => {}) {
-    const gltf = new GLTFLoader(), tex = new THREE.TextureLoader(); let done = 0; const tick = v => (progress(++done / (WHO.length + 5)), v);
+    const tex = new THREE.TextureLoader(), gltf = new GLTFLoader().register(p => { p.textureLoader = tex; return { name: 'plain-pictures' }; });   // as ordinary images: some hosts forbid the loader's usual fetch of blobs
+    let done = 0; const tick = v => (progress(++done / (WHO.length + 5)), v);
     const picture = async (f, srgb = false) => { const t = await tex.loadAsync(KIT + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return tick(t); };
     const model = async who => { try { const g = await gltf.loadAsync(`${KIT}${who}.glb`); return tick(g.scene); } catch { return tick(standIn(who)); } };
     const [info, ...models] = await Promise.all([fetch(`${KIT}set.json`).then(r => (r.ok ? r.json() : null)).catch(() => null), ...WHO.map(model)]); WHO.forEach((w, i) => { this.cast.models[w] = models[i]; });

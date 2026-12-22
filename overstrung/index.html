@@ -8,12 +8,15 @@
 <link rel="stylesheet" href="src/ui/ui.css">
 <style>
   html, body { margin: 0; height: 100%; background: #050403; overflow: hidden; }
-  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; cursor: crosshair; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; height: 100%; overflow: hidden; cursor: crosshair; }
   #stage canvas { display: block; width: 100%; height: 100%; }
   #lettering { position: absolute; inset: 0; pointer-events: none; }
   #sorry { position: absolute; inset: 0; display: none; place-items: center; color: #cbb48a; font: 18px/1.5 Georgia, serif; text-align: center; }
+  /* one string, drawn across as the room loads */
+  #wait { position: absolute; left: 30%; right: 30%; top: 50%; height: 2px; background: linear-gradient(#ffd9b0, #a8552a); transform: scaleX(var(--v, 0)); transform-origin: left; transition: transform .3s; }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
 <main id="stage"><canvas id="view" aria-label="Overstrung"></canvas><div id="lettering"></div><p id="sorry">This needs WebGL 2, which this browser has switched off.</p></main>
+<div id="wait" role="progressbar" aria-label="Loading"></div>
 <script type="module" src="src/main.js"></script>
 </html>
