@@ -1,11 +1,13 @@
 # Gauntlet Loop Scorecard
 
+> **History.** This records the neon build that ended at commit `6861226`. The game was redesigned after it, so the screenshots, scores and remaining defects below no longer describe what is in the repo. To see that build, check out that commit.
+
 Barrack was taken through an adversarial "Gauntlet Loop":
 
 - Each round, parallel builders worked on separate files.
 - One gate checked the merged result: syntax, a headless load, 11 capture scenarios, and a bot that plays every stage with invariant checks.
 - A deterministic screenshot and telemetry capture (`?qa=1`) recorded the result.
-- A **new, zero-context Blind Critic** scored those screenshots against [`qa/RUBRIC.md`](../../qa/RUBRIC.md).
+- A **new, zero-context Blind Critic** scored those screenshots against [`RUBRIC.md`](RUBRIC.md).
 
 The benchmarks were Geometry Wars 3, Nex Machina and Tetris Effect. The pass bar is a total of 85 or more, every dimension at 70% or more, and 0 errors.
 
@@ -86,4 +88,4 @@ node qa/check.mjs
 node qa/capture.mjs qa/out/latest
 ```
 
-Hand `qa/out/latest` and `qa/RUBRIC.md` to a fresh reviewer.
+Hand `qa/out/latest` and `RUBRIC.md` to a fresh reviewer.

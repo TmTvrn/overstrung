@@ -1,110 +1,87 @@
-# BARRACK
+# Barrack
 
-A browser-based wall-building / territory-capture arcade game: fire walls to seal off empty space, trap the swarm, and capture 80% of the field to clear each stage. It draws on the 1996 Mac shareware game *Barrack* (Ambrosia Software) and the JezzBall genre, but its names, art, enemies and boss are original. It is meant as a base to grow into your own game.
+*Nine lands have gone dark. Wall by wall, bring the light back.*
 
-**Almost everything is procedural.** Sprites, effects, UI, sound effects and music are generated at runtime with Canvas 2D and WebAudio. The only image files are the nine painted backdrops in `assets/` (one per stage) that captured territory reveals. They were made with an image model at 5056×3392, downscaled to 1536×1024 and stored as WebP (about 1.2 MB for all nine). Stage 1 loads first and the rest follow. If one is missing or still downloading, the game uses a procedurally generated landscape for that stage and swaps the painting in when it arrives.
+![Barrack](docs/play.jpg)
 
-## Play
+A wall-building arcade game for the browser. Raise walls to close off ground the creatures of the dark can't reach, and the painting underneath lights up. Reclaim three quarters of a land and the rest follows. In the ninth land, something is waiting.
 
-- **Web:** https://stevencasteel.github.io/barrack/
+- **Play:** https://stevencasteel.github.io/barrack/
 - **itch.io:** https://stevencasteel.itch.io/barrack
 
-To run it locally, open `index.html` in a browser, or serve the folder:
+There is no build step and nothing to install. Open `index.html`, or serve the folder with `python3 -m http.server`.
 
-```bash
-python3 -m http.server 8000
-```
+## How to play
 
-Then visit http://localhost:8000.
+| | Mouse | Keyboard | Touch |
+|---|---|---|---|
+| Raise a wall | Click | Space / Enter | Swipe along it |
+| Turn it | Right-click or wheel | Q / E / Tab | Swipe the other way |
+| Move | Move the mouse | Arrows / WASD, Shift for speed | Touch where it starts |
+| Pause | Esc / P | Esc / P | Button, top right |
 
-## Controls
+`M` and `N` toggle music and sound. The game pauses itself when you look away.
 
-| Action | Mouse | Keyboard |
-|---|---|---|
-| Aim | Move the mouse | Arrows / WASD (hold Shift to move faster) |
-| Fire a wall | Left-click | Space / Enter / Z / J |
-| Rotate the wall | Right-click, mouse wheel, or the HUD button | Q / E / Tab / R / X, or tap Shift |
-| Pause | — | P / Esc (also pauses when the window loses focus) |
-| Music / sound | Pause menu | M / N |
+A wall grows both ways from where you raise it. If a creature touches it before it is finished, that side breaks and you lose a flame. One wall never costs more than one. Close off ground with nothing inside and it is yours. Do it again within four seconds and the score multiplies, up to ×5.
 
-## Rules
-
-- A wall grows in **two arms** from the cursor. Each arm turns solid when it reaches an obstacle.
-- If an enemy touches an arm while it is still growing, that arm breaks and you **lose a life**. The other arm keeps going.
-- When an arm becomes solid, any region with no enemies inside is **captured** and reveals the painting underneath.
-- Capture **80%** to clear a stage. Extra coverage, speed and remaining lives earn bonuses, and you get +1 life per stage cleared.
-
-## Enemies (one realm, 9 stages)
-
-| Enemy | Behaviour |
+| Creature | |
 |---|---|
-| **Drifter** | Plain bouncer. |
-| **Skitter** | Darts in a random direction at high speed when you start a wall near it. |
-| **Splitter** | Bursts into two Drifters if it breaks a wall, or if a wall seals right beside it. |
-| **Volatile** | Fast and erratic. Trap it in a pocket of 64 cells or fewer and it detonates after a short fuse, destroying every enemy in its blast radius (walls block nothing). |
-| **Seeker** | *(new)* Steers toward the tip of your growing wall, or toward your cursor when you aren't building. |
-| **The Warden** (boss) | A large core that fires telegraphed spark rings (sparks break growing walls) and hatches minions. It gets faster and angrier at 62% and 30% territory. Shrink its region to 90 cells or fewer to crush it. |
+| **Drifter** | Holds a straight line and breaks any unfinished wall it touches. |
+| **Skitter** | Bolts straight away from every new wall, which means you can herd it. |
+| **Splitter** | Breaks in two if a wall closes right beside it. |
+| **Volatile** | Fast and erratic. Trap it somewhere small and it goes off, taking its neighbours with it. |
+| **Seeker** | Hunts the tips of your walls. Lead it away first. |
+| **The Warden** | Fires rings of sparks along lanes it shows you first. Close in until it has nowhere left to stand. |
 
-## Pickups
+Four gifts drift through the dark: **Swift** (your next three walls fly), **Hush** (everything slows), **Ward** (your next broken wall is free) and **Flame** (one more life). Touch one with a growing wall, or close it in. Beating the Warden opens an endless mode.
 
-Pickups drift around the field. Collect one by touching it with a growing wall, or by sealing it inside a captured region.
+## How it is built
 
-- **Overdrive**: your next 3 walls fire at triple speed.
-- **Stasis**: enemies, the boss and sparks slow to a crawl for 5 seconds.
-- **Lightning**: walls grow 25% faster for the rest of the stage (stacks up to +75%).
-- **Shield**: your next broken wall costs no life.
-- **Extra life**: +1 life.
-- **Multiplier coins** (×2, ×3, ×4) multiply the stage score. The red **½** coin halves it, so avoid sealing it in.
-
-## Modern additions over the classic formula
-
-- Each arm breaks independently, and the Shield pickup gives you a safety net.
-- **Chain captures**: capturing again within 4 seconds raises the score multiplier, up to ×5.
-- **Lockdown** bonus for sealing a single enemy alone in a small pocket.
-- **Massive** bonus for capturing a huge region in one move.
-- The Volatile turns trapping into a tactic rather than just a hazard.
-- A wall preview line, a danger flash on arms when an enemy is close, a telegraphed boss attack, and a tile-by-tile reveal wave.
-- Screen shake, hit-stop, particles, procedural music that changes mood for the boss, and auto-pause when the window loses focus.
-- Saves your best score and furthest stage (Continue), and unlocks an **Endless mode** with randomized enemy mixes and a boss every 4th stage after you beat the Warden.
-
-## Code map
+Plain JavaScript, Canvas 2D and Web Audio, in about 1,700 lines. Scripts load in this order:
 
 ```
-index.html      canvas + script tags (no build step, no dependencies)
-assets/         stage1–9.webp painted reveal backdrops (optional)
-js/qa.js        QA bridge, inert unless the URL has ?qa=1
-js/config.js    ALL tuning: grid, speeds, enemies, gifts, stage list, palette
-js/bus.js       event bus: the rules emit events, presentation listens
-js/audio.js     WebAudio SFX synth + step-sequencer music
-js/world.js     grid + flood fill, tile physics, wall arms, enemies, boss, pickups
-js/render.js    procedural paintings, tiles, sprites, backdrop loading
-js/fx.js        particles, shockwaves, floating text, shake and flash
-js/scene.js     frame composition and playfield drawing (walls, cursor, sprites)
-js/ui.js        HUD, menus, title screen, intro / pause / clear / game-over overlays
-js/game.js      state machine, rules, scoring, input, main loop
-qa/             headless capture harness, verification gate, judge rubric
-docs/gauntlet/  Gauntlet Loop scorecard and screenshot evidence
+js/qa.js       test bridge, inert unless the URL has ?qa=1
+js/config.js   every number, name and line of text: tune or rewrite the game here
+js/world.js    grid, movement, walls, creatures, the Warden, gifts
+js/audio.js    synthesized effects and score
+js/art.js      paintings, light and dark, creature drawing
+js/fx.js       motes, rings, words, shake
+js/view.js     frame composition, aim, HUD, screens
+js/game.js     rules, flow, input, main loop
 ```
 
-To reskin the game, start with `config.js` (names, colours, stage list) and the `draw*` functions in `render.js`. `window.G` is exposed for poking at state from the console.
+- **Light.** Each painting is drawn twice: lit, and dim and out of focus. A 48×32 map of light values, scaled up smoothly, decides which one you see. Only the part that changed is composed again.
+- **Bodies.** A creature bounces with its full body but breaks a wall only with a smaller core, so a near miss is a near miss.
+- **Sound.** Effects take their notes from the chord that is playing, and the score adds a layer at a time as the land fills with light.
 
-## QA harness
+`window.G` is there to poke at from the console.
 
-The game has no build step, so the checks run in headless Chromium through Playwright:
+## Checks
+
+These need Node and Playwright's Chromium.
 
 ```bash
 node qa/check.mjs
 ```
 
-This is the verification gate. It syntax-checks every script and loads the game with `?qa=1`. It runs every capture scenario, then has a bot play all nine stages and on into Endless with invariant checks after every tick. It fails on any console or page error, broken backdrop, failed request or request that leaves localhost.
+The gate. It plays every scene, then a bot plays 14 lands. It fails on any error, missing asset, outside request or broken rule, such as a creature ending up inside a wall.
 
 ```bash
 node qa/capture.mjs qa/out/latest
 ```
 
-This writes the numbered screenshot suite (`00_title.png` … `10_final_clear.png`) and `telemetry.json`. With `?qa=1`, `Math.random` is seeded and the real-time loop is held. `window.QA` then steps the simulation at a fixed 60 Hz, so every capture lands on the same frame each run. The judge rubric used for the Gauntlet rounds is in `qa/RUBRIC.md`. Round-by-round scores, before/after screenshots and the remaining defects are in [`docs/gauntlet/SCORECARD.md`](docs/gauntlet/SCORECARD.md).
+Screenshots of every scene, the same frame each run. Add scene names to take only those.
+
+```bash
+node qa/input.mjs
+```
+
+Plays the opening through real mouse, keyboard and touch events.
 
 ## Deploying
 
-- **GitHub Pages** redeploys automatically on every push to `main`.
-- **itch.io:** run `./deploy-itch.sh [version]`. It needs [butler](https://itch.io/docs/butler/) on your PATH and a one-time `butler login`.
+GitHub Pages redeploys on every push to `main`. For itch.io, run `./deploy-itch.sh [version]`, which needs [butler](https://itch.io/docs/butler/) and a one-time `butler login`.
+
+## Credits
+
+The nine paintings were made with an image model, downscaled and stored as WebP. Type is [Marcellus](https://fonts.google.com/specimen/Marcellus) and [Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans), both under the SIL Open Font License; the licences are in `assets/fonts/`. The wall-building genre goes back to *JezzBall* (1992) and *Barrack* (1996, Ambrosia Software). This game shares the genre, and the second one's name, but none of their art, characters, levels or code.

@@ -1,400 +1,177 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  Procedural audio: every sound effect and the music are synthesized
-//  with WebAudio at runtime. No audio files.
-//  Mix: sfx + music (→ lowpass for hush sweeps) → master → glue
-//  compressor → limiter. Voices are capped and chatty sounds are
-//  rate-limited, so a busy screen never turns to mush or clips.
+//  Sound: everything is synthesized, from one small family of
+//  voices (pluck, pad, sub, breath) through one shared room, so
+//  effects sit inside the music. The score starts almost bare and
+//  gains a layer at a time as the land fills with light.
 // ─────────────────────────────────────────────────────────────
 
-// Minimum seconds between two plays of the same sound.
-const SFX_GAP = {
-  bounce: 0.05, fuse: 0.05, complete: 0.04, capture: 0.05, explode: 0.06, throe: 0.09, hatch: 0.12,
-  pickupSpawn: 0.25, expire: 0.15, bossHurt: 0.2, skitter: 0.06, split: 0.05, lockdown: 0.1,
-  trapped: 0.1, deny: 0.08, rotate: 0.03, menu: 0.03, build: 0.03, pickup: 0.04, coin: 0.05,
-};
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+const GAPS = { bounce: 0.09, fuse: 0.06, seal: 0.05, skitter: 0.08, deny: 0.1, hover: 0.04, split: 0.05 };   // least seconds between repeats
 
 const Sound = {
-  ctx: null, master: null, sfx: null, music: null, musicLP: null, noiseBuf: null, curve: null,
-  sfxOn: true, musicOn: true, MUSIC_VOL: 0.32,
-  voices: 0, MAX_VOICES: 44, last: {},
+  ctx: null, musicOn: true, sfxOn: true, last: {},
 
-  init() {
+  wake() {                                      // browsers want a gesture first
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     this.build(new AC());
-    Music.start();
+    Music.next = this.ctx.currentTime + 0.15;
+    setInterval(() => Music.schedule(), 30);
   },
-
-  // Wire the mix on a context (an OfflineAudioContext works too, for level checks).
-  build(ctx) {
-    this.ctx = ctx; this.voices = 0; this.last = {};
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20;
-    limiter.attack.value = 0.001; limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 3.5;
-    comp.attack.value = 0.004; comp.release.value = 0.2;
-    comp.connect(limiter);
-    this.master = ctx.createGain(); this.master.gain.value = 0.62; this.master.connect(comp);
-    this.sfx = ctx.createGain(); this.sfx.gain.value = this.sfxOn ? 1 : 0; this.sfx.connect(this.master);
-    this.musicLP = ctx.createBiquadFilter(); this.musicLP.type = 'lowpass'; this.musicLP.frequency.value = 18000;
-    this.musicLP.connect(this.master);
-    this.music = ctx.createGain(); this.music.gain.value = this.musicOn ? this.MUSIC_VOL : 0; this.music.connect(this.musicLP);
-    const len = ctx.sampleRate * 1.5;
-    this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    // soft-clip curve for grit (detonations, the boss)
-    this.curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; this.curve[i] = Math.tanh(x * 3.2) / Math.tanh(3.2); }
+  build(ctx) {                                  // also takes an OfflineAudioContext, for level checks
+    this.ctx = ctx; this.last = {};
+    const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -8; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.2;
+    limit.connect(ctx.destination);
+    this.master = gain(0.8, limit);
+    this.sfx = gain(this.sfxOn ? 1 : 0, this.master);
+    this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 16000; this.tone.connect(this.master);
+    this.music = gain(this.musicOn ? 0.7 : 0, this.tone);
+    // the room: two seconds of softened, decaying noise
+    const n = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * 0.35; d[i] = y * (1 - i / n) ** 3.2; } }
+    const room = ctx.createConvolver(); room.buffer = ir;
+    const wet = gain(0.55, this.master); room.connect(wet);
+    this.sfxRoom = gain(this.sfxOn ? 0.5 : 0, room); this.musicRoom = gain(this.musicOn ? 0.4 : 0, room);
+    const m = Math.floor(ctx.sampleRate * 1.5); this.hiss = ctx.createBuffer(1, m, ctx.sampleRate);
+    const h = this.hiss.getChannelData(0); for (let i = 0; i < m; i++) h[i] = Math.random() * 2 - 1;
+    Music.layers = {}; for (const k of ['pad', 'bass', 'pluck', 'beat', 'lead']) Music.layers[k] = gain(0, this.music);
+    Music.mix(0.01);
   },
+  setSfx(on) { this.sfxOn = on; if (this.ctx) { this.sfx.gain.value = on ? 1 : 0; this.sfxRoom.gain.value = on ? 0.5 : 0; } },
+  setMusic(on) { this.musicOn = on; if (this.ctx) { this.music.gain.setTargetAtTime(on ? 0.7 : 0, this.ctx.currentTime, 0.1); this.musicRoom.gain.setTargetAtTime(on ? 0.4 : 0, this.ctx.currentTime, 0.1); } },
+  hidden(h) { if (this.ctx) h ? this.ctx.suspend() : this.ctx.resume(); },
 
-  setSfx(on) { this.sfxOn = on; if (this.sfx) this.sfx.gain.value = on ? 1 : 0; },
-  setMusic(on) {
-    this.musicOn = on; if (!this.music) return;
-    const g = this.music.gain, now = this.ctx.currentTime;
-    g.cancelScheduledValues(now); g.setTargetAtTime(on ? this.MUSIC_VOL : 0, now, 0.05);
+  // ── voices ──────────────────────────────────────────────
+  env(vol, t, attack, dur, to, room) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(to); if (room) g.connect(room);
+    return g;
   },
-
-  // Pull the music down briefly so a big moment owns the mix.
-  duck(depth = 0.35, hold = 0.15, rel = 0.6) {
-    const ctx = this.ctx; if (!ctx || !this.musicOn) return;
-    const g = this.music.gain, now = ctx.currentTime;
-    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(this.MUSIC_VOL * depth, now + 0.03);
-    g.setTargetAtTime(this.MUSIC_VOL, now + 0.03 + hold, rel / 3);
+  osc(type, f, t, dur, to, f2) {
+    const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    o.connect(to); o.start(t); o.stop(t + dur + 0.02); return o;
   },
-
-  // Voice budget: low-priority sounds drop first when the screen gets busy.
-  voice(pri) {
-    if (this.voices >= this.MAX_VOICES + (pri ? 28 : 0)) return false;
-    this.voices++; return true;
+  // Kalimba-ish: a sine body with a short bright knock on top.
+  pluck(f, vol = 0.1, dur = 0.9, delay = 0, to = this.sfx, room = this.sfxRoom) {
+    const t = this.ctx.currentTime + delay, body = this.env(vol, t, 0.004, dur, to, room), knock = this.env(vol * 0.35, t, 0.002, dur * 0.22, to, room);
+    this.osc('sine', f, t, dur, body); this.osc('sine', f * 3.01, t, dur * 0.22, knock);
+    this.osc('triangle', f, t, dur * 0.5, this.env(vol * 0.25, t, 0.003, dur * 0.5, to));
   },
-  release(src) { src.onended = () => { this.voices = Math.max(0, this.voices - 1); }; },
-
-  // One oscillator voice. o: type, slide (end Hz), slideT, vol, attack, hold, delay, detune,
-  // lp / lpTo (lowpass sweep), q, dist (soft clip), dest, pri.
-  tone(freq, dur, o = {}) {
-    const ctx = this.ctx; if (!ctx || !this.voice(o.pri)) return;
-    const t = ctx.currentTime + (o.delay || 0);
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = o.type || 'square';
-    osc.frequency.setValueAtTime(freq, t);
-    if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t + (o.slideT || dur));
-    if (o.detune) osc.detune.value = o.detune;
-    const v = o.vol ?? 0.15, a = o.attack || 0.005;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + a);
-    if (o.hold) g.gain.setValueAtTime(v, t + a + o.hold);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    let node = osc;
-    if (o.dist) { const w = ctx.createWaveShaper(); w.curve = this.curve; node.connect(w); node = w; }
-    if (o.lp) {
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(o.lp, t);
-      if (o.lpTo) f.frequency.exponentialRampToValueAtTime(o.lpTo, t + dur);
-      if (o.q) f.Q.value = o.q;
-      node.connect(f); node = f;
-    }
-    node.connect(g); g.connect(o.dest || this.sfx);
-    this.release(osc);
-    osc.start(t); osc.stop(t + dur + 0.02);
+  sub(f, f2, vol, dur, delay = 0, to = this.sfx) { const t = this.ctx.currentTime + delay; this.osc('sine', f, t, dur, this.env(vol, t, 0.004, dur, to), f2); },
+  breath(f, f2, vol, dur, { q = 1, delay = 0, attack = 0.005, type = 'bandpass', to = this.sfx, room = this.sfxRoom } = {}) {
+    const t = this.ctx.currentTime + delay, s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter();
+    s.buffer = this.hiss; s.loop = true; b.type = type; b.Q.value = q;
+    b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    s.connect(b); b.connect(this.env(vol, t, attack, dur, to, room)); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   },
-
-  // One filtered-noise voice. o: ftype, f0, f1 (filter sweep), q, vol, attack, delay, dest, pri.
-  noise(dur, o = {}) {
-    const ctx = this.ctx; if (!ctx || !this.voice(o.pri)) return;
-    const t = ctx.currentTime + (o.delay || 0);
-    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
-    const f = ctx.createBiquadFilter(); f.type = o.ftype || 'lowpass';
-    f.frequency.setValueAtTime(o.f0 || 3000, t);
-    if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + dur);
-    if (o.q) f.Q.value = o.q;
-    const g = ctx.createGain(), v = o.vol ?? 0.2;
-    if (o.attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + o.attack); }
-    else g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(o.dest || this.sfx);
-    this.release(src);
-    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
-  },
-
-  // The Warden's wind-up: a detuned pair sweeping up through a resonant filter,
-  // with a tremolo that speeds up, so you hear exactly when the volley will land.
-  charge(dur, phase) {
-    const ctx = this.ctx; if (!this.voice(true)) return;
-    const t = ctx.currentTime, f0 = [0, 70, 82, 96][phase] || 70, f1 = f0 * 4;
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(0.12, t + dur * 0.96);
-    out.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 5;
-    lp.frequency.setValueAtTime(260, t); lp.frequency.exponentialRampToValueAtTime(3800, t + dur);
-    const trem = ctx.createGain(); trem.gain.value = 0.6;
-    const lfo = ctx.createOscillator(), depth = ctx.createGain(); depth.gain.value = 0.4;
-    lfo.frequency.setValueAtTime(5, t); lfo.frequency.exponentialRampToValueAtTime(26, t + dur);
-    lfo.connect(depth); depth.connect(trem.gain);
-    const oscs = [['sawtooth', -9], ['square', 8]].map(([type, det]) => {
-      const o = ctx.createOscillator(); o.type = type; o.detune.value = det;
-      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      o.connect(lp); return o;
-    });
-    lp.connect(trem); trem.connect(out); out.connect(this.sfx);
-    this.release(oscs[0]);
-    for (const o of [lfo, ...oscs]) { o.start(t); o.stop(t + dur + 0.08); }
-    this.noise(dur, { ftype: 'bandpass', f0: 700, f1: 6000, q: 2, vol: 0.07, attack: dur * 0.9, pri: true });
+  // A slow reed: two detuned saws behind a closed filter.
+  swell(midis, vol, attack, dur, { lp = 700, lp2 = lp, delay = 0, to = this.sfx, room = this.sfxRoom } = {}) {
+    const t = this.ctx.currentTime + delay, f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4;
+    f.frequency.setValueAtTime(lp, t); f.frequency.linearRampToValueAtTime(lp2, t + dur * 0.6);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, t + Math.max(attack, dur * 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    f.connect(g); g.connect(to); g.connect(room);
+    for (const m of midis) for (const d of [-5, 5]) this.osc('sawtooth', hz(m), t, dur, f).detune.value = d;
   },
 
   play(name, arg) {
     if (!this.ctx || !this.sfxOn) return;
-    const gap = SFX_GAP[name];
-    if (gap) { const now = this.ctx.currentTime; if (now - (this.last[name] ?? -9) < gap) return; this.last[name] = now; }
-    const P = { pri: true };
+    const now = this.ctx.currentTime;
+    if (GAPS[name]) { if (now - (this.last[name] ?? -9) < GAPS[name]) return; this.last[name] = now; }
+    // everything pitched is drawn from the chord that is sounding
+    const ch = Music.chord().notes, note = i => hz(ch[((i % 4) + 4) % 4] + 12 * Math.floor(i / 4));
     switch (name) {
-      case 'build':
-        this.tone(330, 0.09, { slide: 990, vol: 0.095, lp: 3200 });
-        this.noise(0.12, { ftype: 'bandpass', f0: 1200, f1: 4200, q: 1.2, vol: 0.07 });
-        break;
-      case 'complete': this.tone(160, 0.18, { type: 'sine', slide: 70, vol: 0.28 }); this.noise(0.08, { f0: 1800, vol: 0.1 }); break;
-      case 'capture': {
-        // Arpeggio on the chord the music is playing right now, so captures sit in the song.
-        // Bigger regions: more notes, longer tails, a body thump and shimmer. Chains climb.
-        const { cells = 20, chain = 1 } = typeof arg === 'object' && arg ? arg : { cells: arg || 20 };
-        const ch = Music.chord(), size = clamp(Math.log2(Math.max(1, cells) / 6) / 6, 0, 1);
-        const n = 3 + Math.round(size * 4), start = Math.min(4, chain - 1), step = 0.05 - size * 0.015;
-        const v = 0.07 + 0.03 * size;
-        for (let i = 0; i < n; i++) {
-          const k = Math.min(10, start + i), f = ch[k % 3] * 2 * 2 ** Math.floor(k / 3);
-          this.tone(f, 0.18 + size * 0.25, { type: 'triangle', vol: v, delay: i * step });
-          if (i >= n - 2) this.tone(f * 2, 0.12 + size * 0.2, { type: 'sine', vol: v * 0.35, delay: i * step });
-        }
-        if (cells >= 40) this.tone(ch[0], 0.32, { type: 'sine', slide: ch[0] / 2, vol: 0.1 + 0.16 * size });
-        if (cells >= 120) this.noise(0.55, { ftype: 'bandpass', f0: 2200, f1: 9000, q: 1.5, vol: 0.04 + 0.04 * size, attack: 0.08 });
-        if (chain > 1) this.tone(ch[0] * 8 * (chain >= 4 ? 2 : 1), 0.6, { type: 'sine', vol: 0.035 + chain * 0.006, delay: n * step });
-        break;
-      }
-      case 'massive': {
-        // A bloom: the current chord swells open over a sub drop and an airy riser.
-        const ch = Music.chord();
-        ch.forEach((f, i) => {
-          this.tone(f * 2, 1.5, { type: 'sawtooth', vol: 0.04, attack: 0.22, lp: 500, lpTo: 4200, detune: i * 5 - 5, ...P });
-          this.tone(f * 4, 1.3, { type: 'triangle', vol: 0.035, attack: 0.3, ...P });
-        });
-        this.tone(ch[0], 0.8, { type: 'sine', slide: ch[0] / 4, vol: 0.28, ...P });
-        this.noise(0.9, { ftype: 'highpass', f0: 1500, f1: 8000, vol: 0.07, attack: 0.3, ...P });
-        this.duck(0.5, 0.1, 0.8);
+      case 'launch': this.breath(500, arg ? 5200 : 2600, 0.5, 0.3); this.pluck(note(0), 0.13, 0.5); break;
+      case 'seal': this.sub(170, 58, 0.75, 0.26); this.breath(1100, 260, 0.5, 0.09, { q: 0.7 }); this.pluck(note(1), 0.05, 0.5); break;
+      case 'capture': {                         // an upward strum: longer for more ground, higher for longer chains
+        const n = 3 + Math.min(6, Math.floor(arg.cells / 45)), from = 3 + arg.chain;
+        for (let i = 0; i < n; i++) this.pluck(note(from + i), 0.085, 1.3, i * 0.055);
+        if (arg.cells > 200) { this.swell(ch.map(m => m + 12), 0.03, 0.35, 2.2, { lp: 500, lp2: 2600 }); this.sub(hz(ch[0] - 12), 0, 0.2, 1.2); }
         break;
       }
       case 'break':
-        this.noise(0.45, { f0: 2400, f1: 150, vol: 0.32, ...P });
-        this.tone(220, 0.4, { type: 'sawtooth', slide: 50, vol: 0.16, lp: 1200, ...P });
-        this.tone(90, 0.3, { type: 'sine', slide: 35, vol: 0.3, ...P });
-        this.duck(0.45, 0.1, 0.5);
-        break;
-      case 'shield': this.tone(900, 0.3, { type: 'sine', slide: 300, vol: 0.2 }); this.noise(0.2, { ftype: 'highpass', f0: 3000, vol: 0.08 }); break;
-      case 'pickup': [880, 1320, 1760].forEach((f, i) => this.tone(f, 0.12, { type: 'triangle', vol: 0.11, delay: i * 0.05 })); break;
-      case 'pickupSpawn':
-        this.tone(arg === 'coin' ? 1318.5 : 1568, 0.15, { type: 'sine', vol: 0.03 });
-        this.tone(arg === 'coin' ? 1760 : 2093, 0.22, { type: 'sine', vol: 0.025, delay: 0.06 });
-        break;
-      case 'expire': this.tone(880, 0.18, { type: 'sine', slide: 330, vol: 0.035 }); break;
-      case 'coin': this.tone(1046, 0.08, { vol: 0.09 }); this.tone(1568, 0.25, { vol: 0.09, delay: 0.07 }); break;
-      case 'badcoin': this.tone(330, 0.35, { type: 'sawtooth', slide: 110, vol: 0.14, lp: 1500 }); break;
-      case 'bounce': this.tone(arg || 600, 0.03, { type: 'sine', vol: 0.025 }); break;
-      // the Volatile's fuse beeps climb as it burns down
-      case 'fuse': { const p = clamp(arg || 0, 0, 1); this.tone(1200 + 900 * p, 0.05, { vol: 0.07 + 0.05 * p, ...P }); break; }
-      case 'trapped':
-        this.tone(660, 0.08, { vol: 0.05, slide: 990, lp: 3000 });
-        this.tone(990, 0.09, { vol: 0.05, slide: 1480, lp: 3000, delay: 0.1 });
-        break;
-      case 'explode':
-        this.noise(0.9, { f0: 4000, f1: 80, vol: 0.4 });
-        this.tone(110, 0.7, { type: 'sine', slide: 28, vol: 0.36 });
-        break;
-      case 'detonate': {
-        // Weight: a sub drop, a crack, a long body, grit, then debris ticking down.
-        this.tone(95, 1.0, { type: 'sine', slide: 26, vol: 0.5, attack: 0.002, ...P });
-        this.noise(0.1, { ftype: 'highpass', f0: 1800, vol: 0.32, ...P });
-        this.noise(1.3, { f0: 3500, f1: 70, vol: 0.4, ...P });
-        this.tone(150, 0.55, { type: 'sawtooth', slide: 38, vol: 0.11, dist: true, lp: 1000, ...P });
-        for (let i = 0; i < 4; i++) this.noise(0.04, { ftype: 'bandpass', f0: rand(1500, 4000), q: 3, vol: 0.05, delay: 0.12 + i * 0.11 + rand(0, 0.05) });
-        this.duck(0.3, 0.15, 0.7);
-        break;
-      }
-      case 'split': this.tone(500, 0.15, { type: 'sine', slide: 1200, vol: 0.12 }); this.tone(500, 0.15, { type: 'sine', slide: 250, vol: 0.12 }); break;
-      case 'skitter': this.tone(1800, 0.05, { type: 'triangle', slide: 2600, vol: 0.05 }); break;
-      case 'lockdown': [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.18, { type: 'square', vol: 0.06, delay: i * 0.06, lp: 2500 })); break;
-      case 'hatch': this.tone(200, 0.2, { type: 'square', slide: 600, vol: 0.07, lp: 1500 }); break;
+        this.sub(170, 42, 0.7, 0.45); this.breath(5200, 700, 0.5, 0.35, { q: 0.6 });
+        [6, 5, 3, 1].forEach((d, i) => this.pluck(note(d) * 0.985, 0.06, 0.35, 0.02 + i * 0.04));
+        Music.duck(0.35, 0.5); break;
+      case 'ward': this.pluck(note(6), 0.09, 1); this.pluck(note(4), 0.07, 1, 0.08); this.breath(3000, 1200, 0.06, 0.4); break;
+      // each bounce is a barely-there note, so the swarm plays along
+      case 'bounce': this.pluck(note({ drifter: 8, skitter: 11, splitter: 5, volatile: 10, seeker: 7 }[arg] + (Math.random() * 3 | 0)), 0.028, 0.3); break;
+      case 'skitter': this.breath(1800, 4200, 0.35, 0.14, { q: 3 }); break;
+      case 'split': this.pluck(note(5), 0.08, 0.5); this.pluck(note(7), 0.08, 0.5, 0.05); this.breath(1200, 400, 0.08, 0.12); break;
+      case 'lit': this.pluck(note(4), 0.08, 0.3); this.pluck(note(7), 0.08, 0.4, 0.09); break;
+      case 'fuse': this.pluck(note(6 + Math.round(arg * 4)), 0.12 + arg * 0.1, 0.18); break;
+      case 'blast':
+        this.sub(110, 26, 0.7, 1.1); this.breath(2600, 90, 0.5, 1.2, { q: 0.3, type: 'lowpass' }); this.breath(6000, 1800, 0.12, 0.25);
+        Music.duck(0.25, 0.8); break;
+      case 'corner': this.pluck(note(4), 0.08, 1); this.pluck(note(8), 0.07, 1.2, 0.1); break;
+      case 'offer': this.pluck(note(9), 0.03, 1.2); this.pluck(note(11), 0.025, 1.2, 0.12); break;
+      case 'gift': [4, 6, 8, 9].forEach((d, i) => this.pluck(note(d), 0.08, 1.1, i * 0.06)); break;
+      case 'deny': this.sub(120, 90, 0.4, 0.12); break;
+      case 'rotate': this.pluck(note(8), 0.06, 0.16); break;
+      case 'hover': this.pluck(note(8), 0.045, 0.25); break;
+      case 'select': this.pluck(note(4), 0.07, 0.6); this.pluck(note(6), 0.06, 0.8, 0.06); break;
+      case 'clear': [0, 2, 4, 6, 8, 10, 12].forEach((d, i) => this.pluck(note(d), 0.085, 2, i * 0.085)); this.swell(ch.map(m => m + 12), 0.035, 0.8, 4, { lp: 400, lp2: 3000 }); break;
+      case 'over': [6, 4, 2, 0].forEach((d, i) => this.pluck(note(d), 0.1, 1.6, 0.15 + i * 0.26)); this.sub(90, 34, 0.4, 1.4); break;
 
-      // ── the Warden ──
-      case 'bossCharge': { const o = arg || {}; this.charge(o.dur || 0.9, o.phase || 1); break; }
-      case 'volley': {
-        const { ring = 0, phase = 1 } = arg || {}, up = 1 + ring * 0.13;
-        this.tone(200 * up, 0.16, { type: 'sine', slide: 50, vol: 0.28, ...P });
-        this.tone(1500 * up, 0.16, { type: 'sawtooth', slide: 260, vol: 0.06, lp: 3500, ...P });
-        this.noise(0.14, { ftype: 'bandpass', f0: 2400 * up, f1: 500, q: 1.5, vol: 0.2, ...P });
-        if (phase >= 3) this.noise(0.05, { ftype: 'highpass', f0: 5000, vol: 0.09, ...P });
-        break;
-      }
-      case 'bossHurt': {
-        const f = 80 + 15 * (arg || 1);
-        this.tone(f, 0.28, { type: 'sawtooth', slide: 50, vol: 0.11, lp: 600 });
-        this.noise(0.2, { f0: 900, f1: 200, vol: 0.07 });
-        break;
-      }
-      case 'phase2':
-        // "It stirs": a sub drop under a swelling D-minor brass stab.
-        this.tone(130, 0.8, { type: 'sine', slide: 40, vol: 0.38, ...P });
-        [73.4, 110, 146.8, 174.6].forEach((f, i) => this.tone(f, 0.9, { type: 'sawtooth', vol: 0.055, attack: 0.02, lp: 300, lpTo: 2200, detune: i * 4 - 6, ...P }));
-        this.noise(0.5, { ftype: 'bandpass', f0: 400, f1: 2400, q: 1.2, vol: 0.12, attack: 0.25, ...P });
-        this.noise(0.4, { f0: 3000, f1: 200, vol: 0.22, ...P });
-        break;
-      case 'phase3':
-        // "It rages": a deeper drop, a gritty tritone cluster and a klaxon.
-        this.tone(160, 1.2, { type: 'sine', slide: 30, vol: 0.46, ...P });
-        [73.4, 103.8, 146.8, 155.6].forEach((f, i) => this.tone(f, 1.3, { type: 'sawtooth', vol: 0.045, attack: 0.02, lp: 400, lpTo: 3000, dist: true, detune: i * 6 - 9, ...P }));
-        for (let i = 0; i < 4; i++) this.tone(i % 2 ? 622 : 880, 0.08, { type: 'square', vol: 0.045, lp: 3000, delay: 0.05 + i * 0.1, ...P });
-        this.noise(0.7, { f0: 5000, f1: 100, vol: 0.32, ...P });
-        this.noise(0.1, { ftype: 'highpass', f0: 2500, vol: 0.22, ...P });
-        break;
-      case 'crush':
-        // Its territory closes: a grinding descent, a metallic clang and a sub thump.
-        this.tone(60, 1.4, { type: 'sawtooth', slide: 38, vol: 0.13, dist: true, lp: 900, ...P });
-        this.noise(1.3, { ftype: 'bandpass', f0: 2500, f1: 180, q: 4, vol: 0.22, ...P });
-        [311, 467, 701, 1103].forEach((f, i) => this.tone(f, 1.2 - i * 0.2, { type: 'sine', vol: 0.055, ...P }));
-        this.tone(120, 0.5, { type: 'sine', slide: 35, vol: 0.42, ...P });
-        break;
-      case 'throe': {
-        const p = clamp(arg || 0, 0, 1);
-        this.noise(0.3, { ftype: 'bandpass', f0: rand(300, 1200), f1: 100, q: 1, vol: 0.11 + 0.12 * p });
-        this.tone(110, 0.25, { type: 'sine', slide: 40, vol: 0.14 + 0.14 * p });
-        break;
-      }
-      case 'bossDown':
-        this.tone(80, 1.6, { type: 'sine', slide: 22, vol: 0.52, attack: 0.003, ...P });
-        this.noise(2.2, { f0: 5000, f1: 50, vol: 0.46, ...P });
-        this.noise(0.15, { ftype: 'highpass', f0: 2000, vol: 0.32, ...P });
-        this.tone(110, 0.9, { type: 'sawtooth', slide: 30, vol: 0.13, dist: true, lp: 1200, ...P });
-        this.noise(1.5, { ftype: 'bandpass', f0: 7000, q: 2, vol: 0.05, attack: 0.2, ...P });
-        break;
-      case 'fanfare': {
-        // Victory in the boss's own key, resolved to major: D – B♭ – C – D.
-        const brass = (fs, at, dur) => fs.forEach((f, i) => this.tone(f, dur, { type: 'sawtooth', vol: 0.045, attack: 0.02, lp: 2400, detune: i * 3 - 4, delay: at, ...P }));
-        const timp = (f, at) => this.tone(f, 0.5, { type: 'sine', slide: f * 0.92, vol: 0.26, delay: at, ...P });
-        const D = [293.7, 370, 440], Bb = [233.1, 293.7, 349.2], C = [261.6, 329.6, 392];
-        brass(D, 0.35, 0.3); timp(73.4, 0.35);
-        brass(D, 0.6, 0.2);
-        brass(Bb, 0.85, 0.3); timp(58.3, 0.85);
-        brass(C, 1.15, 0.3); timp(65.4, 1.15);
-        brass([...D, 587.3], 1.45, 2.0); timp(73.4, 1.45);
-        [440, 587.3, 740, 880].forEach((f, i) => this.tone(f * 2, 0.7, { type: 'sine', vol: 0.035, delay: 1.5 + i * 0.1, ...P }));
-        this.tone(1174.7, 1.8, { type: 'triangle', vol: 0.035, attack: 0.3, delay: 1.5, ...P });
-        break;
-      }
-
-      case 'clear': [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', vol: 0.13, delay: i * 0.08, ...P })); break;
-      case 'gameover': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, { type: 'sawtooth', vol: 0.12, delay: i * 0.22, lp: 1200, ...P })); break;
-      case 'menu': this.tone(660, 0.05, { vol: 0.06 }); break;
-      case 'select': this.tone(660, 0.06, { vol: 0.08 }); this.tone(990, 0.1, { vol: 0.08, delay: 0.05 }); break;
-      case 'deny': this.tone(140, 0.12, { type: 'square', vol: 0.08, lp: 800 }); break;
-      case 'rotate': this.tone(1200, 0.025, { type: 'sine', vol: 0.05 }); break;
+      // the Warden
+      case 'hatch': this.sub(90, 190, 0.16, 0.2); break;
+      case 'charge': this.breath(200, 3400, 0.45, arg, { q: 4, attack: arg * 0.9 }); this.swell([36, 43], 0.05, arg * 0.8, arg * 1.05, { lp: 180, lp2: 1400 }); break;
+      case 'volley': this.sub(210, 48, 0.75, 0.26); this.breath(3200, 600, 0.5, 0.22, { q: 0.8 }); break;
+      case 'phase': this.sub(100, 30, 0.6, 1.3); this.swell(arg > 2 ? [36, 42, 48, 51] : [36, 43, 48, 51], 0.07, 0.06, 1.8, { lp: 1800, lp2: 250 }); this.breath(3000, 200, 0.2, 0.8, { q: 0.5 }); Music.duck(0.3, 0.8); break;
+      case 'crush': this.sub(70, 32, 0.6, 1.9); this.breath(400, 5000, 0.16, 1.9, { q: 2, attack: 1.7 }); this.swell([36, 37, 43], 0.06, 0.3, 2, { lp: 200, lp2: 2200 }); Music.duck(0.05, 2); break;
+      case 'fall':
+        this.sub(82, 22, 0.8, 2.2); this.breath(4200, 60, 0.6, 2.4, { q: 0.2, type: 'lowpass' });
+        [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => this.pluck(hz(m), 0.09, 2.6, 0.5 + i * 0.11)); this.swell([48, 55, 60, 64], 0.06, 1, 5, { lp: 300, lp2: 3200, delay: 0.4 }); break;
     }
   },
 };
 
-// Small step sequencer. Moods: 'title', 'calm' (stages), 'boss', 'victory'.
-// The boss mood escalates with the Warden's phase (heat 1–3): tempo,
-// a driving bass, busier hats, a counter-line, kick fills and snare rolls.
+// ── The score ─────────────────────────────────────────────────
+// Four chords a mood: a bass note and four tones, low to high. `light`
+// (0–1) opens the layers in order: pad, bass, pluck, beat, lead.
+const MOODS = {
+  title:   { bpm: 76, floor: 0.35, chords: [[41, 57, 60, 64, 67], [43, 55, 59, 62, 69], [45, 57, 60, 64, 71], [48, 55, 60, 64, 67]] },
+  dawn:    { bpm: 84, floor: 0.1,  chords: [[45, 57, 60, 64, 71], [41, 57, 60, 65, 67], [48, 55, 60, 64, 67], [43, 55, 59, 62, 69]] },
+  dusk:    { bpm: 88, floor: 0.1,  chords: [[50, 57, 62, 65, 69], [46, 58, 62, 65, 69], [41, 57, 60, 65, 69], [48, 55, 60, 64, 70]] },
+  storm:   { bpm: 94, floor: 0.2,  chords: [[40, 55, 59, 64, 66], [36, 55, 60, 64, 71], [45, 57, 60, 64, 67], [47, 54, 59, 62, 66]] },
+  eclipse: { bpm: 104, floor: 0.55, chords: [[36, 55, 60, 63, 67], [44, 56, 60, 63, 67], [41, 56, 60, 65, 68], [43, 55, 59, 62, 65]] },
+  home:    { bpm: 80, floor: 0.75, chords: [[41, 57, 60, 65, 69], [43, 55, 59, 62, 67], [48, 55, 60, 64, 67], [45, 57, 60, 64, 69]] },
+};
+const FIGURE = [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 3, 5, 4, 2, 3, 1];               // the plucked figure, in chord steps
+const LEAD = [[7, 0, 0, 6, 0, 5, 0, 0], [6, 0, 0, 0, 4, 0, 5, 0], [7, 0, 0, 8, 0, 7, 0, 0], [6, 0, 5, 0, 0, 0, 0, 0]];   // eighths; 0 rests
+
 const Music = {
-  step: 0, nextTime: 0, timer: null, mood: 'calm', bpm: 112, heat: 1,
-  PROG: {
-    calm:    [[110, 130.8, 164.8], [87.3, 110, 130.8], [130.8, 164.8, 196], [98, 123.5, 146.8]],    // Am F C G
-    boss:    [[146.8, 174.6, 220], [116.5, 146.8, 174.6], [98, 116.5, 146.8], [110, 138.6, 164.8]], // Dm B♭ Gm A
-    victory: [[146.8, 185, 220], [116.5, 146.8, 174.6], [130.8, 164.8, 196], [146.8, 185, 220]],    // D B♭ C D
+  mood: 'title', step: 0, next: 0, level: 0, layers: null,
+  chord() { const [bass, ...notes] = MOODS[this.mood].chords[Math.floor(this.step / 16) % 4]; return { bass, notes }; },
+  set(mood) { if (this.mood !== mood) { this.mood = mood; this.step = 0; } this.level = 0; this.dim(false); this.mix(1.2); },
+  light(k) { k = clamp(k, 0, 1); if (Math.abs(k - this.level) > 0.02) { this.level = k; this.mix(1.5); } },
+  mix(time) {
+    if (!this.layers) return;
+    const k = lerp(MOODS[this.mood].floor, 1, this.level), t = Sound.ctx.currentTime, at = (a, b) => smooth((k - a) / (b - a));
+    const to = { pad: 0.9, bass: at(0.08, 0.3), pluck: 0.25 + 0.75 * at(0.15, 0.5), beat: at(0.4, 0.75), lead: at(0.65, 0.95) };
+    for (const l in to) this.layers[l].gain.setTargetAtTime(to[l], t, time / 3);
   },
-  start() {
-    if (this.timer) return;
-    this.nextTime = Sound.ctx.currentTime + 0.1;
-    this.timer = setInterval(() => this.schedule(), 25);
-  },
-  setMood(m) {
-    this.mood = m; this.heat = 1;
-    this.bpm = m === 'boss' ? 132 : m === 'title' ? 96 : m === 'victory' ? 104 : 112;
-    this.hush(false);
-  },
-  setIntensity(n) {
-    this.heat = clamp(n, 1, 3);
-    if (this.mood === 'boss') { this.bpm = [132, 132, 142, 152][this.heat]; Sound.duck(0.12, 0.3, 0.9); }
-  },
-  // Muffle the music (filter sweep down) or open it back up; a muffle can
-  // schedule its own reopening `reopenAfter` seconds later.
-  hush(on, rel = 0.4, reopenAfter = 0) {
-    const ctx = Sound.ctx; if (!ctx || !Sound.musicLP) return;
-    const f = Sound.musicLP.frequency, now = ctx.currentTime;
-    f.cancelScheduledValues(now); f.setValueAtTime(f.value, now);
-    f.setTargetAtTime(on ? 320 : 18000, now, on ? 0.08 : rel / 3);
-    if (on && reopenAfter) f.setTargetAtTime(18000, now + reopenAfter, rel / 3);
-  },
-  chord() { return (this.PROG[this.mood] || this.PROG.calm)[Math.floor(this.step / 16) % 4]; },
+  duck(to, back) { if (!Sound.ctx || !Sound.musicOn) return; const g = Sound.music.gain, t = Sound.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.7 * to, t, 0.02); g.setTargetAtTime(0.7, t + 0.15, back / 2); },
+  dim(on) { if (Sound.ctx) Sound.tone.frequency.setTargetAtTime(on ? 380 : 16000, Sound.ctx.currentTime, 0.3); },
   schedule() {
-    const ctx = Sound.ctx; if (!ctx) return;
-    while (this.nextTime < ctx.currentTime + 0.12) {
-      this.playStep(this.step, this.nextTime);
-      this.nextTime += 60 / this.bpm / 4;
-      this.step = (this.step + 1) % 64;
-    }
+    const t = Sound.ctx.currentTime;
+    if (this.next < t - 0.5) this.next = t + 0.05;                               // came back from the background
+    for (; this.next < t + 0.14; this.next += 15 / MOODS[this.mood].bpm) { if (Sound.musicOn) this.tick(this.step, this.next - t); this.step = (this.step + 1) % 128; }
   },
-  playStep(s, t) {
-    if (!Sound.musicOn) return;
-    const ctx = Sound.ctx, dest = Sound.music;
-    const bar = Math.floor(s / 16), i = s % 16;
-    const boss = this.mood === 'boss', title = this.mood === 'title';
-    const heat = boss ? this.heat : 0;
-    const ch = this.chord();
-    const tone = (f, d, type, v, lp) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      let n = o;
-      if (lp) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
-      n.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.02);
-    };
-    const hit = (dur, vol, ftype, f0) => Sound.noise(dur, { ftype, f0, vol, dest, delay: t - ctx.currentTime, pri: true });
-    // bass (heat 2+: driving off-step 16ths under it)
-    if (i % 4 === 0 || (boss && i % 2 === 0)) tone(ch[0] / 2, 0.22, 'sawtooth', 0.22, heat >= 3 ? 700 : 420);
-    if (heat >= 2 && i % 2 === 1) tone(ch[0] / 2, 0.1, 'sawtooth', 0.11, 520);
-    // arpeggio
-    const arp = [0, 1, 2, 1, 2, 0, 1, 2];
-    if (!title || i % 2 === 0) {
-      const f = ch[arp[i % 8]] * (i >= 8 ? 4 : 2);
-      tone(f, 0.12, boss ? 'square' : 'triangle', boss ? 0.05 : 0.07, boss ? 1800 + heat * 400 : 3000);
-    }
-    // heat 3: an urgent counter-line two octaves up
-    if (heat >= 3 && i % 2 === 1) tone(ch[arp[(i + 3) % 8]] * 8, 0.08, 'sawtooth', 0.022, 3200);
-    // pad on bar start
-    if (i === 0) ch.forEach(f => tone(f * 2, 1.9, 'sine', 0.05));
-    // drums
-    if (!title) {
-      if (i % 4 === 0 || (heat >= 3 && i === 14)) { // kick
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.setValueAtTime(heat >= 3 ? 160 : 140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-        g.gain.setValueAtTime(heat >= 3 ? 0.55 : 0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-        o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.2);
-      }
-      if (i % 4 === 2) hit(0.04, 0.12, 'highpass', 7000);
-      else if (heat >= 2 && i % 2 === 1) hit(0.025, 0.05, 'highpass', 9000);
-      if (i === 4 || i === 12) hit(0.12, 0.18, 'bandpass', 1800);
-      else if (heat >= 3 && bar === 3 && i >= 8 && i % 2 === 0) hit(0.07, 0.06 + (i - 8) * 0.012, 'bandpass', 2000);   // snare roll into the loop
-      if (heat >= 2 && s === 0) hit(0.9, 0.09, 'highpass', 5000);   // crash at the top of the loop
-    }
+  tick(s, d) {
+    const { bass, notes } = this.chord(), i = s % 16, bar = (s >> 4) % 4, L = this.layers, R = Sound.musicRoom, S = Sound, boss = this.mood === 'eclipse', beat = 60 / MOODS[this.mood].bpm;
+    const tone = n => hz(notes[n % 4] + 12 * Math.floor(n / 4));
+    if (i === 0) S.swell(notes.slice(0, 3), 0.05, beat * 1.1, beat * 4.6, { lp: 420, lp2: 760, delay: d, to: L.pad, room: R });
+    if (boss ? i % 4 !== 3 && i % 2 === 0 : i === 0 || i === 6 || i === 10) S.sub(hz(bass), 0, i ? 0.2 : 0.28, beat * (boss ? 0.45 : 1.3), d, L.bass);
+    if (i % 2 === 0) S.pluck(tone(FIGURE[(s >> 1) % 16]), i % 8 ? 0.055 : 0.08, 1, d, L.pluck, R);
+    if (boss ? i % 4 === 0 : i === 0 || i === 10) S.sub(105, 42, 0.32, 0.2, d, L.beat);
+    if (i === 4 || i === 12) S.breath(1500, 900, 0.16, 0.14, { q: 0.8, delay: d, to: L.beat, room: R });
+    if (i % 4 === 2) S.breath(7500, 6500, 0.045, 0.05, { q: 0.7, type: 'highpass', delay: d, to: L.beat, room: R });
+    const l = i % 2 === 0 && LEAD[bar][i >> 1]; if (l) S.pluck(tone(l), 0.085, 1.8, d, L.lead, R);
   },
 };
-
-// Music follows the fight.
-Bus.on('bossPhase', ({ phase }) => Music.setIntensity(phase));
-Bus.on('bossCrushed', () => { Music.hush(true); Sound.duck(0.6, 1.8, 0.5); });
-Bus.on('bossDefeated', () => { Music.setMood('victory'); Music.hush(true, 2.4, 2.6); Sound.duck(0.03, 2.6, 2.4); });
-Bus.on('gameOver', () => Music.hush(true));

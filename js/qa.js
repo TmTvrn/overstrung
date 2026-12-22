@@ -1,375 +1,121 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  QA bridge. Inert unless the page URL has ?qa=1.
-//  With it on: Math.random is seeded, the real-time loop is held,
-//  and window.QA drives the game with a fixed timestep so headless
-//  captures land on exact frames. Loaded before every other script.
+//  QA bridge. Inert unless the URL has ?qa=1. With it on, chance is
+//  seeded and the real-time loop is held, so window.QA can step the
+//  game at a fixed 60 Hz and land on exact frames.
 // ─────────────────────────────────────────────────────────────
 
 const QA_ON = /[?&]qa=1(&|$)/.test(location.search);
 
 if (QA_ON) (function () {
   let seed = 1;
-  Math.random = function () {
-    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-
-  const errors = { console: [], page: [] };
-  const origError = console.error.bind(console);
-  console.error = (...a) => { errors.console.push(a.map(String).join(' ')); origError(...a); };
-  addEventListener('error', e => errors.page.push(String(e.message || e)));
-  addEventListener('unhandledrejection', e => errors.page.push(String(e.reason)));
-
-  const DT = 1 / 60;
-  const sfx = {};
-  const cellX = cx => (cx + 0.5) * CELL;
-  const fxStore = () => (typeof FX !== 'undefined' ? FX : G);
-  const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
+  Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const DT = 1 / 60, errors = [], faults = [];
+  addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
 
   const QA = window.QA = {
-    hold: true, errors, sfx, renderMs: [], updateMs: [], violations: [],
-
-    seed(n) { seed = n | 0; },
-
-    // Resolve once fonts and every backdrop have settled (loaded or failed).
+    hold: true, errors, faults, sounds: {},
     async ready() {
-      await document.fonts.ready;
-      if (typeof REVEAL_LOADED !== 'undefined') await REVEAL_LOADED;
-      else await Promise.all(REVEAL_IMAGES.map(im => (im.complete && im.naturalWidth) ? 0 : new Promise(r => {
-        im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true });
-      })));
-      if (!Sound._qaWrapped) {
-        const orig = Sound.play.bind(Sound);
-        Sound.play = (n, a) => { sfx[n] = (sfx[n] || 0) + 1; return orig(n, a); };
-        Sound._qaWrapped = true;
-      }
-      return this.images();
-    },
-    images() {
-      return REVEAL_IMAGES.map(im => ({ src: (im.currentSrc || im.src || '').split('/').pop(), ok: !!(im.complete && im.naturalWidth), w: im.naturalWidth, h: im.naturalHeight }));
+      await Promise.all([document.fonts.load('20px Marcellus'), document.fonts.load('16px "Alegreya Sans"'), Paintings.ready]);
+      const play = Sound.play; Sound.play = (n, a) => { this.sounds[n] = (this.sounds[n] || 0) + 1; play.call(Sound, n, a); };
+      return { paintings: LANDS.map((_, i) => Paintings.has(i)), fonts: document.fonts.check('20px Marcellus') && document.fonts.check('16px "Alegreya Sans"') };
     },
 
-    // ── fixed-timestep driving ───────────────────────────
-    step(seconds) {
-      const n = Math.max(1, Math.round(seconds / DT));
-      for (let i = 0; i < n; i++) this.tick();
-    },
-    tick() {
-      const t0 = performance.now();
-      G.update(DT);
-      this.updateMs.push(performance.now() - t0);
-      if (this.updateMs.length > 4000) this.updateMs.splice(0, 2000);
-      this.check();
-    },
-    until(pred, maxSeconds = 10) {
-      let t = 0;
-      while (t < maxSeconds) { if (pred()) return true; this.tick(); t += DT; }
-      return !!pred();
-    },
-    render() {
-      const t0 = performance.now();
-      try { render(); } catch (e) { errors.page.push('render: ' + (e && e.message)); }
-      this.renderMs.push(performance.now() - t0);
-    },
-
-    // ── world helpers (all go through the game's own code) ──
-    place(e, cx, cy, vx, vy) {
-      e.x = cellX(cx); e.y = cellX(cy); e.spawnT = 0;
-      if (vx !== undefined) { e.vx = vx; e.vy = vy; }
-      if (e.trail) e.trail = [];
-    },
-    // Build a wall instantly: grow both arms to their obstacles, then
-    // complete them through the normal capture path.
+    // ── driving ───────────────────────────────────────────
+    tick() { G.update(DT); this.check(); },
+    step(s) { for (let i = Math.round(s / DT); i > 0; i--) this.tick(); },
+    until(fn, max = 10) { for (let t = 0; t < max; t += DT) { if (fn()) return true; this.tick(); } return false; },
+    start(i) { G.next = null; G.newRun(i); G.curtain = 0; G.landT = 2; G.lesson = 0; Save.data.learned = true; },
+    put(e, cx, cy, vx, vy) { e.x = mid(cx); e.y = mid(cy); e.born = 1; e.trail = []; if (vx !== undefined) { e.vx = vx; e.vy = vy; } },
+    aim(cx, cy, orient) { Object.assign(G.cursor, { cx, cy, orient }); },
+    fire(cx, cy, orient) { this.aim(cx, cy, orient); G.launch(); },
+    // Finish a wall in one go, through the same code a real one runs.
     wall(cx, cy, orient) {
-      if (G.grid.get(cx, cy)) return false;
-      G.cursor.cx = cx; G.cursor.cy = cy; G.cursor.orient = orient;
-      const arms = orient === 'h' ? [new Arm(cx, cy, -1, 0), new Arm(cx, cy, 1, 0)] : [new Arm(cx, cy, 0, -1), new Arm(cx, cy, 0, 1)];
-      for (const a of arms) a.grow(1, 100000, G.grid);
-      for (const a of arms) G.completeArm(a);
-      return true;
+      if (G.grid.get(cx, cy)) return;
+      G.begun = true;
+      for (const [dx, dy] of orient === 'h' ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]]) { const a = new Arm(cx, cy, dx, dy); a.grow(1e5, G.grid); G.seal(a); }
     },
-    // Where the player is aiming (staged walls leave the cursor on a wall).
-    aim(cx, cy, orient) { G.cursor.cx = cx; G.cursor.cy = cy; if (orient) G.cursor.orient = orient; },
-    // Fire a real wall from the cursor, exactly as a click would.
-    // Hand the player a power-up through the normal pickup path.
-    grant(value) { G.collect(new Pickup('gift', value, FIELD_W / 2, FIELD_H / 2)); },
-    fire(cx, cy, orient) {
-      G.cursor.cx = cx; G.cursor.cy = cy; G.cursor.orient = orient;
-      G.launch();
-    },
-    start(levelIndex) {
-      G.newRun(levelIndex);
-      G.setState('play');
-    },
+    settle(s = 2.4) { FX.words = []; FX.bits = []; FX.rings = []; for (let i = 0; i < G.lightAt.length; i++) if (G.lightAt[i] < Infinity) { G.lightAt[i] -= s; G.glowAt[i] -= s; } G.chain = G.chainT = 0; G.time = 9; G.freeze = 0; },
 
-    // ── invariants checked after every fixed tick ─────────
+    // ── invariants, checked every tick ────────────────────
     check() {
-      const bad = msg => { if (this.violations.length < 50) this.violations.push(`${G.state} L${G.levelIndex} t=${round(G.clock)}: ${msg}`); };
-      const list = G.enemies.slice(); if (G.boss) list.push(G.boss);
-      for (const e of list) {
-        if (!Number.isFinite(e.x) || !Number.isFinite(e.y) || !Number.isFinite(e.vx) || !Number.isFinite(e.vy)) bad(`${e.type} non-finite`);
-        else if (e.x < 0 || e.y < 0 || e.x > FIELD_W || e.y > FIELD_H) bad(`${e.type} outside field (${round(e.x)},${round(e.y)})`);
+      const bad = m => { if (faults.length < 30) faults.push(`${G.state} land ${G.index + 1} t=${G.clock.toFixed(1)}: ${m}`); };
+      for (const e of G.boss ? [...G.enemies, G.boss] : G.enemies) {
+        if (![e.x, e.y, e.vx, e.vy].every(Number.isFinite)) bad(`${e.type} is not finite`);
+        else if (G.grid.get(Math.floor(e.x / CELL), Math.floor(e.y / CELL)) && !(e.dying >= 0)) bad(`${e.type} is inside a wall`);
       }
-      if (G.boss && !(G.boss.hp >= 0 && G.boss.hp <= 1)) bad(`boss hp ${G.boss.hp}`);
-      if (G.grid.filled > INTERIOR) bad(`filled ${G.grid.filled} > interior`);
-      if (!Number.isFinite(G.score) || !Number.isFinite(G.levelScore)) bad('score non-finite');
-      if (G.lives < 0 && G.state === 'play') bad(`lives ${G.lives}`);
-      if (fxStore().particles.length > 2000) bad(`particles ${fxStore().particles.length}`);
+      if (G.grid.filled > INTERIOR) bad('overfilled');
+      if (!Number.isFinite(G.score) || G.lives < 0) bad(`score ${G.score}, lives ${G.lives}`);
+      if (G.state === 'play' && !G.land.boss && !G.endAt && G.grid.frac() >= TARGET) bad('should have cleared');
     },
 
-    // ── telemetry ─────────────────────────────────────────
-    telemetry() {
-      const b = G.boss, f = fxStore();
-      const s = {};
-      for (const k in sfx) s[k] = sfx[k];
-      for (const k in sfx) delete sfx[k];
-      return {
-        state: G.state, stage: G.state === 'title' ? null : G.stageLabel(), levelIndex: G.levelIndex,
-        clock: round(G.clock), stateTime: round(G.stateT),
-        capturedPct: round(G.grid.frac() * 100, 1), capturedPctShown: Math.floor(G.grid.frac() * 100), targetPct: TARGET * 100,
-        lives: G.lives, score: G.score, levelScore: G.levelScore, stageMult: G.levelMult, chain: G.chain,
-        powerups: { overdrive: G.overdrive, stasis: round(Math.max(0, G.stasis)), lightning: G.lightning, shield: G.shield },
-        // The title cast is drawn at fixed layout spots, so report types only.
-        titleCast: G.state === 'title' ? G.deco.map(e => e.type) : undefined,
-        enemies: (G.state === 'title' ? [] : G.enemies).filter(e => !e.dead).map(e => {
-          const o = { type: e.type, x: Math.round(e.x), y: Math.round(e.y), spawning: e.spawnT > 0 || undefined };
-          if (e.fuse >= 0) o.fuse = round(e.fuse);
-          if (e.isolated) o.isolated = true;
-          return o;
-        }),
-        boss: b ? {
-          hp: round(b.hp, 3), phase: b.phase, area: b.area, r: b.r, x: Math.round(b.x), y: Math.round(b.y),
-          windup: b.tele > 0 ? { left: round(b.tele), of: round(b.teleMax || 0) } : null,
-          volley: b.volley ? { n: b.volley.n, rings: b.volley.rings, speed: b.volley.speed } : null,
-          ringsQueued: b.ringsLeft || 0, nextRingIn: b.ringsLeft ? round(b.ringT || 0) : null,
-          dying: b.dying >= 0 ? round(b.dying) : null,
-        } : null,
-        sparks: G.sparks.length,
-        arms: G.arms.map(a => ({ dir: [a.dx, a.dy], cells: a.covered, complete: !!a.complete, dead: !!a.dead, done: !!a.done })),
-        pickups: G.pickups.map(p => ({ kind: p.kind, value: p.value })),
-        fx: {
-          particles: f.particles.length, rings: f.rings.length, pops: G.pops.length,
-          floatTexts: f.texts.map(t => t.s), shake: round(f.shake), flash: round(f.flash),
-        },
-        sfxSinceLast: s,
-        renderMsLast: this.renderMs.length ? round(this.renderMs[this.renderMs.length - 1]) : null,
-        errors: { console: errors.console.slice(), page: errors.page.slice() },
-        violations: this.violations.slice(),
-      };
-    },
-
-    // ── deterministic capture scenarios ───────────────────
-    // Each one starts from scratch with its own seed, drives the real
-    // simulation and stops on the frame worth judging.
-    scenarios: {
-      title() {
-        G.setState('title');
-        QA.step(2.2);
-      },
-      intro() {
-        G.newRun(5);              // stage 6 introduces the Volatile
-        QA.step(0.9);
-      },
+    // ── scenes worth looking at ───────────────────────────
+    scenes: {
+      title() { G.toTitle(); G.curtain = 0; G.next = null; QA.until(() => G.grid.frac() > 0.3 && G.arms.length && G.arms[0].len > 5, 60); },
+      glimpse() { QA.start(2); G.landT = 0; QA.step(0.95); },
+      meet() { QA.start(2); G.landT = 0; QA.step(5); },
+      lesson() { QA.start(0); G.landT = 0; G.lesson = 1; QA.step(5); },
       build() {
-        QA.start(7);              // stage 8: every enemy type at once
-        const spots = [[24, 14], [30, 21], [37, 12], [41, 24], [27, 26], [34, 17]];
-        G.enemies.forEach((e, i) => QA.place(e, ...spots[i % spots.length]));
-        QA.wall(10, 16, 'v');
-        QA.wall(30, 7, 'h');
-        QA.settle();
-        QA.grant('lightning');    // collected earlier in the stage
-        G.spawnPickup('gift', 'overdrive');
-        G.spawnPickup('coin', 3);
-        QA.step(1.5);
-        QA.fire(25, 19, 'h');
-        QA.step(0.3);
+        QA.start(7);
+        const at = [[24, 14], [30, 21], [37, 12], [41, 24], [27, 26], [34, 17]]; G.enemies.forEach((e, i) => QA.put(e, ...at[i]));
+        QA.wall(10, 16, 'v'); QA.wall(30, 7, 'h'); QA.settle(); G.swift = 0;
+        G.gifts.push(new Gift('hush', mid(20), mid(12))); QA.step(1.2); QA.fire(25, 19, 'h'); QA.step(0.42);
       },
       capture() {
-        QA.start(3);              // stage 4: drifters + skitters
-        const spots = [[36, 20], [40, 24], [38, 14], [43, 27]];
-        G.enemies.forEach((e, i) => QA.place(e, ...spots[i % spots.length], 120, i % 2 ? 90 : -90));
-        QA.grant('shield');       // collected earlier in the stage
-        QA.wall(20, 8, 'h');
-        QA.step(0.5);
-        QA.fire(28, 20, 'v');
-        QA.until(() => !G.arms.length, 3);
-        QA.step(0.2);
+        QA.start(3); const at = [[36, 20], [40, 24], [38, 14], [43, 27]]; G.enemies.forEach((e, i) => QA.put(e, ...at[i], 100, i % 2 ? 80 : -80));
+        QA.wall(20, 8, 'h'); QA.settle(); QA.fire(28, 20, 'v'); QA.until(() => !G.arms.length, 3); QA.step(0.3);
       },
-      fuse() {
-        QA.volatilePocket();
-        QA.until(() => G.enemies.some(e => e.type === 'volatile' && e.fuse >= 0 && e.fuse < 0.4), 3);
+      broken() { QA.start(1); G.enemies.forEach((e, i) => QA.put(e, 30 + i * 4, 8 + i * 6, -80, 60)); QA.wall(9, 12, 'v'); QA.settle(); QA.fire(20, 18, 'h'); QA.step(0.3); QA.put(G.enemies[0], 26, 17.6, -30, 40); QA.until(() => G.lives < 3, 2); QA.step(0.16); },
+      pocket() {
+        QA.start(5); const v = G.enemies.find(e => e.type === 'volatile'), d = G.enemies.filter(e => e.type === 'drifter');
+        QA.put(v, 18, 14); QA.put(d[0], 20, 17); QA.put(d[1], 34, 8); QA.put(d[2], 40, 24);
+        QA.wall(15, 16, 'v'); QA.wall(23, 16, 'v'); QA.wall(19, 11, 'h'); QA.wall(19, 20, 'h'); QA.settle(); QA.aim(33, 17, 'v'); return v;
       },
-      detonation() {
-        QA.volatilePocket();
-        const v = G.enemies.find(e => e.type === 'volatile');
-        QA.until(() => v.dead, 3);
-        QA.step(0.1);
-      },
-      bossPhase1() {
-        QA.start(8);              // stage 9, opening minute: the Warden at full strength
-        G.enemies.forEach(e => QA.place(e, 30, 22));
-        QA.wall(7, 12, 'v');
-        QA.aim(12, 24, 'h');
-        QA.until(() => G.boss.tele > 0 && G.boss.tele < (G.boss.teleMax || 0.9) * 0.5, 8);
-      },
-      bossWindup() {
-        QA.bossToRage();
-        QA.until(() => G.boss.tele > 0 && G.boss.tele < (G.boss.teleMax || 0.9) * 0.35, 4);
-      },
-      bossVolley() {
-        QA.bossToRage();
-        QA.until(() => G.sparks.length > 0, 4);
-        QA.step(0.3);
-      },
-      bossDefeat() {
-        QA.bossToRage();
-        QA.step(0.6);
-        const b = G.boss, bx = Math.floor(b.x / CELL), by = Math.floor(b.y / CELL);
-        if (bx - 3 > 12) QA.wall(bx - 3, by, 'v');
-        if (bx + 3 < 36) QA.wall(bx + 3, by, 'v');
-        QA.aim(5, 27, 'h');
-        QA.until(() => !G.boss, 4);
-        QA.step(0.3);
-      },
-      clear() {
-        QA.start(2);              // stage 3
-        const spots = [[3, 3], [5, 6], [4, 2], [6, 8]];
-        G.enemies.forEach((e, i) => QA.place(e, ...spots[i % spots.length]));
-        QA.wall(9, 12, 'v');
-        QA.step(1.7);
-      },
-      finalClear() {
-        QA.scenarios.bossDefeat();
-        QA.until(() => G.state === 'clear', 4);
-        QA.step(1.9);
-      },
+      fuse() { const v = QA.scenes.pocket(); QA.until(() => v.fuse < 0.5, 3); },
+      blast() { const v = QA.scenes.pocket(); QA.until(() => v.dead, 3); QA.step(0.12); },
+      warden() { QA.start(8); G.enemies.forEach((e, i) => QA.put(e, 30 + i * 6, 22)); QA.wall(7, 12, 'v'); QA.settle(); QA.aim(12, 24, 'h'); QA.until(() => G.boss.tele > 0 && G.boss.tele < 0.4, 8); },
+      cornered() { QA.start(8); G.enemies.forEach(e => QA.put(e, 27, 13)); QA.wall(12, 16, 'v'); QA.wall(36, 16, 'v'); QA.wall(24, 7, 'h'); QA.wall(24, 25, 'h'); QA.settle(); QA.aim(16, 21, 'v'); },
+      rage() { QA.scenes.cornered(); QA.until(() => G.boss.tele > 0 && G.boss.tele < 0.25, 4); },
+      volley() { QA.scenes.cornered(); QA.until(() => G.sparks.length > 0, 4); QA.step(0.32); },
+      fall() { QA.scenes.cornered(); QA.step(0.4); const b = G.boss, x = Math.floor(b.x / CELL), y = Math.floor(b.y / CELL); QA.wall(clamp(x - 3, 13, 35), y, 'v'); QA.wall(clamp(x + 3, 13, 35), y, 'v'); QA.until(() => !G.boss, 4); QA.step(0.62); },
+      clear() { QA.start(2); const at = [[3, 3], [5, 6], [4, 8]]; G.enemies.forEach((e, i) => QA.put(e, ...at[i])); QA.wall(9, 12, 'v'); QA.step(3.4); },
+      over() { QA.start(3); QA.wall(15, 16, 'v'); G.lives = 1; G.score = 4210; G.setState('dying'); QA.step(3); },
+      paused() { QA.start(6); G.enemies.forEach((e, i) => QA.put(e, 30 + i * 3, 10 + i * 4)); QA.wall(18, 12, 'v'); QA.settle(); QA.step(0.5); G.setState('paused'); QA.step(0.2); },
+      victory() { G.score = 48210; G.newBest = true; G.demo = false; G.painting = 8; G.cam = 1; G.next = null; G.curtain = 0; G.setState('victory'); QA.step(5.9); },
     },
-    // Stage 6 staged mid-stage: a Volatile and a drifter sealed into a
-    // 7x8 pocket (56 cells, under the 64-cell trap limit) left of centre.
-    volatilePocket() {
-      QA.start(5);
-      const v = G.enemies.find(e => e.type === 'volatile');
-      const ds = G.enemies.filter(e => e.type === 'drifter');
-      QA.place(v, 18, 14); QA.place(ds[0], 20, 17); QA.place(ds[1], 34, 8); QA.place(ds[2], 40, 24);
-      QA.wall(15, 16, 'v'); QA.wall(23, 16, 'v');
-      QA.wall(19, 11, 'h');
-      QA.settle();
-      QA.wall(19, 20, 'h');     // seals the pocket: the fuse lights
-      QA.aim(33, 17, 'v');
-    },
-    bossToRage() {
-      QA.start(8);                // stage 9: The Warden
-      G.enemies.forEach(e => QA.place(e, 27, 13));
-      QA.wall(12, 16, 'v'); QA.wall(36, 16, 'v');
-      QA.wall(24, 8, 'h'); QA.wall(24, 24, 'h');
-      QA.settle();
-      QA.aim(16, 21, 'v');
-    },
-    // Staging shortcut: setup walls are built in one frame, but in play they
-    // would be seconds apart, so drop their now-stale score popups.
-    settle() { const f = fxStore(); f.texts.length = 0; },
-
-    // Run one scenario and return its telemetry.
-    run(name, seed = 7) {
-      this.seed(seed);
-      const before = errors.page.length + errors.console.length;
-      try { this.scenarios[name](); }
-      catch (e) { errors.page.push(`scenario ${name}: ${e && e.message}`); }
-      this.render();
-      const t = this.telemetry();
-      t.scenario = name;
-      t.newErrors = errors.page.length + errors.console.length - before;
-      return t;
+    show(name) {
+      seed = 7; const n = errors.length; this.scenes[name](); render(ctx);
+      return { scene: name, state: G.state, lit: Math.floor(G.grid.frac() * 100), lives: G.lives, score: G.score, creatures: G.enemies.map(e => e.type), boss: G.boss && { phase: G.boss.phase, hp: +G.boss.hp.toFixed(2) }, errors: errors.length - n };
     },
 
-    // ── autoplay soak: a bot plays every stage (and some of Endless),
-    //    forcing progress when it stalls, rendering at ~10 Hz. ──
-    soak(secondsPerStage = 40, stages = 13) {
-      const stats = { stages: 0, launches: 0, captures: 0, breaks: 0, clears: 0, bossKills: 0, gameOvers: 0, renders: 0, simSeconds: 0 };
-      this.seed(1234);
-      G.newRun(0);
-      let fireT = 0, n = 0;
-      const startStage = () => { stats.stages++; };
-      startStage();
-      let stageT = 0, lastLevel = G.levelIndex;
-      const total = secondsPerStage * stages;
-      for (let t = 0; t < total && stats.stages <= stages; t += DT) {
-        if (G.state === 'intro' && G.stateT > 0.5) G.setState('play');
-        if (G.state === 'clear' && G.stateT > 1.3) { G.nextLevel(); }
-        if (G.state === 'victory') { G.loadLevel(LEVELS.length); }
-        if (G.state === 'over') { stats.gameOvers++; G.newRun(G.levelIndex, true); }
-        if (G.levelIndex !== lastLevel) { lastLevel = G.levelIndex; stageT = 0; startStage(); }
-        if (G.state === 'play') {
-          stageT += DT; fireT -= DT;
-          if (fireT <= 0 && !G.arms.length) {
-            fireT = 0.35 + Math.random() * 0.5;
-            for (let k = 0; k < 40; k++) {
-              const cx = 1 + Math.floor(Math.random() * (COLS - 2)), cy = 1 + Math.floor(Math.random() * (ROWS - 2));
-              if (!G.grid.get(cx, cy)) { G.cursor.orient = Math.random() < 0.5 ? 'h' : 'v'; G.cursor.cx = cx; G.cursor.cy = cy; G.launch(); stats.launches++; break; }
-            }
-          }
-          if (stageT > secondsPerStage * 0.8) {
-            if (G.boss && G.boss.dying < 0) { G.boss.setArea(0, G); }
-            else if (!G.level.boss && !G.clearAt) G.levelClear();
-          }
+    // ── a bot plays lands from..to, helped along when it stalls ──
+    soak(from, to, seconds = 40) {
+      const s = { walls: 0, captures: 0, broken: 0, clears: 0, falls: 0 }; seed = 99 + from;
+      Bus.on('launch', () => s.walls++); Bus.on('capture', () => s.captures++); Bus.on('break', () => s.broken++); Bus.on('fall', () => s.falls++);
+      for (let i = from; i <= to; i++) {
+        this.start(i); G.landT = 0; let wait = 0;
+        for (let t = 0, n = 0; t < seconds && G.state !== 'clear'; t += DT) {
+          if (G.state === 'over') G.newRun(i);
+          if (G.state === 'play' && !G.arms.length && (wait -= DT) <= 0) { wait = 0.2 + Math.random() * 0.4; this.aim(1 + Math.floor(Math.random() * (COLS - 2)), 1 + Math.floor(Math.random() * (ROWS - 2)), Math.random() < 0.5 ? 'h' : 'v'); G.launch(); }
+          if (t > seconds * 0.8 && G.state === 'play' && !G.endAt) { if (G.boss) G.boss.confine(0, G); else if (!G.land.boss) G.win(300, 200); }
+          this.tick(); if (++n % 20 === 0) render(ctx);
         }
-        const lives = G.lives, cap = G.lastCapture, wasBoss = !!G.boss, wasClear = G.state === 'clear';
-        this.tick();
-        if (G.lives < lives) stats.breaks++;
-        if (G.lastCapture !== cap) stats.captures++;
-        if (wasBoss && !G.boss) stats.bossKills++;
-        if (!wasClear && G.state === 'clear') stats.clears++;
-        if (++n % 6 === 0) { this.render(); stats.renders++; }
-        stats.simSeconds += DT;
+        if (G.state === 'clear') s.clears++; this.step(1); render(ctx);
       }
-      stats.simSeconds = round(stats.simSeconds, 1);
-      stats.reachedLevel = G.levelIndex;
-      return stats;
+      return s;
     },
-
-    // Offline cost: renders run back-to-back inside one task, so Chrome
-    // rasterizes in occasional big flushes; only the amortized figure is
-    // meaningful. The live loop measurement (capture.mjs) is the real one.
-    perf(levelIndex = 7, seconds = 6) {
-      this.seed(99);
-      this.start(levelIndex);
-      this.renderMs = []; this.updateMs = [];
-      const t0 = performance.now();
-      for (let t = 0; t < seconds; t += DT) {
-        if (!G.arms.length && Math.random() < 0.05) {
-          G.cursor.orient = Math.random() < 0.5 ? 'h' : 'v';
-          G.cursor.cx = 2 + Math.floor(Math.random() * (COLS - 4)); G.cursor.cy = 2 + Math.floor(Math.random() * (ROWS - 4));
-          G.launch();
-        }
-        this.tick(); this.render();
-      }
-      const frames = this.renderMs.length, total = performance.now() - t0;
-      const upd = this.updateMs.slice().sort((x, y) => x - y);
-      return { frames, amortizedFrameMs: round(total / frames), updateMsP95: round(upd[Math.floor(upd.length * 0.95)]) };
-    },
-    // Real-time loop with a bot firing walls; reports true frame intervals.
-    live(levelIndex = 7, ms = 3000) {
-      return new Promise(resolve => {
-        this.start(levelIndex); this.hold = false;
-        const iv = []; let prev = 0; const t0 = performance.now();
-        const step = now => {
-          if (prev) iv.push(now - prev); prev = now;
-          if (G.state === 'play' && !G.arms.length && Math.random() < 0.05) {
-            G.cursor.orient = Math.random() < 0.5 ? 'h' : 'v';
-            G.cursor.cx = 2 + Math.floor(Math.random() * (COLS - 4)); G.cursor.cy = 2 + Math.floor(Math.random() * (ROWS - 4));
-            G.launch();
-          }
-          if (now - t0 < ms) requestAnimationFrame(step);
-          else {
-            this.hold = true;
-            const s = iv.slice().sort((a, b) => a - b);
-            resolve({ frames: iv.length, fps: round(1000 * iv.length / (now - t0 - (iv.length ? 0 : 1)), 1), frameMsP50: round(s[s.length >> 1]), frameMsP95: round(s[Math.floor(s.length * 0.95)]), frameMsMax: round(s[s.length - 1]), longFrames: s.filter(v => v > 33.4).length, state: G.state });
-          }
-        };
-        requestAnimationFrame(step);
+    // Real frames through requestAnimationFrame, with the bot building.
+    live(i, ms = 3000) {
+      this.start(i); this.hold = false;
+      return new Promise(done => {
+        const gaps = [], t0 = performance.now(); let was = 0;
+        requestAnimationFrame(function f(now) {
+          if (was) gaps.push(now - was); was = now;
+          if (G.state === 'play' && !G.arms.length && Math.random() < 0.05) { QA.aim(2 + Math.floor(Math.random() * 44), 2 + Math.floor(Math.random() * 28), Math.random() < 0.5 ? 'h' : 'v'); G.launch(); }
+          if (now - t0 < ms) return requestAnimationFrame(f);
+          QA.hold = true; gaps.sort((a, b) => a - b);
+          done({ fps: Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b, 0)), p95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), worst: +gaps[gaps.length - 1].toFixed(1) });
+        });
       });
     },
   };

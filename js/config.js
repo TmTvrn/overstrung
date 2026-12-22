@@ -1,140 +1,92 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  BARRACK — configuration & level data
-//  All tuning lives here so the game can be re-skinned/re-balanced
-//  without touching the systems code.
+//  Everything you would tune or rewrite lives here: the grid, the
+//  numbers, the cast, the nine lands and their words.
 // ─────────────────────────────────────────────────────────────
 
-const VIEW_W = 800, VIEW_H = 600;           // logical canvas size
-const CELL = 16, COLS = 48, ROWS = 32;       // playfield grid (border included)
-const FIELD_X = 16, FIELD_Y = 72;            // playfield offset on canvas
+const VIEW_W = 800, VIEW_H = 600;            // logical canvas size
+const CELL = 16, COLS = 48, ROWS = 32;       // playfield grid (one-cell rim included)
+const FIELD_X = 16, FIELD_Y = 72;            // playfield offset on the canvas
 const FIELD_W = COLS * CELL, FIELD_H = ROWS * CELL;
-const INTERIOR = (COLS - 2) * (ROWS - 2);    // capturable cells
-const TARGET = 0.80;                         // fraction to clear a level
+const INTERIOR = (COLS - 2) * (ROWS - 2);    // cells the player can light
+const TARGET = 0.75;                         // share of them that clears a land
 
 const TUNE = {
-  startLives: 3,
-  maxLives: 9,
-  wallSpeed: 250,          // px/s per arm
-  overdriveMul: 3.2,       // wall speed multiplier while Overdrive charges remain
-  lightningStep: 0.25,     // +25% wall speed per Lightning (this level only)
-  lightningMax: 0.75,
-  stasisTime: 5,           // seconds enemies are slowed
-  stasisSlow: 0.18,
-  chainWindow: 4,          // seconds between captures to keep a chain going
-  chainMax: 5,
-  isolateMaxCells: 120,    // region size that counts as "locked down"
-  isolateBonus: 500,
-  volatileTrapCells: 64,   // a Volatile detonates when confined to this many cells or fewer
-  volatileFuse: 1.3,
-  volatileBlast: 6.5 * CELL,
-  splitterRattle: 1.4 * CELL,
-  skitterRadius: 6 * CELL,
+  startLives: 3, maxLives: 6,
+  wallSpeed: 260,          // px/s, each arm
+  swiftMul: 3,             // wall speed while Swift charges remain
+  swiftWalls: 3,
+  hushTime: 5, hushSlow: 0.18,
+  buffer: 0.28,            // a click this long before a wall finishes still counts
+  chainWindow: 4, chainMax: 5,
+  cornerCells: 90,         // one creature alone in this little room earns the bonus
+  cornerBonus: 500,
+  trapCells: 64,           // a Volatile lights its fuse in a pocket this small
+  fuse: 1.4,
+  blast: 104,              // px
+  splitReach: 20,          // px from a finished wall that still rattles a Splitter
+  scareRadius: 96,         // px
   seekerTurn: 1.5,         // rad/s
   giftLife: 14,
-  coinLife: 10,
-  timeBonusPar: 75,        // seconds; time bonus counts down from here
+  parTime: 75,             // seconds; faster than this earns a speed bonus
 };
 
-// Enemy archetypes. Names and looks are original; roles are distilled from
-// the classic wall-building genre (plain bouncer, skittish dodger, splitter,
-// volatile bomb) plus a new hunter type.
+// The cast. `r` is the body that bounces off walls (under half a cell, so a
+// creature always fits a one-cell corridor). `hit` is the smaller core that
+// breaks a wall in progress: a near miss should look like a near miss.
 const ENEMY = {
-  drifter: {
-    name: 'DRIFTER', r: 9, speed: 150, color: '#7fe8ff', glow: '#1fb8ff',
-    desc: 'Bounces in straight lines. Breaks any wall still under construction.',
-  },
-  skitter: {
-    name: 'SKITTER', r: 9, speed: 160, color: '#ffd25a', glow: '#ff9d00',
-    desc: 'Jumpy. Darts in a new direction when you start a wall near it.',
-  },
-  splitter: {
-    name: 'SPLITTER', r: 10, speed: 112, color: '#8dff7a', glow: '#2bd14a',
-    desc: 'Bursts into two Drifters if it breaks a wall, or if a wall seals right beside it.',
-  },
-  volatile: {
-    name: 'VOLATILE', r: 9.5, speed: 205, color: '#ff7a52', glow: '#ff2a1a',
-    desc: 'Fast and erratic. Trap it in a small pocket and it detonates, taking nearby enemies with it.',
-  },
-  seeker: {
-    name: 'SEEKER', r: 9, speed: 128, color: '#c99bff', glow: '#8a3dff',
-    desc: 'Hunts the tips of your walls. Build far away from it, or bait it.',
-  },
-  warden: {
-    name: 'THE WARDEN', r: 28, speed: 66, color: '#ff4fa8', glow: '#ff0077',
-    desc: 'Fires spark rings, hatches minions, and hardens as you close in. Crush its territory to destroy it.',
-    killArea: 90,            // crushed when its region is this many cells or fewer
-    ringGap: 0.22,           // seconds between the rings of one volley
-    brace: 0.25,             // speed factor while winding up / firing, so the telegraphed lanes stay true
-    // Per phase (1..3). Each phase must read and play differently:
-    //   speed: move multiplier · tele: wind-up seconds · n/rings: sparks per ring, rings per volley
-    //   step: ring-to-ring rotation as a fraction of the lane spacing (0.5 = staggered, 0.25 = spiral)
-    //   aim: centre the volley on the cursor · cooldown: seconds between volleys
-    //   hatch: seconds between minions · maxMinions: live-enemy cap for hatching · rage: erratic heading
+  drifter:  { name: 'Drifter',  r: 7.9, hit: 5.5, speed: 150, color: '#a9e6ff', note: 'Breaks any wall it touches before the wall is finished.' },
+  skitter:  { name: 'Skitter',  r: 7.9, hit: 5.5, speed: 150, color: '#ffc95c', note: 'Bolts straight away from every new wall. Herd it.' },
+  splitter: { name: 'Splitter', r: 7.9, hit: 6,   speed: 112, color: '#9be88a', note: 'Breaks in two if a wall closes right beside it.' },
+  volatile: { name: 'Volatile', r: 7.9, hit: 5.5, speed: 190, color: '#ff7a48', note: 'Trap it somewhere small. It takes its neighbours with it.' },
+  seeker:   { name: 'Seeker',   r: 7.9, hit: 5.5, speed: 128, color: '#c7a0ff', note: 'Hunts the tips of your walls. Lead it away first.' },
+  warden:   { name: 'The Warden', r: 28, hit: 25, speed: 66, color: '#ff5aa6', note: 'Close in until it has nowhere left to stand.',
+    crushArea: 90,         // cells; at or below this it is crushed
+    ringGap: 0.22,         // seconds between the rings of one volley
+    brace: 0.25,           // speed while winding up, so the lanes it shows stay true
+    //   speed · wind-up · sparks per ring · rings · ring-to-ring turn (share of a lane)
+    //   aim: centre the volley on the cursor · rage: erratic heading
     phases: [null,
-      { speed: 1.00, tele: 0.95, n: 6,  rings: 1, step: 0,    sparkSpeed: 150, aim: false, cooldown: 5.5, hatch: 9,   maxMinions: 4, rage: false },
-      { speed: 1.30, tele: 0.85, n: 8,  rings: 2, step: 0.5,  sparkSpeed: 165, aim: true,  cooldown: 4.6, hatch: 7,   maxMinions: 5, rage: false },
-      { speed: 1.65, tele: 0.70, n: 10, rings: 3, step: 0.25, sparkSpeed: 178, aim: true,  cooldown: 3.3, hatch: 4.5, maxMinions: 6, rage: true },
+      { color: '#ff6fb1', speed: 1.00, tele: 1.00, n: 6,  rings: 1, step: 0,    spark: 150, aim: false, cooldown: 5.5, hatch: 9,   crowd: 3, rage: false },
+      { color: '#ff9a4d', speed: 1.30, tele: 0.90, n: 8,  rings: 2, step: 0.5,  spark: 165, aim: true,  cooldown: 4.6, hatch: 7,   crowd: 4, rage: false },
+      { color: '#ff5240', speed: 1.60, tele: 0.80, n: 10, rings: 2, step: 0.5,  spark: 178, aim: true,  cooldown: 3.4, hatch: 5,   crowd: 5, rage: true },
     ],
   },
 };
 
-// Power-up gifts: drifting crystals you collect by touching them with a
-// growing wall or by sealing them inside a captured region.
 const GIFTS = {
-  overdrive: { name: 'OVERDRIVE', color: '#ff9a3c', desc: 'Next 3 walls fire at triple speed' },
-  stasis:    { name: 'STASIS',    color: '#6fd8ff', desc: 'Enemies crawl for 5 seconds' },
-  lightning: { name: 'LIGHTNING', color: '#fff36a', desc: 'Walls grow faster this level' },
-  life:      { name: 'EXTRA LIFE',color: '#ff5f8f', desc: '+1 life' },
-  shield:    { name: 'SHIELD',    color: '#8dffb4', desc: 'Your next broken wall costs nothing' },
+  swift: { name: 'Swift', note: 'your next 3 walls fly', w: 3 },
+  hush:  { name: 'Hush',  note: 'everything slows', w: 3 },
+  ward:  { name: 'Ward',  note: 'your next broken wall is free', w: 2 },
+  flame: { name: 'Flame', note: 'one more life', w: 1.2 },
 };
-const GIFT_WEIGHTS = { overdrive: 3, stasis: 3, lightning: 3, life: 1.2, shield: 2 };
 
-// Score multiplier coins (the ½ coin is a trap — avoid sealing it!)
-const COIN_VALUES = [ { v: 2, w: 4 }, { v: 3, w: 2 }, { v: 4, w: 1 }, { v: 0.5, w: 3 } ];
-
-// The single realm: a tight 9-stage gauntlet. Each stage introduces or
-// combines a threat; stage 9 is the boss. speedMul is a gentle tempo ramp:
-// the tutorial stages run a touch slow so the rules can sink in, and the
-// pressure builds into stage 8. The boss stage resets it, because the Warden
-// escalates on its own through its phases.
-const LEVELS = [
-  { enemies: { drifter: 2 }, gifts: 1, coins: false, intro: 'drifter', speedMul: 0.9,
-    tip: 'Click to fire a wall. Right-click, mouse wheel or Shift rotates it.' },
-  { enemies: { drifter: 3 }, gifts: 2, coins: true, speedMul: 0.95,
-    tip: 'Seal empty space to capture it. Chain captures quickly for bonus points.' },
-  { enemies: { drifter: 2, skitter: 1 }, gifts: 2, coins: true, intro: 'skitter' },
-  { enemies: { drifter: 2, skitter: 2 }, gifts: 2, coins: true,
-    tip: 'Lock an enemy alone in a small pocket for a LOCKDOWN bonus.' },
-  { enemies: { drifter: 2, splitter: 1 }, gifts: 2, coins: true, intro: 'splitter', speedMul: 1.03 },
-  { enemies: { drifter: 3, volatile: 1 }, gifts: 2, coins: true, intro: 'volatile', speedMul: 1.03 },
-  { enemies: { drifter: 2, skitter: 1, seeker: 1 }, gifts: 3, coins: true, intro: 'seeker', speedMul: 1.05 },
-  { enemies: { drifter: 2, skitter: 1, splitter: 1, volatile: 1, seeker: 1 }, gifts: 3, coins: true, speedMul: 1.08,
-    tip: 'Everything at once. Breathe.' },
-  { enemies: { drifter: 2, skitter: 1 }, boss: true, gifts: 3, coins: true, intro: 'warden',
-    tip: 'Shrink the Warden\'s territory until it has nowhere left to go.' },
+// Nine lands. Each new creature gets a land to itself before it is mixed in.
+// `tempo` scales every creature's speed; `key` picks the music.
+const LANDS = [
+  { name: 'Crystal Hollow',  key: 'dawn',  enemies: { drifter: 2 },              gifts: 0, tempo: 0.85, meet: 'drifter' },
+  { name: 'Gilded Falls',    key: 'dawn',  enemies: { drifter: 3 },              gifts: 2, tempo: 0.95 },
+  { name: 'Mycelium Deep',   key: 'dawn',  enemies: { drifter: 2, skitter: 1 },  gifts: 2, tempo: 1.0,  meet: 'skitter' },
+  { name: 'Aurora Gate',     key: 'dusk',  enemies: { drifter: 1, skitter: 3 },  gifts: 2, tempo: 1.0 },
+  { name: 'Duskwind Dunes',  key: 'dusk',  enemies: { drifter: 2, splitter: 2 }, gifts: 2, tempo: 1.0,  meet: 'splitter' },
+  { name: 'Ember Rift',      key: 'dusk',  enemies: { drifter: 3, volatile: 1 }, gifts: 2, tempo: 1.0,  meet: 'volatile' },
+  { name: 'Stormspire',      key: 'storm', enemies: { drifter: 2, skitter: 1, seeker: 2 }, gifts: 3, tempo: 1.03, meet: 'seeker' },
+  { name: 'Starfall Keep',   key: 'storm', enemies: { drifter: 2, skitter: 1, splitter: 1, volatile: 1, seeker: 1 }, gifts: 3, tempo: 1.05 },
+  { name: 'The Crimson Eye', key: 'eclipse', enemies: { drifter: 2 }, boss: true, gifts: 3, tempo: 1.0, meet: 'warden' },
 ];
 
-// Endless mode generator (unlocked after the boss).
-function endlessLevel(n) {
+// Past the ninth land the game deals its own hands, with the Warden every fourth.
+function endlessLand(n) {
   const pool = ['drifter', 'skitter', 'splitter', 'volatile', 'seeker'];
-  const enemies = { drifter: 2 };
-  const extra = 2 + Math.floor(n / 2);
-  for (let i = 0; i < extra; i++) {
+  const boss = n % 4 === 0, enemies = { drifter: boss ? 1 + (n >> 2) : 2 };
+  if (!boss) for (let i = 0; i < 2 + (n >> 1); i++) {
     const t = pool[Math.floor(Math.random() * pool.length)];
     enemies[t] = (enemies[t] || 0) + 1;
   }
-  const boss = n % 4 === 0;
-  if (boss) { enemies.drifter = 1 + Math.floor(n / 4); delete enemies.splitter; }
-  return { enemies, gifts: 3, coins: true, boss, speedMul: 1 + Math.min(0.5, n * 0.04) };
+  return { name: `Endless ${n}`, key: boss ? 'eclipse' : ['dawn', 'dusk', 'storm'][n % 3], enemies, gifts: 3, boss, tempo: 1 + Math.min(0.4, n * 0.03) };
 }
 
-// Palette: one realm, with a hue that drifts a little as you progress.
-const THEME = {
-  bgTop: '#070a1a', bgBot: '#0d1030',
-  grid: 'rgba(120,140,255,0.06)',
-  edge: '#9fe6ff',
-  hud: '#dfe8ff', hudDim: '#7d88b8',
-  baseHue: 222,
-};
-function levelHue(i) { return (THEME.baseHue + i * 17) % 360; }
+// One warm light, one danger colour, ink. The paintings bring the rest.
+const INK = '#080a14', IVORY = '#fff1d8', GOLD = '#ffcf7d', DANGER = '#ff5a44';
+const SERIF = 'Marcellus, "Palatino Linotype", Palatino, Georgia, serif';
+const SANS = '"Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif';

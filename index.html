@@ -2,25 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Barrack</title>
+<meta name="description" content="Nine lands have gone dark. Wall by wall, bring the light back.">
+<meta name="theme-color" content="#080a14">
+<meta property="og:title" content="Barrack">
+<meta property="og:description" content="Nine lands have gone dark. Wall by wall, bring the light back.">
+<meta property="og:image" content="https://stevencasteel.github.io/barrack/docs/cover.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'><rect x='-9' y='-9' width='18' height='18' rx='4' fill='%23080a14'/><path fill='%23ffd592' d='M0-6.5C2-3 4.6-1.2 4.6 2 4.6 5 2.4 6.5 0 6.5S-4.6 5-4.6 2C-4.6 0-2.6-1-2.2-3-1.2-2.4-.2-3.6 0-6.5Z'/></svg>">
+<link rel="preload" href="assets/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  html, body { margin: 0; height: 100%; background: #04050d; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; touch-action: none; image-rendering: auto; }
+  @font-face { font-family: Marcellus; src: url(assets/fonts/marcellus.woff2) format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Alegreya Sans'; src: url(assets/fonts/alegreya-sans.woff2) format('woff2'); font-display: swap; }
+  html, body { margin: 0; height: 100%; background: #080a14; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { position: relative; display: block; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+  /* a 12x8 thumbnail stretched over the page: a blur that costs nothing */
+  .ambient { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s; }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<canvas class="ambient" width="12" height="8"></canvas><canvas class="ambient" width="12" height="8"></canvas>
+<canvas id="game" width="800" height="600" role="img" aria-label="Barrack, a game about walling off the dark"></canvas>
 <script src="js/qa.js"></script>
 <script src="js/config.js"></script>
-<script src="js/bus.js"></script>
-<script src="js/audio.js"></script>
 <script src="js/world.js"></script>
-<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
 <script src="js/fx.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/view.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

@@ -1,665 +1,439 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  Game: state machine, rules, input, HUD and main loop.
+//  Game: rules, flow, input and the main loop.
+//  States: title (a demo plays itself) · play · paused · clear ·
+//  dying → over · victory
 // ─────────────────────────────────────────────────────────────
 
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 let viewScale = 1;
-
 function resize() {
-  const s = Math.min(innerWidth / VIEW_W, innerHeight / VIEW_H);
-  const dpr = window.devicePixelRatio || 1;
-  canvas.style.width = Math.floor(VIEW_W * s) + 'px';
-  canvas.style.height = Math.floor(VIEW_H * s) + 'px';
+  const s = Math.min(innerWidth / VIEW_W, innerHeight / VIEW_H), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.style.width = Math.floor(VIEW_W * s) + 'px'; canvas.style.height = Math.floor(VIEW_H * s) + 'px';
   canvas.width = Math.round(VIEW_W * s * dpr); canvas.height = Math.round(VIEW_H * s * dpr);
-  viewScale = s * dpr;
+  viewScale = canvas.width / VIEW_W;
 }
 addEventListener('resize', resize); resize();
 
 const Save = {
-  data: { best: 0, furthest: 0, endless: false, music: true, sfx: true },
-  load() { try { Object.assign(this.data, JSON.parse((localStorage.getItem('barrack.save') || localStorage.getItem('bulwark.save')) || '{}')); } catch (e) { } },
+  data: { best: 0, furthest: 0, endless: false, learned: false, music: true, sfx: true },
+  load() { try { Object.assign(this.data, JSON.parse(localStorage.getItem('barrack.save') || localStorage.getItem('bulwark.save') || '{}')); } catch (e) { } },
   write() { try { localStorage.setItem('barrack.save', JSON.stringify(this.data)); } catch (e) { } },
 };
 Save.load();
-Sound.sfxOn = Save.data.sfx; Sound.musicOn = Save.data.music;
 
 const G = {
   state: 'title', clock: 0, stateT: 0,
-  grid: new Grid(),
-  enemies: [], boss: null, pickups: [], sparks: [], arms: [],
-  cursor: { cx: 24, cy: 16, orient: 'v' },
-  mouse: { x: 0, y: 0, seen: false },
-  keysHeld: {}, repeatT: 0, repeatDir: null,
-  lives: 0, score: 0, levelScore: 0, levelMult: 1, levelIndex: 0, level: null,
-  chain: 0, lastCapture: -99, levelTime: 0,
-  chainT: 0,               // seconds left to extend the chain (0 = no chain running)
-  overdrive: 0, stasis: 0, lightning: 0, shield: false,
-  freeze: 0,               // hit-stop: seconds of frozen simulation (FX keeps running)
-  giftsLeft: 0, giftT: 0, coinT: 0,
-  reveal: null, bgLayer: null, fillLayer: null, shown: new Uint8Array(COLS * ROWS),
-  pending: [], pops: [],
-  menu: null, tally: null, dyingT: 0, deco: [],
+  demo: false,                          // the title screen's self-playing game
+  cam: 1,                               // 0: field framed under the HUD · 1: painting fills the view
+  curtain: 1, next: null,               // fade to dark, run `next.fn`, fade back
+  grid: new Grid(), litUntil: 0,
+  lightAt: new Float64Array(COLS * ROWS), glowAt: new Float64Array(COLS * ROWS),   // when each cell lights up, and when it last flared
+  land: LANDS[0], index: 0, painting: 0, landT: 0,
+  enemies: [], boss: null, gifts: [], sparks: [], arms: [],
+  cursor: { cx: COLS >> 1, cy: ROWS >> 1, orient: 'v' },
+  pointer: 'mouse', held: {}, repeat: 0, swipe: null, queued: null,
+  lives: 0, score: 0, chain: 0, chainT: 0, time: 0, begun: false,
+  swift: 0, hush: 0, ward: false, giftsLeft: 0, giftT: 0, known: {},
+  freeze: 0, wallPaid: false, endAt: 0, tally: null, newBest: false,
+  lesson: 0,                            // first-land prompts: 1 raise · 2 turn · 3 enclose · 0 done
+  menu: null,
 
-  // ── lifecycle ───────────────────────────────────────────
-  newRun(levelIndex, keepScore) {
-    this.lives = TUNE.startLives;
-    if (!keepScore) this.score = 0;
-    this.loadLevel(levelIndex);
-  },
-
-  isEndless() { return this.levelIndex >= LEVELS.length; },
-  stageLabel() {
-    return this.isEndless() ? `ENDLESS ${this.levelIndex - LEVELS.length + 1}` : `STAGE ${this.levelIndex + 1}`;
-  },
-
-  loadLevel(i) {
-    this.levelIndex = i;
-    this.level = i < LEVELS.length ? LEVELS[i] : endlessLevel(i - LEVELS.length + 1);
-    const L = this.level;
-    const speedMul = L.speedMul || 1;
-    this.grid.reset();
-    this.enemies = []; this.boss = null; this.pickups = []; this.sparks = []; this.arms = [];
-    this.levelScore = 0; this.levelMult = 1; this.chain = 0; this.chainT = 0; this.lastCapture = -99; this.levelTime = 0;
-    this.freeze = 0; this.clearAt = 0; this.overdrive = 0; this.stasis = 0; this.lightning = 0; this.shield = false;
-    this.giftsLeft = L.gifts; this.giftT = rand(5, 9); this.coinT = rand(10, 15);
-    const hue = levelHue(i);
-    this.hue = hue;
-    this.reveal = revealFor(i, hue, !!L.boss);
-    // A backdrop still downloading swaps in as soon as it arrives.
-    if (!revealReady(i)) onRevealReady(i, () => { if (this.levelIndex === i && this.state !== 'title') this.refreshReveal(); });
-    this.bgLayer = genBackground(hue);
-    this.fillLayer = { level: i };   // identity token: the scene keeps its own tile cache per level
-    this.shown.fill(0); this.pending = []; this.pops = [];
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (this.grid.get(x, y)) this.showCell(x, y);
-
-    const spots = [];
-    const place = (r, minD) => {
-      for (let tries = 0; tries < 400; tries++) {
-        const x = rand(CELL * 3, FIELD_W - CELL * 3), y = rand(CELL * 3, FIELD_H - CELL * 3);
-        if (spots.every(([sx, sy]) => Math.hypot(sx - x, sy - y) > minD)) { spots.push([x, y]); return [x, y]; }
-      }
-      return [FIELD_W / 2 + rand(-50, 50), FIELD_H / 2 + rand(-50, 50)];
-    };
-    if (L.boss) {
-      this.boss = new Warden(FIELD_W / 2, FIELD_H / 2, speedMul);
-      spots.push([FIELD_W / 2, FIELD_H / 2]); spots.push([FIELD_W / 2 + 1, FIELD_H / 2]);
-      this.boss.startArea = INTERIOR; this.boss.area = INTERIOR; this.boss.spawnT = 0;
-    }
-    for (const [type, n] of Object.entries(L.enemies)) {
-      for (let k = 0; k < n; k++) {
-        const [x, y] = place(8, L.boss ? 110 : 90);
-        const e = new Enemy(type, x, y, speedMul); e.spawnT = 0;
-        this.enemies.push(e);
-      }
-    }
-    this.cursor.cx = COLS >> 1; this.cursor.cy = ROWS >> 1;
-    Music.setMood(L.boss ? 'boss' : 'calm');
-    Bus.emit('levelStart', { index: i, level: L });
-    this.setState('intro');
-  },
-
-  // The scene redraws shown cells whenever G.reveal changes identity.
-  refreshReveal() {
-    this.reveal = revealFor(this.levelIndex, this.hue, !!this.level.boss);
-  },
+  // ── flow ────────────────────────────────────────────────
+  go(fn, sceneOnly) { if (!this.next || (this.next.sceneOnly && !sceneOnly)) this.next = { fn, sceneOnly }; },
 
   setState(s) {
-    const from = this.state;
-    this.state = s; this.stateT = 0; this.menu = null;
-    Bus.emit('stateChange', { from, to: s });
-    if (s === 'title') { Music.setMood('title'); this.buildTitleMenu(); this.makeDeco(); }
-    if (s === 'paused') this.menu = makeMenu([
-      ['RESUME', () => this.setState('play')],
-      ['RESTART STAGE', () => { this.lives = Math.max(this.lives, TUNE.startLives); this.loadLevel(this.levelIndex); }],
-      [`MUSIC: ${Sound.musicOn ? 'ON' : 'OFF'}`, () => { toggleMusic(); this.setState('paused'); this.menu.sel = 2; }],
-      [`SOUND: ${Sound.sfxOn ? 'ON' : 'OFF'}`, () => { toggleSfx(); this.setState('paused'); this.menu.sel = 3; }],
-      ['QUIT TO TITLE', () => this.setState('title')],
-    ], 300);
-    if (s === 'over') this.menu = makeMenu([
-      [`RETRY ${this.stageLabel()}`, () => { this.newRun(this.levelIndex, false); }],
-      ['TITLE', () => this.setState('title')],
-    ], 380);
-    if (s === 'victory') this.menu = makeMenu([
-      ['ENDLESS MODE', () => { this.lives = Math.max(this.lives, TUNE.startLives); this.loadLevel(LEVELS.length); }],
-      ['TITLE', () => this.setState('title')],
-    ], 420);
+    this.state = s; this.stateT = 0; this.menu = null; this.held = {}; this.queued = null; this.swipe = null;
+    const D = Save.data, sound = [
+      { label: () => `Music ${D.music ? 'on' : 'off'}`, fn: toggleMusic, small: true },
+      { label: () => `Sound ${D.sfx ? 'on' : 'off'}`, fn: toggleSfx, small: true },
+    ];
+    const title = { label: 'Title', fn: () => this.go(() => this.toTitle()) };
+    const m = {
+      title: [
+        { label: 'Play', fn: () => this.go(() => this.newRun(0)) },
+        D.furthest > 0 && { label: `Continue to ${LANDS[D.furthest].name}`, fn: () => this.go(() => this.newRun(D.furthest)) },
+        D.endless && { label: 'Endless', fn: () => this.go(() => this.newRun(LANDS.length)) }, ...sound],
+      paused: [
+        { label: 'Resume', fn: () => this.setState('play') },
+        { label: 'Restart this land', fn: () => this.go(() => this.enter(this.index)) },
+        title, ...sound],
+      over: [{ label: 'Try again', fn: () => this.go(() => this.newRun(this.index)) }, title],
+      victory: [{ label: 'Endless', fn: () => this.go(() => { this.lives = Math.max(this.lives, TUNE.startLives); this.enter(LANDS.length); }) }, title],
+    }[s];
+    if (m) this.menu = { items: m.filter(Boolean), sel: 0 };
+    canvas.style.cursor = s === 'play' ? 'none' : 'default';
   },
 
-  buildTitleMenu() {
-    const items = [['NEW GAME', () => this.newRun(0)]];
-    const f = Math.min(Save.data.furthest, LEVELS.length - 1);
-    if (f > 0) items.push([`CONTINUE · STAGE ${f + 1}`, () => this.newRun(f)]);
-    if (Save.data.endless) items.push(['ENDLESS MODE', () => this.newRun(LEVELS.length)]);
-    items.push([`MUSIC: ${Sound.musicOn ? 'ON' : 'OFF'}`, () => { toggleMusic(); this.buildTitleMenu(); this.menu.sel = items.length - 2; }]);
-    items.push([`SOUND: ${Sound.sfxOn ? 'ON' : 'OFF'}`, () => { toggleSfx(); this.buildTitleMenu(); this.menu.sel = items.length - 1; }]);
-    this.menu = makeMenu(items, 292);
+  toTitle() { this.startDemo(Math.min(Save.data.furthest, LANDS.length - 2)); this.setState('title'); Music.set('title'); },
+  newRun(i) { this.lives = TUNE.startLives; this.score = 0; this.newBest = false; this.enter(i); },
+
+  // Lay out a land. The painting is glimpsed whole, then the dark closes over it.
+  lay(land, painting) {
+    this.land = land; this.painting = painting; this.landT = 0;
+    this.grid.reset(); this.litUntil = 0;
+    for (let i = 0; i < this.lightAt.length; i++) { this.lightAt[i] = this.grid.c[i] ? -9 : Infinity; this.glowAt[i] = Infinity; }
+    this.enemies = []; this.boss = null; this.gifts = []; this.sparks = []; this.arms = [];
+    this.chain = 0; this.chainT = 0; this.time = 0; this.begun = false; this.freeze = 0; this.endAt = 0;
+    this.swift = 0; this.hush = 0; this.ward = false;
+    this.giftsLeft = land.gifts || 0; this.giftT = rand(5, 8);
+    this.cursor.cx = COLS >> 1; this.cursor.cy = ROWS >> 1;
+    const taken = land.boss ? [[FIELD_W / 2, FIELD_H / 2]] : [];
+    if (land.boss) this.boss = new Warden(FIELD_W / 2, FIELD_H / 2, land.tempo);
+    for (const type in land.enemies) for (let k = 0; k < land.enemies[type]; k++) {
+      let x, y, tries = 0;
+      do { x = rand(60, FIELD_W - 60); y = rand(60, FIELD_H - 60); } while (++tries < 200 && taken.some(p => Math.hypot(p[0] - x, p[1] - y) < 110));
+      taken.push([x, y]); this.enemies.push(new Creature(type, x, y, land.tempo));
+    }
+    Bus.emit('land');
+  },
+  enter(i) {
+    this.demo = false; this.index = i; this.cam = 0;
+    this.lay(i < LANDS.length ? LANDS[i] : endlessLand(i - LANDS.length + 1), i % LANDS.length);
+    this.lesson = i === 0 && !Save.data.learned ? 1 : 0;
+    this.setState('play');
+    Music.set(this.land.key);
+  },
+  onward() {
+    if (this.index === LANDS.length - 1) this.go(() => { this.setState('victory'); Music.set('home'); });
+    else this.go(() => this.enter(this.index + 1));
   },
 
-  makeDeco() {
-    this.grid.reset();
-    this.deco = [];
-    const types = ['drifter', 'skitter', 'splitter', 'volatile', 'seeker', 'drifter', 'skitter', 'seeker'];
-    types.forEach(t => this.deco.push(new Enemy(t, rand(60, FIELD_W - 60), rand(60, FIELD_H - 60), 0.7)));
-    this.hue = THEME.baseHue;
-    this.bgLayer = genBackground(this.hue);
+  // ── the title's demo ────────────────────────────────────
+  startDemo(i) {
+    this.demo = true; this.cam = 1; this.demoT = 2.2;
+    this.lay({ enemies: { drifter: 2, skitter: 2, splitter: 1, seeker: 1 }, tempo: 0.8 }, i);
+  },
+  demoTick(dt) {
+    this.simulate(dt);
+    if (this.endAt) { if (this.clock > this.endAt) { this.endAt = 0; this.go(() => this.startDemo((this.painting + 1) % (LANDS.length - 1)), true); } return; }
+    if ((this.demoT -= dt) > 0 || this.arms.length) return;
+    this.demoT = 0.7;
+    for (let k = 0; k < 40; k++) {              // a patient player: only builds where nothing is near
+      const cx = 1 + Math.floor(Math.random() * (COLS - 2)), cy = 1 + Math.floor(Math.random() * (ROWS - 2)), h = Math.random() < 0.5;
+      if (this.grid.get(cx, cy) || this.enemies.some(e => Math.abs(h ? e.y - mid(cy) : e.x - mid(cx)) < 90)) continue;
+      Object.assign(this.cursor, { cx, cy, orient: h ? 'h' : 'v' }); this.launch(); return;
+    }
   },
 
-  // ── wall building ──────────────────────────────────────
+  // ── building ────────────────────────────────────────────
   launch() {
     const { cx, cy, orient } = this.cursor;
-    if (this.arms.length) { Sound.play('deny'); return; }
-    if (this.grid.get(cx, cy)) { Sound.play('deny'); this.floatText((cx + 0.5) * CELL, (cy + 0.5) * CELL - 10, 'BLOCKED', '#ff8080', 0.5, 11); return; }
-    const fast = this.overdrive > 0;
-    if (fast) this.overdrive--;
-    const mk = (dx, dy) => { const a = new Arm(cx, cy, dx, dy); a.fast = fast; return a; };
-    this.arms = orient === 'h' ? [mk(-1, 0), mk(1, 0)] : [mk(0, -1), mk(0, 1)];
-    Sound.play('build');
-    Bus.emit('launch', { cx, cy, orient, fast });
-    // Skitters near the launch point get spooked
-    const ox = (cx + 0.5) * CELL, oy = (cy + 0.5) * CELL;
+    if (this.arms.length) { this.queued = { cx, cy, orient, at: this.clock }; return; }
+    const x = mid(cx), y = mid(cy);
+    // never spend a life on a wall that could not have started
+    if (this.grid.get(cx, cy) || this.hostiles().some(h => Math.hypot(h.x - x, h.y - y) < h.hit + CELL * 0.6)) { this.sound('deny'); return; }
+    const swift = this.swift > 0; if (swift) this.swift--;
+    this.arms = (orient === 'h' ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]]).map(([dx, dy]) => new Arm(cx, cy, dx, dy, swift));
+    this.begun = true; this.wallPaid = false;
+    if (this.lesson === 1) this.lesson = 2;
+    this.sound('launch', swift);
+    Bus.emit('launch', { x, y, orient });
     for (const e of this.enemies) {
-      if (e.type !== 'skitter' || e.dead) continue;
-      const perp = orient === 'h' ? Math.abs(e.y - oy) : Math.abs(e.x - ox);
-      if (Math.hypot(e.x - ox, e.y - oy) < TUNE.skitterRadius || perp < CELL * 2.5) {
-        e.startle(); Sound.play('skitter');
-        Bus.emit('startle', { enemy: e });
-      }
+      if (e.type !== 'skitter') continue;
+      if (Math.hypot(e.x - x, e.y - y) < TUNE.scareRadius || Math.abs(orient === 'h' ? e.y - y : e.x - x) < CELL * 2.5) { e.flee(orient, x, y); this.sound('skitter'); }
     }
   },
-
   rotate() {
-    this.cursor.orient = this.cursor.orient === 'h' ? 'v' : 'h';
-    Sound.play('rotate');
+    this.cursor.orient = this.cursor.orient === 'h' ? 'v' : 'h'; this.sound('rotate');
+    if (this.lesson === 2) this.lesson = 3;
   },
 
-  hostiles() {
-    const out = this.enemies.filter(e => !e.dead);
-    if (this.boss && !this.boss.dead && this.boss.dying < 0) out.push(this.boss);
-    return out;
-  },
-
+  hostiles() { const out = this.enemies.filter(e => !e.dead); if (this.boss && this.boss.dying < 0) out.push(this.boss); return out; },
   nearestTip(x, y) {
     let best = null, bd = Infinity;
-    for (const a of this.arms) {
-      if (a.dead || a.complete) continue;
-      const t = a.tip(), d = Math.hypot(t[0] - x, t[1] - y);
-      if (d < bd) { bd = d; best = t; }
-    }
+    for (const a of this.arms) if (!a.dead && !a.done) { const t = a.tip(), d = Math.hypot(t[0] - x, t[1] - y); if (d < bd) { bd = d; best = t; } }
     return best;
   },
 
-  updateArms(dt) {
-    const base = TUNE.wallSpeed * (1 + this.lightning);
+  growArms(dt) {
     for (const a of this.arms) {
-      if (this.state !== 'play') break;
       if (a.dead || a.done) continue;
-      a.grow(dt, base * (a.fast ? TUNE.overdriveMul : 1), this.grid);
-      const [x0, y0, x1, y1] = a.rect();
-      // pickups touched by a growing wall are collected
-      for (const p of this.pickups) if (!p.dead && circleRect(p.x, p.y, p.r, x0, y0, x1, y1)) this.collect(p);
-      // hostile contact breaks the arm
-      let hitBy = null;
-      for (const h of this.hostiles()) if (h.spawnT <= 0.3 && circleRect(h.x, h.y, h.r, x0, y0, x1, y1)) { hitBy = h; break; }
-      if (!hitBy) for (const s of this.sparks) if (!s.dead && circleRect(s.x, s.y, s.r, x0, y0, x1, y1)) { hitBy = s; s.dead = true; break; }
-      if (hitBy) { this.breakArm(a, hitBy); continue; }
-      if (a.complete) this.completeArm(a);
+      a.grow(dt * TUNE.wallSpeed * (a.swift ? TUNE.swiftMul : 1), this.grid);
+      const R = a.rect();
+      for (const p of this.gifts) if (!p.dead && circleRect(p.x, p.y, p.r + 3, ...R)) this.take(p);
+      const by = this.hostiles().find(h => h.solid && circleRect(h.x, h.y, h.hit, ...R)) || this.sparks.find(s => !s.dead && circleRect(s.x, s.y, s.r, ...R));
+      if (by) this.breakArm(a, by); else if (a.full) this.seal(a);
+      if (this.state !== 'play' && !this.demo) return;
     }
-    if (this.arms.length && this.arms.every(a => a.dead || a.done)) this.arms = [];
+    if (this.arms.length && this.arms.every(a => a.dead || a.done)) {
+      this.arms = [];
+      const q = this.queued; this.queued = null;
+      if (q && this.clock - q.at < TUNE.buffer) { Object.assign(this.cursor, { cx: q.cx, cy: q.cy, orient: q.orient }); this.launch(); }
+    }
   },
 
   breakArm(a, by) {
     a.dead = true;
-    const rect = a.rect(), [x0, y0, x1, y1] = rect;
-    if (by && by.type === 'splitter') this.split(by);
-    if (this.shield) {
-      this.shield = false; Sound.play('shield');
-      Bus.emit('armBreak', { rect, by, shielded: true, lives: this.lives });
-      this.floatText((x0 + x1) / 2, (y0 + y1) / 2, 'SHIELD ABSORBED', '#8dffb4', 1.2);
-      return;
-    }
-    this.lives--; Sound.play('break');
-    this.hitStop(0.12);
-    this.chain = 0;
-    Bus.emit('armBreak', { rect, by, shielded: false, lives: this.lives });
-    this.floatText((x0 + x1) / 2, (y0 + y1) / 2, this.lives > 0 ? '-1 LIFE' : 'BREACHED', '#ff6a7a', 1.2);
-    if (this.lives <= 0) { this.arms.forEach(x => x.dead = true); this.setState('dying'); Sound.play('gameover'); Bus.emit('gameOver'); }
+    if (by.type === undefined) by.dead = true; else if (by.type === 'splitter') this.split(by);
+    // one wall costs one life, however many of its arms break
+    const warded = this.ward && !this.wallPaid && !this.demo, free = warded || this.wallPaid || this.demo;
+    Bus.emit('break', { rect: a.rect(), x: by.x, y: by.y, free });
+    this.sound(warded ? 'ward' : 'break');
+    if (warded) { this.ward = false; this.wallPaid = true; this.say(by.x, by.y, 'Warded'); }
+    this.chain = this.chainT = 0;
+    if (free) return;
+    this.wallPaid = true; this.lives--; this.hitStop(0.1);
+    if (this.lives <= 0) { this.arms = []; this.setState('dying'); this.sound('over'); Music.dim(true); }
   },
 
-  completeArm(a) {
+  seal(a) {
     a.done = true;
-    const cells = a.cells();
-    for (const [x, y] of cells) if (this.grid.fill(x, y)) this.queueShow(x, y, 0);
-    Sound.play('complete');
-    const rect = a.rect(), [x0, y0, x1, y1] = rect;
-    Bus.emit('armComplete', { rect });
-    // Splitters rattled by a wall sealing right beside them burst
-    for (const e of this.enemies) {
-      if (e.dead || e.type !== 'splitter') continue;
-      if (circleRect(e.x, e.y, e.r + TUNE.splitterRattle, x0, y0, x1, y1)) this.split(e);
+    const R = a.rect();
+    for (const i of a.cells()) this.light(i, 0);
+    this.sound('seal');
+    Bus.emit('seal', { rect: R });
+    for (const e of this.enemies) if (!e.dead && e.type === 'splitter' && circleRect(e.x, e.y, e.r + TUNE.splitReach, ...R)) this.split(e);
+    this.resolve((R[0] + R[2]) / 2, (R[1] + R[3]) / 2);
+  },
+
+  light(i, delay) {
+    if (!this.grid.fill(i)) return;
+    this.lightAt[i] = this.glowAt[i] = this.clock + delay; this.litUntil = Math.max(this.litUntil, this.clock + delay);
+  },
+  // Light everything that is left, and let the wave pass over what already was.
+  flood(x, y, speed) {
+    for (let i = 0; i < this.lightAt.length; i++) {
+      const d = Math.hypot(mid(i % COLS) - x, mid((i / COLS) | 0) - y) / speed;
+      this.light(i, d); this.glowAt[i] = this.clock + d; this.litUntil = Math.max(this.litUntil, this.clock + d);
     }
-    for (const h of this.hostiles()) unstick(h, this.grid);
-    this.resolveCapture((x0 + x1) / 2, (y0 + y1) / 2, false, [a.ox, a.oy]);
+  },
+
+  // Whatever no creature can reach is ours.
+  resolve(wx, wy, quiet) {
+    for (const h of this.hostiles()) if (!pushOut(h, this.grid) && h === this.boss) h.confine(0, this);
+    const { label, cells } = this.grid.regions(), crowd = cells.map(() => 0), hs = this.hostiles();
+    for (const h of hs) { h.region = label[Math.floor(h.y / CELL) * COLS + Math.floor(h.x / CELL)]; if (h.region >= 0) crowd[h.region]++; }
+
+    const taken = [];
+    cells.forEach((list, id) => {
+      if (crowd[id]) return;
+      for (const i of list) { this.light(i, Math.min(0.55, Math.hypot(mid(i % COLS) - wx, mid((i / COLS) | 0) - wy) / 850)); taken.push(i); }
+    });
+    for (const p of this.gifts) if (!p.dead && this.grid.get(Math.floor(p.x / CELL), Math.floor(p.y / CELL))) this.take(p);
+    if (taken.length) {
+      this.chain = this.chainT > 0 ? Math.min(TUNE.chainMax, this.chain + 1) : 1; this.chainT = TUNE.chainWindow;
+      const points = taken.length * 10 * this.chain;
+      this.award(points); this.sound('capture', { cells: taken.length, chain: this.chain });
+      if (taken.length > 200) this.hitStop(0.05);
+      if (this.lesson) { this.lesson = 0; Save.data.learned = true; Save.write(); }
+      Bus.emit('capture', { x: wx, y: wy, cells: taken, points, chain: this.chain, quiet });
+    }
+    for (const e of hs) {
+      if (e === this.boss || e.region < 0) continue;
+      e.room = cells[e.region].length;
+      if (e.type === 'volatile' && e.fuse < 0 && e.room <= TUNE.trapCells) { e.fuse = TUNE.fuse; this.sound('lit'); }
+      if (!e.cornered && crowd[e.region] === 1 && e.room <= TUNE.cornerCells) {
+        e.cornered = true;
+        if (e.type !== 'volatile') { this.award(TUNE.cornerBonus); this.sound('corner'); this.say(e.x, e.y - 14, `Cornered +${TUNE.cornerBonus}`); }
+      }
+    }
+    if (this.boss && this.boss.dying < 0 && this.boss.region >= 0) this.boss.confine(cells[this.boss.region].length, this);
+    if (!this.land.boss && this.grid.frac() >= TARGET) this.win(wx, wy);
   },
 
   split(e) {
     if (e.dead) return;
-    e.dead = true;
-    Sound.play('split');
+    e.dead = true; this.sound('split');
     Bus.emit('split', { x: e.x, y: e.y });
-    this.floatText(e.x, e.y - 12, 'SPLIT!', '#8dff7a', 0.9);
     const a = Math.atan2(e.vy, e.vx);
     for (const s of [-1, 1]) {
-      const n = new Enemy('drifter', e.x, e.y, this.level.speedMul || 1);
-      const aa = a + s * 0.9;
-      n.vx = Math.cos(aa) * n.baseSpeed; n.vy = Math.sin(aa) * n.baseSpeed; n.spawnT = 0.35;
-      n.pocket = e.pocket; unstick(n, this.grid);
-      this.enemies.push(n);
+      const n = new Creature('drifter', e.x, e.y, this.land.tempo);
+      [n.vx, n.vy] = diagonal(n.cruise, a + s * 0.9); n.room = e.room; this.enemies.push(n);
     }
   },
-
-  spawnEnemy(type, x, y, fromBoss) {
-    const e = new Enemy(type, x, y, this.level.speedMul || 1);
-    if (fromBoss) e.spawnT = 0.6;
-    if (this.boss) e.pocket = this.boss.area;
-    unstick(e, this.grid);
-    this.enemies.push(e);
-    Bus.emit('spawn', { x, y, type, fromBoss: !!fromBoss });
-    return e;
-  },
-
-  // Flood-fill the field; every region with no hostile inside is captured.
-  // origin: the [cx, cy] cell the sealing wall was fired from, when there is one.
-  resolveCapture(wx, wy, silent, origin) {
-    const R = this.grid.regions();
-    const hs = this.hostiles();
-    const occ = new Map();
-    for (const h of hs) {
-      const l = this.grid.regionOf(h, R.label);
-      h._region = l;
-      if (l >= 0) occ.set(l, (occ.get(l) || 0) + 1);
-    }
-    let captured = 0, sx = 0, sy = 0;
-    const region = [];
-    for (let id = 0; id < R.sizes.length; id++) {
-      if (occ.has(id)) continue;
-      for (const idx of R.cells[id]) {
-        const x = idx % COLS, y = (idx / COLS) | 0;
-        if (this.grid.fill(x, y)) {
-          captured++; region.push(idx); sx += x; sy += y;
-          const d = Math.hypot((x + 0.5) * CELL - wx, (y + 0.5) * CELL - wy);
-          this.queueShow(x, y, Math.min(0.6, d / 900));
-        }
-      }
-    }
-    // pickups sealed inside captured space
-    for (const p of this.pickups) {
-      if (!p.dead && this.grid.get(Math.floor(p.x / CELL), Math.floor(p.y / CELL))) this.collect(p);
-    }
-    if (captured > 0 && !silent) {
-      const chainOn = this.clock - this.lastCapture < TUNE.chainWindow;
-      this.chain = chainOn ? Math.min(TUNE.chainMax, this.chain + 1) : 1;
-      this.lastCapture = this.clock;
-      this.chainT = TUNE.chainWindow;
-      const pts = captured * 10 * this.chain;
-      this.addScore(pts);
-      Sound.play('capture', { cells: captured, chain: this.chain });
-      // center: centroid of the captured cells, in field pixels
-      const center = [(sx / captured + 0.5) * CELL, (sy / captured + 0.5) * CELL];
-      Bus.emit('capture', { x: wx, y: wy, cells: captured, chain: this.chain, pts, region, origin: origin || null, center });
-      this.floatText(wx, wy - 8, `+${pts}`, '#ffffff', 1.0, 15 + Math.min(10, captured / 40));
-      if (this.chain > 1) this.floatText(wx, wy + 12, `CHAIN ×${this.chain}`, '#ffd84a', 1.0, 12);
-      if (captured >= 220) {
-        this.addScore(1000); this.hitStop(0.05); Sound.play('massive', captured);
-        this.floatText(wx, wy - 30, 'MASSIVE! +1000', '#7fffd4', 1.4, 16);
-        Bus.emit('massive', { x: wx, y: wy, cells: captured, center });
-      }
-    }
-    // post-capture reactions
-    const count = occ;
-    for (const e of this.enemies) {
-      if (e.dead || e._region < 0) continue;
-      const size = R.sizes[e._region];
-      e.pocket = size;            // cells in its region: drives the Volatile's trap meter
-      if (e.type === 'volatile' && e.fuse < 0 && size <= TUNE.volatileTrapCells) {
-        e.fuse = TUNE.volatileFuse;
-        Sound.play('trapped');
-        Bus.emit('trapped', { enemy: e });
-        this.floatText(e.x, e.y - 14, 'TRAPPED!', '#ff9a6a', 1.0);
-      }
-      if (!e.isolated && count.get(e._region) === 1 && size <= TUNE.isolateMaxCells && !(this.boss && this.boss._region === e._region)) {
-        e.isolated = true;
-        this.addScore(TUNE.isolateBonus);
-        Sound.play('lockdown');
-        Bus.emit('lockdown', { enemy: e });
-        this.floatText(e.x, e.y - 16, `LOCKDOWN +${TUNE.isolateBonus}`, '#9fe6ff', 1.3, 12);
-      }
-    }
-    // a dying boss is no longer a hostile, so its _region is stale: leave it be
-    const b = this.boss;
-    if (b && !b.dead && b.dying < 0 && b._region >= 0) b.setArea(R.sizes[b._region], this);
-    this.checkClear();
-  },
-
-  checkClear() {
-    if (this.state !== 'play') return;
-    if (!this.level.boss && this.grid.frac() >= TARGET) this.levelClear();
-  },
+  hatch(type, from) { this.enemies.push(new Creature(type, from.x, from.y, this.land.tempo)); this.sound('hatch'); },
 
   detonate(v) {
     v.dead = true;
-    Sound.play('detonate');
-    this.hitStop(0.08);
-    let kills = 0;
-    for (const e of this.enemies) {
-      if (e.dead || e === v) continue;
-      if (Math.hypot(e.x - v.x, e.y - v.y) < TUNE.volatileBlast) {
-        e.dead = true; kills++;
-        Bus.emit('kill', { x: e.x, y: e.y, type: e.type });
-      }
-    }
-    Bus.emit('detonate', { x: v.x, y: v.y, kills, radius: TUNE.volatileBlast });
-    for (const s of this.sparks) if (Math.hypot(s.x - v.x, s.y - v.y) < TUNE.volatileBlast) s.dead = true;
-    const pts = 250 + kills * 400;
-    this.addScore(pts);
-    this.floatText(v.x, v.y - 10, kills ? `DETONATION ×${kills}  +${pts}` : `DETONATED +${pts}`, '#ffb347', 1.5, 14);
-    this.resolveCapture(v.x, v.y, false);
+    const victims = this.enemies.filter(e => !e.dead && Math.hypot(e.x - v.x, e.y - v.y) < TUNE.blast + e.r);
+    for (const e of victims) e.dead = true;
+    for (const s of this.sparks) if (Math.hypot(s.x - v.x, s.y - v.y) < TUNE.blast) s.dead = true;
+    const before = this.score;
+    this.award(250 + victims.length * 400); this.hitStop(0.09); this.sound('blast');
+    Bus.emit('blast', { x: v.x, y: v.y, victims });
+    this.resolve(v.x, v.y, true);
+    if (this.state === 'play') this.say(v.x, v.y - 70, `+${count(this.score - before)}`, true);   // one number for the whole event
   },
 
-  bossDefeated(b) {
-    const bonus = 10000;
-    b.dead = true;
-    this.hitStop(0.25);
-    Sound.play('bossDown'); Sound.play('fanfare');
-    Bus.emit('bossDefeated', { x: b.x, y: b.y, bonus });   // UI shows the kill banner
-    for (const e of this.enemies) if (!e.dead) { e.dead = true; Bus.emit('kill', { x: e.x, y: e.y, type: e.type }); }
-    this.sparks = [];
-    this.addScore(bonus);
-    // reveal everything that's left
-    for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
-      if (this.grid.fill(x, y)) this.queueShow(x, y, Math.min(0.55, Math.hypot((x + .5) * CELL - b.x, (y + .5) * CELL - b.y) / 1100));   // rides the kill shockwave (1100 px/s)
-    }
-    this.boss = null;
-    this.clearAt = this.clock + 1.4;
-  },
-
-  levelClear() {
-    this.chain = 0; this.chainT = 0;    // the tally ends any running chain
-    const frac = this.grid.frac();
-    const pctBonus = Math.max(0, Math.round((frac - TARGET) * 100)) * 200;
-    const timeBonus = Math.max(0, Math.round(TUNE.timeBonusPar - this.levelTime)) * 25;
-    const lifeBonus = this.lives * 150;
-    const sub = this.levelScore + pctBonus + timeBonus + lifeBonus;
-    const total = Math.round(sub * this.levelMult);
-    this.tally = { capture: this.levelScore, pctBonus, timeBonus, lifeBonus, mult: this.levelMult, total, frac,
-      final: this.levelIndex === LEVELS.length - 1 };
-    this.score += total; this.levelScore = 0;
+  // ── endings ─────────────────────────────────────────────
+  win(x, y) {
+    if (this.demo) { this.disperse(); this.flood(x, y, 700); this.endAt = this.clock + 5; return; }
+    if (this.state !== 'play') return;
+    const D = Save.data, frac = this.grid.frac(), boss = !!this.land.boss;
+    const bonus = boss ? 0 : Math.round((frac - TARGET) * 100) * 100 + Math.max(0, Math.round(TUNE.parTime - this.time)) * 25;
+    this.award(bonus);
+    this.tally = { frac, bonus: boss ? 10000 : bonus, time: this.time };
     this.lives = Math.min(TUNE.maxLives, this.lives + 1);
-    Save.data.best = Math.max(Save.data.best, this.score);
-    if (this.levelIndex + 1 < LEVELS.length) Save.data.furthest = Math.max(Save.data.furthest, this.levelIndex + 1);
-    if (this.tally.final) Save.data.endless = true;
-    Save.write();
-    this.arms = []; this.sparks = [];
-    for (const e of this.enemies) if (!e.dead) { e.dead = true; Bus.emit('kill', { x: e.x, y: e.y, type: e.type }); }
-    for (const p of this.pickups) if (!p.dead) Bus.emit('pickupExpire', { x: p.x, y: p.y, color: p.color() });
-    this.enemies = []; this.pickups = [];
-    if (!this.tally.final) Sound.play('clear');
-    Bus.emit('levelClear', { tally: this.tally });
+    D.furthest = Math.max(D.furthest, Math.min(this.index + 1, LANDS.length - 1));
+    if (this.index === LANDS.length - 1) D.endless = true;
+    this.keepBest();
+    this.disperse(); this.flood(x, y, 620);
+    if (!boss) this.sound('clear');
+    Music.light(1);
     this.setState('clear');
   },
-
-  nextLevel() {
-    if (this.tally && this.tally.final) { this.setState('victory'); return; }
-    this.loadLevel(this.levelIndex + 1);
+  disperse() {
+    for (const e of this.enemies) if (!e.dead) Bus.emit('disperse', { x: e.x, y: e.y, type: e.type });
+    this.enemies = []; this.gifts = []; this.sparks = []; this.arms = []; this.chain = this.chainT = 0; this.hush = 0;
   },
-
-  addScore(n) { this.levelScore += n; },
-  // Hit-stop: freeze the simulation briefly so a big moment lands. Never stacks up.
-  hitStop(s) { this.freeze = Math.max(this.freeze, s); },
-
-  collect(p) {
-    if (p.dead) return;
-    p.dead = true;
-    Bus.emit('pickup', { x: p.x, y: p.y, kind: p.kind, value: p.value, color: p.color() });
-    if (p.kind === 'coin') {
-      this.levelMult = clamp(this.levelMult * p.value, 0.25, 8);
-      if (p.value < 1) { Sound.play('badcoin'); this.floatText(p.x, p.y - 12, 'SCORE HALVED ½', '#ff6070', 1.4); }
-      else { Sound.play('coin'); this.floatText(p.x, p.y - 12, `STAGE SCORE ×${p.value}`, '#ffd84a', 1.4); }
-      return;
-    }
-    Sound.play('pickup');
-    const k = p.value;
-    this.floatText(p.x, p.y - 12, GIFTS[k].name, GIFTS[k].color, 1.4, 13);
-    if (k === 'overdrive') this.overdrive += 3;
-    if (k === 'stasis') this.stasis = TUNE.stasisTime;
-    if (k === 'lightning') this.lightning = Math.min(TUNE.lightningMax, this.lightning + TUNE.lightningStep);
-    if (k === 'life') this.lives = Math.min(TUNE.maxLives, this.lives + 1);
-    if (k === 'shield') this.shield = true;
+  wardenFalls(b) {
+    this.boss = null; this.award(10000);
+    this.hitStop(0.2); this.sound('fall');
+    Bus.emit('fall', { x: b.x, y: b.y });
+    this.disperse(); this.flood(b.x, b.y, 620);
+    this.endAt = this.clock + 1.8;
   },
+  keepBest() { if (this.score > Save.data.best) { Save.data.best = this.score; this.newBest = true; } Save.write(); },
 
-  spawnPickup(kind, value) {
-    for (let tries = 0; tries < 200; tries++) {
-      const cx = 2 + Math.floor(Math.random() * (COLS - 4)), cy = 2 + Math.floor(Math.random() * (ROWS - 4));
-      if (this.grid.get(cx, cy)) continue;
-      const x = (cx + 0.5) * CELL, y = (cy + 0.5) * CELL;
-      if (circleHitsSolid(x, y, 7, this.grid)) continue;
-      if (Math.hypot(cx - this.cursor.cx, cy - this.cursor.cy) < 4) continue;
-      const p = new Pickup(kind, value, x, y);
-      this.pickups.push(p);
-      Sound.play('pickupSpawn', kind);
-      Bus.emit('pickupSpawn', { x, y, color: p.color() });
-      return;
-    }
+  // ── small things ────────────────────────────────────────
+  award(n) { if (!this.demo) this.score += n; },
+  hitStop(s) { if (!this.demo) this.freeze = Math.max(this.freeze, s); },
+  say(x, y, s, big) { if (!this.demo) FX.say(x, y, s, big); },
+  sound(name, arg) { if (!this.demo) Sound.play(name, arg); },
+  take(p) {
+    p.dead = true; if (this.demo) return;
+    if (p.kind === 'swift') this.swift += TUNE.swiftWalls;
+    if (p.kind === 'hush') this.hush = TUNE.hushTime;
+    if (p.kind === 'ward') this.ward = true;
+    if (p.kind === 'flame') this.lives = Math.min(TUNE.maxLives, this.lives + 1);
+    this.sound('gift'); Bus.emit('gift', { x: p.x, y: p.y });
+    const { name, note } = GIFTS[p.kind];
+    this.say(p.x, p.y, this.known[p.kind] ? name : `${name}: ${note}`);   // explained the first time
+    this.known[p.kind] = true;
   },
-
-  // ── feedback text (drawn by FX) ─────────────────────────
-  floatText(x, y, s, color, life = 1, size = 13) { FX.floatText(x, y, s, color, life, size); },
-
-  queueShow(x, y, delay) { this.pending.push({ x, y, at: this.clock + delay }); },
-  showCell(x, y) {
-    const i = y * COLS + x;
-    if (this.shown[i]) return;
-    this.shown[i] = 1;
-    const border = x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1;
-    if (!border) this.pops.push({ x, y, t: 0 });
-  },
-  processPending() {
-    if (!this.pending.length) return;
-    const keep = [];
-    for (const p of this.pending) { if (p.at <= this.clock) this.showCell(p.x, p.y); else keep.push(p); }
-    this.pending = keep;
+  offerGift(kind) {
+    if (!kind) { let r = Math.random() * Object.values(GIFTS).reduce((s, g) => s + g.w, 0); kind = Object.keys(GIFTS).find(k => (r -= GIFTS[k].w) <= 0) || 'swift'; }
+    const open = []; for (let i = 0; i < this.grid.c.length; i++) if (!this.grid.c[i]) open.push(i);
+    if (!open.length) return;
+    const i = open[Math.floor(Math.random() * open.length)];
+    this.gifts.push(new Gift(kind, mid(i % COLS), mid((i / COLS) | 0))); this.sound('offer');
   },
 
   // ── update ──────────────────────────────────────────────
+  simulate(dt) {
+    for (const e of this.enemies) if (!e.dead) e.update(dt, this);
+    if (this.boss) this.boss.update(dt, this);
+    for (const p of this.gifts) p.update(dt, this);
+    const slow = this.hush > 0 ? TUNE.hushSlow : 1;
+    for (const s of this.sparks) { s.t += dt; s.x += s.vx * dt * slow; s.y += s.vy * dt * slow; if (this.grid.get(Math.floor(s.x / CELL), Math.floor(s.y / CELL))) s.dead = true; }
+    this.growArms(dt);
+    const alive = o => !o.dead;
+    this.enemies = this.enemies.filter(alive); this.gifts = this.gifts.filter(alive); this.sparks = this.sparks.filter(alive);
+  },
+  playTick(dt) {
+    this.keyRepeat(dt);
+    if (this.freeze > 0) { this.freeze -= dt; return; }
+    this.landT += dt;
+    if (this.endAt) { if (this.clock > this.endAt) { this.endAt = 0; this.win(FIELD_W / 2, FIELD_H / 2); } return; }
+    if (this.begun) this.time += dt;
+    this.hush = Math.max(0, this.hush - dt);
+    if ((this.chainT = Math.max(0, this.chainT - dt)) === 0) this.chain = 0;
+    if (this.begun && this.giftsLeft > 0 && (this.giftT -= dt) <= 0) { this.giftsLeft--; this.giftT = rand(10, 15); this.offerGift(); }
+    this.simulate(dt);
+    if (this.state === 'play') Music.light(this.land.boss ? 1 - (this.boss ? this.boss.hp : 0) : this.grid.frac() / TARGET);
+  },
   update(dt) {
     this.clock += dt; this.stateT += dt;
+    if (this.next) { if ((this.curtain += dt / 0.25) >= 1) { const n = this.next; this.next = null; this.curtain = 1; n.fn(); } }
+    else this.curtain = Math.max(0, this.curtain - dt / 0.6);
+    const wide = this.state === 'title' || this.state === 'victory' || (this.state === 'clear' && this.stateT > 0.5);
+    this.cam += ((wide ? 1 : 0) - this.cam) * Math.min(1, dt * 2.6);
     FX.update(dt);
-    this.updatePops(dt);
-    this.processPending();
-
-    switch (this.state) {
-      case 'title':
-        for (const e of this.deco) e.update(dt, this);
-        break;
-      case 'intro':
-        if (this.stateT > 4.5) this.setState('play');
-        break;
-      case 'play':
-        this.updatePlay(dt);
-        break;
-      case 'dying':
-        if (this.stateT > 1.4) {
-          this.score += Math.round(this.levelScore * this.levelMult); this.levelScore = 0;
-          Save.data.best = Math.max(Save.data.best, this.score); Save.write();
-          this.setState('over');
-        }
-        break;
-    }
+    if (this.demo) { this.landT += dt; this.demoTick(dt); }
+    else if (this.state === 'play') this.playTick(dt);
+    else if (this.state === 'dying' && this.stateT > 1.5) { this.keepBest(); this.setState('over'); }
   },
 
-  updatePlay(dt) {
-    this.handleKeyRepeat(dt);
-    if (this.clearAt && this.clock >= this.clearAt) { this.clearAt = 0; this.levelClear(); return; }
-    if (this.freeze > 0) { this.freeze -= dt; return; }
-    this.levelTime += dt;
-    if (this.stasis > 0) this.stasis -= dt;
-    if (this.clock - this.lastCapture > TUNE.chainWindow) this.chain = 0;
-    this.chainT = this.chain ? Math.max(0, TUNE.chainWindow - (this.clock - this.lastCapture)) : 0;
-
-    // pickups spawning
-    this.giftT -= dt;
-    if (this.giftT <= 0 && this.giftsLeft > 0) { this.giftsLeft--; this.giftT = rand(9, 15); this.spawnPickup('gift', pickWeighted(GIFT_WEIGHTS)); }
-    if (this.level.coins) {
-      this.coinT -= dt;
-      if (this.coinT <= 0) { this.coinT = rand(14, 22); this.spawnPickup('coin', pickWeighted(COIN_VALUES).v); }
-    }
-
-    for (const e of this.enemies) if (!e.dead) e.update(dt, this);
-    if (this.boss && !this.boss.dead) this.boss.update(dt, this);
-    for (const p of this.pickups) if (!p.dead) p.update(dt, this);
-    const slow = this.stasis > 0 ? TUNE.stasisSlow : 1;
-    for (const s of this.sparks) {
-      if (s.dead) continue;
-      s.x += s.vx * dt * slow; s.y += s.vy * dt * slow; s.life -= dt; s.t += dt;
-      if (s.life <= 0 || this.grid.get(Math.floor(s.x / CELL), Math.floor(s.y / CELL))) { s.dead = true; Bus.emit('sparkDie', { x: s.x, y: s.y }); }
-    }
-    this.updateArms(dt);
-    this.enemies = this.enemies.filter(e => !e.dead);
-    this.pickups = this.pickups.filter(p => !p.dead);
-    this.sparks = this.sparks.filter(s => !s.dead);
-  },
-
-  updatePops(dt) {
-    for (const p of this.pops) p.t += dt;
-    this.pops = this.pops.filter(p => p.t < 0.35);
-  },
-
-  // ── input ───────────────────────────────────────────────
-  moveCursor(dx, dy) {
-    this.cursor.cx = clamp(this.cursor.cx + dx, 1, COLS - 2);
-    this.cursor.cy = clamp(this.cursor.cy + dy, 1, ROWS - 2);
-  },
-  handleKeyRepeat(dt) {
-    const k = this.keysHeld;
-    const dir = (k.left ? 'l' : '') + (k.right ? 'r' : '') + (k.up ? 'u' : '') + (k.down ? 'd' : '');
-    if (!dir) { this.repeatDir = null; return; }
-    if (dir !== this.repeatDir) { this.repeatDir = dir; this.repeatT = 0.2; return; }
-    this.repeatT -= dt;
-    while (this.repeatT <= 0) {
-      this.repeatT += k.fast ? 0.025 : 0.05;
-      this.moveCursor((k.right ? 1 : 0) - (k.left ? 1 : 0), (k.down ? 1 : 0) - (k.up ? 1 : 0));
-    }
+  // ── keyboard aim ────────────────────────────────────────
+  nudge(dx, dy) { this.cursor.cx = clamp(this.cursor.cx + dx, 1, COLS - 2); this.cursor.cy = clamp(this.cursor.cy + dy, 1, ROWS - 2); },
+  keyRepeat(dt) {
+    const k = this.held, dx = (k.right ? 1 : 0) - (k.left ? 1 : 0), dy = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+    if (!dx && !dy) { this.repeat = 0.18; return; }
+    for (this.repeat -= dt; this.repeat <= 0; this.repeat += k.fast ? 0.02 : 0.045) this.nudge(dx, dy);
   },
 };
 
-// ── Menus ───────────────────────────────────────────────────
-function makeMenu(items, y) {
-  return { items: items.map(([label, fn]) => ({ label, fn })), sel: 0, y, rects: [] };
-}
-function menuActivate(m) { const it = m.items[m.sel]; if (it) { Sound.play('select'); it.fn(); } }
-function toggleMusic() { Sound.setMusic(!Sound.musicOn); Save.data.music = Sound.musicOn; Save.write(); }
-function toggleSfx() { Sound.setSfx(!Sound.sfxOn); Save.data.sfx = Sound.sfxOn; Save.write(); }
+function toggleMusic() { Save.data.music = !Save.data.music; Sound.setMusic(Save.data.music); Save.write(); }
+function toggleSfx() { Save.data.sfx = !Save.data.sfx; Sound.setSfx(Save.data.sfx); Save.write(); }
 
-// ── Input wiring ───────────────────────────────────────────
-function toView(ev) {
-  const r = canvas.getBoundingClientRect();
-  return [(ev.clientX - r.left) / r.width * VIEW_W, (ev.clientY - r.top) / r.height * VIEW_H];
+// ── Input ───────────────────────────────────────────────────
+function choose(i) { const it = G.menu && G.menu.items[i]; if (it) { G.menu.sel = i; Sound.play('select'); it.fn(); } }
+function menuAt(x, y) { return G.menu ? G.menu.items.findIndex(({ rect: r }) => r && x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) : -1; }
+function atView(ev) { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * VIEW_W, (ev.clientY - r.top) / r.height * VIEW_H]; }
+function aim(x, y) {
+  G.cursor.cx = clamp(Math.floor((x - FIELD_X) / CELL), 1, COLS - 2); G.cursor.cy = clamp(Math.floor((y - FIELD_Y) / CELL), 1, ROWS - 2);
 }
+// "Go on" from a finished land. True when the press has been dealt with.
+function advance() { if (G.state === 'clear' && G.stateT > 1.6) G.onward(); return G.state !== 'play' || !!G.next; }
 
 canvas.addEventListener('pointermove', ev => {
-  const [x, y] = toView(ev);
-  G.mouse.x = x; G.mouse.y = y; G.mouse.seen = true;
-  const fx = x - FIELD_X, fy = y - FIELD_Y;
-  if (fx >= 0 && fy >= 0 && fx < FIELD_W && fy < FIELD_H) {
-    G.cursor.cx = clamp(Math.floor(fx / CELL), 1, COLS - 2);
-    G.cursor.cy = clamp(Math.floor(fy / CELL), 1, ROWS - 2);
-  }
-  if (G.menu) G.menu.rects.forEach((rc, i) => { if (x > rc[0] && x < rc[0] + rc[2] && y > rc[1] && y < rc[1] + rc[3] && G.menu.sel !== i) { G.menu.sel = i; Sound.play('menu'); } });
+  const [x, y] = atView(ev); G.pointer = ev.pointerType;
+  const i = menuAt(x, y); if (i >= 0 && i !== G.menu.sel) { G.menu.sel = i; Sound.play('hover'); }
+  if (G.menu) canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
+  if (G.swipe) {                                // touch: the wall runs the way you drag
+    const dx = x - G.swipe.x, dy = y - G.swipe.y;
+    if (Math.hypot(dx, dy) > 14) G.cursor.orient = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+  } else if (ev.pointerType !== 'touch') aim(x, y);
 });
-
 canvas.addEventListener('pointerdown', ev => {
-  Sound.init();
-  const [x, y] = toView(ev);
-  G.mouse.x = x; G.mouse.y = y;
-  if (ev.button === 2) { if (G.state === 'play') G.rotate(); return; }
+  Sound.wake();
+  const [x, y] = atView(ev); G.pointer = ev.pointerType;
+  if (G.menu) { if (ev.button === 0) choose(menuAt(x, y)); return; }
+  if (advance()) return;
+  if (ev.button === 2) { G.rotate(); return; }
   if (ev.button !== 0) return;
-  if (G.menu) {
-    const i = G.menu.rects.findIndex(rc => x > rc[0] && x < rc[0] + rc[2] && y > rc[1] && y < rc[1] + rc[3]);
-    if (i >= 0) { G.menu.sel = i; menuActivate(G.menu); }
-    return;
+  if (ev.pointerType === 'touch') {
+    if (y < FIELD_Y - 14) { if (x > VIEW_W - 60) G.setState('paused'); return; }
+    aim(x, y); G.swipe = { x, y }; canvas.setPointerCapture(ev.pointerId); return;
   }
-  if (G.state === 'intro' && G.stateT > 0.35) { G.setState('play'); return; }
-  if (G.state === 'clear' && G.stateT > 1.2) { G.nextLevel(); return; }
-  if (G.state === 'play') {
-    if (Math.hypot(x - ROT_BTN.x, y - ROT_BTN.y) < ROT_BTN.r) { G.rotate(); return; }
-    const fx = x - FIELD_X, fy = y - FIELD_Y;
-    if (fx >= 0 && fy >= 0 && fx < FIELD_W && fy < FIELD_H) {
-      G.cursor.cx = clamp(Math.floor(fx / CELL), 1, COLS - 2);
-      G.cursor.cy = clamp(Math.floor(fy / CELL), 1, ROWS - 2);
-      G.launch();
-    }
-  }
+  if (y > FIELD_Y - 8) { aim(x, y); G.launch(); }
 });
+canvas.addEventListener('pointerup', () => { if (G.swipe && G.state === 'play') { G.swipe = null; G.launch(); if (G.lesson === 2) G.lesson = 3; } });
+canvas.addEventListener('pointercancel', () => { G.swipe = null; });
 canvas.addEventListener('contextmenu', ev => ev.preventDefault());
-let wheelLock = 0;
-canvas.addEventListener('wheel', ev => {
-  ev.preventDefault();
-  if (G.state === 'play' && performance.now() - wheelLock > 140) { wheelLock = performance.now(); G.rotate(); }
-}, { passive: false });
+let wheelAt = 0;
+canvas.addEventListener('wheel', ev => { ev.preventDefault(); if (G.state === 'play' && performance.now() - wheelAt > 160) { wheelAt = performance.now(); G.rotate(); } }, { passive: false });
 
-const KEYMAP = {
-  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+const KEYS = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  ShiftLeft: 'fast', ShiftRight: 'fast', Space: 'fire', Enter: 'fire', NumpadEnter: 'fire', KeyZ: 'fire', KeyJ: 'fire',
+  KeyQ: 'turn', KeyE: 'turn', KeyR: 'turn', KeyX: 'turn', KeyK: 'turn', Tab: 'turn', Escape: 'pause', KeyP: 'pause', KeyM: 'music', KeyN: 'sfx',
 };
 addEventListener('keydown', ev => {
-  Sound.init();
-  const dirKey = KEYMAP[ev.code];
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(ev.code)) ev.preventDefault();
-  if (ev.code === 'KeyM') { toggleMusic(); if (G.state === 'title') G.buildTitleMenu(); return; }
-  if (ev.code === 'KeyN') { toggleSfx(); if (G.state === 'title') G.buildTitleMenu(); return; }
-  const confirm = ['Space', 'Enter', 'NumpadEnter', 'KeyJ', 'KeyZ'].includes(ev.code);
+  const k = KEYS[ev.code]; if (!k || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  ev.preventDefault(); Sound.wake();
+  if (ev.repeat) return;
+  if (k === 'music') return toggleMusic();
+  if (k === 'sfx') return toggleSfx();
   if (G.menu) {
-    if (dirKey === 'up') { G.menu.sel = (G.menu.sel + G.menu.items.length - 1) % G.menu.items.length; Sound.play('menu'); }
-    if (dirKey === 'down') { G.menu.sel = (G.menu.sel + 1) % G.menu.items.length; Sound.play('menu'); }
-    if (confirm && !ev.repeat) menuActivate(G.menu);
-    if ((ev.code === 'Escape' || ev.code === 'KeyP') && G.state === 'paused') G.setState('play');
+    const n = G.menu.items.length, d = k === 'down' || k === 'right' ? 1 : k === 'up' || k === 'left' ? n - 1 : 0;
+    if (d) { G.menu.sel = (G.menu.sel + d) % n; Sound.play('hover'); }
+    if (k === 'fire') choose(G.menu.sel);
+    if (k === 'pause' && G.state === 'paused') G.setState('play');
     return;
   }
-  if (G.state === 'intro' && confirm && G.stateT > 0.35) { G.setState('play'); return; }
-  if (G.state === 'clear' && confirm && G.stateT > 1.2) { G.nextLevel(); return; }
-  if (G.state !== 'play') return;
-  if (ev.code === 'Escape' || ev.code === 'KeyP') { G.setState('paused'); return; }
-  if (dirKey) {
-    G.keysHeld[dirKey] = true;
-    if (G.keysHeld.fast) G.shiftMoved = true;
-    if (!ev.repeat) G.moveCursor(dirKey === 'right' ? 1 : dirKey === 'left' ? -1 : 0, dirKey === 'down' ? 1 : dirKey === 'up' ? -1 : 0);
-  }
-  if (ev.key === 'Shift') G.keysHeld.fast = true;
-  if (confirm && !ev.repeat) G.launch();
-  if (['KeyQ', 'KeyE', 'KeyR', 'KeyX', 'Tab', 'KeyK'].includes(ev.code) && !ev.repeat) G.rotate();
-  if ((ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') && !ev.repeat) G.shiftDown = G.clock;
+  if (G.state !== 'play' || G.next) { if (k === 'fire') advance(); return; }
+  G.pointer = 'keys';
+  if (k === 'pause') return G.setState('paused');
+  if (k === 'fire') return G.launch();
+  if (k === 'turn') return G.rotate();
+  G.held[k] = true;
+  G.nudge(k === 'right' ? 1 : k === 'left' ? -1 : 0, k === 'down' ? 1 : k === 'up' ? -1 : 0);
 });
-addEventListener('keyup', ev => {
-  const dirKey = KEYMAP[ev.code];
-  if (dirKey) G.keysHeld[dirKey] = false;
-  if (ev.key === 'Shift') {
-    G.keysHeld.fast = false;
-    // A quick tap of Shift rotates; holding Shift while moving = fast cursor.
-    if (G.state === 'play' && G.clock - (G.shiftDown || 0) < 0.25 && !G.shiftMoved) G.rotate();
-    G.shiftMoved = false;
-  }
-});
-addEventListener('blur', () => { if (QA_ON) return; G.keysHeld = {}; if (G.state === 'play') G.setState('paused'); });
-document.addEventListener('visibilitychange', () => { if (!QA_ON && document.hidden && G.state === 'play') G.setState('paused'); });
+addEventListener('keyup', ev => { G.held[KEYS[ev.code]] = false; });
+function away() { if (QA_ON) return; G.held = {}; if (G.state === 'play') G.setState('paused'); }
+addEventListener('blur', away);
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); Sound.hidden(document.hidden); });
 
 // ── Main loop ───────────────────────────────────────────────
 let last = performance.now();
 function frame(now) {
-  requestAnimationFrame(frame);   // queue first: one bad frame must never stop the loop
-  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
-  if (!(QA_ON && QA.hold)) { G.update(dt); render(); }
+  requestAnimationFrame(frame);                 // queued first, so one bad frame can't stop the game
+  const dt = clamp((now - last) / 1000, 0, 1 / 30); last = now;
+  if (!(QA_ON && QA.hold)) { G.update(dt); render(ctx); }
 }
-G.setState('title');
+Sound.setMusic(Save.data.music); Sound.setSfx(Save.data.sfx);
+G.toTitle();
 requestAnimationFrame(frame);
-window.G = G; // handy for debugging in the console
+window.G = G;                                   // for poking at from the console

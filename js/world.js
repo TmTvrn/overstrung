@@ -1,384 +1,277 @@
 'use strict';
 // ─────────────────────────────────────────────────────────────
-//  World: grid, physics helpers, walls (arms), enemies, boss,
-//  gifts, coins, particles.
+//  World: the grid, movement, walls, creatures, the Warden, gifts.
+//  Nothing here draws. It emits what happened on the Bus.
 // ─────────────────────────────────────────────────────────────
 
+const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
-function pickWeighted(obj) {
-  const entries = Array.isArray(obj) ? obj.map(o => [o, o.w]) : Object.entries(obj);
-  let tot = 0; for (const [, w] of entries) tot += w;
-  let r = Math.random() * tot;
-  for (const [k, w] of entries) { if ((r -= w) <= 0) return k; }
-  return entries[0][0];
-}
-function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const mid = c => (c + 0.5) * CELL;           // centre of a cell, in field pixels
+
+// Rules emit, presentation listens (fx.js, audio.js). Handlers run in order.
+const Bus = {
+  on(ev, fn) { (this[`$${ev}`] || (this[`$${ev}`] = [])).push(fn); },
+  emit(ev, data = {}) { const hs = this[`$${ev}`]; if (hs) for (const h of hs) h(data); },
+};
 
 // ── Grid ────────────────────────────────────────────────────
 class Grid {
   constructor() { this.c = new Uint8Array(COLS * ROWS); this.reset(); }
   reset() {
-    this.c.fill(0);
-    for (let x = 0; x < COLS; x++) { this.c[x] = 1; this.c[(ROWS - 1) * COLS + x] = 1; }
-    for (let y = 0; y < ROWS; y++) { this.c[y * COLS] = 1; this.c[y * COLS + COLS - 1] = 1; }
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      this.c[y * COLS + x] = x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1 ? 1 : 0;
+    }
     this.filled = 0;
   }
-  get(x, y) { return (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? 1 : this.c[y * COLS + x]; }
-  fill(x, y) {
-    const i = y * COLS + x;
-    if (this.c[i]) return false;
-    this.c[i] = 1; this.filled++; return true;
-  }
+  get(x, y) { return x < 0 || y < 0 || x >= COLS || y >= ROWS ? 1 : this.c[y * COLS + x]; }
+  fill(i) { if (this.c[i]) return false; this.c[i] = 1; this.filled++; return true; }
   frac() { return this.filled / INTERIOR; }
 
-  // Label every empty region. Returns { label:Int32Array, sizes:[] , cells:[[idx...]] }
+  // Label every open region: { label[], cells[[idx…]] }
   regions() {
-    const label = new Int32Array(COLS * ROWS).fill(-1);
-    const sizes = [], cells = [];
-    const stack = [];
-    for (let i = 0; i < COLS * ROWS; i++) {
+    const label = new Int32Array(COLS * ROWS).fill(-1), cells = [], stack = [];
+    for (let i = 0; i < this.c.length; i++) {
       if (this.c[i] || label[i] >= 0) continue;
-      const id = sizes.length, list = [];
+      const id = cells.length, list = [];
       label[i] = id; stack.push(i);
       while (stack.length) {
         const j = stack.pop(); list.push(j);
-        const x = j % COLS, y = (j / COLS) | 0;
-        if (x > 0 && !this.c[j - 1] && label[j - 1] < 0) { label[j - 1] = id; stack.push(j - 1); }
-        if (x < COLS - 1 && !this.c[j + 1] && label[j + 1] < 0) { label[j + 1] = id; stack.push(j + 1); }
-        if (y > 0 && !this.c[j - COLS] && label[j - COLS] < 0) { label[j - COLS] = id; stack.push(j - COLS); }
-        if (y < ROWS - 1 && !this.c[j + COLS] && label[j + COLS] < 0) { label[j + COLS] = id; stack.push(j + COLS); }
+        // the rim is always solid, so neighbours never wrap
+        for (const n of [j - 1, j + 1, j - COLS, j + COLS]) if (!this.c[n] && label[n] < 0) { label[n] = id; stack.push(n); }
       }
-      sizes.push(list.length); cells.push(list);
+      cells.push(list);
     }
-    return { label, sizes, cells };
-  }
-
-  // Region id of an entity (checks cells its body overlaps)
-  regionOf(e, label) {
-    const cx = Math.floor(e.x / CELL), cy = Math.floor(e.y / CELL);
-    let l = label[cy * COLS + cx];
-    if (l >= 0) return l;
-    const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-    for (const [sx, sy] of pts) {
-      const x = Math.floor((e.x + sx * e.r * 0.9) / CELL), y = Math.floor((e.y + sy * e.r * 0.9) / CELL);
-      if (x >= 0 && y >= 0 && x < COLS && y < ROWS) { l = label[y * COLS + x]; if (l >= 0) return l; }
-    }
-    return -1;
+    return { label, cells };
   }
 }
 
-function circleHitsSolid(x, y, r, grid) {
-  const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r - 0.001) / CELL);
-  const y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r - 0.001) / CELL);
-  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
-    if (!grid.get(cx, cy)) continue;
-    const nx = clamp(x, cx * CELL, cx * CELL + CELL), ny = clamp(y, cy * CELL, cy * CELL + CELL);
-    const dx = x - nx, dy = y - ny;
-    if (dx * dx + dy * dy < r * r) return true;
-  }
-  return false;
-}
-
-function circleRect(x, y, r, rx0, ry0, rx1, ry1) {
-  const nx = clamp(x, rx0, rx1), ny = clamp(y, ry0, ry1);
-  const dx = x - nx, dy = y - ny;
+// ── Movement ────────────────────────────────────────────────
+function circleRect(x, y, r, x0, y0, x1, y1) {
+  const dx = x - clamp(x, x0, x1), dy = y - clamp(y, y0, y1);
   return dx * dx + dy * dy < r * r;
 }
 
-// Move a circular body through the tile grid, reflecting off solid cells.
+function eachSolid(x, y, r, grid, fn) {
+  const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+    if (!grid.get(cx, cy)) continue;
+    const dx = x - clamp(x, cx * CELL, cx * CELL + CELL), dy = y - clamp(y, cy * CELL, cy * CELL + CELL);
+    if (dx * dx + dy * dy < r * r && fn(dx, dy)) return true;
+  }
+  return false;
+}
+const hitsSolid = (x, y, r, grid) => eachSolid(x, y, r, grid, () => true);
+
+// Move a round body, reflecting off solid cells. Returns 1 | 2 for x | y bounces.
 function moveBody(e, dt, grid) {
-  const sp = Math.max(Math.abs(e.vx), Math.abs(e.vy)) * dt;
-  const steps = Math.max(1, Math.ceil(sp / (Math.min(e.r, CELL / 2) * 0.5)));
-  const sdt = dt / steps; let hit = false;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(e.vx), Math.abs(e.vy)) * dt / 3)), h = dt / steps;
+  let hit = 0;
   for (let i = 0; i < steps; i++) {
-    e.x += e.vx * sdt;
-    if (circleHitsSolid(e.x, e.y, e.r, grid)) { e.x -= e.vx * sdt; e.vx = -e.vx; hit = true; }
-    e.y += e.vy * sdt;
-    if (circleHitsSolid(e.x, e.y, e.r, grid)) { e.y -= e.vy * sdt; e.vy = -e.vy; hit = true; }
+    e.x += e.vx * h; if (hitsSolid(e.x, e.y, e.r, grid)) { e.x -= e.vx * h; e.vx = -e.vx; hit |= 1; }
+    e.y += e.vy * h; if (hitsSolid(e.x, e.y, e.r, grid)) { e.y -= e.vy * h; e.vy = -e.vy; hit |= 2; }
   }
   return hit;
 }
 
-// If a body somehow ends up inside a wall, pop it to the nearest open cell.
-function unstick(e, grid) {
-  if (!circleHitsSolid(e.x, e.y, e.r, grid)) return;
-  const cx = Math.floor(e.x / CELL), cy = Math.floor(e.y / CELL);
-  for (let rad = 0; rad < 20; rad++) {
-    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
-      const px = (cx + dx + 0.5) * CELL, py = (cy + dy + 0.5) * CELL;
-      if (!circleHitsSolid(px, py, e.r, grid)) { e.x = px; e.y = py; return; }
-    }
+// A wall just closed against this body: nudge it clear along the contact
+// normal, never through to the other side. False if there is no room for it.
+function pushOut(e, grid) {
+  for (let k = 0; k < 24; k++) {
+    let best = 0, nx = 0, ny = 0;
+    eachSolid(e.x, e.y, e.r, grid, (dx, dy) => {
+      const d = Math.hypot(dx, dy), pen = e.r - d;
+      if (d > 0 && pen > best) { best = pen; nx = dx / d; ny = dy / d; }
+    });
+    if (!best) break;
+    e.x += nx * (best + 0.01); e.y += ny * (best + 0.01);
   }
+  if (!hitsSolid(e.x, e.y, e.r, grid)) return true;
+  if (e.r * 2 < CELL) {                       // small bodies always fit their own cell
+    const cx = Math.floor(e.x / CELL), cy = Math.floor(e.y / CELL);
+    if (!grid.get(cx, cy)) { e.x = mid(cx); e.y = mid(cy); return true; }
+  }
+  return false;
 }
 
-function randomDiagonal(speed) {
-  const a = rand(0.35, 1.22) + Math.floor(Math.random() * 4) * Math.PI / 2;
-  return [Math.cos(a) * speed, Math.sin(a) * speed];
+// A heading that never runs along an axis: those read as stuck.
+function diagonal(speed, a = rand(0.35, 1.22) + Math.floor(Math.random() * 4) * Math.PI / 2) {
+  let x = Math.cos(a), y = Math.sin(a);
+  if (Math.abs(x) < 0.3) x = 0.3 * (Math.sign(x) || 1);
+  if (Math.abs(y) < 0.3) y = 0.3 * (Math.sign(y) || 1);
+  const k = speed / Math.hypot(x, y);
+  return [x * k, y * k];
 }
 
 // ── Walls ───────────────────────────────────────────────────
-// A wall launch creates two arms that grow in opposite directions from
-// the origin cell. Each arm becomes solid independently when it reaches
-// an obstacle — exactly like the classic, but each arm can be broken alone.
+// One launch grows two arms from the origin cell. Each turns solid when it
+// reaches something, and each can be broken on its own.
 class Arm {
-  constructor(ox, oy, dx, dy) {
-    this.ox = ox; this.oy = oy; this.dx = dx; this.dy = dy;
-    this.prog = 0.5; this.covered = 1; this.complete = false; this.dead = false;
+  constructor(ox, oy, dx, dy, swift) {
+    this.ox = ox; this.oy = oy; this.dx = dx; this.dy = dy; this.swift = swift;
+    this.len = 0.5; this.done = false; this.dead = false;
+    let n = 1; while (!G.grid.get(ox + dx * n, oy + dy * n)) n++;
+    this.reach = n;                            // cells until it meets something
   }
-  extent() { return Math.min(this.prog, this.covered - 0.5) * CELL; }
+  get full() { return this.len >= this.reach - 0.5; }
+  grow(d, grid) {
+    // the way ahead can close while it grows (its twin just sealed something)
+    let n = 1; while (n < this.reach && !grid.get(this.ox + this.dx * n, this.oy + this.dy * n)) n++;
+    this.reach = n;
+    this.len = Math.min(this.len + d / CELL, this.reach - 0.5);
+  }
+  tip() { return [mid(this.ox) + this.dx * this.len * CELL, mid(this.oy) + this.dy * this.len * CELL]; }
   rect() {
-    const cx = (this.ox + 0.5) * CELL, cy = (this.oy + 0.5) * CELL, e = this.extent(), h = CELL / 2;
-    if (this.dx) {
-      const x2 = cx + this.dx * e;
-      return [Math.min(cx, x2), cy - h, Math.max(cx, x2), cy + h];
-    }
-    const y2 = cy + this.dy * e;
-    return [cx - h, Math.min(cy, y2), cx + h, Math.max(cy, y2)];
+    const x = mid(this.ox), y = mid(this.oy), [tx, ty] = this.tip(), h = CELL / 2;
+    return this.dx ? [Math.min(x, tx), y - h, Math.max(x, tx), y + h] : [x - h, Math.min(y, ty), x + h, Math.max(y, ty)];
   }
-  tip() {
-    const e = this.extent();
-    return [(this.ox + 0.5) * CELL + this.dx * e, (this.oy + 0.5) * CELL + this.dy * e];
-  }
-  grow(dt, speed, grid) {
-    this.prog += speed * dt / CELL;
-    while (this.prog > this.covered - 0.5) {
-      const nx = this.ox + this.dx * this.covered, ny = this.oy + this.dy * this.covered;
-      if (grid.get(nx, ny)) { this.prog = this.covered - 0.5; this.complete = true; break; }
-      this.covered++;
-    }
-  }
-  cells() {
-    const out = [];
-    for (let i = 0; i < this.covered; i++) out.push([this.ox + this.dx * i, this.oy + this.dy * i]);
-    return out;
-  }
+  cells() { return Array.from({ length: this.reach }, (_, i) => (this.oy + this.dy * i) * COLS + this.ox + this.dx * i); }
 }
 
-// ── Enemies ─────────────────────────────────────────────────
-class Enemy {
-  constructor(type, x, y, speedMul = 1) {
+// ── Creatures ───────────────────────────────────────────────
+class Creature {
+  constructor(type, x, y, tempo = 1) {
     const d = ENEMY[type];
-    this.type = type; this.x = x; this.y = y; this.r = d.r;
-    this.baseSpeed = d.speed * speedMul;
-    [this.vx, this.vy] = randomDiagonal(this.baseSpeed);
-    this.dead = false; this.t = Math.random() * 10; this.burst = 0;
-    this.fuse = -1; this.isolated = false; this.pocket = INTERIOR; this.spawnT = 0.6;
+    this.type = type; this.x = x; this.y = y; this.r = d.r; this.hit = d.hit;
+    this.cruise = d.speed * tempo;
+    [this.vx, this.vy] = diagonal(this.cruise);
+    this.t = Math.random() * 10; this.born = 0; this.dead = false;
+    this.dash = 0;                             // Skitter: seconds of flight left
+    this.fuse = -1;                            // Volatile: seconds left once lit
+    this.wander = rand(0.3, 0.9);
+    this.cornered = false; this.room = INTERIOR;
+    this.bump = 0; this.bumpAxis = 0;          // squash after a bounce
     this.trail = [];
-    this.nextJitter = rand(0.3, 0.9);
   }
-  get hostile() { return true; }
-  speed() { return Math.hypot(this.vx, this.vy); }
-  setSpeed(s) { const c = this.speed() || 1; this.vx *= s / c; this.vy *= s / c; }
+  get solid() { return this.born > 0.35; }     // newborns can't break a wall yet
+  get speed() { return Math.hypot(this.vx, this.vy); }
+  setSpeed(s) { const k = s / (this.speed || 1); this.vx *= k; this.vy *= k; }
 
   update(dt, g) {
-    this.t += dt;
-    if (this.spawnT > 0) this.spawnT -= dt;
-    let slow = g.stasis > 0 ? TUNE.stasisSlow : 1;
-    let target = this.baseSpeed * (this.burst > 0 ? 1.9 : 1);
-    if (this.burst > 0) this.burst -= dt;
+    this.t += dt; this.born += dt; this.dash = Math.max(0, this.dash - dt); this.bump = Math.max(0, this.bump - dt * 6);
+    const slow = g.hush > 0 ? TUNE.hushSlow : 1;
 
     if (this.type === 'volatile') {
-      this.nextJitter -= dt;
-      if (this.nextJitter <= 0) {
-        this.nextJitter = rand(0.25, 0.8);
-        const a = Math.atan2(this.vy, this.vx) + rand(-0.8, 0.8);
-        const s = this.baseSpeed * rand(0.75, 1.3);
-        this.vx = Math.cos(a) * s; this.vy = Math.sin(a) * s;
+      if ((this.wander -= dt * slow) <= 0) {
+        this.wander = rand(0.3, 0.8);
+        [this.vx, this.vy] = diagonal(this.cruise * rand(0.8, 1.2), Math.atan2(this.vy, this.vx) + rand(-0.7, 0.7));
       }
-      target = this.speed();
       if (this.fuse >= 0) {
-        const before = this.fuse;
-        this.fuse -= dt;
-        if (Math.floor(before * 8) !== Math.floor(this.fuse * 8)) Sound.play('fuse', 1 - this.fuse / TUNE.volatileFuse);
+        const was = this.fuse; this.fuse -= dt;
+        if (Math.floor(was * 7) !== Math.floor(this.fuse * 7)) g.sound('fuse', 1 - this.fuse / TUNE.fuse);
         if (this.fuse <= 0) { g.detonate(this); return; }
       }
+    } else if (this.type === 'seeker') {
+      const [tx, ty] = g.nearestTip(this.x, this.y) || [mid(g.cursor.cx), mid(g.cursor.cy)];
+      const now = Math.atan2(this.vy, this.vx), want = Math.atan2(ty - this.y, tx - this.x);
+      const turn = ((want - now + Math.PI * 3) % TAU) - Math.PI, max = TUNE.seekerTurn * dt * slow;
+      const a = now + clamp(turn, -max, max);
+      this.vx = Math.cos(a) * this.cruise; this.vy = Math.sin(a) * this.cruise;
+    } else {
+      this.setSpeed(lerp(this.speed, this.cruise * (this.dash > 0 ? 1.9 : 1), Math.min(1, dt * 4)));
     }
-    if (this.type === 'seeker') {
-      let tx, ty;
-      const tip = g.nearestTip(this.x, this.y);
-      if (tip) { [tx, ty] = tip; } else { tx = (g.cursor.cx + 0.5) * CELL; ty = (g.cursor.cy + 0.5) * CELL; }
-      const want = Math.atan2(ty - this.y, tx - this.x);
-      let cur = Math.atan2(this.vy, this.vx);
-      let diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      cur += clamp(diff, -TUNE.seekerTurn * dt, TUNE.seekerTurn * dt);
-      const s = this.baseSpeed * (tip ? 1.15 : 1);
-      this.vx = Math.cos(cur) * s; this.vy = Math.sin(cur) * s;
-      target = s;
-    }
-    if (this.type !== 'volatile' && this.type !== 'seeker') {
-      // ease back to cruising speed after a burst
-      const s = this.speed(); this.setSpeed(lerp(s, target, Math.min(1, dt * 3)));
-    }
-    const ovx = this.vx, ovy = this.vy;
-    this.vx *= slow; this.vy *= slow;
-    const bounced = moveBody(this, dt, g.grid);
-    this.vx /= slow; this.vy /= slow;
-    // moveBody may flip signs; preserve flipped direction with original magnitude
-    if (Math.sign(this.vx) !== Math.sign(ovx)) this.vx = -ovx; else this.vx = ovx;
-    if (Math.sign(this.vy) !== Math.sign(ovy)) this.vy = -ovy; else this.vy = ovy;
-    if (bounced && g.state === 'play') Sound.play('bounce', this.type === 'volatile' ? 900 : 520);
 
-    this.trail.push([this.x, this.y]); if (this.trail.length > 8) this.trail.shift();
+    const hit = moveBody(this, dt * slow, g.grid);
+    if (hit) { this.bump = 1; this.bumpAxis = hit; g.sound('bounce', this.type); }
+    this.trail.push(this.x, this.y); if (this.trail.length > 28) this.trail.splice(0, 2);
   }
 
-  // Skitter reaction when a wall is launched near it
-  startle() {
-    const a = Math.random() * Math.PI * 2;
-    const s = this.speed();
-    this.vx = Math.cos(a) * s; this.vy = Math.sin(a) * s;
-    // avoid near-axis headings that make it feel buggy
-    if (Math.abs(this.vx) < s * 0.25) this.vx = Math.sign(this.vx || 1) * s * 0.3;
-    if (Math.abs(this.vy) < s * 0.25) this.vy = Math.sign(this.vy || 1) * s * 0.3;
-    this.burst = 0.7;
+  // Skitters flee square away from a new wall, keeping their drift along it.
+  // Predictable on purpose: it makes them something you can herd.
+  flee(orient, ox, oy) {
+    const s = this.cruise, out = orient === 'h' ? Math.sign(this.y - oy) || 1 : Math.sign(this.x - ox) || 1;
+    if (orient === 'h') { this.vy = out * s; this.vx = Math.sign(this.vx || 1) * s * 0.45; }
+    else { this.vx = out * s; this.vy = Math.sign(this.vy || 1) * s * 0.45; }
+    this.dash = 0.7;
   }
 }
 
-// ── Boss ────────────────────────────────────────────────────
-// State the presentation reads (contracts C2/C3): phase, hp, hurt, dying,
-// spawnT, t, x, y, r, vx, vy; tele/teleMax/volley for the wind-up; plus
-// ringsLeft/ringT (rings still to fire, seconds to the next), recoil (1 → 0
-// over 0.25 s after each ring) and phaseT (seconds since the last phase change).
+// ── The Warden ──────────────────────────────────────────────
 class Warden {
-  constructor(x, y, speedMul = 1) {
-    const d = ENEMY.warden;
-    this.type = 'warden'; this.x = x; this.y = y; this.r = d.r;
-    this.baseSpeed = d.speed * speedMul;
-    [this.vx, this.vy] = randomDiagonal(this.baseSpeed);
-    this.dead = false; this.t = 0; this.phase = 1;
-    this.sparkT = 4; this.hatchT = 7; this.hurt = 0;
-    this.tele = 0; this.teleMax = 1; this.volley = null;
-    this.ringsLeft = 0; this.ringT = 0; this.recoil = 0; this.rush = false;
-    this.brace = 1; this.rageT = 1.5; this.phaseT = 99;
-    this.startArea = 1; this.area = 1; this.killArea = d.killArea;
-    this.dying = -1; this.spawnT = 1;
+  constructor(x, y, tempo = 1) {
+    this.type = 'warden'; this.x = x; this.y = y; this.r = ENEMY.warden.r; this.hit = ENEMY.warden.hit;
+    this.cruise = ENEMY.warden.speed * tempo;
+    [this.vx, this.vy] = diagonal(this.cruise);
+    this.t = 0; this.phase = 1; this.phaseT = 99; this.hurt = 0; this.dead = false; this.solid = true;
+    this.volleyT = 4; this.hatchT = 7; this.rageT = 1.5; this.brace = 1;
+    this.tele = 0; this.volley = null;         // wind-up seconds left, and exactly what it will fire
+    this.ringsLeft = 0; this.ringT = 0; this.recoil = 0;
+    this.area = INTERIOR; this.dying = -1;
   }
-  get hp() { return clamp((this.area - this.killArea) / (this.startArea - this.killArea), 0, 1); }
   get P() { return ENEMY.warden.phases[this.phase]; }
-  update(dt, g) {
-    this.t += dt; this.phaseT += dt; this.hurt = Math.max(0, this.hurt - dt);
-    this.recoil = Math.max(0, this.recoil - dt * 4);
-    if (this.spawnT > 0) this.spawnT -= dt;
-    if (this.dying >= 0) {
-      this.dying += dt;
-      if (Math.random() < dt * 9) Sound.play('throe', this.dying / 2.2);
-      if (this.dying > 2.2) g.bossDefeated(this);
-      return;
-    }
-    const P = this.P, slow = g.stasis > 0 ? TUNE.stasisSlow : 1;
-    // It plants itself while winding up and firing, so the lanes it shows stay true.
-    const busy = this.tele > 0 || this.ringsLeft > 0;
-    this.brace = lerp(this.brace, busy ? ENEMY.warden.brace : 1, Math.min(1, dt * 10));
-    if (P.rage && !busy && (this.rageT -= dt) <= 0) {
-      // Enraged: lurches onto a new heading every second or two (never near an axis).
-      this.rageT = rand(1.1, 1.9);
-      const a = Math.atan2(this.vy, this.vx) + rand(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1);
-      this.vx = Math.cos(a); this.vy = Math.sin(a);
-      if (Math.abs(this.vx) < 0.3) this.vx = Math.sign(this.vx || 1) * 0.3;
-      if (Math.abs(this.vy) < 0.3) this.vy = Math.sign(this.vy || 1) * 0.3;
-    }
-    const spd = this.baseSpeed * P.speed * this.brace;
-    const c = Math.hypot(this.vx, this.vy) || 1; this.vx *= spd / c; this.vy *= spd / c;
-    this.vx *= slow; this.vy *= slow;
-    moveBody(this, dt, g.grid);
-    this.vx /= slow; this.vy /= slow;
+  get hp() { const k = ENEMY.warden.crushArea; return clamp((this.area - k) / (INTERIOR - k), 0, 1); }
 
-    const rate = slow < 1 ? 0.25 : 1;
-    // Spark volley: wind up (telegraphed lanes), then fire exactly those lanes.
-    this.sparkT -= dt * rate;
-    if (this.sparkT <= 0 && !busy) this.windUp(g);
-    if (this.tele > 0) {
-      this.tele -= dt * rate;
-      if (this.tele <= 0) {
-        this.tele = 0; this.ringsLeft = this.volley.rings; this.ringT = 0;
-        // a phase change mid wind-up brings the next (angrier) volley in fast
-        this.sparkT = this.rush ? 0.8 : P.cooldown; this.rush = false;
-      }
+  update(dt, g) {
+    this.t += dt; this.phaseT += dt; this.hurt = Math.max(0, this.hurt - dt); this.recoil = Math.max(0, this.recoil - dt * 4);
+    if (this.dying >= 0) { this.dying += dt; if (this.dying > 1.9) g.wardenFalls(this); return; }
+    const P = this.P, sdt = dt * (g.hush > 0 ? 0.25 : 1), busy = this.tele > 0 || this.ringsLeft > 0;
+
+    this.brace = lerp(this.brace, busy ? ENEMY.warden.brace : 1, Math.min(1, dt * 10));
+    if (P.rage && !busy && (this.rageT -= sdt) <= 0) {
+      this.rageT = rand(1.1, 1.9);
+      [this.vx, this.vy] = diagonal(1, Math.atan2(this.vy, this.vx) + rand(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
     }
-    if (this.ringsLeft > 0) {
-      this.ringT -= dt * rate;
-      while (this.ringsLeft > 0 && this.ringT <= 0) { this.fireRing(g, this.volley.rings - this.ringsLeft); this.ringsLeft--; this.ringT += ENEMY.warden.ringGap; }
-    }
-    // hatch minions
-    this.hatchT -= dt * rate;
-    if (this.hatchT <= 0) {
+    const k = this.cruise * P.speed * this.brace / (Math.hypot(this.vx, this.vy) || 1);
+    this.vx *= k; this.vy *= k;
+    moveBody(this, dt * (g.hush > 0 ? TUNE.hushSlow : 1), g.grid);
+
+    if ((this.volleyT -= sdt) <= 0 && !busy) this.windUp(g);
+    if (this.tele > 0 && (this.tele -= sdt) <= 0) { this.tele = 0; this.ringsLeft = this.volley.rings; this.ringT = 0; this.volleyT = P.cooldown; }
+    if (this.ringsLeft > 0) for (this.ringT -= sdt; this.ringsLeft > 0 && this.ringT <= 0; this.ringT += ENEMY.warden.ringGap) this.fire(g, this.volley.rings - this.ringsLeft--);
+
+    if ((this.hatchT -= sdt) <= 0) {
       this.hatchT = P.hatch;
-      const minions = g.enemies.filter(e => !e.dead).length;
-      if (minions < P.maxMinions) {
-        const type = this.phase >= 3 && Math.random() < 0.5 ? 'skitter' : this.phase >= 2 && Math.random() < 0.3 ? 'seeker' : 'drifter';
-        g.spawnEnemy(type, this.x, this.y, true);
-        Sound.play('hatch');
-        Bus.emit('bossHatch', { boss: this, type });
-      }
+      if (g.enemies.length < P.crowd) g.hatch(this.phase >= 3 && Math.random() < 0.5 ? 'skitter' : this.phase >= 2 && Math.random() < 0.3 ? 'seeker' : 'drifter', this);
     }
   }
   windUp(g) {
-    const P = this.P, lane = Math.PI * 2 / P.n, dir = Math.random() < 0.5 ? -1 : 1;
-    const step = P.step * lane * dir;
+    const P = this.P, lane = TAU / P.n, step = P.step * lane;
     let off = Math.random() * lane;
-    if (P.aim) {
-      // centre the sweep on the cursor: the lanes point at where you build
-      const ax = (g.cursor.cx + 0.5) * CELL - this.x, ay = (g.cursor.cy + 0.5) * CELL - this.y;
-      off = Math.atan2(ay, ax) - step * (P.rings - 1) / 2;
-    }
-    this.volley = { n: P.n, off, rings: P.rings, step, speed: P.sparkSpeed };
-    this.tele = this.teleMax = P.tele;
-    Sound.play('bossCharge', { dur: P.tele, phase: this.phase });
-    Bus.emit('bossTele', { boss: this, volley: this.volley, dur: P.tele });
+    if (P.aim) off = Math.atan2(mid(g.cursor.cy) - this.y, mid(g.cursor.cx) - this.x);
+    this.volley = { n: P.n, rings: P.rings, off, step, speed: P.spark, tele: P.tele };
+    this.tele = P.tele;
+    g.sound('charge', P.tele);
   }
-  fireRing(g, k) {
-    const v = this.volley, base = v.off + k * v.step;
-    for (let i = 0; i < v.n; i++) {
-      const a = base + i / v.n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      g.sparks.push({ x: this.x + ca * this.r, y: this.y + sa * this.r, vx: ca * v.speed, vy: sa * v.speed, r: 4, life: 5, t: 0, ring: k, phase: this.phase });
+  // lane i of ring k points this way
+  lane(k, i) { const v = this.volley; return v.off + k * v.step + i / v.n * TAU; }
+  fire(g, k) {
+    for (let i = 0; i < this.volley.n; i++) {
+      const a = this.lane(k, i), ca = Math.cos(a), sa = Math.sin(a), s = this.volley.speed;
+      g.sparks.push({ x: this.x + ca * this.r, y: this.y + sa * this.r, vx: ca * s, vy: sa * s, r: 4, t: 0, color: this.P.color, dead: false });
     }
     this.recoil = 1;
-    Sound.play('volley', { ring: k, rings: v.rings, phase: this.phase });
-    Bus.emit('bossSparks', { boss: this, n: v.n, ring: k });
+    g.sound('volley', k);
+    Bus.emit('volley', { boss: this });
   }
-  setArea(a, g) {
-    if (!(a >= 0)) return;
-    const crush = a <= this.killArea && this.dying < 0;
-    if (a < this.area && this.dying < 0) { this.hurt = 0.4; if (!crush) Sound.play('bossHurt', this.phase); Bus.emit('bossHurt', { boss: this }); }
-    this.area = a;
-    const hp = this.hp;
-    const newPhase = hp <= 0.3 ? 3 : hp <= 0.62 ? 2 : 1;
-    // a capture that crushes it outright skips the phase fanfare: the crush owns the moment
-    if (crush) this.phase = Math.max(this.phase, newPhase);
-    if (newPhase > this.phase && this.dying < 0) {
-      this.phase = newPhase; this.phaseT = 0;
-      g.hitStop(0.15);
-      Sound.play(this.phase === 3 ? 'phase3' : 'phase2');
-      Bus.emit('bossPhase', { boss: this, phase: this.phase });
-      for (let i = 0; i < 2; i++) g.spawnEnemy('drifter', this.x, this.y, true);
-      // the new phase opens with its signature volley, straight after the roar
-      if (this.tele > 0 || this.ringsLeft > 0) this.rush = true;
-      else this.sparkT = Math.min(this.sparkT, 0.25);
-    }
-    if (crush) {
+  // Its room shrank to `cells` (0: it no longer fits at all).
+  confine(cells, g) {
+    if (this.dying >= 0 || cells >= this.area) return;
+    this.area = cells; this.hurt = 0.4;
+    if (cells <= ENEMY.warden.crushArea) {
       this.dying = 0; this.tele = 0; this.ringsLeft = 0;
-      // its sparks die with it: no cheap wall breaks during the death throes
-      for (const s of g.sparks) if (!s.dead) { s.dead = true; Bus.emit('sparkDie', { x: s.x, y: s.y }); }
-      g.hitStop(0.2);
-      Sound.play('crush');
-      Bus.emit('bossCrushed', { boss: this });
+      for (const s of g.sparks) s.dead = true;
+      g.hitStop(0.2); g.sound('crush');
+      Bus.emit('crushed', { boss: this });
+      return;
+    }
+    const phase = this.hp <= 0.3 ? 3 : this.hp <= 0.62 ? 2 : 1;
+    if (phase > this.phase) {
+      this.phase = phase; this.phaseT = 0; this.volleyT = Math.min(this.volleyT, 1);
+      g.hitStop(0.12); g.sound('phase', phase);
+      g.hatch('drifter', this);
+      Bus.emit('phase', { boss: this, phase });
     }
   }
 }
 
-// ── Pickups ─────────────────────────────────────────────────
-class Pickup {
-  constructor(kind, value, x, y) {
-    this.kind = kind; this.value = value; this.x = x; this.y = y; this.r = 9;
-    [this.vx, this.vy] = randomDiagonal(48);
-    this.life = kind === 'coin' ? TUNE.coinLife : TUNE.giftLife; this.t = 0; this.dead = false;
+// ── Gifts ───────────────────────────────────────────────────
+// Drifting lights. Touch one with a growing wall, or close one in, to take it.
+class Gift {
+  constructor(kind, x, y) {
+    this.kind = kind; this.x = x; this.y = y; this.r = 7.9; this.dead = false; this.t = 0;
+    this.life = TUNE.giftLife; [this.vx, this.vy] = diagonal(42);
   }
-  update(dt, g) {
-    this.t += dt; this.life -= dt;
-    if (this.life <= 0) { this.dead = true; Sound.play('expire'); Bus.emit('pickupExpire', { x: this.x, y: this.y, color: this.color() }); return; }
-    moveBody(this, dt, g.grid);
-  }
-  color() { return this.kind === 'coin' ? (this.value < 1 ? '#ff4d5e' : '#ffd84a') : GIFTS[this.value].color; }
+  update(dt, g) { this.t += dt; if ((this.life -= dt) <= 0) this.dead = true; else moveBody(this, dt, g.grid); }
 }
