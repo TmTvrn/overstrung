@@ -16,7 +16,7 @@ export class Stage {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0, 0, 0); this.camera = new THREE.PerspectiveCamera(CAMERA.fov, CAMERA.aspect, 4, 160); this.film = new Film(); this.dice = chance(11); const rand = () => this.dice();
-    this.scene.environmentIntensity = 0.85; const L = this.lamp = new THREE.SpotLight('#ffb366', 1393, 0, Math.PI * 37 / 180, 0.85, 2); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.radius = 3; L.shadow.bias = -0.0006; L.shadow.normalBias = 0.03; this.cold = new THREE.DirectionalLight('#6b99ff', 1); this.fires = Array.from({ length: LIGHTS }, () => new THREE.PointLight('#ff9a4a', 0, 0, 2)); this.flashes = [];
+    this.scene.environmentIntensity = 1.05; const L = this.lamp = new THREE.SpotLight('#ffb366', 1393, 0, Math.PI * 37 / 180, 0.85, 2); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.radius = 3; L.shadow.bias = -0.0006; L.shadow.normalBias = 0.03; this.cold = new THREE.DirectionalLight('#6b99ff', 1); this.fires = Array.from({ length: LIGHTS }, () => new THREE.PointLight('#ff9a4a', 0, 0, 2)); this.flashes = [];
     this.scene.add(L, L.target, this.cold, this.cold.target, ...this.fires);
     this.surface = photographed(); this.set = new THREE.Group(); this.scene.add(this.set);
     this.bodies = new Bodies(this.scene); this.fx = new Fx(this.scene, rand); this.strings = new Strings(this.scene, rand); this.cast = new Cast(this.scene, this.bodies, rand); this.bodies.onHit = (p, v) => { if (v > 5 && this.fx.p.length < 300) this.fx.smoke(p.x, p.z, 1, 0.8, 0.08, 0.28, 0.06); };
@@ -33,7 +33,8 @@ export class Stage {
     if (kit) {
       const [photo, paint, env, set] = kit;
       photo.anisotropy = 4; u.photo.value = photo; u.paint.value = paint || photo; u.top.value = info.photo.top; u.gamma.value = info.photo.gamma; if (env) this.sky(env, info.env); else this.room(); set.scene.updateMatrixWorld(true); set.scene.traverse(o => { if (o.isMesh) geo.push({ g: o.geometry.applyMatrix4(o.matrixWorld), floor: o.name.startsWith('floor') }); });
-      key = info.key; this.lamp.color.setRGB(...key.color); this.lamp.intensity = key.watts / (4 * Math.PI); this.lamp.angle = key.cone * Math.PI / 180; this.lamp.penumbra = key.blend; const c = info.cold; this.cold.color.setRGB(...c.color); this.cold.position.set(...c.at); this.cold.target.position.set(...c.to); this.cold.intensity = c.watts / Math.PI / 960 * 0.35; this.view(info.camera, info.photoFov);
+      key = info.key; this.lamp.color.setRGB(...key.color); this.lamp.intensity = key.watts / (4 * Math.PI) * 1.3; // a touch over the photograph's, so the living stand out from the furniture
+      this.lamp.angle = key.cone * Math.PI / 180; this.lamp.penumbra = key.blend; const c = info.cold; this.cold.color.setRGB(...c.color); this.cold.position.set(...c.at); this.cold.target.position.set(...c.to); this.cold.intensity = c.watts / Math.PI / 960 * 0.35; this.view(info.camera, info.photoFov);
     } else geo = this.mockSet();
     this.lamp.position.set(...key.at); this.lamp.target.position.set(...key.to); const d = this.lamp.position.distanceTo(this.lamp.target.position); this.lamp.shadow.camera.near = d * 0.5; this.lamp.shadow.camera.far = d * 1.7; this.strings.blur.material.uniforms.lamp.value.copy(this.lamp.position); this.strings.sun.lamp.value.copy(this.lamp.position); this.strings.sun.sky.value.copy(this.cold.position).sub(this.cold.target.position).normalize(); EDGE.sky.value.copy(this.strings.sun.sky.value);
     for (const { g, floor } of geo) { if (!g.attributes.normal) g.computeVertexNormals(); const m = new THREE.Mesh(g, this.surface); m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = floor ? -1 : -2; this.set.add(m); }
@@ -104,7 +105,17 @@ export class Stage {
     const c = this.camera; c.fov = 2 * Math.atan(Math.tan(CAMERA.fov * Math.PI / 360) / (e.zoom + br * 0.012) / wide) * 180 / Math.PI; const slack = Math.max(0.05, 1.112 - 1 / e.zoom), hold = (v, m) => m * Math.tanh(v / m), ox = clamp(e.x + hold(kx, 0.45) + Math.sin(t * 0.31) * 0.05, -15.3 * slack, 15.3 * slack), oz = clamp(e.z + hold(kz, 0.4), -9.6 * slack, 9.6 * slack); c.position.set(CAMERA.at[0] + ox + Math.sin(t * 0.21) * 0.12, CAMERA.at[1] + back * 0.5 + br * 0.2, CAMERA.at[2] + oz + back * 0.4); c.up.set(hold(kx, 0.45) * 0.008, 1, 0); c.lookAt(CAMERA.to[0] + ox, CAMERA.to[1], CAMERA.to[2] + oz); c.updateProjectionMatrix(); c.updateMatrixWorld();
     // Never lose more than half of the near rim.
     const low = V(ox, 0.85, 7.85).project(c).y; if (low < -1) { c.position.z += (-1 - low) * 9.4 / e.zoom; c.updateMatrixWorld(); }
+    this.stay(c);
     const pool = this.surface.uniforms.pool.value; pool.set(damp(pool.x, p.x, 5, dt), damp(pool.y, p.z, 5, dt), 0, 1);
+  }
+
+  /** However hard it is thrown about, the camera never looks past the edge of the photograph: ease back toward where it was taken until all four corners are on it. */
+  stay(c) {
+    const from = c.position.clone(), q = c.quaternion.clone(), lens = Math.tan(c.fov * Math.PI / 360), u = this.surface.uniforms.view.value, home = this.home ||= (() => { const h = new THREE.PerspectiveCamera(); h.position.set(...CAMERA.at); h.lookAt(...CAMERA.to); return h; })(), rest = Math.tan(CAMERA.fov * Math.PI / 360), p = new THREE.Vector4(), d = V();
+    const at = k => { c.position.lerpVectors(home.position, from, k); c.quaternion.slerpQuaternions(home.quaternion, q, k); c.fov = 2 * Math.atan(lerp(rest, lens, k)) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); };
+    // The set isn't flat, so ask at the floor and above and below it.
+    const safe = () => { for (const x of [-1, 1]) for (const y of [-1, 1]) for (const h of [2.5, 0, -2.5]) { d.set(x, y, 0.5).unproject(c).sub(c.position); const t = (h - c.position.y) / d.y; p.set(c.position.x + d.x * t, h, c.position.z + d.z * t, 1).applyMatrix4(u); if (Math.max(Math.abs(p.x), Math.abs(p.y)) > 0.985 * p.w) return false; } return true; };
+    at(1); if (safe()) return; let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; at(k); if (safe()) lo = k; else hi = k; } at(lo);
   }
 
   pose(W, dt) {

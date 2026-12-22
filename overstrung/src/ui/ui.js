@@ -25,7 +25,7 @@ export class Ui {
     this.card = line(-2.6, 'ov-title'); this.write(this.card, 'Overstrung');
     this.how = line(4.9, null, 'ov-small'); this.how.small.textContent = 'WASD to move.  Mouse to aim, hold, and let go.  Space to dash.';
     this.press = line(6, null, 'ov-hint'); this.press.small.textContent = 'Press any key';
-    this.wave = line(-0.4, 'ov-wave'); this.end = line(-0.6, 'ov-end', 'ov-small'); this.hint = line(5.5, null, 'ov-hint'); this.lines = [this.card, this.how, this.press, this.wave, this.end, this.hint];
+    this.wave = line(4.9, 'ov-wave'); this.end = line(-2.2, 'ov-end', 'ov-small'); this.hint = line(5.5, null, 'ov-hint'); this.lines = [this.card, this.how, this.press, this.wave, this.end, this.hint];
     this.svg = document.createElementNS(SVG, 'svg'); this.svg.setAttribute('class', 'ov-turns'); this.svg.setAttribute('viewBox', '-70 -45 140 90'); root.append(this.svg);
     this.turns = []; this.t = 0; this.fresh();
   }

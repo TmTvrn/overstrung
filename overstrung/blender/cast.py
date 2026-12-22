@@ -139,7 +139,7 @@ def bits():
     for i in range(6): z = 0.04 - i * 0.062; pr += [(0.085, z), (0.055, z - 0.03)]
     o = lathe('sc', pr + [(0, -0.40)], 20, S, sc); block('slot', (0.30, 0.045, 0.03), (0, 0, 0.162), 0, plain('slotdark', (0.01, 0.008, 0.007), 0.8), sc); [put(k, X90) for k in sc.children]
     ch = empty('chip', parent=root); rnd = random.Random(9); a = [(-0.10, -0.42), (0.03, -0.50), (0.11, -0.28), (0.15, 0.05), (0.08, 0.20), (0.10, 0.46), (0.0, 0.33), (-0.04, 0.50), (-0.09, 0.26), (-0.14, 0.10)]
-    o = plate('ch', a, 0.07, 0.008, walnut('bitwalnut', 1, wear=0.62), ch, 1); o.location.z = -0.035
+    o = plate('ch', a, 0.07, 0.008, walnut('bitwalnut', 1, wear=-0.6, light=(0.46, 0.20, 0.07)), ch, 1); o.location.z = -0.035
     for v in o.data.vertices: v.co.z += 0.10 * v.co.y ** 2 + v.co.x * 0.12
     hk = empty('hook', parent=root); ring = [(math.cos(math.tau * i / 20) * 0.085, 0.0 + math.sin(math.tau * i / 20) * 0.085, 0) for i in range(21)]; tube('eye', ring, 0.034, 8, B, hk, False)
     p = catmull([(0, -0.07, 0), (0, -0.26, 0), (0, -0.40, -0.01), (0, -0.50, -0.09), (0, -0.48, -0.20), (0, -0.40, -0.25)], 5); n = len(p); tube('claw', p, [0.045 if i < n * 0.65 else 0.045 * (1 - (i / (n - 1) - 0.65) / 0.35) + 0.004 for i in range(n)], 10, B, hk)
@@ -149,17 +149,18 @@ def bits():
 def cats_eye_image(path, H=640):
     """What you'd see looking into a cat's-eye from every direction at once: march a slanted ray through twisted vanes, bubbles and tinted glass."""
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
     W = 2 * H; lat = (0.5 - (np.arange(H) + 0.5) / H) * np.pi; lon = ((np.arange(W) + 0.5) / W - 0.5) * 2 * np.pi; lon, lat = np.meshgrid(lon, lat)
     n = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], -1).astype(np.float32); e = np.stack([-np.sin(lon), np.cos(lon), np.zeros_like(lon)], -1).astype(np.float32)
     slant = np.radians(24) * np.cos(lat)[..., None]; ray = -np.cos(slant) * n + np.sin(slant) * e
     col = np.zeros((H, W, 3), np.float32); left = np.ones((H, W), np.float32); tint_ = np.array([1.35, 0.42, 0.55], np.float32)
     vanes = [((0.02, 0.17, 0.62), (0.45, 0.80, 0.95)), ((0.86, 0.84, 0.74), (0.75, 0.10, 0.04)), ((0.01, 0.42, 0.36), (0.90, 0.72, 0.16))]
     rs = np.random.RandomState(7); bub = [(v / np.linalg.norm(v) * rs.uniform(0.55, 0.9), rs.uniform(0.018, 0.05)) for v in rs.normal(size=(22, 3))]
-    for t in np.linspace(0.02, 1.9, 90):
-        p = n + ray * t; r = np.sqrt((p * p).sum(-1)); live = (r < 0.985) & (left > 0.02); fade = np.exp(-tint_ * t * 0.55)
+    jit = rs.uniform(0, 1.88 / 89, (H, W)).astype(np.float32)  # so the marching steps blur into glass instead of showing as teeth
+    for step, t in enumerate(np.linspace(0.02, 1.9, 90, dtype=np.float32)):
+        t = t + jit; p = n + ray * t[..., None]; r = np.sqrt((p * p).sum(-1)); live = (r < 0.985) & (left > 0.02); fade = np.exp(-tint_ * t[..., None] * 0.55)
         for c, rad in bub:
-            if t > 0.75: break
+            if step > 36: break
             d = np.sqrt(((p - c.astype(np.float32)) ** 2).sum(-1)); hit = live & (d < rad); rimmed = np.clip((d / rad - 0.35) / 0.5, 0, 1)[..., None]; a = 0.45 * hit
             col += (left * a)[..., None] * (rimmed * np.array([0.85, 0.95, 0.95]) + (1 - rimmed) * np.array([0.05, 0.12, 0.12])) * fade; left = left * (1 - a)
         z = p[..., 2]; reach = 0.80 * np.sqrt(np.clip(1 - (z / 0.94) ** 2, 0, 1)) + 1e-4
@@ -170,7 +171,7 @@ def cats_eye_image(path, H=640):
             col += (left * a)[..., None] * c * fade * 1.25; left = left * (1 - a)
     glow = 0.5 + 0.5 * np.clip(n @ np.array([-0.3, 0.2, 0.9], np.float32), 0, 1)
     col += left[..., None] * np.array([0.035, 0.115, 0.105]) * glow[..., None]
-    c = np.clip(col, 0, 1); Image.fromarray((np.where(c < 0.0031, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255).astype(np.uint8)).save(path)
+    c = np.clip(col, 0, 1); Image.fromarray((np.where(c < 0.0031, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.9)).save(path)
 
 def marble():
     root = empty('ball'); path = os.path.join(TMP, 'cats_eye.png'); cats_eye_image(path)

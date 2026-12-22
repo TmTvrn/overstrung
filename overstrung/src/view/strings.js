@@ -56,14 +56,14 @@ export class Strings {
   clear() { this.live.clear(); this.dead.length = 0; }
 
   /** Lay a tube through `count` points. `rest` is how long the wire is unstretched, so the winding opens as it is drawn. */
-  tube(pts, count, rest, { bareA = true, bareB = true, tight = 0, glint = null, worn = null } = {}) {
+  tube(pts, count, rest, { bareA = true, bareB = true, tight = 0, glint = null, worn = null, dull = 0 } = {}) {
     if (this.used >= ROPES) return; const { P, Nn, U, C, A } = this, base = this.used++ * N * (SIDES + 1), T = V(), S = V(), B = V(); let run = 0, total = 0; for (let i = 1; i < count; i++) total += pts[i].distanceTo(pts[i - 1]); total = total || 1;
     for (let i = 0; i < N; i++) {
       const k = Math.min(i, count - 1), p = pts[k]; if (i && i < count) run += p.distanceTo(pts[k - 1]);
       T.subVectors(pts[Math.min(count - 1, k + 1)], pts[Math.max(0, k - 1)]); if (T.lengthSq() < 1e-10) T.set(1, 0, 0); T.normalize();
       if (!i) { S.set(-T.z, 0, T.x); if (S.lengthSq() < 1e-4) S.set(1, 0, 0); } S.addScaledVector(T, -S.dot(T)).normalize(); B.crossVectors(S, T);
       // The last bit at each end is bare steel core.
-      const wound = (worn ? worn(run / total) : 1) * Math.min(bareA ? smooth((run - 0.3) / 0.22) : 1, bareB ? smooth((total - run - 0.3) / 0.22) : 1), rad = R * lerp(0.42, 1, wound) * (1 - tight * 0.12), g = 1.05 + tight * 0.5 + (glint ? glint(run / total) : 0);
+      const wound = (worn ? worn(run / total) : 1) * Math.min(bareA ? smooth((run - 0.3) / 0.22) : 1, bareB ? smooth((total - run - 0.3) / 0.22) : 1), rad = R * lerp(0.42, 1, wound) * (1 - tight * 0.12), g = (1.05 + tight * 0.5) * (1 - dull) + (glint ? glint(run / total) : 0);
       for (let j = 0; j <= SIDES; j++) {
         const o = base + i * (SIDES + 1) + j, an = j / SIDES * TAU, c = Math.cos(an), s = Math.sin(an), nx = S.x * c + B.x * s, ny = S.y * c + B.y * s, nz = S.z * c + B.z * s;
         P.setXYZ(o, p.x + nx * rad, p.y + ny * rad, p.z + nz * rad); Nn.setXYZ(o, nx, ny, nz); U.setXY(o, (run / total) * rest / PITCH, j / SIDES); A.setXYZW(o, T.x, T.y, T.z, tight); C.setXYZ(o, lerp(0.5, 0.92, wound) * g, lerp(0.5, 0.33, wound) * g, lerp(0.52, 0.095, wound) * g);
@@ -72,13 +72,13 @@ export class Strings {
   }
   hook(at, dx, dz, tip = 0) { const h = this.hooks, o = this.tmp; if (h.count >= 48) return; o.position.copy(at); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.rotateX(tip); o.scale.setScalar(1.15); o.updateMatrix(); h.setMatrixAt(h.count++, o.matrix); }
 
-  whisker(at, a, k) { const h = this.curls, o = this.tmp; if (h.count >= 60) return; o.position.set(at.x + Math.cos(a) * 0.1, at.y + 0.08, at.z + Math.sin(a) * 0.1); o.rotation.set(a * 1.7, a, k); o.scale.setScalar(0.8 + (k % 3) * 0.4); o.updateMatrix(); h.setMatrixAt(h.count++, o.matrix); }
+  whisker(at, a, k) { const h = this.curls, o = this.tmp; if (h.count >= 60) return; o.position.set(at.x + Math.cos(a) * 0.1, at.y + 0.08, at.z + Math.sin(a) * 0.1); o.rotation.set(a * 1.7, a, k); o.scale.setScalar(0.45 + (k % 3) * 0.2); o.updateMatrix(); h.setMatrixAt(h.count++, o.matrix); }
 
-  slot(id) { let q = this.live.get(id); if (!q) this.live.set(id, q = { seen: 0, sag: 0, n: 3, pulses: [], leanAt: 0.5, phase: this.rand() * 6, pts: Array.from({ length: N }, () => V()), bow: 0, bowV: 0 }); return q; }
+  slot(id) { let q = this.live.get(id); if (!q) this.live.set(id, q = { seen: 0, n: 5, pulses: [], leanAt: 0.5, phase: this.rand() * 6, pts: Array.from({ length: N }, () => V()), bow: 0, bowV: 0 }); return q; }
   on(e, W) {
     const s = e.string && W.strings.find(s => s.id === e.string);
-    if (e.type === 'loose' && s) { const q = this.slot(s.id); q.n = e.power > 0.5 ? 3 : 2; q.pulses.push({ at: s.at, t: 0, size: 0.35 + e.power * 1.1, dx: Math.cos(e.dir), dz: Math.sin(e.dir) }); }
-    if ((e.type === 'twang' || e.type === 'pluck') && s) { const q = this.slot(s.id); q.n = 2 + ((this.rand() * 3) | 0); q.pulses.push({ at: s.at ?? 0.5, t: 0, size: e.type === 'twang' ? 0.5 : e.amp * 0.6, dx: -(s.b[1] - s.a[1]) / s.L, dz: (s.b[0] - s.a[0]) / s.L }); }
+    if (e.type === 'loose' && s) { const q = this.slot(s.id); q.n = e.power > 0.5 ? 6 : 5; q.pulses.push({ at: s.at, t: 0, size: 0.35 + e.power * 1.1, dx: Math.cos(e.dir), dz: Math.sin(e.dir) }); }
+    if ((e.type === 'twang' || e.type === 'pluck') && s) { const q = this.slot(s.id); q.n = 4 + ((this.rand() * 3) | 0); q.pulses.push({ at: s.at ?? 0.5, t: 0, size: e.type === 'twang' ? 0.5 : e.amp * 0.6, dx: -(s.b[1] - s.a[1]) / s.L, dz: (s.b[0] - s.a[0]) / s.L }); }
     if (e.type === 'cut' || e.type === 'gone') { const q = this.live.get(e.string); if (q) this.sever(q, e.type === 'cut' ? [e.x, e.z] : null); }
   }
 
@@ -96,37 +96,38 @@ export class Strings {
       const m = 10, side = (N - m) / 2; for (let i = 0; i < side; i++) { const t = i / side, u = (i + 1) / side; set(i, lerp(s.a[0], A[0], t), lerp(s.a[1], A[2], t), lerp(y, A[1], t)); set(side + m + i, lerp(B[0], s.b[0], u), lerp(B[2], s.b[1], u), lerp(B[1], y, u)); } for (let i = 0; i < m; i++) { const t = i / (m - 1); set(side + i, lerp(A[0], B[0], t), lerp(A[2], B[2], t), lerp(A[1], B[1], t)); }
       for (let n = 0; n < 2; n++) for (let i = side - 3; i < side + m + 3; i++) p[i].lerp(this.tip.copy(p[i - 1]).add(p[i + 1]).multiplyScalar(0.5), 0.6);
       const shake = s.pull ** 2 * 0.035; if (shake > 0.002) for (let i = 1; i < N - 1; i++) { const t = i / (N - 1); p[i].y += Math.sin(t * 40 + W.t * 230) * shake * Math.sin(t * Math.PI); }
-    } else for (let i = 0; i < N; i++) { const t = i / (N - 1), sag = q.sag * 4 * t * (1 - t), off = q.bow * (t < q.leanAt ? t / q.leanAt : (1 - t) / (1 - q.leanAt)) + sag * 0.35 * Math.sin(t * 9 + W.t * 2.2); set(i, lerp(s.a[0], s.b[0], t) - uz * off, lerp(s.a[1], s.b[1], t) + ux * off, y - sag * 0.42); }
+    } else for (let i = 0; i < N; i++) { const t = i / (N - 1), off = q.bow * (t < q.leanAt ? t / q.leanAt : (1 - t) / (1 - q.leanAt)); set(i, lerp(s.a[0], s.b[0], t) - uz * off, lerp(s.a[1], s.b[1], t) + ux * off); }
   }
   /** Something is leaning on it. */
   lean(s, q, W, dt) {
     let lean = 0; const ex = (s.b[0] - s.a[0]) / s.L, ez = (s.b[1] - s.a[1]) / s.L;
-    if (s.mode === 'set') for (const f of W.foes) { const t = ((f.x - s.a[0]) * ex + (f.z - s.a[1]) * ez) / s.L, d = (f.x - s.a[0]) * -ez + (f.z - s.a[1]) * ex; if (t > 0.03 && t < 0.97 && Math.abs(d) < f.r * 0.78) { const push = -(Math.sign(d) || 1) * (f.r * 0.78 - Math.abs(d) + 0.16); if (Math.abs(push) > Math.abs(lean)) { lean = push; q.leanAt = t; } } }
-    for (let n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; n--;) { q.bowV += ((lean - q.bow) * 260 - q.bowV * 14) * h; q.bow += q.bowV * h; }
+    if (s.mode === 'set') for (const f of W.foes) { if (f.ghost || f.enter > 0) continue; const t = ((f.x - s.a[0]) * ex + (f.z - s.a[1]) * ez) / s.L, d = (f.x - s.a[0]) * -ez + (f.z - s.a[1]) * ex; if (t > 0.03 && t < 0.97 && Math.abs(d) < f.r * 0.78) { const push = -(Math.sign(d) || 1) * (f.r * 0.78 - Math.abs(d) + 0.16); if (Math.abs(push) > Math.abs(lean)) { lean = push; q.leanAt = t; } } }
+    for (let n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; n--;) { q.bowV += ((lean - q.bow) * (lean ? 500 : 2600) - q.bowV * (lean ? 30 : 86)) * h; q.bow += q.bowV * h; }
   }
 
   pose(W, dt, camera) {
-    this.used = 0; this.hooks.count = this.curls.count = 0; let ribbons = 0; const T = V(), S = V(), eye = V(), at = V(), pts = this.pts, standing = W.strings.filter(s => s.mode === 'set'), oldest = standing.length > 2 ? standing[0] : null;
+    this.used = 0; this.hooks.count = this.curls.count = 0; let ribbons = 0; const T = V(), S = V(), eye = V(), at = V(), pts = this.pts;
     for (const q of this.live.values()) q.seen = 0;
     for (const s of W.strings) {
       if (s.mode === 'gone') continue; const q = this.slot(s.id), lx = -(s.b[1] - s.a[1]) / s.L, lz = (s.b[0] - s.a[0]) / s.L; q.seen = 1; q.live = 1;
-      q.sag = damp(q.sag, s === oldest ? 1 : clamp(s.wear || 0) * 0.55, s === oldest ? 5 : 14, dt); this.lean(s, q, W, dt); this.shape(s, q, W);
-      const A = s.mode === 'fly' ? 0 : Math.min(0.5, s.amp * 0.44) * clamp(s.L / 9, 0.35, 1), osc = Math.sin(W.t * TAU * 13.7 + q.phase); for (const u of q.pulses) u.t += dt; q.pulses = q.pulses.filter(u => u.t < 0.5);
+      this.lean(s, q, W, dt); this.shape(s, q, W);
+      const A = s.mode === 'fly' ? 0 : Math.min(0.34, s.amp * 0.30) * clamp(s.L / 9, 0.35, 1), osc = Math.sin(W.t * TAU * 23.7 + q.phase); for (const u of q.pulses) u.t += dt; q.pulses = q.pulses.filter(u => u.t < 0.5);
       if (A > 0.02 && ribbons < 8) {
         const o = ribbons++ * N * 2; for (let i = 0; i < N; i++) { const t = i / (N - 1); T.subVectors(pts[Math.min(N - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize(); eye.subVectors(camera.position, pts[i]).normalize(); S.crossVectors(T, eye).normalize(); const w = A * (0.2 * Math.sin(Math.PI * t) + 0.75 * Math.abs(Math.sin(q.n * Math.PI * t))); for (const k of [0, 1]) { at.copy(pts[i]).addScaledVector(S, (k ? 1 : -1) * (w + R)); this.BP.setXYZ(o + i * 2 + k, at.x, at.y, at.z); this.BI.setXYZ(o + i * 2 + k, k ? 1 : -1, w, 1); } }
       }
       for (let i = 1; i < N - 1; i++) {
-        const t = i / (N - 1), m = A * osc * (0.75 * Math.sin(q.n * Math.PI * t) + 0.2 * Math.sin(Math.PI * t)); let ox = lx * m * 0.8, oz = lz * m * 0.8;
+        const t = i / (N - 1), m = A * osc * 0.45 * (0.75 * Math.sin(q.n * Math.PI * t) + 0.2 * Math.sin(Math.PI * t)); let ox = lx * m * 0.8, oz = lz * m * 0.8;
         for (const u of q.pulses) { const go = u.t * 62 / s.L; let w = 0; for (const sgn of [-1, 1]) { let c = (((u.at + sgn * go) % 2) + 2) % 2, f = 1; if (c > 1) { c = 2 - c; f = -1; } w += f * Math.exp(-(((t - c) * s.L / 0.9) ** 2)); } w *= u.size * Math.exp(-u.t * 7); ox += u.dx * w; oz += u.dz * w; }
-        pts[i].x += ox; pts[i].y = Math.max(R, pts[i].y + m * 0.45); pts[i].z += oz;
+        // The wall is where the wire is: it never strays far from straight.
+        const far = Math.hypot(ox, oz), keep = far > 1e-6 ? 0.14 * Math.tanh(far / 0.14) / far : 1; pts[i].x += ox * keep; pts[i].y = Math.max(R, pts[i].y + m * 0.45); pts[i].z += oz * keep;
       }
       // The ends climb over the felt and hook on the iron.
-      for (const k of [1, -1]) { const n = k > 0 ? s.la : s.lb, reach = smooth((n - 0.85) / 0.15); if (reach > 0) for (let i = 0; i < 4; i++) { const e = pts[k > 0 ? i : N - 1 - i], f = [1, 0.55, 0.25, 0.08][i] * reach; e.x -= k * lz * 0.5 * f; e.z += k * lx * 0.5 * f; e.y += 0.24 * f; } }
+      for (const k of [1, -1]) { const n = k > 0 ? s.la : s.lb, reach = smooth((n - 0.85) / 0.15), end = pts[k > 0 ? 0 : N - 1], T1 = T.subVectors(end, pts[k > 0 ? 7 : N - 8]).setY(0).normalize(); if (reach > 0) for (let i = 0; i < 4; i++) { const e = pts[k > 0 ? i : N - 1 - i], f = [1, 0.55, 0.25, 0.08][i] * reach; e.x += T1.x * 0.36 * f; e.z += T1.z * 0.36 * f; e.y += 0.16 * f; } }
       for (let i = 0; i < N; i++) q.pts[i].copy(pts[i]);
       // Tired wire: the copper parts where it was struck, and curls.
       const wear = s.wear || 0; if (wear > (q.wear || 0)) { q.wear = wear; q.sore = q.sore || []; q.sore.push(s.at ?? 0.5); } const sore = q.sore, worn = sore ? t => sore.reduce((k, c) => k * (1 - 0.8 * Math.exp(-(((t - c) * s.L / 0.32) ** 2))), 1) : null;
       if (sore) sore.forEach((c, n) => { const o = pts[Math.round(clamp(c) * (N - 1))]; for (let k = 0; k < 4; k++) this.whisker(o, (k * 2.4 + n + q.phase), k); });
-      const pu = q.pulses[q.pulses.length - 1], go = pu ? pu.t * 62 / s.L : 0; this.tube(pts, N, s.mode === 'fly' ? s.la * s.A + s.lb * s.B : s.L, { worn, tight: s.mode === 'hold' ? s.pull : 0, glint: pu ? t => 1.5 * Math.exp(-pu.t * 6) * (Math.exp(-(((t - pu.at - go) * s.L) ** 2)) + Math.exp(-(((t - pu.at + go) * s.L) ** 2))) : null });
+      const pu = q.pulses[q.pulses.length - 1], go = pu ? pu.t * 62 / s.L : 0; this.tube(pts, N, s.mode === 'fly' ? s.la * s.A + s.lb * s.B : s.L, { worn, dull: 0.4 * clamp(wear), tight: s.mode === 'hold' ? s.pull : 0, glint: pu ? t => 1.5 * Math.exp(-pu.t * 6) * (Math.exp(-(((t - pu.at - go) * s.L) ** 2)) + Math.exp(-(((t - pu.at + go) * s.L) ** 2))) : null });
       this.hook(pts[0], -lz, lx, s.la < 1 ? s.age * 22 : 0); this.hook(pts[N - 1], lz, -lx, s.lb < 1 ? s.age * 22 : 0);
     }
     for (const [id, q] of this.live) if (!q.seen) { if (q.live) this.sever(q, null); this.live.delete(id); }

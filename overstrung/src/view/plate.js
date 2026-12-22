@@ -32,7 +32,7 @@ export function photographed() {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       void main(){
-        vec2 uv = vUv4.xy/vUv4.w*.5 + .5, e = min(uv, 1.-uv); float inside = smoothstep(0.,.03,min(e.x,e.y));
+        vec2 uv = vUv4.xy/vUv4.w*.5 + .5, e = min(uv, 1.-uv); float inside = smoothstep(0.,.006,min(e.x,e.y));
         vec3 c = pow(texture2D(photo, uv).rgb, vec3(gamma))*top*dim, base = texture2D(paint, uv).rgb, N = normalize(vN), V = normalize(cameraPosition - vP);
         // What the lamp doesn't reach, the window and the room still do.
         c *= mix(vec3(.17,.20,.27), vec3(1.), getShadowMask());

@@ -25,15 +25,28 @@ const nod = (p, dt) => p.spring('nod', 220, 12).step(0, dt) * 0.05;
 export const EDGE = { sky: { value: new THREE.Vector3(0.6, 0.5, -0.6) }, edge: { value: 1 } };
 function lit(m) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, EDGE); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sky; uniform float edge;').replace('#include <opaque_fragment>', `
-    vec3 eV = normalize(vViewPosition), eS = normalize((viewMatrix*vec4(sky, 0.)).xyz), eU = normalize((viewMatrix*vec4(-.45,.8,-.35, 0.)).xyz); float thin = pow(1. - max(dot(normal, eV), 0.), 3.6);
+    vec3 eV = normalize(vViewPosition), eS = normalize((viewMatrix*vec4(sky, 0.)).xyz), eU = normalize((viewMatrix*vec4(-.45,.8,-.35, 0.)).xyz); float nv = max(dot(normal, eV), 0.), thin = pow(1. - nv, 3.6)*smoothstep(.02, .22, nv)*1.3;
     outgoingLight += edge*(vec3(.52,.72,1.)*thin*smoothstep(-.1,.8,dot(normal, eS))*1.9 + diffuseColor.rgb*(vec3(1.,.8,.55)*(.04 + .16*max(dot(normal, eU), 0.)) + diffuseColor.rgb*vec3(1.,.72,.42)*.3*max(dot(normal, eV), 0.)));   // the last term: lamplight coming back up off the spruce
     #include <opaque_fragment>`); };
 }
 
+/** Light goes in on the lamp's side and comes out coloured on the other; the surface itself only takes a small highlight. */
+function glass(m) {
+  m.envMapIntensity = 0.45; m.side = THREE.FrontSide;
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, .2);').replace('#include <opaque_fragment>', `
+    vec3 gV = normalize(vViewPosition), gL = normalize((viewMatrix*vec4(-.42,.83,-.37,0.)).xyz); float nv = max(dot(normal, gV), 0.), out_ = pow(max(dot(normal, normalize(gV*.7 - gL)), 0.), 1.6), into = max(dot(normal, gL), 0.);
+    vec3 body = diffuseColor.rgb*diffuseColor.rgb*(vec3(1.,.84,.62)*(.16 + .30*into + 2.1*out_) )*mix(.35, 1., nv), shine = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    outgoingLight = body + 2.4*shine/(shine + 1.8);
+    #include <opaque_fragment>`); };
+}
+
+/** The metronome stands with its back to the lamp; the lit floor in front of it shows you its face. */
+function fronted(m) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb*vec3(1.,.74,.46)*.12*max(dot(normal, normalize(vViewPosition)), 0.);\n#include <opaque_fragment>'); }; }
+
 class Puppet {
   constructor(from, who) {
     this.who = who; this.root = new THREE.Group(); this.model = from.clone(true); this.root.add(this.model); this.part = {}; this.rest = {}; this.skins = [];
-    const skin = new Map(); this.model.traverse(o => { if (o.name) { this.part[o.name] = o; this.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } if (o.isMesh) { if (!skin.has(o.material)) { const m = o.material.clone(); m.userData.color = m.color.clone(); if (who === 'tuner') lit(m); skin.set(o.material, m); } o.material = skin.get(o.material); o.castShadow = o.receiveShadow = true; } }); this.skins = [...skin.values()];
+    const skin = new Map(); this.model.traverse(o => { if (o.name) { this.part[o.name] = o; this.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } if (o.isMesh) { if (!skin.has(o.material)) { const m = o.material.clone(); m.userData.color = m.color.clone(); if (who === 'tuner') lit(m); if (who === 'marble') glass(m); if (who === 'metronome') fronted(m); skin.set(o.material, m); } o.material = skin.get(o.material); o.castShadow = o.receiveShadow = true; } }); this.skins = [...skin.values()];
     // The foot stays in the dark under you.
     if (who === 'tuner') this.part.foot?.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.onBeforeCompile = () => {}; o.material.color.multiplyScalar(0.45); o.material.envMapIntensity = 0.4; } });
     this.root.scale.setScalar(SIZE[who] || 1); this.s = {}; this.walk = 0; this.face = null; this.x = null;
@@ -119,7 +132,7 @@ export class Cast {
 
   marble(p, f, W, dt, fx) {
     const ball = p.part.ball || p.part.marble || p.part.root || p.model, spin = (f.spin || 0) - (p.spun ?? f.spin ?? 0), moving = Math.hypot(p.dx, p.dz) > 1e-4 && f.mode !== 'wind', a = moving ? Math.atan2(p.dz, p.dx) : f.face; p.spun = f.spin || 0; (p.roll ||= new THREE.Quaternion()).premultiply(Q.setFromAxisAngle(V.set(Math.sin(a), 0, -Math.cos(a)), Math.min(1.2, spin)));
-    p.root.rotation.set(0, 0, 0); const r = p.mid ??= (() => { B3.setFromObject(ball).getCenter(V); return ball.worldToLocal(V.clone()); })(); ball.quaternion.copy(p.roll); ball.position.set(0, 0.75, 0).sub(V.copy(r).applyQuaternion(p.roll)); p.root.position.y = Math.abs(p.land) * 0.4 + Math.abs(p.hx) * 0.2; if (f.mode === 'wind' && dt > 0) fx.smoke(f.x, f.z, 1, 2.2, 0.08, 0.3, 0.08); fx.shade(f.x, f.z, p.high ? 0.6 : 1);
+    p.root.rotation.set(0, 0, 0); const r = p.mid ??= (() => { B3.makeEmpty(); ball.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); B3.union(o.geometry.boundingBox); } }); return B3.getCenter(new THREE.Vector3()); })(); ball.quaternion.copy(p.roll); ball.position.set(0, 0.75, 0).sub(V.copy(r).applyQuaternion(p.roll)); p.root.position.y = Math.abs(p.land) * 0.4 + Math.abs(p.hx) * 0.2; if (f.mode === 'wind' && dt > 0) fx.smoke(f.x, f.z, 1, 2.2, 0.08, 0.3, 0.08); fx.shade(f.x, f.z, p.high ? 0.6 : 1);
   }
 
   /** Shears walk like a pair of dividers: plant one point, swing the other round. To cut they pitch over and go in points first. */

@@ -14,7 +14,7 @@ export class Fx {
   constructor(scene, rand) {
     this.rand = rand; this.p = []; this.aimA = this.idle = 0;
     const inst = (g, m, n, shadow = false) => { const i = new THREE.InstancedMesh(g, m, n); i.count = 0; i.frustumCulled = false; i.castShadow = shadow; i.receiveShadow = shadow; i.setColorAt(0, COLD); scene.add(i); return i; };
-    this.lead = inst(new THREE.IcosahedronGeometry(1, 4), new THREE.MeshStandardMaterial({ color: '#8d9097', metalness: 0.9, roughness: 0.36 }), 160, true);
+    this.lead = inst(new THREE.IcosahedronGeometry(1, 4), new THREE.MeshStandardMaterial({ color: '#c9cdd6', metalness: 0.85, roughness: 0.33 }), 160, true);
     this.spark = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#fff' }), 260);
     this.chip = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), 260, true);
     const tex = soft();
@@ -43,7 +43,7 @@ export class Fx {
       const u = { ring: { value: 0 }, dust: { value: 0 }, hum: { value: 0 }, t: { value: 0 }, mid: { value: new THREE.Vector3() }, nm: { value: new THREE.Vector4(3, 5, 0, 0) }, old: { value: 0 }, edge: { value: Array.from({ length: 14 }, () => new THREE.Vector3()) }, edges: { value: 0 } };
       const edge = 'uniform vec3 edge[14]; uniform int edges; float rim(vec2 p){ float d = 99.; for (int i=0;i<14;i++) { if (i>=edges) break; d = min(d, dot(edge[i].xy,p) - edge[i].z); } return d; }';
       // Light multiplies what's there, so it is the wood that glows.
-      const light = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, uniforms: u, vertexShader: VERT, fragmentShader: `uniform float ring, hum, t; varying vec3 vP; ${edge} void main(){ float d = max(rim(vP.xz),0.), w = sin(d*7. - t*26.)*.5+.5; float k = ring*ring*(1.5*exp(-d*1.1) + .75 + w*.5*exp(-d*.4)) + hum*(.55*exp(-d*2.2) + .10); gl_FragColor = vec4(vec3(1.,.66,.34)*k, 1.); }` })); light.renderOrder = 3;
+      const light = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, uniforms: u, vertexShader: VERT, fragmentShader: `uniform float ring, hum, t; varying vec3 vP; ${edge} void main(){ float d = max(rim(vP.xz),0.), w = sin(d*7. - t*26.)*.5+.5; float k = ring*ring*(1.5*exp(-d*1.1) + .75 + w*.5*exp(-d*.4)) + hum*(.55*exp(-d*2.2) + .05); gl_FragColor = vec4(vec3(1.,.66,.34)*k, 1.); }` })); light.renderOrder = 3;
       const lie = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: u, vertexShader: VERT, fragmentShader: `uniform float ring, dust, t, old; uniform vec4 nm; varying vec3 vP; ${edge} ${NOISE}
         // Each side of the space sends back its own wave, so the figure belongs to the outline.
         void main(){ float jump = ring*ring; vec2 p = vP.xz + jump*.02*vec2(sin(t*90.+vP.z*9.), cos(t*83.+vP.x*9.)); p += (vec2(n2(p*1.1+7.), n2(p*1.1+31.))-.5)*(.10 + old*.9);
@@ -111,7 +111,7 @@ export class Fx {
       if (q.kind === 'spark') { const v = Math.hypot(q.vx, q.vy, q.vz), s = q.size * (1 - u * 0.7); o.quaternion.setFromUnitVectors(up, dir.set(q.vx, q.vy, q.vz).divideScalar(v || 1)); this.put(this.spark, q.x, q.y, q.z, s, s, Math.max(s, v * 0.022), q.color, 9 * (1 - u) ** 1.5 + 0.3); }
       else if (q.kind === 'chip') { o.rotation.set(q.b, q.a, q.b * 0.6); const f = Math.min(1, (1 - u) * 5); this.put(this.chip, q.x, q.y, q.z, q.size * f, q.wide * 0.6 * f, q.wide * f, q.color); }
       else if (q.kind === 'grain') { o.rotation.set(0, q.a, 0); const s = q.size * Math.min(1, (1 - u) * 4); this.put(this.chip, q.x, q.y, q.z, s, s, s, q.color); }
-      else { o.quaternion.copy(camera.quaternion); const s = q.size * (0.5 + 1.6 * Math.sqrt(u)); this.put(this.puff, q.x, q.y + s * 0.2, q.z, s, s, s, q.color, q.glow * smooth(u * 8) * (1 - u) ** 1.6); }
+      else { o.quaternion.copy(camera.quaternion); const s = q.size * (0.5 + 1.6 * Math.sqrt(u)); this.put(this.puff, q.x, q.y + s * 0.2, q.z, s, s, s, q.color, q.glow * 0.6 * smooth(u * 8) * (1 - u) ** 1.6); }
     }
     if (this.wink) { const [x, y, z, r, k] = this.wink; o.quaternion.copy(camera.quaternion); this.put(this.puff, x, y, z, r, r, r, GLEAM, 2.2 * k); this.put(this.puff, x, y, z, r * 4, r * 4, r * 4, GLEAM, 0.10 * k); }
     this.rings(W, dt);
@@ -123,10 +123,10 @@ export class Fx {
       const p = this.pan(c.poly.map(v => `${v[0].toFixed(1)},${v[1].toFixed(1)}`).sort().join(), c.poly); if (!p) continue; p.used = true; p.ring = c.ring; if (c.ring > 0.9) p.dust = 1; p.hum = c.tuned ? (c.foes.length ? 1 : 0.45) : 0;
       if (c.ring > 0.25 && dt > 0) for (let i = 0; i < 16; i++) { const n = c.poly.length, k = 1 + ((this.rand() * (n - 2)) | 0), a = Math.sqrt(this.rand()), b = this.rand(), [A, B, C] = [c.poly[0], c.poly[k], c.poly[k + 1]]; this.add('grain', A[0] * (1 - a) + a * ((1 - b) * B[0] + b * C[0]), 0.03, A[1] * (1 - a) + a * ((1 - b) * B[1] + b * C[1]), (this.rand() - 0.5) * 1.2, (2 + this.rand() * 4.5) * c.ring, (this.rand() - 0.5) * 1.2, 0.014 + this.rand() * 0.02, 0.7, '#e6c391'); }
     }
-    for (const p of this.pans) { if (!p.used) p.ring = damp(p.ring, 0, 5, dt); p.dust = Math.max(0, p.dust - dt / (p.ring > 0.1 ? 60 : 5.5)); p.u.old.value = smooth(1 - p.dust); p.level = damp(p.level, p.hum, 6, dt); const u = p.u; u.ring.value = p.ring; u.dust.value = smooth(p.dust * 1.3); u.hum.value = p.level * 0.55; u.t.value = W.t; p.light.visible = p.ring > 0.01 || p.level > 0.01; p.lie.visible = p.dust > 0.01; if (!p.used && p.dust <= 0 && p.level < 0.01) p.key = ''; }
+    for (const p of this.pans) { if (!p.used) p.ring = damp(p.ring, 0, 5, dt); p.dust = Math.max(0, p.dust - dt / (p.ring > 0.1 ? 60 : 5.5)); p.u.old.value = smooth(1 - p.dust); p.level = damp(p.level, p.hum, p.used ? 6 : 16, dt); const u = p.u; u.ring.value = p.ring; u.dust.value = smooth(p.dust * 1.3); u.hum.value = p.level * 0.55; u.t.value = W.t; p.light.visible = p.ring > 0.01 || p.level > 0.01; p.lie.visible = p.dust > 0.01; if (!p.used && p.dust <= 0 && p.level < 0.01) p.key = ''; }
   }
   trail(q, camera) {
     const v = Math.hypot(q.vx, q.vz); if (q.held || v < 4) return; const len = Math.min(v * (q.mine ? 0.075 : 0.06), q.age * v + 0.05); Z.set(camera.position.x - q.x, camera.position.y - HEIGHT, camera.position.z - q.z).normalize(); X.set(q.vx / v, 0, q.vz / v); Z.addScaledVector(X, -Z.dot(X)).normalize(); Y.crossVectors(Z, X); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
-    this.put(this.streak, q.x, HEIGHT, q.z, len, q.r * 0.95, 1, q.fierce ? FIERCE : q.mine ? HOT : PALE, q.heavy ? 0.4 : q.mine ? 1 : 0.42);
+    this.put(this.streak, q.x, q.heavy ? 1 : HEIGHT, q.z, len, q.r * (q.heavy ? 0.7 : 0.95), 1, q.fierce ? FIERCE : q.mine ? HOT : PALE, q.heavy ? 0.22 : q.mine ? 1 : 0.42);
   }
 }
