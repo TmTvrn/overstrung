@@ -7,8 +7,8 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 
 1. **String.** Hold fire: wire shoots from both your sides, square to where you aim, and bites the first solid edge each way. You are pinned until both ends land (about 0.3 s). A *body* that touches wire still in flight cuts it. Shot doesn't: it bounces off, and off a string less than half a second old it bounces back harder. Stringing at the last instant is a **parry**.
 2. **Catch.** Keep holding and you still have the middle of that string in your hands. Walk, and it bends into a V behind you. Enemy shots that hit it sink in and slide to the crook.
-3. **Loose.** Let go: the string snaps straight and throws everything back along your pull. The further you drew it, the harder it goes. The string stays standing.
-4. **Wall.** A standing string bats shots back, stops walkers, and can be grabbed again. You own three; a fourth lets go of the oldest.
+3. **Loose.** Let go: the string snaps straight and throws everything back. **How far you drew it sets how hard; where you aim sets where**, within about 40 degrees of square. It's a bow. The string stays standing.
+4. **Wall.** A standing string bats back about three shots before it snaps, stops walkers, and can be grabbed again. You own three; a fourth lets go of the oldest.
 5. **Chord.** When strings and the rim close off a *small* space, it rings, and whatever is inside is shaken. Any later pluck of a bordering string rings it again.
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
 
@@ -51,14 +51,14 @@ W.foes    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], foes:[ids], tuned: bool, ring (1 fades to 0) }]
 W.events  [] refilled every tick
 ```
-Foe extras. thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
+Foe extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
 
 ## Events
 ```
 fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z,count} loose{string,x,z,power,count,dir}
 twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,foes} dash{x,z,dir,arrow} step{x,z}
 spit{foe,x,z,dir} snip{foe,string,x,z} bump{x,z,speed,heavy} hit{foe,x,z,dmg,dir} die{foe,kind,x,z,dir} hurt{x,z,hp}
-wave{n,name} tick{foe,side,phase} jam{foe,string} phase{foe,n} won{} lost{}
+open{foe,x,z} mend{x,z,hp} wave{n,name} tick{foe,side,phase} jam{foe,string} phase{foe,n} won{} lost{}
 ```
 
 ## Files and owners. Edit only your own; read anything.

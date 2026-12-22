@@ -3,7 +3,6 @@
 import { ARENA } from './arena.js';
 import { stepFoes, KINDS } from './foes.js';
 import { stepWaves } from './waves.js';
-import { noteFor } from '../audio/tuning.js';
 
 export const DT = 1 / 60;
 export const TUNE = {
@@ -13,14 +12,15 @@ export const TUNE = {
   grab: 1.15,            // reach for taking hold of a standing string
   depth: [1.4, 5.2],     // least and most you can draw one back; longer strings bend deeper
   bend: 0.36,            // ...as a share of its length
+  swing: 0.7,            // how far off square you can aim it, radians
   throw: [11, 36],       // speed of what you let go, from a twitch to a full draw
   seat: 0.85,            // the crook rides this far in front of your hands
   hold: 10,              // most it can carry
   bat: 1.2,              // a standing string returns shot this much faster
-  wear: 0.13,            // how much each return tires it
+  wear: 0.34,            // how much each return tires it
   dash: 0.17, dashSpeed: 25, dashCool: 0.75,
-  tuned: 40,             // a space this small rings (the floor is about 320)
-  again: 0.3,            // least time between two rings of one space
+  tuned: 55,             // a space this small rings (the floor is about 320)
+  again: 0.6,            // least time between two rings of one space, so each one counts
 };
 
 // ── Small geometry ──────────────────────────────────────────────────────────
@@ -66,6 +66,8 @@ export function createWorld({ seed = 1, wave = 0 } = {}) {
 }
 export const stringOf = (W, id) => W.strings.find(s => s.id === id);
 const live = s => s.mode === 'set' || s.mode === 'hold';
+/** The straight runs of wire a string is made of right now. */
+const legs = s => (s.mode === 'hold' ? [[s.a, s.bend], [s.bend, s.b]] : s.mode === 'fly' ? [laid(s)] : [[s.a, s.b]]);
 const laid = s => [[lerp(s.o[0], s.a[0], s.la), lerp(s.o[1], s.a[1], s.la)], [lerp(s.o[0], s.b[0], s.lb), lerp(s.o[1], s.b[1], s.lb)]];
 
 /** input: { mx, mz: -1..1, aim: radians, fire: held, dash: pressed this tick } */
@@ -109,7 +111,7 @@ function movePlayer(W, I) {
     if (p.dash <= 0) { p.mode = 'free'; p.vx *= 0.3; p.vz *= 0.3; }
   } else {
     if (p.mode === 'fire' || p.stagger > 0) speed = 0;
-    if (p.mode === 'hold') speed *= lerp(0.86, 0.2, S.pull ** 1.6);
+    if (p.mode === 'hold') speed *= lerp(0.86, 0.34, S.pull ** 1.6);
     tx = mx * speed; tz = mz * speed; const a = Math.min(1, (TUNE.accel * DT) / TUNE.speed); p.vx += (tx - p.vx) * a * 1.6; p.vz += (tz - p.vz) * a * 1.6;
   }
   const ox = p.x, oz = p.z; p.x += p.vx * DT; p.z += p.vz * DT; keepIn(p);
@@ -122,9 +124,11 @@ function movePlayer(W, I) {
 function fireString(W) {
   const p = W.player, ux = -Math.sin(p.aim), uz = Math.cos(p.aim), A = toRim(p.x, p.z, -ux, -uz), B = toRim(p.x, p.z, ux, uz), L = A + B;
   const standing = W.strings.filter(s => s.mode === 'set'); if (standing.length >= TUNE.most) letGo(W, standing[0]);
-  const s = { id: W.id++, a: [p.x - ux * A, p.z - uz * A], b: [p.x + ux * B, p.z + uz * B], o: [p.x, p.z], mode: 'fly', la: 0, lb: 0, A, B, L, bend: [p.x, p.z], at: A / L, pull: 0, dir: [Math.cos(p.aim), Math.sin(p.aim)], amp: 0, note: noteFor(L), loads: 0, wear: 0, age: 0, gone: 0, cut: null };
+  const s = { id: W.id++, a: [p.x - ux * A, p.z - uz * A], b: [p.x + ux * B, p.z + uz * B], o: [p.x, p.z], mode: 'fly', la: 0, lb: 0, A, B, L, bend: [p.x, p.z], at: A / L, pull: 0, dir: [Math.cos(p.aim), Math.sin(p.aim)], amp: 0, note: pitch(L), loads: 0, wear: 0, age: 0, gone: 0, cut: null };
   W.strings.push(s); p.mode = 'fire'; p.string = s.id; p.draw = 0; W.emit('fire', { x: p.x, z: p.z, aim: p.aim, string: s.id });
 }
+/** Half the length, an octave up, always in D minor pentatonic: nothing you do is a wrong note. */
+function pitch(L) { const want = 38 + 12 * Math.log2(24 / clamp(L, 2, 24)); let best = 38; for (let o = 0; o < 5; o++) for (const n of [0, 3, 5, 7, 10]) { const m = 38 + o * 12 + n; if (Math.abs(m - want) < Math.abs(best - want)) best = m; } return best; }
 export function letGo(W, s, at = null) { if (s.mode === 'gone') return; s.mode = 'gone'; s.gone = 0; s.cut = at; for (const q of W.shots) if (q.held === s.id) { q.held = 0; q.vx = q.vz = 0; q.dead = true; } if (W.player.string === s.id) { W.player.string = 0; W.player.draw = 0; if (W.player.mode !== 'dash') W.player.mode = 'free'; } W.emit(at ? 'cut' : 'gone', { string: s.id, ...(at ? { x: at[0], z: at[1] } : {}) }); W.dirty = true; }
 
 // ── Strings ─────────────────────────────────────────────────────────────────
@@ -150,9 +154,9 @@ function draw(W, s) {
   const lo = Math.min(1.2, s.L * 0.3); if (along < lo || along > s.L - lo) { const k = clamp(along, lo, s.L - lo) - along; p.x += ex * k; p.z += ez * k; along += k; }
   const side = Math.sign(off) || 1; if (Math.abs(off) > most) { const k = (most - Math.abs(off)) * side; p.x += -ez * k; p.z += ex * k; off = most * side; }
   const seat = Math.min(TUNE.seat, Math.abs(off)) * -side; s.bend = [p.x + -ez * seat, p.z + ex * seat]; s.at = along / s.L; s.pull = clamp((Math.abs(off) - 0.25) / (most - 0.25), 0, 1); p.draw = s.pull;
-  // it will go the way the two halves pull
-  const [cx, cz] = s.bend, da = hyp(s.a[0] - cx, s.a[1] - cz) || 1, db = hyp(s.b[0] - cx, s.b[1] - cz) || 1; let dx = (s.a[0] - cx) / da + (s.b[0] - cx) / db, dz = (s.a[1] - cz) / da + (s.b[1] - cz) / db; const n = hyp(dx, dz);
-  s.dir = s.pull > 0.02 && n > 1e-4 ? [dx / n, dz / n] : [-ez * -side, ex * -side];
+  // drawing sets how hard, aiming sets where: a bow, within a swing either side of square
+  const ax = Math.cos(p.aim), az = Math.sin(p.aim), face = Math.abs(off) < 0.25 ? Math.sign(ez * ax - ex * az) || 1 : side; s.square = Math.atan2(-ex * face, ez * face);
+  const d = Math.atan2(Math.sin(p.aim - s.square), Math.cos(p.aim - s.square)), t = s.square + clamp(d, -TUNE.swing, TUNE.swing); s.dir = [Math.cos(t), Math.sin(t)];
 }
 function loose(W, s) {
   const p = W.player, [dx, dz] = s.dir, pull = s.pull, mine = W.shots.filter(q => q.held === s.id), speed = lerp(...TUNE.throw, pull ** 0.8);
@@ -176,15 +180,14 @@ function moveShots(W) {
     }
     const ox = q.x, oz = q.z; q.x += q.vx * DT; q.z += q.vz * DT;
     if (!q.mine) for (const s of W.strings) {
-      if (s.mode === 'gone') continue; const legs = s.mode === 'hold' ? [[s.a, s.bend], [s.bend, s.b]] : s.mode === 'fly' ? [laid(s)] : [[s.a, s.b]];
-      const leg = legs.find(([a, b]) => { const m = near(q.x, q.z, a, b), w = near(ox, oz, a, b); return m[0] < q.r + 0.16 || (m[4] !== w[4] && m[1] > 0 && m[1] < 1 && m[0] < 1); }); if (!leg) continue;
+      if (s.mode === 'gone') continue; const leg = legs(s).find(([a, b]) => { const m = near(q.x, q.z, a, b), w = near(ox, oz, a, b); return m[0] < q.r + 0.16 || (m[4] !== w[4] && m[1] > 0 && m[1] < 1 && m[0] < 1); }); if (!leg) continue;
       const n = near(q.x, q.z, ...leg);
       if (s.mode === 'hold' && s.loads < TUNE.hold) { q.held = s.id; s.loads++; s.amp = Math.max(s.amp, 0.22); W.emit('catch', { string: s.id, x: n[2], z: n[3], count: s.loads }); }
       else { const ex = leg[1][0] - leg[0][0], ez = leg[1][1] - leg[0][1], L = hyp(ex, ez), nx = -ez / L, nz = ex / L, d = q.vx * nx + q.vz * nz, v = hyp(q.vx, q.vz); q.vx = (q.vx - 2 * d * nx) * TUNE.bat; q.vz = (q.vz - 2 * d * nz) * TUNE.bat; q.x = n[2] - nx * Math.sign(d) * 0.4; q.z = n[3] - nz * Math.sign(d) * 0.4; q.mine = true; q.age = 0; s.amp = Math.max(s.amp, 0.5); s.at = n[1]; const parry = s.mode === 'fly' || s.age < 0.45; if (parry) { q.vx *= 1.35; q.vz *= 1.35; q.fierce = true; W.hitstop = Math.max(W.hitstop, 0.03); } else s.wear += TUNE.wear; W.emit('twang', { string: s.id, x: n[2], z: n[3], speed: v * TUNE.bat, parry }); if (live(s)) sound(W, s, 1); }
       break;
     }
     if (q.held || q.dead) continue;
-    if (!q.mine && p.safe <= 0 && W.mode === 'play' && hyp(q.x - p.x, q.z - p.z) < q.r + p.r * 0.75) { q.dead = true; hurt(W, q.x, q.z); continue; }
+    if (!q.mine && p.safe <= 0 && W.mode === 'play' && hyp(q.x - p.x, q.z - p.z) < q.r + p.r * 0.75 && !guarded(W, q)) { q.dead = true; hurt(W, q.x, q.z); continue; }
     if (q.mine) {
       const f = W.foes.find(f => !f.ghost && !(q.hit || []).includes(f.id) && hyp(q.x - f.x, q.z - f.z) < q.r + f.r + 0.1);
       if (f) { const v = hyp(q.vx, q.vz); hitFoe(W, f, (q.heavy ? 4 : 1) * (v > 22 || q.fierce ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot'); if (q.heavy) (q.hit ||= []).push(f.id); else q.dead = true; continue; }
@@ -193,6 +196,14 @@ function moveShots(W) {
     const e = keepIn(q); if (e) { const v = hyp(q.vx, q.vz), d = q.vx * e[0] + q.vz * e[1]; W.emit('bump', { x: q.x, z: q.z, speed: v, heavy: q.heavy }); if (q.mine && q.bounced++ < (q.heavy ? 3 : 1)) { q.vx = (q.vx - 2 * d * e[0]) * 0.75; q.vz = (q.vz - 2 * d * e[1]) * 0.75; } else q.dead = true; }
     if (q.age > 6) q.dead = true;
   }
+}
+/** A wire you are standing at meets the shot before you do, if the shot comes from the far side of it. */
+function guarded(W, q) {
+  const p = W.player, fx = Math.cos(p.aim), fz = Math.sin(p.aim);
+  return W.strings.some(s => s.mode !== 'gone' && legs(s).some(l => {
+    const m = near(p.x, p.z, ...l), n = near(q.x, q.z, ...l); if (m[0] > 1 || n[0] > 1.3 || (n[2] - q.x) * q.vx + (n[3] - q.z) * q.vz <= 0) return false;
+    return m[0] < 0.2 ? q.vx * fx + q.vz * fz < 0 : m[4] !== n[4];
+  }));
 }
 export function hurt(W, x, z, dmg = 1) { const p = W.player; if (p.safe > 0 || W.mode !== 'play') return false; p.hp -= dmg; p.safe = TUNE.mercy; W.hitstop = 0.12; const d = hyp(p.x - x, p.z - z) || 1; p.vx += ((p.x - x) / d) * 9; p.vz += ((p.z - z) / d) * 9; W.emit('hurt', { x: p.x, z: p.z, hp: p.hp }); if (p.hp <= 0) { W.mode = 'lost'; const s = p.string && stringOf(W, p.string); if (s) letGo(W, s); W.emit('lost'); } return true; }
 /** Every blow lands here. A kind may soften or refuse it with its own hit(). */

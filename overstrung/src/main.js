@@ -2,7 +2,7 @@
 import { createWorld, step, DT } from './sim/core.js';
 import { CAMERA, HEIGHT } from './sim/arena.js';
 import { Stage } from './view/stage.js';
-import { Audio } from './audio/audio.js';
+import { Audio, prepare } from './audio/audio.js';
 import { Ui } from './ui/ui.js';
 
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), box = $('stage'), canvas = $('view');
@@ -29,7 +29,7 @@ function hands() {
   const g = navigator.getGamepads?.().find(Boolean); if (g) { const d = v => (Math.abs(v) < 0.18 ? 0 : v), [lx, ly, rx, ry] = g.axes; if (d(lx) || d(ly)) { I.mx = lx; I.mz = ly; } if (Math.hypot(rx, ry) > 0.4) I.aim = Math.atan2(ry, rx); else if (d(lx) || d(ly)) I.aim = W.player.mode === 'hold' ? I.aim : Math.atan2(ly, lx); const a = g.buttons[7]?.pressed || g.buttons[0]?.pressed, b = g.buttons[1]?.pressed || g.buttons[5]?.pressed; if (a !== pad.a) I.fire = a; if (b && !pad.b) I.dash = true; if (a && !pad.a && (W.mode === 'title' || W.over > 1.2)) { wake(); begin(); } pad = { a, b }; }
   return I;
 }
-function wake() { if (ctx) return ctx.resume(); try { ctx = new AudioContext(); const gain = ctx.createGain(); gain.connect(ctx.destination); sound = new Audio(ctx, gain); sound.gain = gain; } catch { /* silent, then */ } }
+function wake() { if (ctx) return ctx.resume(); try { ctx = new AudioContext({ sampleRate: 48000 }); const gain = ctx.createGain(); gain.connect(ctx.destination); sound = new Audio(ctx, gain); sound.gain = gain; } catch { /* silent, then */ } }
 function begin() { const heard = []; W = createWorld({ seed: (Math.random() * 1e9) | 0, wave: Number(Q.get('wave')) || 0 }); W.heard = heard; W.over = 0; I.fire = false; I.dash = false; ui.title(false); stage.reset?.(); sound?.reset?.(); }
 
 /** One tick of the game: rules, then ears. Everything it says is kept for the next picture. */
@@ -38,7 +38,7 @@ function tick(input) { if (W.mode === 'title') { W.t += DT; return; } step(W, in
 // ── Go ──────────────────────────────────────────────────────────────────────
 function fit() { const w = Math.min(innerWidth, (innerHeight * 16) / 9), h = (w * 9) / 16; box.style.width = `${w}px`; box.style.height = `${h}px`; box.style.fontSize = `${h / 45}px`; stage.resize(w, h, Math.min(devicePixelRatio || 1, Number(Q.get('dpr')) || 1.5)); }
 try { stage = new Stage(canvas); } catch (e) { $('sorry').style.display = 'grid'; throw e; }
-ui = new Ui($('lettering')); await stage.load(); fit(); addEventListener('resize', fit); ui.title(true);
+ui = new Ui($('lettering')); await stage.load(); fit(); if (stage.project) ui.project = (x, y, z) => stage.project(x, y, z); addEventListener('resize', fit); ui.title(true);
 if (Q.has('film')) window.film = { // tools/film.mjs drives this by hand
   get W() { return W; }, stage, ui, fit,
   async start({ seed, wave = 0, skill = 0.85, title = false }) { const { createPilot } = await import('./sim/pilot.js'); W = createWorld({ seed, wave }); W.heard = []; W.over = 0; if (title) { W.mode = 'title'; W.foes = []; } ui.title(title); this.pilot = createPilot({ skill, seed }); stage.reset?.(); },
@@ -51,3 +51,4 @@ else {
   requestAnimationFrame(loop);
 }
 window.ready = true;
+if (!Q.has('film')) prepare(48000);          // tune the piano before the first key, not on it
