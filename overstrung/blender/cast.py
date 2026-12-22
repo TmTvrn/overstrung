@@ -187,7 +187,7 @@ def marble():
 
 def scissors():
     """Stands on its points, bows for eyes. Drawn shut; bladeL is the one whose point steps to its left (+X)."""
-    root = empty('root'); S = steel('shear', tarnish=0.55, wear=0.6); G = metal('ground', (0.80, 0.80, 0.79), 0.16, (0.05, 0.03, 0.02), 0.5, 0.4, tarnish=0.18, brush=(1, 1, 40)).mat; J = painted('japan', (0.012, 0.010, 0.011), wear=0.42); B = brass('sbrass'); PZ = 1.75
+    root = empty('root'); S = steel('shear', tarnish=0.55, wear=0.6); G = metal('ground', (0.80, 0.80, 0.79), 0.16, (0.05, 0.03, 0.02), 0.5, 0.4, tarnish=0.18, brush=(1, 1, 40)).mat; J = painted('japan', (0.012, 0.010, 0.011), wear=0.60); B = brass('sbrass'); PZ = 1.75
     for s in (1, -1):
         b = empty('blade' + 'LR'[s < 0], (0, 0, PZ), root); y = 0.085 * s; f = s  # f: which way this half's outer face looks
         def ring(z, inner, outer, thick, lip):
@@ -205,8 +205,7 @@ def scissors():
         for i in range(37):
             a = math.tau * i / 36; ex, ez = math.cos(a) * rx, math.sin(a) * rz; P.append((s * (cx + ex * math.cos(tilt) - ez * math.sin(tilt)), yy, cz + ex * math.sin(tilt) + ez * math.cos(tilt) - PZ))
         tube('bow', P, [0.115 + 0.03 * max(0, -math.sin(math.tau * i / 36 + 0.6)) for i in range(37)], 14, J, b, False)
-        sh = catmull([(s * -0.10, yy, 2.0 - PZ), (s * -0.15, yy, 2.22 - PZ), (s * -0.26, yy, cz - rz * 0.86 - PZ), (s * -0.36, yy, cz - rz * 0.98 - PZ + 0.03)], 5); k = len(sh); tube('shank', sh, [0.20 - 0.055 * i / (k - 1) for i in range(k)], 14, J, b)
-        for q in o, : pass
+        e = min(P[:-1], key=lambda q: math.hypot(q[0] + s * 0.05, q[2] - 0.2)); e = Vector(e); a = Vector((s * -0.10, yy, 2.0 - PZ)); sh = catmull([a, a.lerp(e, 0.45) + Vector((s * 0.03, 0, 0)), e, e.lerp(Vector((s * cx, yy, cz - PZ)), 0.06)], 6); k = len(sh); tube('shank', sh, [0.205 - 0.085 * (i / (k - 1)) ** 1.3 for i in range(k)], 14, J, b)
         c = lathe('collar', [(0.18, 0), (0.225, 0.02), (0.225, 0.07), (0.18, 0.09)], 20, B, b); put(c, at(s * -0.095, yy, 1.98 - PZ) @ rot(s * -12, 'Y'))
     sc = empty('screw', (0, 0, PZ), root); put(lathe('head', [(0, -0.30), (0.12, -0.30), (0.185, -0.275), (0.21, -0.235), (0.21, -0.17), (0.0, -0.17)], 32, B, sc), Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Scale(-1, 4, (0, 0, 1)))
     slot = block('slot', (0.37, 0.05, 0.052), (0, -0.292, 0), 0, plain('slot', (0.012, 0.009, 0.008), 0.8), sc); slot.rotation_euler[1] = 0.5
@@ -220,13 +219,13 @@ def scale_image(path):
     from PIL import Image, ImageDraw, ImageFont
     W, H, U = 480, 1840, 400; i = Image.new('L', (W, H), 0); d = ImageDraw.Draw(i)
     serif = next(p for p in ('/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf') if os.path.exists(p)); F = lambda n: ImageFont.truetype(serif, n)
-    X, Y = lambda u: W / 2 + u * U, lambda v: H - v * U; hw = lambda v: 0.50 - 0.20 * (v - 0.35) / 3.75
+    X, Y = lambda u: W / 2 + u * U, lambda v: H - v * U; hw = lambda v: 0.53 - 0.13 * (v - 0.35) / 3.75
     d.line([(X(k * (hw(v) - 0.05)), Y(v)) for k, v in ((-1, 0.41), (1, 0.41), (1, 4.03), (-1, 4.03), (-1, 0.41))], fill=255, width=7)
     for n, word in enumerate(('KEEP', 'TIME')): d.text((X(0), Y(0.92 - n * 0.29)), word, font=F(108), fill=255, anchor='mm')
-    d.line([(X(0), Y(1.14)), (X(0), Y(3.92))], fill=255, width=8); marks = (208, 184, 160, 138, 120, 104, 88, 72, 60, 50, 40)
+    d.line([(X(0), Y(1.14)), (X(0), Y(3.92))], fill=255, width=8); marks = (208, 160, 132, 108, 88, 72, 56, 40)
     for k, m in enumerate(marks):
         v = 1.28 + 2.52 * k / (len(marks) - 1); s = 1 if k % 2 else -1; v2 = 1.28 + 2.52 * (len(marks) - 1 - k) / (len(marks) - 1)
-        d.line([(X(0), Y(v2)), (X(s * 0.10), Y(v2))], fill=255, width=9); d.text((X(s * 0.115), Y(v2)), str(m), font=F(60 if v2 < 3 else 50), fill=255, anchor='lm' if s > 0 else 'rm')
+        d.line([(X(0), Y(v2)), (X(s * 0.06), Y(v2))], fill=255, width=9); d.text((X(s * 0.075), Y(v2)), str(m), font=F(82 if v2 < 2.2 else 74), fill=255, anchor='lm' if s > 0 else 'rm')
     i.save(path)
 
 def engraved(name, path):
@@ -235,9 +234,12 @@ def engraved(name, path):
     b, r, n = (m.b.inputs[x].links[0].from_socket for x in ('Base Color', 'Roughness', 'Normal'))
     m.set(Base_Color=m.mix(k, b, (0.012, 0.008, 0.007)), Roughness=m.mix(k, r, 0.7), Normal=m.bump(m.math('SUBTRACT', 1.0, k), 0.9, 0.03, n)); return m.mat
 
+def ruby():
+    m = glassy('ruby', (0.95, 0.010, 0.035), 0.04); b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Emission Color'].default_value = (0.75, 0.008, 0.022, 1); b.inputs['Emission Strength'].default_value = 1; return m
+
 def metronome():
     root = empty('root'); case = empty('case', (0, 0, 0), root); W1, W2, W3 = walnut('veneer', 1, True, 0.42), walnut('veneer2', 1, True, 0.45, (0.3, 2.1, 4)), walnut('mould', 0, False, 0.55, (3, 1, 0), (0.035, 0.013, 0.006), (0.21, 0.085, 0.028))
-    B, B2, S = brass('brass', wear=0.55), brass('bright', rough=0.2, tarnish=0.2, wear=0.6), steel('steel'); blue = metal('blued', (0.10, 0.16, 0.34), 0.24, wear=0.4).mat; F = felt('felt'); K = cork('cork'); void = plain('void', (0.004, 0.003, 0.003), 0.9); ebony = painted('ebony', (0.014, 0.010, 0.009), (0.30, 0.16, 0.07), 0.38, 0.25)
+    B, B2, S = brass('brass', wear=0.55), brass('bright', rough=0.2, tarnish=0.2, wear=0.6), steel('steel'); blue = metal('blued', (0.10, 0.16, 0.34), 0.24, wear=0.4).mat; F = felt('felt'); K = cork('cork'); void = plain('void', (0.004, 0.003, 0.003), 0.9); F = felt('velvet', (0.46, 0.016, 0.022)); ebony = painted('ebony', (0.014, 0.010, 0.009), (0.30, 0.16, 0.07), 0.38, 0.25)
     path = os.path.join(TMP, 'tempo.png'); scale_image(path); plate_mat = engraved('scale', path)
     Z0, Z1, A, C = 0.92, 5.52, 1.42, 0.74; up = Vector((0, A - C, Z1 - Z0)); L = up.length; up.normalize(); nrm = Vector((1, 0, 0)).cross(up)
     front = Matrix(((1, up.x, nrm.x, 0), (0, up.y, nrm.y, -A), (0, up.z, nrm.z, Z0), (0, 0, 0, 1))); hw = lambda v: A - (A - C) * v / L
@@ -263,14 +265,14 @@ def metronome():
     i_, v0, v1 = 0.185, 0.145, L - 0.145; p0, p1 = front @ Vector((-hw(v0) + i_, v0, 0.0)), front @ Vector((-hw(v1) + i_, v1, 0.0)); ez = (p1 - p0).normalized(); ey = -nrm; ex = ey.cross(ez)
     HM = Matrix(((ex.x, ey.x, ez.x, p0.x), (ex.y, ey.y, ez.y, p0.y), (ex.z, ey.z, ez.z, p0.z), (0, 0, 0, 1))); hinge = empty('hinge', parent=case); hinge.matrix_basis = HM; door = empty('door', parent=hinge); D = HM.inverted() @ front
     put(plate('leaf', trap(i_, v0, v1), 0.13, 0.03, W1, door), D @ at(0, 0, -0.07)); put(plate('back', trap(i_ + 0.05, v0 + 0.05, v1 - 0.05), 0.012, 0, F, door), D @ at(0, 0, -0.08))
-    w = lambda v: 0.50 - 0.20 * (v - 0.35) / 3.75
+    w = lambda v: 0.53 - 0.13 * (v - 0.35) / 3.75
     put(plate('scale', [(-w(0.35), 0.35), (w(0.35), 0.35), (w(4.1), 4.1), (-w(4.1), 4.1)], 0.045, 0.014, plate_mat, door), D @ at(0, 0, 0.055))
     for x, v in ((-1, 0.42), (1, 0.42), (-1, 4.02), (1, 4.02)): put(ball('rivet', 0.038, scale=(1, 1, 0.6), mat=S, parent=door, sub=2), D @ at(x * (w(v) - 0.035), v, 0.10))
     for x in (-1, 1): # sound holes, cut by someone in a temper
         tear = []
-        for k in range(24): a = math.tau * k / 24; q = 0.5 + 0.5 * math.cos(a); tear.append((math.cos(a) * 0.31, math.sin(a) * (0.05 + 0.085 * (1 - q) ** 0.6)))
-        T = D @ at(x * 0.60, 2.72, 0.0) @ (rot(-x * -34, 'Z') @ (Matrix.Identity(4) if x < 0 else Matrix.Scale(-1, 4, (1, 0, 0))))
-        put(plate('hole', tear, 0.012, 0, void, door), T @ at(0, 0, 0.056)); put(tube('lip', [(a, b, 0) for a, b in tear + tear[:1]], 0.032, 8, B2, door, False), T @ at(0, 0, 0.062))
+        for k in range(24): a = math.tau * k / 24; q = 0.5 + 0.5 * math.cos(a); tear.append((math.cos(a) * 0.29, math.sin(a) * (0.05 + 0.085 * (1 - q) ** 0.6)))
+        T = D @ at(x * 0.665, 2.62, 0.0) @ (rot(-x * -34, 'Z') @ (Matrix.Identity(4) if x < 0 else Matrix.Scale(-1, 4, (1, 0, 0))))
+        put(plate('hole', tear, 0.012, 0, void, door), T @ at(0, 0, 0.056)); put(tube('lip', [(a, b, 0) for a, b in tear + tear[:1]], 0.042, 8, B2, door, False), T @ at(0, 0, 0.062))
     put(lathe('knob', [(0, 0.17), (0.05, 0.168), (0.085, 0.14), (0.08, 0.105), (0.04, 0.08), (0.05, 0.05), (0.09, 0.04), (0, 0.04)], 20, B2, door), D @ at(hw(1.25) - i_ - 0.16, 1.25, 0.03))
     for v in (0.7, L - 0.9): put(lathe('barrel', [(0, -0.17), (0.05, -0.17), (0.058, -0.15), (0.058, 0.15), (0.05, 0.17), (0, 0.17)], 12, B, door), at(0, -0.075, (v - v0)))
     # Winding key, on its left flank.
@@ -282,8 +284,10 @@ def metronome():
     put(plate('bed', [(-0.86, -1.30), (0.86, -1.30), (0.62, 1.15), (0.36, 2.25), (-0.36, 2.25), (-0.62, 1.15)], 0.07, 0.02, brass('bed', rough=0.36, tarnish=0.7), wk), O(0, 0, 0.26))
     for x, z in ((-0.72, -1.15), (0.72, -1.15), (0.5, 1.2), (-0.5, 1.2), (0.0, 2.05)): put(lathe('post', [(0, 0.17), (0.075, 0.16), (0.09, 0.12), (0.055, 0.10), (0.055, -0.2)], 14, S, wk), O(x, z))
     put(lathe('drum', [(0, 0.13), (0.42, 0.13), (0.46, 0.10), (0.46, -0.14), (0, -0.14)], 40, B2, wk), O(-0.14, -0.86)); put(gear('ratchet', 0.27, 14, 0.06, blue, wk, 0.4, 4, 0.7, 0.01, 0.25), O(-0.14, -0.86, -0.17))
-    put(lathe('setting', [(0.17, 0.10), (0.25, 0.10), (0.27, 0.14), (0.26, 0.19), (0.20, 0.20), (0.17, 0.18)], 32, B2, wk), O(0, 0)); put(lathe('stone', [(0.185, 0.10), (0.18, 0.17), (0.15, 0.23), (0.09, 0.27), (0, 0.285)], 28, glassy('ruby', (0.85, 0.008, 0.03), 0.04), wk), O(0, 0))
-    put(plate('cock', [(-0.10, -0.02), (0.10, -0.02), (0.085, 0.45), (0.5, 0.72), (0.45, 0.86), (-0.02, 0.62)], 0.05, 0.015, S, wk), O(-0.15, 0.86, -0.10))
+    put(lathe('setting', [(0.17, 0.10), (0.25, 0.10), (0.27, 0.14), (0.26, 0.19), (0.20, 0.20), (0.17, 0.18)], 32, B2, wk), O(0, 0)); put(lathe('stone', [(0.185, 0.10), (0.18, 0.17), (0.15, 0.23), (0.09, 0.27), (0, 0.285)], 28, ruby(), wk), O(0, 0))
+    bar = [(math.cos(a) * 0.11 + (0.42 if math.cos(a) > 0 else -0.42), math.sin(a) * 0.11) for a in [math.tau * (i + 0.5) / 16 for i in range(16)]]
+    put(plate('bridge', bar, 0.07, 0.02, B2, wk), O(0.20, 0.93, -0.05) @ rot(-24, 'Z'))
+    for x in (-0.42, 0, 0.42): put(ball('bscrew', 0.06, scale=(1, 1, 0.6), mat=blue, parent=wk, sub=2), O(0.20, 0.93, -0.12) @ rot(-24, 'Z') @ at(x, 0, 0))
     for n, r, t, x, z, y, mt, sp in (('wheelA', 0.62, 30, 0, 0, 0.03, B2, 5), ('wheelB', 0.40, 22, 0.20, 0.93, 0.13, B, 4), ('wheelC', 0.27, 15, -0.12, 1.55, 0.03, blue, 3)):
         e = empty(n, (x, y, z), wk); put(gear(n + 'g', r, t, 0.09, mt, e, 0.22, sp, 0.74, 0.012, 0.13), X90); put(lathe('pinion', [(0, 0.10), (0.06, 0.10), (0.07, 0.07), (0.07, -0.12)], 12, S, e), X90)
     # The arm: a clevis on the plinth, a flat steel rod, a weight.
@@ -292,7 +296,7 @@ def metronome():
     block('mount', (0.92, 0.10, 0.52), (0, -1.60, PH - 0.02), 0.025, B, case)
     for x in (-1, 1): ball('mscrew', 0.055, (x * 0.36, -1.655, PH), (1, 0.6, 1), S, case, 2)
     rod = empty('rod', (0, PY, PH), root); m = metal('rodsteel', (0.70, 0.70, 0.70), 0.22, (0.03, 0.02, 0.015), wear=0.6, tarnish=0.3, brush=(40, 1, 1)); y = m.xyz()[1]
-    tick = m.ramp(m.math('PINGPONG', y, 0.25), 0.016, 0.030, 1, 0); b, r = (m.b.inputs[x].links[0].from_socket for x in ('Base Color', 'Roughness')); m.set(Base_Color=m.mix(tick, b, (0.02, 0.014, 0.012)), Roughness=m.mix(tick, r, 0.7))
+    tick = m.ramp(m.math('PINGPONG', y, 0.5), 0.018, 0.028, 1, 0); b, r = (m.b.inputs[x].links[0].from_socket for x in ('Base Color', 'Roughness')); m.set(Base_Color=m.mix(tick, b, (0.02, 0.014, 0.012)), Roughness=m.mix(tick, r, 0.7))
     o = plate('blade', [(-0.13, 0.0), (-0.09, -9.55), (-0.17, -9.62), (0, -10.0), (0.17, -9.62), (0.09, -9.55), (0.13, 0.0)], 0.10, 0.025, m.mat, rod); o.location.z = -0.05
     lathe('hub', [(0, 0.235), (0.10, 0.235), (0.14, 0.21), (0.16, 0.175), (0.25, 0.17), (0.27, 0.15), (0.27, 0.0), (0.24, -0.10), (0, -0.10)], 32, B2, rod); block('hubslot', (0.2, 0.04, 0.02), (0, 0, 0.23), 0, void, rod)
     bob = empty('bob', (0, -6, 0), rod); W = brass('weight', rough=0.24, wear=0.65, tarnish=0.35); o = plate('weight', [(-0.48, 0.44), (-0.70, -0.44), (0.70, -0.44), (0.48, 0.44)], 0.52, 0.075, W, bob, 3); o.location.z = -0.24

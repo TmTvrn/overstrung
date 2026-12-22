@@ -85,17 +85,19 @@ def spruce():
     scr = m.math('MAXIMUM', m.ramp(m.noise(1, 2, 0.5, 0, m.map((0.22, 26, 1), (0, 0, 0.9))), 0.715, 0.75), m.ramp(m.noise(1, 2, 0.5, 0, m.map((0.3, 30, 1), (0, 0, -0.35))), 0.725, 0.76)); c = m.mix(m.math('MULTIPLY', scr, 0.42), c, (0.72, 0.50, 0.28))
     rough = m.math('ADD', m.ramp(m.noise(0.7, 7, 0.65, 0.5), 0.3, 0.7, 0.42, 0.62), m.math('MULTIPLY', scr, 0.2))
     c, rough, f = dusty(m, c, rough, 0.16, (0.27, 0.20, 0.135)); near = m.crease(1.5); grime = m.ramp(near, 0.45, 0.97, 0.7, 0); c = m.mix(grime, c, (0.045, 0.021, 0.012)); drift = m.math('MULTIPLY', m.ramp(m.math('ADD', near, m.math('MULTIPLY', m.noise(1.6, 7, 0.72, 0.6), 0.55)), 0.80, 1.10, 1, 0), m.ramp(m.noise(22, 4, 0.8), 0.3, 0.62, 0.35, 0.9)); c = m.mix(m.math('MULTIPLY', drift, 0.72), c, (0.36, 0.285, 0.205)); rough = m.mix(drift, rough, 0.97)
+    k = m.add('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); k.inputs[0].default_value = 1; m.put(k.inputs[6], c); m.put(k.inputs[7], (0.84, 0.82, 0.80)); c = k.outputs[2] # Darker, so steel and wire stand off it.
     nrm = m.bump(rings, 0.14, 0.02); nrm = m.bump(m.math('SUBTRACT', 1.0, seam), 0.5, 0.03, nrm); nrm = m.bump(thin, 0.10, 0.01, nrm)
     m.set(Base_Color=c, Roughness=rough, Normal=nrm, Coat_Weight=0.07, Coat_Roughness=0.5, Specular_IOR_Level=0.22); return m.mat
 
-def gilt():
+def gilt(name='gilt', shade=1.0):
     """Bronze powder under old varnish over sand-cast iron: bright where hands polish it, brown where they don't, iron at the corners."""
-    m = Nodes('gilt'); big, mid, fine = m.noise(0.5, 6, 0.62, 0.6), m.noise(2.6, 7, 0.66), m.noise(17, 4, 0.7)
+    m = Nodes(name); big, mid, fine = m.noise(0.5, 6, 0.62, 0.6), m.noise(2.6, 7, 0.66), m.noise(17, 4, 0.7)
     c = m.mix(m.ramp(big, 0.3, 0.7), (0.80, 0.48, 0.155), (0.56, 0.295, 0.08)); c = m.mix(m.ramp(mid, 0.42, 0.68, 0, 0.75), c, (0.29, 0.135, 0.04))
     grime = m.ramp(m.crease(0.4), 0.35, 0.95, 0.92, 0); c = m.mix(grime, c, (0.055, 0.026, 0.012))
     wear = m.ramp(m.math('ADD', m.ramp(m.edge(), 0.50, 0.60, 0, 0.55), m.math('MULTIPLY', mid, 0.62)), 0.62, 0.70); c = m.mix(m.math('MULTIPLY', wear, 0.85), c, m.mix(fine, (0.10, 0.075, 0.06), (0.30, 0.22, 0.16)))
     flake = m.ramp(m.math('ADD', m.noise(1.1, 8, 0.72, 0.3), m.math('MULTIPLY', fine, 0.10)), 0.66, 0.675); c = m.mix(flake, c, (0.050, 0.030, 0.022))
     r = m.math('ADD', m.ramp(mid, 0.3, 0.72, 0.24, 0.56), m.math('MULTIPLY', flake, 0.4)); c, r, f = dusty(m, c, r, 0.07, (0.26, 0.17, 0.09))
+    if shade < 1: k = m.add('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); k.inputs[0].default_value = 1; m.put(k.inputs[6], c); m.put(k.inputs[7], (shade, shade * 0.92, shade * 0.84)); c = k.outputs[2]
     met = m.math('MULTIPLY', m.math('SUBTRACT', 1.0, f), m.math('SUBTRACT', 1.0, m.math('MULTIPLY', flake, 0.7)))
     n = m.bump(m.noise(6, 6, 0.66), 0.55, 0.07); n = m.bump(fine, 0.22, 0.02, n); n = m.bump(m.math('SUBTRACT', 1.0, flake), 0.6, 0.015, n)
     m.set(Base_Color=c, Metallic=met, Roughness=r, Normal=n); return m.mat
@@ -205,7 +207,7 @@ def build(lod=1.0):
     web = OUT.buffer(5.0, quad_segs=20).difference(OUT.buffer(1.15)).intersection(box(1.2, -7.9, 40, 40))
     for t in (0.10, 0.27, 0.44, 0.61, 0.78):
         p, n = along(t, 4.15); web = web.difference(affinity.rotate(affinity.scale(Point(p.x, p.y).buffer(1, quad_segs=16), 0.95, 0.42), math.degrees(math.atan2(n.y, n.x)) + 90))
-    slab('web', web, -0.15, 0.42, AU, 0.07)
+    slab('web', web, -0.15, 0.42, gilt('old gilt', 0.42), 0.07) # Never dusted, never touched.
     # Iron bars across the frame.
     def bar(a, b, w=0.55, z=0.3, h=0.95): o = block('bar', ((Vector(b) - Vector(a)).length, w, h), (*((Vector(a) + Vector(b)) / 2), z + h / 2), 0.16, AU, wobble=0.0); o.rotation_euler[2] = math.atan2(b[1] - a[1], b[0] - a[0]); return o
     bar((1.7, 7.9), (2.6, 16)); bar((-12.0, 7.6), (-12.7, 16), 0.6)

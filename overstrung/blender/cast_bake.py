@@ -10,7 +10,7 @@ from PIL import Image, ImageFilter
 
 who, out, size = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1024
 tmp = os.path.join(os.environ.get('CAST_TMP', '/tmp'), 'cast_' + who); os.makedirs(tmp, exist_ok=True); os.makedirs(out, exist_ok=True)
-t0 = time.time(); s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = 2; s.cycles.samples = 5; s.cycles.use_denoising = False
+t0 = time.time(); s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('CAST_THREADS', 2)); s.cycles.samples = 5; s.cycles.use_denoising = False
 root = getattr(cast, who)(); bpy.context.view_layer.update()
 def pick(objs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -67,17 +67,24 @@ B, O, N, A = image('base', True), image('orm', False), image('normal', False), i
 N.generated_color = (0.5, 0.5, 1, 1); A.generated_color = (1, 1, 1, 1)
 u = through(lambda t, b, d: feed(t, b.inputs['Base Color'], d)); bake('EMIT', B); u()
 u = through(orm); bake('EMIT', O); u()
+glows = any(next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value > 0 for m in mats)
+def glow(t, b, dst):
+    if b.inputs['Emission Strength'].default_value > 0: feed(t, b.inputs['Emission Color'], dst)
+    else: dst.default_value = (0, 0, 0, 1)
+if glows: G = image('glow', True); u = through(glow); bake('EMIT', G); u()
 s.cycles.samples = 3; bake('NORMAL', N); s.cycles.samples = 24; w = bpy.data.worlds.new('w'); s.world = w; w.light_settings.distance = 1.2; bake('AO', A)
 def arr(i): a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3]
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - 0.055)
 save = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(tmp, n))
 o = arr(O).copy(); ao = np.asarray(Image.fromarray((np.clip(arr(A)[..., 0], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255; o[..., 0] = ao
 save(srgb(np.clip(arr(B), 0, 1)), 'base.png'); save(o, 'orm.png'); save(arr(N), 'normal.png')
+if glows: save(srgb(np.clip(arr(G), 0, 1))[::2, ::2], 'glow.png')
 for i, n in enumerate(getattr(cast, 'APART', {}).get(who, [])): bpy.data.objects[n].location.x -= 40 * (i + 1)
 
 g = bpy.data.materials.new(who); g.use_nodes = True; t = g.node_tree; p = t.nodes['Principled BSDF']
 def tex(f, data): n = t.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(os.path.join(tmp, f)); n.image.name = who + '_' + f[:-4]; n.image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return n
 t.links.new(tex('base.png', 0).outputs[0], p.inputs['Base Color']); q = tex('orm.png', 1); c = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(q.outputs[0], c.inputs[0]); t.links.new(c.outputs[1], p.inputs['Roughness']); t.links.new(c.outputs[2], p.inputs['Metallic'])
+if glows: t.links.new(tex('glow.png', 0).outputs[0], p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = 1
 nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(tex('normal.png', 1).outputs[0], nm.inputs[1]); t.links.new(nm.outputs[0], p.inputs['Normal'])
 # The exporter looks for occlusion on a group with this name.
 grp = bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree'); grp.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat'); gn = t.nodes.new('ShaderNodeGroup'); gn.node_tree = grp; t.links.new(c.outputs[0], gn.inputs[0])

@@ -9,9 +9,9 @@ import numpy as np
 OVER = 1.12                      # the picture reaches 6% of a screen past each side
 TOP, GAMMA = 4.0, 2.6            # stored = (light / TOP) ** (1 / GAMMA)
 ENVTOP, ENVGAMMA = 60.0, 4.0
-KEY = dict(at=(-15.5, 18.5, -11.5), to=(1.4, 0, -0.6), color=(1.0, 0.68, 0.38), watts=26000)
-COLD = dict(at=(30, 15, -27), to=(5, 0, -1), color=(0.26, 0.49, 1.0), watts=8500, size=7.0)
-FILL = dict(at=(4, 26, 22), color=(1.0, 0.80, 0.62), watts=1100, size=16.0)
+KEY = dict(at=(-15.5, 18.5, -11.5), to=(0.2, 0, -0.5), color=(1.0, 0.68, 0.38), watts=26000)
+COLD = dict(at=(30, 15, -27), to=(5, 0, -1), color=(0.26, 0.49, 1.0), watts=3700, size=7.0)
+FILL = dict(at=(4, 26, 22), color=(1.0, 0.80, 0.62), watts=480, size=16.0)
 
 def light(kind, name, d, **kw):
     L = bpy.data.lights.new(name, kind); L.color = d['color']; L.energy = d['watts']
@@ -19,15 +19,15 @@ def light(kind, name, d, **kw):
     o = link(bpy.data.objects.new(name, L)); o.location = B.G(*d['at']); o.rotation_euler = (B.G(*d.get('to', (0, 0, 0))) - o.location).to_track_quat('-Z', 'Y').to_euler(); return o
 
 def lights():
-    k = light('SPOT', 'key', KEY, spot_size=math.radians(62), spot_blend=0.95, shadow_soft_size=0.9)
+    k = light('SPOT', 'key', KEY, spot_size=math.radians(58), spot_blend=1.0, shadow_soft_size=0.9)
     light('AREA', 'cold', COLD, size=COLD['size']); light('AREA', 'fill', FILL, size=FILL['size'])
     # Things only reflections see: the lamp's shade and mouth, the window's panes, the room.
     shade = lathe('shade', [(0.9, 3.4), (1.2, 3.2), (3.4, 0.2), (3.5, 0.0), (3.3, 0.1), (1.1, 3.0), (0.8, 3.1)], 64, metal('shadebrass', (0.62, 0.38, 0.14), 0.3)); mouth = lathe('bulb', [(0, 0.6), (1.5, 0.6), (1.5, 0.9), (0, 1.0)], 40, plain('bulb', (1.0, 0.70, 0.40), 1, 0, 70))
     for o in (shade, mouth): o.location = k.location; o.rotation_euler = (k.rotation_euler[0], k.rotation_euler[1], k.rotation_euler[2]); o.rotation_euler = (o.location - B.G(*KEY['to'])).to_track_quat('Z', 'Y').to_euler(); o.visible_shadow = False; o.visible_diffuse = False; o.visible_camera = False
-    pane = plain('pane', (0.40, 0.60, 1.0), 1, 0, 1.5); c = empty('window', B.G(22, 27, -38)); c.rotation_euler = (B.G(6, 0, -8) - c.location).to_track_quat('-Z', 'Y').to_euler()
+    pane = plain('pane', (0.40, 0.60, 1.0), 1, 0, 0.85); c = empty('window', B.G(22, 27, -38)); c.rotation_euler = (B.G(6, 0, -8) - c.location).to_track_quat('-Z', 'Y').to_euler()
     for i in range(3):
         for j in range(2): o = block('pane', (6.6, 8.0, 0.05), (0, 0, 0), 0, pane); o.parent = c; o.location = ((i - 1) * 7.3, (j - 0.5) * 8.7, 1.0); o.visible_shadow = o.visible_diffuse = o.visible_camera = False
-    wall = block('pane', (120, 0.1, 50), (-14, 62, 34), 0, plain('wall', (1.0, 0.62, 0.36), 1, 0, 0.22)); wall.visible_shadow = wall.visible_diffuse = wall.visible_camera = False # Plaster behind the lamp.
+    wall = block('pane', (120, 0.1, 50), (-14, 62, 34), 0, plain('wall', (1.0, 0.62, 0.36), 1, 0, 0.12)); wall.visible_shadow = wall.visible_diffuse = wall.visible_camera = False # Plaster behind the lamp.
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.020, 0.015, 0.013, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.0
 
 def camera(over):
@@ -69,7 +69,7 @@ def glb(path):
 if __name__ == '__main__':
     from PIL import Image
     what, out, width, spp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); tmp = os.environ.get('TMP_DIR', '/tmp'); os.makedirs(tmp, exist_ok=True); exr = os.path.join(tmp, f'set_{what}.exr')
-    im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); parts = (sys.argv[5] if len(sys.argv) > 5 else 'glb,photo,paint,env').split(',')
+    im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + np.random.default_rng(1).random(a.shape)).astype(np.uint8)); parts = (sys.argv[5] if len(sys.argv) > 5 else 'glb,photo,paint,env').split(',')
     if what == 'kit' and 'glb' in parts: tris = glb(os.path.join(out, 'set.glb'))
     if what == 'look' or any(p in parts for p in ('photo', 'paint', 'env')):
         reset(); B.build(1.0); lights(); camera(1.0 if what == 'look' else OVER); setup(width, round(width * 9 / 16), spp)
@@ -77,7 +77,7 @@ if __name__ == '__main__':
     if what == 'look': im(grade(shoot(exr))).save(out); sys.exit()
     save = lambda a, n, q: im(a).save(os.path.join(out, n), quality=q, method=6)
     cam = bpy.data.objects.get('cam')
-    if 'photo' in parts: lit = shoot(exr); print('brightest', lit.max(), 'median', np.median(lit)); np.save(os.path.join(tmp, 'photo.npy'), lit); save(np.clip(lit / TOP, 0, 1) ** (1 / GAMMA), 'set.webp', 92); im(grade(lit)).save(os.path.join(tmp, 'photo.png'))
+    if 'photo' in parts: lit = shoot(exr); print('brightest', lit.max(), 'median', np.median(lit)); np.save(os.path.join(tmp, 'photo.npy'), lit); save(np.clip(lit / TOP, 0, 1) ** (1 / GAMMA), 'set.webp', 97); im(grade(lit)).save(os.path.join(tmp, 'photo.png'))
     if 'env' in parts:
         c = bpy.data.cameras.new('pano'); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; o = link(bpy.data.objects.new('pano', c)); o.location = B.G(0, 0.8, 0)
         # Middle of the picture looks along +x and v runs up +y: exactly three's EquirectangularReflectionMapping, so no turning in the game.
@@ -88,14 +88,14 @@ if __name__ == '__main__':
         for x in bpy.data.objects:
             if x.name.split('.')[0] in ('shade', 'bulb', 'pane'): x.visible_camera = False
         bpy.context.scene.camera = cam
-    if 'paint' in parts: flat(); setup(width // 2, round(width * 9 / 16) // 2, 24); bpy.context.scene.cycles.use_denoising = False; save(np.clip(shoot(exr), 0, 1) ** (1 / 2.2), 'set-paint.webp', 84)
+    if 'paint' in parts: flat(); setup(width // 2, round(width * 9 / 16) // 2, 24); bpy.context.scene.cycles.use_denoising = False; save(np.clip(shoot(exr), 0, 1) ** (1 / 2.2), 'set-paint.webp', 92)
     fov = 2 * math.degrees(math.atan(math.tan(math.radians(B.FOV / 2)) * OVER)); un = lambda d: {k: list(v) if isinstance(v, tuple) else v for k, v in d.items()}
     json.dump({
         'about': 'Game space, y up. set.webp was taken by the game camera with its frustum widened: tan(fov/2) * over, both ways. Project with a camera at/to and fov=photoFov, or take normal screen uv and use (uv - 0.5) / over + 0.5.',
         'camera': {'at': B.CAM['at'], 'to': B.CAM['to'], 'fov': B.FOV, 'aspect': 16 / 9}, 'over': OVER, 'photoFov': fov, 'size': [width, round(width * 9 / 16)],
         'photo': {'file': 'set.webp', 'top': TOP, 'gamma': GAMMA, 'decode': 'linear = pow(texel, gamma) * top; load as NoColorSpace'}, 'paint': {'file': 'set-paint.webp', 'gamma': 2.2, 'decode': 'linear = pow(texel, 2.2); or load as sRGB'},
         'env': {'file': 'env.webp', 'top': ENVTOP, 'gamma': ENVGAMMA, 'at': [0, 0.8, 0], 'decode': 'linear = pow(texel, gamma) * top; equirect in three\'s own orientation'},
-        'key': {**un(KEY), 'cone': 31, 'blend': 0.95, 'radius': 0.9}, 'cold': un(COLD), 'fill': un(FILL), 'floor': [list(p) for p in B.ARENA],
+        'key': {**un(KEY), 'cone': 29, 'blend': 1.0, 'radius': 0.9}, 'cold': un(COLD), 'fill': un(FILL), 'floor': [list(p) for p in B.ARENA],
         'rim': {'felt': [0, 0.4, 0.35], 'iron': [0.34, 1.26, 0.85], 'about': '[starts, ends (outside the floor outline), height]'},
     }, open(os.path.join(out, 'set.json'), 'w'), indent=1)
     print('files', {f: os.path.getsize(os.path.join(out, f)) // 1024 for f in os.listdir(out)})

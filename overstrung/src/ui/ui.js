@@ -22,15 +22,16 @@ export class Ui {
     this.night = make('div', 'ov-night', root); const floor = make('div', 'ov-floor', root); floor.style.transform = `rotateX(${LEAN}deg)`;
     // z is where the line's middle sits on the floor
     const line = (z, big, small) => { const box = make('div', 'ov-line', floor), o = { box, z, shown: 0, want: 0, rise: 0.7, fall: 0.5, glint: 0 }; if (big) { o.big = make('span', `ov-leaf ${big}`, box); } if (small) o.small = make('div', small, box); return o; };
-    this.card = line(-0.6, 'ov-title', 'ov-small'); this.write(this.card, 'Overstrung', 'WASD to move.  Mouse to aim, hold, and let go.  Space to dash.');
-    this.press = line(4.6, null, 'ov-hint'); this.press.small.textContent = 'Press any key';
-    this.wave = line(-0.4, 'ov-wave'); this.end = line(-0.6, 'ov-end', 'ov-small'); this.hint = line(5.5, null, 'ov-hint'); this.lines = [this.card, this.press, this.wave, this.end, this.hint];
+    this.card = line(-2.6, 'ov-title'); this.write(this.card, 'Overstrung');
+    this.how = line(4.9, null, 'ov-small'); this.how.small.textContent = 'WASD to move.  Mouse to aim, hold, and let go.  Space to dash.';
+    this.press = line(6, null, 'ov-hint'); this.press.small.textContent = 'Press any key';
+    this.wave = line(-0.4, 'ov-wave'); this.end = line(-0.6, 'ov-end', 'ov-small'); this.hint = line(5.5, null, 'ov-hint'); this.lines = [this.card, this.how, this.press, this.wave, this.end, this.hint];
     this.svg = document.createElementNS(SVG, 'svg'); this.svg.setAttribute('class', 'ov-turns'); this.svg.setAttribute('viewBox', '-70 -45 140 90'); root.append(this.svg);
     this.turns = []; this.t = 0; this.fresh();
   }
   write(l, big, small) { if (l.big) { l.big.textContent = big; l.big.dataset.t = big; } if (small !== undefined && l.small) l.small.textContent = small; }
   fresh() { this.step = 0; this.waveFor = 0; this.over = 0; this.hintAge = 0; this.hp = null; for (const l of [this.wave, this.end, this.hint]) { l.want = 0; l.shown = 0; } }
-  title(on) { this.on = on; this.card.want = this.press.want = on ? 1 : 0; if (!on) this.fresh(); }
+  title(on) { this.on = on; this.card.want = this.how.want = this.press.want = on ? 1 : 0; if (!on) this.fresh(); }
 
   update(W, dt) {
     this.t += dt; const heard = W.heard || [], play = W.mode === 'play';

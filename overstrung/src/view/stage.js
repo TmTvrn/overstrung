@@ -58,8 +58,9 @@ export class Stage {
     const u = this.surface.uniforms; u.photo.value = u.paint.value = shot.texture; u.top.value = 1; u.gamma.value = 1; this.view(CAMERA, cam.fov); return [{ g: floor, floor: true }, { g: around }];
   }
 
-  resize(w, h, dpr = 1) { this.w = w; this.h = h; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.film.setSize(w, h, dpr); this.camera.aspect = w / h; this.fx.dust.material.uniforms.px.value = h * dpr; }
-  reset() { this.dice = chance(11); this.bodies.clear(); this.bodies.left = 0; this.fx.clear(); this.strings.clear(); this.cast.reset(); this.flashes.length = 0; this.sour = this.flash = this.clock = 0; Object.assign(this.eye, { x: 0, z: 0, zoom: 1.03 }); for (const s of [this.back, this.breath, ...this.kick]) s.x = s.v = 0; }
+  /** Past about two million pixels nobody sees the difference, and small graphics chips feel it. */
+  resize(w, h, dpr = 1) { dpr = Math.min(dpr, Math.max(1, Math.sqrt(2.1e6 / (w * h)))); this.w = w; this.h = h; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.film.setSize(w, h, dpr); this.camera.aspect = w / h; this.fx.dust.material.uniforms.px.value = h * dpr; }
+  reset() { this.dice = chance(11); this.bodies.clear(); this.bodies.left = 0; this.fx.clear(); this.strings.clear(); this.cast.reset(); this.flashes.length = 0; this.sour = this.flash = this.clock = 0; Object.assign(this.eye, { x: 0, z: 0, zoom: 1.03 }); this.surface.uniforms.pool.value.set(0, 0, 0, 0); for (const s of [this.back, this.breath, ...this.kick]) s.x = s.v = 0; }
   /** Where a spot on the floor lands on the page. */
   onPage(x, z, y = HEIGHT) { const p = V(x, y, z).project(this.camera); return { x: (p.x * 0.5 + 0.5) * this.w, y: (0.5 - p.y * 0.5) * this.h }; }
 
@@ -98,7 +99,7 @@ export class Stage {
     const e = this.eye, p = W.player, s = p.string && W.strings.find(s => s.id === p.string && s.mode === 'hold'), boss = W.foes.find(f => f.kind === 'metronome'), pull = s ? s.pull : 0, title = W.mode === 'title';
     // Frame what matters: you, your string, whoever is closest.
     let x = p.x, z = p.z, n = 1; if (s) { x += (s.a[0] + s.b[0]) / 2 * 0.6; z += (s.a[1] + s.b[1]) / 2 * 0.6; n += 0.6; } for (const f of W.foes) { const k = f === boss ? 0.8 : 1.6 / (2 + Math.hypot(f.x - p.x, f.z - p.z)); x += f.x * k; z += f.z * k; n += k; } x /= n; z /= n;
-    e.zoom = damp(e.zoom, title ? 1.15 : 1.045 + smooth(pull) * 0.085 + (boss ? 0.02 : 0) + (W.mode !== 'play' ? 0.06 : 0), pull ? 2.6 : 1.9, dt); const room = Math.max(0, 1.105 - 1 / e.zoom); e.x = damp(e.x, clamp(x * 0.42, -15.3 * room, 15.3 * room), 2.2, dt); e.z = damp(e.z, clamp(z * 0.42, -9.6 * room, 9.6 * room), 2.2, dt);
+    e.zoom = damp(e.zoom, title ? 1.15 : boss ? 0.955 + smooth(pull) * 0.05 : 1.045 + smooth(pull) * 0.085 + (W.mode !== 'play' ? 0.06 : 0), pull ? 2.6 : 1.9, dt); const room = Math.max(0, 1.105 - 1 / e.zoom); e.x = damp(e.x, clamp(x * 0.42, -15.3 * room, 15.3 * room), 2.2, dt); e.z = damp(e.z, clamp(boss ? -1.2 : z * 0.42, -9.6 * room, 9.6 * room), 2.2, dt);
     this.clock += dt; const back = this.back.step(pull * 0.35, dt), kx = this.kick[0].step(0, dt), kz = this.kick[1].step(0, dt), br = this.breath.step(0, dt), t = this.clock, wide = Math.min(1, this.camera.aspect / CAMERA.aspect);
     const c = this.camera; c.fov = 2 * Math.atan(Math.tan(CAMERA.fov * Math.PI / 360) / (e.zoom + br * 0.012) / wide) * 180 / Math.PI; const slack = Math.max(0.05, 1.112 - 1 / e.zoom), hold = (v, m) => m * Math.tanh(v / m), ox = clamp(e.x + hold(kx, 0.45) + Math.sin(t * 0.31) * 0.05, -15.3 * slack, 15.3 * slack), oz = clamp(e.z + hold(kz, 0.4), -9.6 * slack, 9.6 * slack); c.position.set(CAMERA.at[0] + ox + Math.sin(t * 0.21) * 0.12, CAMERA.at[1] + back * 0.5 + br * 0.2, CAMERA.at[2] + oz + back * 0.4); c.up.set(hold(kx, 0.45) * 0.008, 1, 0); c.lookAt(CAMERA.to[0] + ox, CAMERA.to[1], CAMERA.to[2] + oz); c.updateProjectionMatrix(); c.updateMatrixWorld();
     // Never lose more than half of the near rim.

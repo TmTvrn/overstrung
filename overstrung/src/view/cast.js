@@ -26,7 +26,7 @@ export const EDGE = { sky: { value: new THREE.Vector3(0.6, 0.5, -0.6) }, edge: {
 function lit(m) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, EDGE); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sky; uniform float edge;').replace('#include <opaque_fragment>', `
     vec3 eV = normalize(vViewPosition), eS = normalize((viewMatrix*vec4(sky, 0.)).xyz), eU = normalize((viewMatrix*vec4(-.45,.8,-.35, 0.)).xyz); float thin = pow(1. - max(dot(normal, eV), 0.), 3.6);
-    outgoingLight += edge*(vec3(.52,.72,1.)*thin*smoothstep(-.1,.8,dot(normal, eS))*1.9 + diffuseColor.rgb*vec3(1.,.8,.55)*(.04 + .16*max(dot(normal, eU), 0.)));
+    outgoingLight += edge*(vec3(.52,.72,1.)*thin*smoothstep(-.1,.8,dot(normal, eS))*1.9 + diffuseColor.rgb*(vec3(1.,.8,.55)*(.04 + .16*max(dot(normal, eU), 0.)) + diffuseColor.rgb*vec3(1.,.72,.42)*.3*max(dot(normal, eV), 0.)));   // the last term: lamplight coming back up off the spruce
     #include <opaque_fragment>`); };
 }
 
@@ -34,6 +34,8 @@ class Puppet {
   constructor(from, who) {
     this.who = who; this.root = new THREE.Group(); this.model = from.clone(true); this.root.add(this.model); this.part = {}; this.rest = {}; this.skins = [];
     const skin = new Map(); this.model.traverse(o => { if (o.name) { this.part[o.name] = o; this.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } if (o.isMesh) { if (!skin.has(o.material)) { const m = o.material.clone(); m.userData.color = m.color.clone(); if (who === 'tuner') lit(m); skin.set(o.material, m); } o.material = skin.get(o.material); o.castShadow = o.receiveShadow = true; } }); this.skins = [...skin.values()];
+    // The foot stays in the dark under you.
+    if (who === 'tuner') this.part.foot?.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.onBeforeCompile = () => {}; o.material.color.multiplyScalar(0.45); o.material.envMapIntensity = 0.4; } });
     this.root.scale.setScalar(SIZE[who] || 1); this.s = {}; this.walk = 0; this.face = null; this.x = null;
   }
   spring(n, k, c, x = 0) { return this.s[n] ||= new Spring(k, c, x); }
@@ -44,10 +46,12 @@ class Puppet {
   has(n) { return !!this.part[n]; }
 }
 
+const KEEP = new Set(['who', 'root', 'model', 'part', 'rest', 'skins', 'mid']); // everything else about a puppet belongs to one life
+
 export class Cast {
   constructor(scene, bodies, rand) { this.scene = scene; this.bodies = bodies; this.rand = rand; this.models = {}; this.foes = new Map(); this.pool = {}; this.fallen = null; }
   ready() { this.tuner = this.fresh('tuner'); }
-  fresh(who) { const p = this.pool[who]?.pop() || new Puppet(this.models[who], who); p.s = {}; p.walk = 0; p.x = null; p.face = null; p.kick = 0; p.mood = {}; p.root.visible = true; p.root.rotation.set(0, 0, 0); p.root.position.set(0, -50, 0); this.scene.add(p.root); p.glint(0); return p; }
+  fresh(who) { const p = this.pool[who]?.pop() || new Puppet(this.models[who], who); for (const k of Object.keys(p)) if (!KEEP.has(k)) delete p[k]; p.s = {}; p.walk = 0; p.x = null; p.face = null; p.kick = 0; p.mood = {}; p.root.visible = true; p.root.rotation.set(0, 0, 0); p.root.position.set(0, -50, 0); this.scene.add(p.root); p.glint(0); return p; }
   retire(p) { this.scene.remove(p.root); (this.pool[p.who] ||= []).push(p); }
   reset() { for (const p of this.foes.values()) this.retire(p); this.foes.clear(); this.retire(this.tuner); this.tuner = this.fresh('tuner'); this.fallen = null; }
 
@@ -152,11 +156,16 @@ export class Cast {
   }
   bit(name, x, y, z, vel, spin, scale = 1.25, opt = {}) { const o = this.models.bits.getObjectByName(name); if (!o) return; const c = o.clone(true); c.position.set(x, y, z); c.quaternion.setFromEuler(E.set(this.rand() * 6, this.rand() * 6, this.rand() * 6)); c.scale.setScalar(scale); return this.shed(c, vel, spin, opt); }
   fling(dir, out, up) { const a = this.rand() * TAU, r = this.rand; return [new THREE.Vector3(Math.cos(dir) * out * 0.7 + Math.cos(a) * out * (0.3 + r() * 0.5), up * (0.5 + r() * 0.7), Math.sin(dir) * out * 0.7 + Math.sin(a) * out * (0.3 + r() * 0.5)), new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(26)]; }
+  /** Glass goes to pieces: flat-faced shards of the ball it was, so nothing round is left to mistake for a live one. */
+  shatter(p, e) {
+    let skin = null; p.model.traverse(o => { if (o.isMesh) skin ||= o.material; }); this.shards ||= [0, 1, 2].map(k => { const g = new THREE.TetrahedronGeometry(1, 0), a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) * [0.9, 1.2, 0.7][k], a.getY(i) * [0.45, 0.35, 0.6][k], a.getZ(i) * [0.8, 0.5, 1][k]); g.computeVertexNormals(); return g; });
+    for (let i = 0; i < 13; i++) { const m = new THREE.Mesh(this.shards[i % 3], skin), a = i * 2.4; m.position.set(e.x + Math.cos(a) * 0.5, 0.5 + (i % 4) * 0.35, e.z + Math.sin(a) * 0.5); m.quaternion.setFromEuler(E.set(this.rand() * 6, this.rand() * 6, this.rand() * 6)); m.scale.setScalar(0.24 + this.rand() * 0.34); this.shed(m, ...this.fling(e.dir, 6, 5)); }
+  }
   collapse(p, e) {
     const many = { thimble: [6, 8], marble: [5, 4], scissors: [6, 9], metronome: [7, 11] }[p.who] || [6, 8];
-    if (p.who === 'marble') this.shed(p.part.ball || p.model, ...this.fling(e.dir, 7, 5), { round: 'ball', bounce: 0.45 });
+    if (p.who === 'marble') this.shatter(p, e);
     else for (const [n, o] of Object.entries(p.part)) if (o.isMesh) this.shed(o, ...(n === 'case' || n === 'works' ? this.fling(e.dir, 0.8, 2.5).map((v, i) => v.multiplyScalar(i ? 0.08 : 1)) : this.fling(e.dir, many[0], many[1] * (n.startsWith('leg') ? 1.1 : 0.75))), { round: n === 'cup' || n === 'pad' ? 'y' : null }, false);
     const throwIn = (n, k, s) => { for (let i = 0; i < k; i++) this.bit(n, e.x + (this.rand() - 0.5), 0.8 + this.rand() * (p.who === 'metronome' ? 4 : 0.6), e.z + (this.rand() - 0.5), ...this.fling(e.dir, many[0] * 1.2, many[1]), s); };
-    if (p.who === 'thimble') { for (let i = 0; i < 3; i++) this.bit('shot', e.x, 0.9, e.z, ...this.fling(e.dir, 6, 7), SIZE.shot, { round: 'ball', bounce: 0.35 }); } if (p.who === 'scissors') throwIn('screwbit', 1, 1.4); if (p.who === 'metronome') { throwIn('gear', 7, 1.6); throwIn('spring', 3, 1.7); throwIn('screwbit', 6, 1.5); throwIn('chip', 12, 1.7); }
+    if (p.who === 'thimble') { for (let i = 0; i < 3; i++) { const b = this.bit('shot', e.x, 0.9, e.z, ...this.fling(e.dir, 6, 7), SIZE.shot, { round: 'ball', bounce: 0.35 }); if (b) b.dull = 0.8; } } if (p.who === 'scissors') throwIn('screwbit', 1, 1.4); if (p.who === 'metronome') { throwIn('gear', 7, 1.6); throwIn('spring', 3, 1.7); throwIn('screwbit', 6, 1.5); throwIn('chip', 12, 1.7); }
   }
 }

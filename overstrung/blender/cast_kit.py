@@ -206,7 +206,7 @@ def walnut(name, axis=2, book=False, wear=0.45, at=(0, 0, 0), dark=(0.055, 0.020
     p = [26] * 3; p[axis] = 1.6; pore = m.noise(1, 4, 0.7, 0.3, m.map(tuple(p), src=vec))
     q = [1.0] * 3; q[axis] = 5.0; curl = m.noise(1.1, 3, 0.5, 0.8, m.map(tuple(q), src=vec))
     base = m.mix(m.ramp(wave, 0.05, 0.95), dark, light); base = m.mix(m.ramp(curl, 0.42, 0.66, 0, 0.45), base, tint(light, 1.5)); base = m.mix(m.ramp(pore, 0.56, 0.72, 0, 0.75), base, tint(dark, 0.4))
-    rub, bare = m.worn(0.12, 3.2, wear + 0.12), m.worn(0.08, 4, wear)
+    rub, bare = m.worn(0.07, 3.2, wear + 0.12), m.worn(0.045, 4, wear)
     base = m.mix(m.ramp(m.crease(0.25), 0.4, 0.95, 0.8, 0), base, (0.018, 0.009, 0.005)); base = m.mix(m.math('MULTIPLY', rub, 0.55), base, (0.40, 0.19, 0.07)); base = m.mix(bare, base, (0.52, 0.34, 0.18))
     scuff = m.noise(9, 4, 0.8, 0, m.map((1, 9, 3), (0.4, 0.7, 0.2)))
     n = m.bump(pore, 0.15, 0.012); n = m.bump(m.noise(1.3, 3, 0.5), 0.1, 0.08, n); n = m.bump(m.math('SUBTRACT', 1.0, bare), 0.5, 0.02, n)
