@@ -8,7 +8,7 @@ import { LIGHTS, photographed } from './plate.js';
 import { Strings } from './strings.js';
 import { Fx } from './fx.js';
 import { Bodies } from './bodies.js';
-import { Cast, WHO, standIn } from './cast.js';
+import { Cast, EDGE, WHO, standIn } from './cast.js';
 
 const KIT = new URL('../../kit/', import.meta.url).href, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -35,7 +35,7 @@ export class Stage {
       photo.anisotropy = 4; u.photo.value = photo; u.paint.value = paint || photo; u.top.value = info.photo.top; u.gamma.value = info.photo.gamma; if (env) this.sky(env, info.env); else this.room(); set.scene.updateMatrixWorld(true); set.scene.traverse(o => { if (o.isMesh) geo.push({ g: o.geometry.applyMatrix4(o.matrixWorld), floor: o.name.startsWith('floor') }); });
       key = info.key; this.lamp.color.setRGB(...key.color); this.lamp.intensity = key.watts / (4 * Math.PI); this.lamp.angle = key.cone * Math.PI / 180; this.lamp.penumbra = key.blend; const c = info.cold; this.cold.color.setRGB(...c.color); this.cold.position.set(...c.at); this.cold.target.position.set(...c.to); this.cold.intensity = c.watts / Math.PI / 960 * 0.35; this.view(info.camera, info.photoFov);
     } else geo = this.mockSet();
-    this.lamp.position.set(...key.at); this.lamp.target.position.set(...key.to); const d = this.lamp.position.distanceTo(this.lamp.target.position); this.lamp.shadow.camera.near = d * 0.5; this.lamp.shadow.camera.far = d * 1.7; this.strings.blur.material.uniforms.lamp.value.copy(this.lamp.position); this.strings.sun.lamp.value.copy(this.lamp.position); this.strings.sun.sky.value.copy(this.cold.position).sub(this.cold.target.position).normalize();
+    this.lamp.position.set(...key.at); this.lamp.target.position.set(...key.to); const d = this.lamp.position.distanceTo(this.lamp.target.position); this.lamp.shadow.camera.near = d * 0.5; this.lamp.shadow.camera.far = d * 1.7; this.strings.blur.material.uniforms.lamp.value.copy(this.lamp.position); this.strings.sun.lamp.value.copy(this.lamp.position); this.strings.sun.sky.value.copy(this.cold.position).sub(this.cold.target.position).normalize(); EDGE.sky.value.copy(this.strings.sun.sky.value);
     for (const { g, floor } of geo) { if (!g.attributes.normal) g.computeVertexNormals(); const m = new THREE.Mesh(g, this.surface); m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.renderOrder = floor ? -1 : -2; this.set.add(m); }
     this.cast.ready(); this.frame({ mode: 'title', player: { x: 0, z: 0 }, strings: [], foes: [] }, 0);
   }

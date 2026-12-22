@@ -37,7 +37,7 @@ export function photographed() {
         // What the lamp doesn't reach, the window and the room still do.
         c *= mix(vec3(.17,.20,.27), vec3(1.), getShadowMask());
         // The work lamp follows you a little.
-        vec2 o = (vP.xz - pool.xy)*vec2(.85,1.); c *= mix(1., mix(.80, 1.42, exp(-dot(o,o)*.085)), pool.w);
+        vec2 o = (vP.xz - pool.xy)*vec2(.85,1.); c *= mix(1., mix(.74, 1.62, exp(-dot(o,o)*.11)), pool.w);
         for (int i=0;i<${LIGHTS};i++) if (at[i].w > 0.) { vec3 L = at[i].xyz - vP; float d2 = dot(L,L); L *= inversesqrt(d2); float a = at[i].w/(1. + d2*.5);
           c += tint[i]*a*(base*max(dot(N,L)*.8+.2,0.) + pow(max(dot(N,normalize(L+V)),0.),40.)*.12); }
         gl_FragColor = vec4(c*inside, 1.);

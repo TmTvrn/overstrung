@@ -148,7 +148,7 @@ class Nodes:
         return n.outputs[0]
     def edge(self, dist=0.05):
         """1 on outer edges, 0 on flats. Looks inward for the far side, so it doesn't care how fine the mesh is."""
-        n = self.add('ShaderNodeAmbientOcclusion', samples=12, inside=True, only_local=True); n.inputs['Distance'].default_value = dist
+        n = self.add('ShaderNodeAmbientOcclusion', samples=8, inside=True, only_local=True); n.inputs['Distance'].default_value = dist
         return self.ramp(n.outputs['AO'], 0.62, 0.93, 1, 0)
     def worn(self, dist=0.05, scale=6, amount=0.5):
         """Edges, but broken up the way hands and knocks break them up."""
@@ -281,3 +281,6 @@ def squares(name, prof, mat=None, parent=None, corner=0.12, k=4, depth=None):
             for i in range(k): a = math.pi / 2 * (q + i / (k - 1)); ring.append((cx * (w - r) + math.cos(a) * r, cy * (w - r) + math.sin(a) * r, z))
         rings.append(ring)
     return loft(name, rings, mat, parent)
+
+def plain(name, color, rough=0.4, metallic=0.0):
+    m = Nodes(name); m.set(Base_Color=color, Roughness=rough, Metallic=metallic); return m.mat

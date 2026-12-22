@@ -4,14 +4,14 @@ import { HEIGHT } from '../sim/arena.js';
 import { TAU, clamp, damp, lerp, smooth } from './util.js';
 import { EDGES } from './bodies.js';
 
-const ROPES = 18, N = 72, SIDES = 10, R = 0.112, PITCH = 0.14, WHIP = 64;
+const ROPES = 18, N = 72, SIDES = 10, R = 0.12, PITCH = 0.07, WHIP = 64;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Turns of copper seen up close: round ridges with dark between, wrapping on a slant. */
 function winding() {
   const w = 64, h = 16, nm = new Uint8Array(w * h * 4), cm = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = ((x + 0.5) / w + (y + 0.5) / h) % 1, k = u * 2 - 1, up = Math.sqrt(Math.max(0.05, 1 - k * k * 0.92)), i = (y * w + x) * 4, l = Math.hypot(k * 0.92, up), ao = clamp(0.2 + (1 - Math.abs(k) ** 5) * 0.8);
+    const u = ((x + 0.5) / w + (y + 0.5) / h) % 1, k = u * 2 - 1, up = Math.sqrt(Math.max(0.05, 1 - k * k * 0.92)), i = (y * w + x) * 4, l = Math.hypot(k * 0.92, up), ao = clamp(0.62 + (1 - Math.abs(k) ** 4) * 0.38);
     nm[i] = 127.5 + 127.5 * (k * 0.92 / l); nm[i + 1] = 127.5 + 20 * k; nm[i + 2] = 127.5 + 127.5 * (up / l); nm[i + 3] = 255; cm[i] = cm[i + 1] = cm[i + 2] = 255 * ao; cm[i + 3] = 255;
   }
   const make = (d, srgb) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
@@ -24,8 +24,8 @@ export class Strings {
     const dyn = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
     const g = this.g = new THREE.BufferGeometry(), n = ROPES * N * (SIDES + 1);
     g.setAttribute('position', this.P = dyn(n, 3)); g.setAttribute('normal', this.Nn = dyn(n, 3)); g.setAttribute('uv', this.U = dyn(n, 2)); g.setAttribute('color', this.C = dyn(n, 3)); g.setAttribute('along', this.A = dyn(n, 4));
-    const idx = []; for (let r = 0; r < ROPES; r++) for (let i = 0; i < N - 1; i++) for (let j = 0; j < SIDES; j++) { const a = (r * N + i) * (SIDES + 1) + j, b = a + SIDES + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } g.setIndex(idx);
-    this.metal = new THREE.MeshStandardMaterial({ metalness: 0.95, roughness: 0.36, vertexColors: true, ...winding(), normalScale: new THREE.Vector2(0.6, 0.6), envMapIntensity: 1.0 });
+    const idx = []; for (let r = 0; r < ROPES; r++) for (let i = 0; i < N - 1; i++) for (let j = 0; j < SIDES; j++) { const a = (r * N + i) * (SIDES + 1) + j, b = a + SIDES + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } g.setIndex(idx);
+    this.metal = new THREE.MeshStandardMaterial({ metalness: 0.95, roughness: 0.27, vertexColors: true, ...winding(), normalScale: new THREE.Vector2(0.34, 0.34), envMapIntensity: 1.0 });
     // A wound string is a bundle of tiny mirrors: where its length squares up to the lamp it flares white, and that place runs as you or it moves.
     this.sun = { lamp: { value: V(-10, 20, -9) }, sky: { value: V(0.6, 0.5, -0.6) } };
     this.metal.onBeforeCompile = m => {
@@ -34,9 +34,9 @@ export class Strings {
       m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 lamp, sky; varying vec4 vAlong; varying vec3 vWp, vWn;').replace('#include <opaque_fragment>', `
         vec3 wV = normalize(cameraPosition - vWp), wT = normalize(vAlong.xyz), wN = normalize(vWn), wL = normalize(lamp - vWp), H = normalize(wL + wV), C = normalize(sky + wV);
         // How squarely the length meets the light, and how squarely this side of it does.
-        float ht = dot(wT, H), hn = max(dot(wN, normalize(H - wT*ht)), 0.), ct = dot(wT, C), cn = max(dot(wN, normalize(C - wT*ct)), 0.), turns = .25 + .75*diffuseColor.r/max(vColor.r, .01), lit = .35 + .65*max(dot(wN, wL), 0.);
-        float tight = vAlong.w; vec3 pale = mix(vec3(1.,.50,.22), vec3(1.,.80,.60), tight);
-        outgoingLight += turns*(pale*pow(hn, 16.)*(.95 + 1.1*tight)*exp(-ht*ht*1.2) + vec3(1.,.93,.82)*pow(hn, 40.)*(9. + 6.*tight)*exp(-ht*ht*420.) + vec3(.42,.62,1.)*pow(cn, 12.)*.34*exp(-ct*ct*3.)) * vColor.r + diffuseColor.rgb*lit*(.12 + .4*tight);
+        float ht = dot(wT, H), hn = max(dot(wN, normalize(H - wT*ht)), 0.), ct = dot(wT, C), cn = max(dot(wN, normalize(C - wT*ct)), 0.), turns = .1 + .9*diffuseColor.r/max(vColor.r, .01), lit = .35 + .65*max(dot(wN, wL), 0.);
+        float tight = vAlong.w; vec3 pale = mix(vec3(1.,.50,.24), vec3(1.,.74,.52), tight);
+        outgoingLight *= .5 + .5*tight; outgoingLight += turns*(pale*pow(hn, 5.)*(.05 + .38*tight)*exp(-ht*ht*.8) + vec3(1.,.72,.42)*pow(hn, 90.)*(.6 + 1.6*tight)*exp(-ht*ht*1.5) + vec3(1.,.93,.82)*pow(hn, 40.)*(3.5 + 4.*tight)*exp(-ht*ht*420.) + vec3(.66,.80,1.)*pow(cn, 14.)*.34*exp(-ct*ct*2.)) * vColor.r + diffuseColor.rgb*lit*(.10 + .25*tight);
         #include <opaque_fragment>`);
     };
     this.mesh = new THREE.Mesh(g, this.metal); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; scene.add(this.mesh);
@@ -45,7 +45,7 @@ export class Strings {
     const bi = []; for (let r = 0; r < 8; r++) for (let i = 0; i < N - 1; i++) { const a = (r * N + i) * 2; bi.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } b.setIndex(bi);
     this.blur = new THREE.Mesh(b, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { lamp: { value: V() } },
       vertexShader: 'attribute vec3 info; varying vec3 vI, vP; void main(){ vI = info; vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 vI, vP; uniform vec3 lamp; void main(){ float A = vI.y, v = vI.x, x = v*(A + ${R}); if (A < .02) discard; float a = min(1., ${(2 * R / Math.PI).toFixed(4)}*1.5/sqrt(max(A*A - x*x, 0.) + ${(R * R).toFixed(4)}))*smoothstep(1., .9, abs(v)), rim = smoothstep(.72,.95,abs(v)); vec3 L = normalize(lamp - vP); gl_FragColor = vec4(vec3(1.,.43,.17)*(.34 + rim*.95)*(.45 + .75*L.y)*vI.z, a*.9*smoothstep(.02,.14,A)); }` }));
+      fragmentShader: `varying vec3 vI, vP; uniform vec3 lamp; void main(){ float A = vI.y, v = vI.x, x = v*(A + ${R}); if (A < .02) discard; float a = min(1., ${(2 * R / Math.PI).toFixed(4)}*1.5/sqrt(max(A*A - x*x, 0.) + ${(R * R).toFixed(4)}))*smoothstep(1., .9, abs(v)), rim = smoothstep(.72,.95,abs(v)); vec3 L = normalize(lamp - vP); gl_FragColor = vec4(vec3(1.,.43,.17)*(.30 + rim*.42)*(.45 + .75*L.y)*vI.z, a*.9*smoothstep(.02,.14,A)); }` }));
     this.blur.frustumCulled = false; this.blur.renderOrder = 6; scene.add(this.blur);
     // What each end bites with.
     this.steel = new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 1, roughness: 0.34 });
@@ -63,10 +63,10 @@ export class Strings {
       T.subVectors(pts[Math.min(count - 1, k + 1)], pts[Math.max(0, k - 1)]); if (T.lengthSq() < 1e-10) T.set(1, 0, 0); T.normalize();
       if (!i) { S.set(-T.z, 0, T.x); if (S.lengthSq() < 1e-4) S.set(1, 0, 0); } S.addScaledVector(T, -S.dot(T)).normalize(); B.crossVectors(S, T);
       // The last bit at each end is bare steel core.
-      const wound = (worn ? worn(run / total) : 1) * Math.min(bareA ? smooth((run - 0.3) / 0.22) : 1, bareB ? smooth((total - run - 0.3) / 0.22) : 1), rad = R * lerp(0.42, 1, wound) * (1 - tight * 0.12), g = 1.3 + tight * 0.5 + (glint ? glint(run / total) : 0);
+      const wound = (worn ? worn(run / total) : 1) * Math.min(bareA ? smooth((run - 0.3) / 0.22) : 1, bareB ? smooth((total - run - 0.3) / 0.22) : 1), rad = R * lerp(0.42, 1, wound) * (1 - tight * 0.12), g = 1.05 + tight * 0.5 + (glint ? glint(run / total) : 0);
       for (let j = 0; j <= SIDES; j++) {
         const o = base + i * (SIDES + 1) + j, an = j / SIDES * TAU, c = Math.cos(an), s = Math.sin(an), nx = S.x * c + B.x * s, ny = S.y * c + B.y * s, nz = S.z * c + B.z * s;
-        P.setXYZ(o, p.x + nx * rad, p.y + ny * rad, p.z + nz * rad); Nn.setXYZ(o, nx, ny, nz); U.setXY(o, (run / total) * rest / PITCH, j / SIDES); A.setXYZW(o, T.x, T.y, T.z, tight); C.setXYZ(o, lerp(0.5, 0.92, wound) * g, lerp(0.5, 0.37, wound) * g, lerp(0.52, 0.13, wound) * g);
+        P.setXYZ(o, p.x + nx * rad, p.y + ny * rad, p.z + nz * rad); Nn.setXYZ(o, nx, ny, nz); U.setXY(o, (run / total) * rest / PITCH, j / SIDES); A.setXYZW(o, T.x, T.y, T.z, tight); C.setXYZ(o, lerp(0.5, 0.92, wound) * g, lerp(0.5, 0.33, wound) * g, lerp(0.52, 0.095, wound) * g);
       }
     }
   }

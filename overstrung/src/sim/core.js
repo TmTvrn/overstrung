@@ -15,7 +15,7 @@ export const TUNE = {
   swing: 0.7,            // how far off square you can aim it, radians
   throw: [11, 36],       // speed of what you let go, from a twitch to a full draw
   seat: 0.85,            // the crook rides this far in front of your hands
-  hold: 10,              // most it can carry
+  hold: 12,              // most it can carry
   bat: 1.2,              // a standing string returns shot this much faster
   wear: 0.34,            // how much each return tires it
   dash: 0.17, dashSpeed: 25, dashCool: 0.75,
@@ -78,7 +78,7 @@ export function step(W, input) {
   W.t += DT; W.tick++; W.pressing = input.fire;
   if (W.mode === 'play') movePlayer(W, input); else { W.player.vx *= 0.9; W.player.vz *= 0.9; }
   moveStrings(W);
-  stepWaves(W, DT); stepFoes(W, DT);
+  stepWaves(W, DT); stepFoes(W, DT); keepIn(W.player);   // a big body may have shoved you
   moveShots(W);
   ringCells(W);
   W.foes = W.foes.filter(f => !f.dead); W.shots = W.shots.filter(s => !s.dead); W.strings = W.strings.filter(s => s.mode !== 'gone' || s.gone < 1.2);
@@ -107,7 +107,7 @@ function movePlayer(W, I) {
   let speed = TUNE.speed, tx, tz;
   if (p.mode === 'dash') {
     p.dash -= DT; tx = p.vx = p.dx * p.dashSpeed; tz = p.vz = p.dz * p.dashSpeed; p.safe = Math.max(p.safe, 0.12);
-    if (p.arrow) for (const f of W.foes) if (!p.struck.includes(f.id) && hyp(f.x - p.x, f.z - p.z) < f.r + 0.9) { p.struck.push(f.id); hitFoe(W, f, 3, Math.atan2(p.dz, p.dx), 'arrow'); }
+    if (p.arrow) for (const f of W.foes) if (!f.ghost && !p.struck.includes(f.id) && hyp(f.x - p.x, f.z - p.z) < f.r + 0.9) { p.struck.push(f.id); hitFoe(W, f, 3, Math.atan2(p.dz, p.dx), 'arrow'); }
     if (p.dash <= 0) { p.mode = 'free'; p.vx *= 0.3; p.vz *= 0.3; }
   } else {
     if (p.mode === 'fire' || p.stagger > 0) speed = 0;

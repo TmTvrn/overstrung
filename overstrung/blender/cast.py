@@ -146,7 +146,7 @@ def bits():
     put(lathe('col', [(0.045, 0), (0.07, 0.008), (0.07, 0.05), (0.045, 0.058)], 14, C, hk), at(0, -0.10, 0) @ X90)
     return root
 
-def cats_eye_image(path, H=1024):
+def cats_eye_image(path, H=640):
     """What you'd see looking into a cat's-eye from every direction at once: march a slanted ray through twisted vanes, bubbles and tinted glass."""
     import numpy as np
     from PIL import Image
@@ -155,10 +155,11 @@ def cats_eye_image(path, H=1024):
     slant = np.radians(24) * np.cos(lat)[..., None]; ray = -np.cos(slant) * n + np.sin(slant) * e
     col = np.zeros((H, W, 3), np.float32); left = np.ones((H, W), np.float32); tint_ = np.array([1.35, 0.42, 0.55], np.float32)
     vanes = [((0.02, 0.17, 0.62), (0.45, 0.80, 0.95)), ((0.86, 0.84, 0.74), (0.75, 0.10, 0.04)), ((0.01, 0.42, 0.36), (0.90, 0.72, 0.16))]
-    rs = np.random.RandomState(7); bub = [(v / np.linalg.norm(v) * rs.uniform(0.55, 0.9), rs.uniform(0.018, 0.05)) for v in rs.normal(size=(34, 3))]
-    for t in np.linspace(0.02, 1.9, 110):
+    rs = np.random.RandomState(7); bub = [(v / np.linalg.norm(v) * rs.uniform(0.55, 0.9), rs.uniform(0.018, 0.05)) for v in rs.normal(size=(22, 3))]
+    for t in np.linspace(0.02, 1.9, 90):
         p = n + ray * t; r = np.sqrt((p * p).sum(-1)); live = (r < 0.985) & (left > 0.02); fade = np.exp(-tint_ * t * 0.55)
         for c, rad in bub:
+            if t > 0.75: break
             d = np.sqrt(((p - c.astype(np.float32)) ** 2).sum(-1)); hit = live & (d < rad); rimmed = np.clip((d / rad - 0.35) / 0.5, 0, 1)[..., None]; a = 0.45 * hit
             col += (left * a)[..., None] * (rimmed * np.array([0.85, 0.95, 0.95]) + (1 - rimmed) * np.array([0.05, 0.12, 0.12])) * fade; left = left * (1 - a)
         z = p[..., 2]; reach = 0.80 * np.sqrt(np.clip(1 - (z / 0.94) ** 2, 0, 1)) + 1e-4
@@ -181,7 +182,7 @@ def marble():
     scuff = m.math('MULTIPLY', m.ramp(m.noise(17, 5, 0.85, 0, m.map((1, 1, 9), (0.7, 0.3, 0))), 0.56, 0.66), m.ramp(m.noise(1.6, 4), 0.45, 0.62))
     base = m.mix(m.math('MULTIPLY', scuff, 0.22), base, (0.55, 0.6, 0.58)); base = m.mix(m.math('MULTIPLY', chip, 0.7), base, (0.62, 0.70, 0.66))
     n = m.bump(m.math('SUBTRACT', 1.0, chip), 1.0, 0.04); n = m.bump(m.math('MULTIPLY', chip, shell), 0.5, 0.02, n); n = m.bump(scuff, 0.12, 0.01, n)
-    m.set(Base_Color=base, Roughness=m.mix(chip, m.ramp(scuff, 0, 1, 0.045, 0.34), 0.42), Normal=n); ball('glass', R, mat=m.mat, parent=root, sub=4)
+    m.set(Base_Color=base, Roughness=m.mix(chip, m.ramp(scuff, 0, 1, 0.045, 0.34), 0.42), Normal=n); ball('glass', R, mat=m.mat, parent=root, sub=5)
     return root
 
 def scissors():

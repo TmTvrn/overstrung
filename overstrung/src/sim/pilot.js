@@ -3,7 +3,7 @@
 // `habits` switches things off, which is how the balance is checked: { draw, move, catch, arrow, corner, attack }: false.
 import { DT, TUNE, toRim, near, inside, area, clamp, lerp, hyp, stringOf } from './core.js';
 import { ARENA } from './arena.js';
-import { turn, nearest, taut } from './foes.js';
+import { turn, nearest } from './foes.js';
 import { BEAT } from './boss.js';
 
 /** What is left of a space beyond a line through (x,z), on the side `aim` points to. */
@@ -89,7 +89,7 @@ export function createPilot({ skill = 0.8, seed = 1, habits = {} } = {}) {
         else if (can('arrow') && mark && (mark.mode === 'spit' || mark.mode === 'reel' || mark.mode === 'stuck' || mark.mode === 'open' || mark.stun > 0.3 || rnd() < 0.25) && value(mark) > 2 && !hot.length && !spitter && !charge && hyp(mark.x - p.x, mark.z - p.z) < 9.5 && clear(W, p, M.aim) && rnd() < 0.7) { fire = true; M.plan = 'arrow'; }
       }
       // boxing in: pick the place, go there, square up, cut
-      if (can('corner') && (M.boxT = (M.boxT || 0) - DT) < 0) { M.boxT = 0.18; if ((M.moodT = (M.moodT || 0) - DT) < 0) { M.moodT = rnd(2, 5); M.mood = rnd() < 0.3; } const ripe = M.mood || foes.some(f => f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)); M.box = (ripe && !charge && !(hot[0]?.t < 0.7) && box(W, p)) || null; } // hurt things first
+      if (can('corner') && (M.boxT = (M.boxT || 0) - DT) < 0) { M.boxT = 0.18; if ((M.moodT = (M.moodT || 0) - DT) < 0) { M.moodT = rnd(2, 5); M.mood = rnd() < 0.3; } const ripe = M.mood || !can('catch') || foes.some(f => f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)); M.box = (ripe && !charge && !(hot[0]?.t < 0.7) && box(W, p)) || null; } // hurt things first
       if (M.box && !fire && !(M.tap && hot.length)) {
         const b = M.box, d = hyp(b.x - p.x, b.z - p.z); if (d > 0.25) push(b.x - p.x, b.z - p.z, 5); look = b.aim;
         if (!M.fire && M.rest <= 0 && p.stagger <= 0 && shuts(W, p.x, p.z, M.aim) && clear(W, p, M.aim) && !W.strings.some(s => s.mode === 'set' && nearest(p.x, p.z, s)[0] < TUNE.grab)) { fire = true; M.plan = 'corner'; M.box = null; M.rest = 0.3; }
@@ -137,7 +137,7 @@ export function createPilot({ skill = 0.8, seed = 1, habits = {} } = {}) {
     // ── hands are not instant ──
     if (!can('move') && p.mode !== 'hold') gx = gz = 0;
     const g = hyp(gx, gz), cap = g > 1 ? 1 / g : 1; gx *= cap; gz *= cap; const k = M.snap ? 1 : 0.2; M.snap = false; M.mx += (gx - M.mx) * k; M.mz += (gz - M.mz) * k;
-    const e = turn(M.aim, look + M.err); M.spin += (e * sharp * sharp - M.spin * sharp * 1.7) * DT; M.aim = turn(0, M.aim + M.spin * DT);
+    const e = turn(M.aim, look + M.err); M.spin += (e * sharp * sharp - M.spin * sharp * 1.7) * DT; M.spin = clamp(M.spin, -14, 14); M.aim = turn(0, M.aim + M.spin * DT);
     I.mx = hyp(M.mx, M.mz) < 0.12 ? 0 : M.mx; I.mz = I.mx === 0 && hyp(M.mx, M.mz) < 0.12 ? 0 : M.mz; I.aim = M.aim; M.fire = I.fire; return I;
   };
 }

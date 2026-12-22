@@ -10,7 +10,7 @@ from PIL import Image, ImageFilter
 
 who, out, size = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1024
 tmp = os.path.join(os.environ.get('CAST_TMP', '/tmp'), 'cast_' + who); os.makedirs(tmp, exist_ok=True); os.makedirs(out, exist_ok=True)
-t0 = time.time(); s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = 2; s.cycles.samples = 12; s.cycles.use_denoising = False
+t0 = time.time(); s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = 2; s.cycles.samples = 5; s.cycles.use_denoising = False
 root = getattr(cast, who)(); bpy.context.view_layer.update()
 def pick(objs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -67,7 +67,7 @@ B, O, N, A = image('base', True), image('orm', False), image('normal', False), i
 N.generated_color = (0.5, 0.5, 1, 1); A.generated_color = (1, 1, 1, 1)
 u = through(lambda t, b, d: feed(t, b.inputs['Base Color'], d)); bake('EMIT', B); u()
 u = through(orm); bake('EMIT', O); u()
-s.cycles.samples = 4; bake('NORMAL', N); s.cycles.samples = 32; w = bpy.data.worlds.new('w'); s.world = w; w.light_settings.distance = 1.2; bake('AO', A)
+s.cycles.samples = 3; bake('NORMAL', N); s.cycles.samples = 24; w = bpy.data.worlds.new('w'); s.world = w; w.light_settings.distance = 1.2; bake('AO', A)
 def arr(i): a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3]
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - 0.055)
 save = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(tmp, n))

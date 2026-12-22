@@ -19,10 +19,21 @@ export function standIn(who) {
   return root;
 }
 
+const nod = (p, dt) => p.spring('nod', 220, 12).step(0, dt) * 0.05;
+
+/** You carry a little light of your own: a cool edge from the window, a warm one from the lamp. */
+export const EDGE = { sky: { value: new THREE.Vector3(0.6, 0.5, -0.6) }, edge: { value: 1 } };
+function lit(m) {
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, EDGE); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sky; uniform float edge;').replace('#include <opaque_fragment>', `
+    vec3 eV = normalize(vViewPosition), eS = normalize((viewMatrix*vec4(sky, 0.)).xyz), eU = normalize((viewMatrix*vec4(-.45,.8,-.35, 0.)).xyz); float thin = pow(1. - max(dot(normal, eV), 0.), 3.6);
+    outgoingLight += edge*(vec3(.52,.72,1.)*thin*smoothstep(-.1,.8,dot(normal, eS))*1.9 + diffuseColor.rgb*vec3(1.,.8,.55)*(.04 + .16*max(dot(normal, eU), 0.)));
+    #include <opaque_fragment>`); };
+}
+
 class Puppet {
   constructor(from, who) {
     this.who = who; this.root = new THREE.Group(); this.model = from.clone(true); this.root.add(this.model); this.part = {}; this.rest = {}; this.skins = [];
-    const skin = new Map(); this.model.traverse(o => { if (o.name) { this.part[o.name] = o; this.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } if (o.isMesh) { if (!skin.has(o.material)) { const m = o.material.clone(); m.userData.color = m.color.clone(); skin.set(o.material, m); } o.material = skin.get(o.material); o.castShadow = o.receiveShadow = true; } }); this.skins = [...skin.values()];
+    const skin = new Map(); this.model.traverse(o => { if (o.name) { this.part[o.name] = o; this.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } if (o.isMesh) { if (!skin.has(o.material)) { const m = o.material.clone(); m.userData.color = m.color.clone(); if (who === 'tuner') lit(m); skin.set(o.material, m); } o.material = skin.get(o.material); o.castShadow = o.receiveShadow = true; } }); this.skins = [...skin.values()];
     this.root.scale.setScalar(SIZE[who] || 1); this.s = {}; this.walk = 0; this.face = null; this.x = null;
   }
   spring(n, k, c, x = 0) { return this.s[n] ||= new Spring(k, c, x); }
@@ -84,9 +95,9 @@ export class Cast {
     // The reel pays out as the wire flies, gives a little as you haul, and ratchets idly.
     const pay = w.mode === 'fire' ? -46 : hold ? (pull - (p.pull || 0)) / Math.max(dt, 1e-3) * -5 : 0; p.pull = pull; p.spin = damp(p.spin || 0, pay, w.mode === 'fire' ? 30 : 5, dt); p.reel = (p.reel || 0) + p.spin * dt + (title ? Math.max(0, Math.sin(W.t * 0.9)) ** 12 * dt * 2 : 0); p.put('reel', p.reel);
     const look = p.spring('look', 90, 7).step(title ? Math.sin(W.t * 0.7) * 0.22 : clamp(turn(p.face, w.aim), -0.7, 0.7) * -0.5, dt); p.put('lens', -pitch * 0.35 + breath * 0.02 + (title ? Math.sin(W.t * 0.43) * 0.12 : 0) + (lost ? 0.5 : 0), look, rock * 0.04 + (title ? Math.sin(W.t * 0.31) * 0.1 : 0));
-    p.glint(0.22 + (p.kick = Math.max(0, (p.kick || 0) - dt * 4))); fx.shade(w.x, w.z, 0.95);
+    p.glint(0.2 + (p.kick = Math.max(0, (p.kick || 0) - dt * 4))); fx.shade(w.x, w.z, 0.95);
     // The lens catches the lamp.
-    p.root.updateMatrixWorld(true); const at = V.set(-0.07, 0.24, 0.17).applyMatrix4(p.part.lens.matrixWorld); fx.gleam(at, 0.10 + 0.02 * Math.sin(W.t * 1.3), lost ? 0.2 : 1);
+    p.root.updateMatrixWorld(true); const at = V.set(-0.07, 0.24, 0.17).applyMatrix4(p.part.lens.matrixWorld); fx.gleam(at, 0.10 + 0.02 * Math.sin(W.t * 1.3), lost ? 0.2 : 1.5);
     if (dash && dt > 0) fx.smoke(w.x - Math.cos(p.face) * 0.5, w.z - Math.sin(p.face) * 0.5, 1, 1, 0.15, 0.45, 0.07); if (hold && pull > 0.5 && v > 1 && dt > 0 && this.rand() < 0.3) fx.smoke(w.x, w.z, 1, 0.8, 0.08, 0.3, 0.06);
   }
 
@@ -107,11 +118,28 @@ export class Cast {
     p.root.rotation.set(0, 0, 0); const r = p.mid ??= (() => { B3.setFromObject(ball).getCenter(V); return ball.worldToLocal(V.clone()); })(); ball.quaternion.copy(p.roll); ball.position.set(0, 0.75, 0).sub(V.copy(r).applyQuaternion(p.roll)); p.root.position.y = Math.abs(p.land) * 0.4 + Math.abs(p.hx) * 0.2; if (f.mode === 'wind' && dt > 0) fx.smoke(f.x, f.z, 1, 2.2, 0.08, 0.3, 0.08); fx.shade(f.x, f.z, p.high ? 0.6 : 1);
   }
 
-  scissors(p, f, W, dt, fx) { p.root.rotation.z = p.hz * 0.2; const g = p.spring('gape', 160, 12).step((f.gape || 0) * 0.6 + 0.12 + Math.abs(Math.sin(p.walk * 2)) * 0.18, dt); p.put('bladeL', 0, 0, g); p.put('bladeR', 0, 0, -g); fx.shade(f.x, f.z, 1); }
+  /** Shears walk like a pair of dividers: plant one point, swing the other round. To cut they pitch over and go in points first. */
+  scissors(p, f, W, dt, fx) {
+    const m = f.mode, H = 1.75, step = (f.stride || 0) * 5, go = m === 'stalk' ? clamp(p.pace / 1.5) : 0, was = p.go || 0, k = p.go = damp(was, go, 8, dt), up = clamp(p.up / 5), S = Math.sin(step), t = f.modeT || 0;
+    const gape = p.spring('gape', m === 'snip' ? 900 : 200, m === 'snip' ? 40 : 15).step(0.07 + (f.gape || 0) * 0.62 + Math.abs(S) * 0.15 * k + up * 0.2, dt);
+    const pitch = p.spring('pitch', m === 'snip' ? 420 : 120, m === 'snip' ? 30 : 13).step(m === 'open' ? 0.24 - smooth((t - 0.45) / 0.25) * 0.75 : m === 'snip' ? -1.32 : m === 'stuck' ? -0.88 : m === 'reel' ? 0.2 + Math.sin(t * 9) * 0.16 : -0.10 * k, dt), over = p.spring('over', 200, 20).step(m === 'snip' ? 1 : m === 'open' ? 0.25 : m === 'stuck' ? 0.5 : 0, dt);
+    const yaw = Math.cos(step) * 0.42 * k + over * 1.1, roll = -S * 0.11 * k + (m === 'reel' ? Math.sin(t * 7) * 0.2 : 0) - p.hz * 0.3, shiver = m === 'stuck' ? Math.sin(W.t * 60) * 0.03 * Math.exp(-t * 5) + Math.sin(W.t * 13) * 0.05 * clamp(t) : m === 'open' ? Math.sin(W.t * 70) * 0.012 * clamp(t * 2) : 0;
+    p.model.quaternion.setFromEuler(E.set(pitch + shiver + p.hx * 0.3, 0, roll, 'YXZ')).multiply(Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')));
+    // The pivot rides at whatever height keeps the points on the boards.
+    const high = Math.max(0.56, H * Math.cos(gape) * Math.cos(pitch) + Math.abs(Math.sin(roll) * Math.sin(gape)) * H) - (m === 'stuck' ? 0.10 : 0) + p.land * 0.12 + nod(p, dt); V.set(0, H, 0).applyQuaternion(p.model.quaternion); p.model.position.set(-V.x, high - V.y, -V.z);
+    p.root.position.y = 0; p.put('bladeL', 0, 0, gape); p.put('bladeR', 0, 0, -gape); fx.shade(f.x, f.z, p.high ? 0.5 : 0.8);
+  }
 
+  /** The case squats on its feet; the rod turns on a clevis in front of it, and the sim's rod end is where the steel ends. */
   metronome(p, f, W, dt, fx) {
-    const y = Math.PI / 2 - (f.face || 0), sway = p.spring('sway', 60, 7).step(clamp((f.armV || 0) * -0.012, -0.06, 0.06), dt); p.model.rotation.set(p.hx * 0.05, 0, sway - p.hz * 0.05);
-    const a = Math.PI / 2 - f.arm - y, L = (f.reach || 8) / SIZE.metronome; if (p.has('arm')) { p.part.arm.rotation.set(0, a, 0); p.part.arm.scale.set(1, 1, L); } if (p.has('weight')) { const d = L * lerp(0.35, 0.9, f.bob ?? 0.5); p.part.weight.position.set(Math.sin(a) * d, this.rest?.y ?? HEIGHT / SIZE.metronome, Math.cos(a) * d); p.part.weight.rotation.y = a; } p.put('key', 0, 0, W.t * 1.4); fx.shade(f.x, f.z, 2.6);
+    const K = SIZE.metronome, BACK = 1.3, sway = p.spring('sway', 60, 7).step(clamp((f.armV || 0) * -0.012, -0.06, 0.06), dt), haul = p.spring('haul', 90, 11).step((f.haul || 0) * (f.mode === 'jammed' ? 1 : 0), dt), door = p.spring('door', 70, 7).step(f.door || 0, dt), droop = f.droop || 0, strain = f.mode === 'jammed' ? Math.sin(W.t * 55) * 0.012 * (0.3 + haul) : 0, reach = f.reach || 12;
+    // Hauled, it tips onto its front feet.
+    p.model.rotation.set(haul * 0.13 + p.hx * 0.05 + droop * 0.03, 0, sway + strain - p.hz * 0.05); p.model.position.set(0, haul * 0.12, -BACK / K);
+    if (!p.has('rod')) { const a = Math.PI / 2 - f.arm, L = reach / K; if (p.has('arm')) { p.part.arm.rotation.set(0, a, 0); p.part.arm.scale.set(1, 1, L); const d = L * lerp(0.35, 0.9, f.bob ?? 0.5); p.part.weight.position.set(Math.sin(a) * d, HEIGHT / K, Math.cos(a) * d); p.part.weight.rotation.y = a; } fx.shade(f.x, f.z - BACK, 2.6); return; }
+    const r = this.rodRest ??= { z: p.rest.rod.p.z, y: p.rest.rod.p.y, bob: p.rest.bob.p.z }, pz = r.z * K - BACK, ex = Math.cos(f.arm) * reach, ez = Math.sin(f.arm) * reach - pz, far = Math.hypot(ex, ez) / K, lift = f.lift || 0, a = Math.atan2(ex, ez) * (1 - lift), flat = -haul * 0.10 + droop * 0.05 + Math.sin(W.t * 31) * 0.004 * clamp(Math.abs(f.armV || 0));
+    p.put('rod', lerp(flat, -1.72, lift), a, 0); p.part.rod.scale.z = lerp(far / 10, 1, lift); p.put('bob', 0, 0, 0, 0, 0, lerp(2.6, 8.7, f.bob ?? 0.5) - r.bob); p.part.bob.scale.z = 1 / p.part.rod.scale.z;
+    p.put('door', 0, -door * 2.05, 0); const busy = f.mode === 'open' ? 7 : f.mode === 'dying' ? 5 * (1 - droop) ** 2 : f.mode === 'jammed' ? 0.3 : 1.5 + Math.abs(f.armV || 0); p.cog = (p.cog || 0) + busy * dt; p.put('key', -p.cog * 0.35); p.put('wheelA', 0, 0, p.cog); p.put('wheelB', 0, 0, -p.cog * 1.4); p.put('wheelC', 0, 0, p.cog * 2);
+    fx.shade(f.x, f.z - BACK, 2.6);
   }
 
   // ── Coming apart ──────────────────────────────────────────────────────────
@@ -127,7 +155,7 @@ export class Cast {
   collapse(p, e) {
     const many = { thimble: [6, 8], marble: [5, 4], scissors: [6, 9], metronome: [7, 11] }[p.who] || [6, 8];
     if (p.who === 'marble') this.shed(p.part.ball || p.model, ...this.fling(e.dir, 7, 5), { round: 'ball', bounce: 0.45 });
-    else for (const [n, o] of Object.entries(p.part)) if (o.isMesh) this.shed(o, ...this.fling(e.dir, many[0], many[1] * (n.startsWith('leg') ? 1.1 : 0.75)), { round: n === 'cup' || n === 'pad' ? 'y' : null }, false);
+    else for (const [n, o] of Object.entries(p.part)) if (o.isMesh) this.shed(o, ...(n === 'case' || n === 'works' ? this.fling(e.dir, 0.8, 2.5).map((v, i) => v.multiplyScalar(i ? 0.08 : 1)) : this.fling(e.dir, many[0], many[1] * (n.startsWith('leg') ? 1.1 : 0.75))), { round: n === 'cup' || n === 'pad' ? 'y' : null }, false);
     const throwIn = (n, k, s) => { for (let i = 0; i < k; i++) this.bit(n, e.x + (this.rand() - 0.5), 0.8 + this.rand() * (p.who === 'metronome' ? 4 : 0.6), e.z + (this.rand() - 0.5), ...this.fling(e.dir, many[0] * 1.2, many[1]), s); };
     if (p.who === 'thimble') { for (let i = 0; i < 3; i++) this.bit('shot', e.x, 0.9, e.z, ...this.fling(e.dir, 6, 7), SIZE.shot, { round: 'ball', bounce: 0.35 }); } if (p.who === 'scissors') throwIn('screwbit', 1, 1.4); if (p.who === 'metronome') { throwIn('gear', 7, 1.6); throwIn('spring', 3, 1.7); throwIn('screwbit', 6, 1.5); throwIn('chip', 12, 1.7); }
   }

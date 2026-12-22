@@ -143,8 +143,8 @@ def nap(mat, rnd):
     for k, (d, h) in enumerate(prof):
         row = []
         for p, n in W:
-            sag = 1 + 0.30 * noise.noise(Vector((p.x * 0.55, p.y * 0.55, 1.5))) + 0.16 * noise.noise(Vector((p.x * 2.4, p.y * 2.4, 5))); out = 0.09 * noise.noise(Vector((p.x * 0.8, p.y * 0.8, 9))) + 0.03 * noise.noise(Vector((p.x * 5, p.y * 5, k)))
-            g = keep(p, k); D = d + max(-0.05, -out) * (1 - k / 7) + (1 - g) * (0.40 - 0.4 * k / 7); q = p + n * D; row.append(bm.verts.new((q.x, q.y, h * sag * (0.05 + 0.95 * g) + 0.012 * noise.noise(Vector((q.x * 11, q.y * 11, k))))))
+            sag = 1 + 0.30 * noise.noise(Vector((p.x * 0.55, p.y * 0.55, 1.5))) + 0.16 * noise.noise(Vector((p.x * 2.4, p.y * 2.4, 5))); out = 0.09 * noise.noise(Vector((p.x * 0.8, p.y * 0.8, 9))) + 0.03 * noise.noise(Vector((p.x * 5, p.y * 5, k * 0.12)))
+            g = keep(p, k); D = d + max(-0.05, -out) * (1 - k / 7) + (1 - g) * (0.40 - 0.4 * k / 7); q = p + n * D; row.append(bm.verts.new((q.x, q.y, h * sag * (0.05 + 0.95 * g) + 0.012 * noise.noise(Vector((q.x * 11, q.y * 11, k * 0.4))))))
         rows.append(row)
     for a, b in zip(rows, rows[1:]):
         for i in range(len(W)): j = (i + 1) % len(W); bm.faces.new((a[i], a[j], b[j], b[i]))
@@ -153,7 +153,7 @@ def nap(mat, rnd):
     # Loose fibres standing off it, so the edge is soft against the light.
     c = bpy.data.curves.new('fibres', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = 0.0048; c.bevel_resolution = 0
     for _ in range(30000):
-        i = rnd.randrange(len(W)); k = rnd.randrange(1, 6); p, n = W[i]
+        i = rnd.randrange(len(W)); k = rnd.uniform(0.7, 6); p, n = W[i]
         if keep(p, k) < 0.4 and rnd.random() < 0.8: continue
         a = Vector(BASE(prof, k, p, n)); t = Vector((-n.y, n.x, 0)); u = Vector((n.x * (-0.9 if k < 3 else -0.1), n.y * (-0.9 if k < 3 else -0.1), 0.25 + 0.2 * k)).normalized(); L = rnd.uniform(0.035, 0.11)
         a += t * rnd.uniform(-0.03, 0.03); mid = a + u * L * 0.6 + t * rnd.uniform(-0.5, 0.5) * L; end = mid + u * L * 0.25 + t * rnd.uniform(-0.8, 0.8) * L
@@ -161,8 +161,8 @@ def nap(mat, rnd):
         for q, w in zip(sp.points, (a, mid, end)): q.co = (*w, 1)
     f = plain('fibre', (0.42, 0.028, 0.03), 0.95); c.materials.append(f); link(bpy.data.objects.new('fibres', c))
 def BASE(prof, k, p, n):
-    sag = 1 + 0.30 * noise.noise(Vector((p.x * 0.55, p.y * 0.55, 1.5))) + 0.16 * noise.noise(Vector((p.x * 2.4, p.y * 2.4, 5))); out = 0.09 * noise.noise(Vector((p.x * 0.8, p.y * 0.8, 9))) + 0.03 * noise.noise(Vector((p.x * 5, p.y * 5, k)))
-    q = p + n * (prof[k][0] + max(-0.05, -out) * (1 - k / 7)); return (q.x, q.y, prof[k][1] * sag - 0.01)
+    sag = 1 + 0.30 * noise.noise(Vector((p.x * 0.55, p.y * 0.55, 1.5))) + 0.16 * noise.noise(Vector((p.x * 2.4, p.y * 2.4, 5))); out = 0.09 * noise.noise(Vector((p.x * 0.8, p.y * 0.8, 9))) + 0.03 * noise.noise(Vector((p.x * 5, p.y * 5, k * 0.12)))
+    j = int(k); d, h = (prof[j][m] + (prof[j + 1][m] - prof[j][m]) * (k - j) for m in (0, 1)); q = p + n * (d + max(-0.05, -out) * (1 - k / 7)); return (q.x, q.y, h * sag - 0.01)
 
 # --- The piano ----------------------------------------------------------------------------------
 def wire(name, a, b, r, mat, seg=14):
@@ -226,6 +226,8 @@ def build(lod=1.0):
     # Bentside: black lacquer, with a sliver of the workshop past it.
     slab('bentside', OUT.buffer(7.0, quad_segs=24).difference(OUT.buffer(5.05, quad_segs=24)).intersection(box(4.6, -7, 40, 40)), -0.6, 1.9, LA, 0.16, 5)
     sweep_felt = OUT.buffer(5.06, quad_segs=24).difference(OUT.buffer(4.84, quad_segs=24)).intersection(box(3.2, -7, 40, 40)); slab('listing', sweep_felt, 0.35, 0.72, FE, 0.05)
+    # Past the case: a dark bench.
+    slab('bench', box(4.7, -7, 40, 40).difference(OUT.buffer(6.8, quad_segs=24)), -0.3, 0.05, wood('bench', (0.012, 0.006, 0.004), (0.05, 0.022, 0.012), 0.6, 0.85), 0.02)
     # Pin block along the near edge.
     slab('pinblock', box(-30, -16, 30, -8.12), -0.2, 0.33, MA, 0.05)
     x = -12.6; i = 0

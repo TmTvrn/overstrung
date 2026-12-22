@@ -10,7 +10,7 @@ OVER = 1.12                      # the picture reaches 6% of a screen past each 
 TOP, GAMMA = 4.0, 2.6            # stored = (light / TOP) ** (1 / GAMMA)
 ENVTOP, ENVGAMMA = 60.0, 4.0
 KEY = dict(at=(-15.5, 18.5, -11.5), to=(1.4, 0, -0.6), color=(1.0, 0.68, 0.38), watts=26000)
-COLD = dict(at=(30, 15, -27), to=(5, 0, -1), color=(0.40, 0.60, 1.0), watts=30000, size=7.0)
+COLD = dict(at=(30, 15, -27), to=(5, 0, -1), color=(0.26, 0.49, 1.0), watts=8500, size=7.0)
 FILL = dict(at=(4, 26, 22), color=(1.0, 0.80, 0.62), watts=1100, size=16.0)
 
 def light(kind, name, d, **kw):
@@ -24,7 +24,7 @@ def lights():
     # Things only reflections see: the lamp's shade and mouth, the window's panes, the room.
     shade = lathe('shade', [(0.9, 3.4), (1.2, 3.2), (3.4, 0.2), (3.5, 0.0), (3.3, 0.1), (1.1, 3.0), (0.8, 3.1)], 64, metal('shadebrass', (0.62, 0.38, 0.14), 0.3)); mouth = lathe('bulb', [(0, 0.6), (1.5, 0.6), (1.5, 0.9), (0, 1.0)], 40, plain('bulb', (1.0, 0.70, 0.40), 1, 0, 70))
     for o in (shade, mouth): o.location = k.location; o.rotation_euler = (k.rotation_euler[0], k.rotation_euler[1], k.rotation_euler[2]); o.rotation_euler = (o.location - B.G(*KEY['to'])).to_track_quat('Z', 'Y').to_euler(); o.visible_shadow = False; o.visible_diffuse = False; o.visible_camera = False
-    pane = plain('pane', (0.40, 0.60, 1.0), 1, 0, 4.0); c = empty('window', B.G(22, 27, -38)); c.rotation_euler = (B.G(6, 0, -8) - c.location).to_track_quat('-Z', 'Y').to_euler()
+    pane = plain('pane', (0.40, 0.60, 1.0), 1, 0, 1.5); c = empty('window', B.G(22, 27, -38)); c.rotation_euler = (B.G(6, 0, -8) - c.location).to_track_quat('-Z', 'Y').to_euler()
     for i in range(3):
         for j in range(2): o = block('pane', (6.6, 8.0, 0.05), (0, 0, 0), 0, pane); o.parent = c; o.location = ((i - 1) * 7.3, (j - 0.5) * 8.7, 1.0); o.visible_shadow = o.visible_diffuse = o.visible_camera = False
     wall = block('pane', (120, 0.1, 50), (-14, 62, 34), 0, plain('wall', (1.0, 0.62, 0.36), 1, 0, 0.22)); wall.visible_shadow = wall.visible_diffuse = wall.visible_camera = False # Plaster behind the lamp.
@@ -73,6 +73,7 @@ if __name__ == '__main__':
     if what == 'kit' and 'glb' in parts: tris = glb(os.path.join(out, 'set.glb'))
     if what == 'look' or any(p in parts for p in ('photo', 'paint', 'env')):
         reset(); B.build(1.0); lights(); camera(1.0 if what == 'look' else OVER); setup(width, round(width * 9 / 16), spp)
+    if os.environ.get('CROP'): x = bpy.context.scene.render; x.use_border = x.use_crop_to_border = True; x.border_min_x, x.border_min_y, x.border_max_x, x.border_max_y = map(float, os.environ['CROP'].split(','))
     if what == 'look': im(grade(shoot(exr))).save(out); sys.exit()
     save = lambda a, n, q: im(a).save(os.path.join(out, n), quality=q, method=6)
     cam = bpy.data.objects.get('cam')

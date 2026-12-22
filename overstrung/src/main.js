@@ -39,6 +39,7 @@ function tick(input) { if (W.mode === 'title') { W.t += DT; return; } step(W, in
 function fit() { const w = Math.min(innerWidth, (innerHeight * 16) / 9), h = (w * 9) / 16; box.style.width = `${w}px`; box.style.height = `${h}px`; box.style.fontSize = `${h / 45}px`; stage.resize(w, h, Math.min(devicePixelRatio || 1, Number(Q.get('dpr')) || 1.5)); }
 try { stage = new Stage(canvas); } catch (e) { $('sorry').style.display = 'grid'; throw e; }
 ui = new Ui($('lettering')); await stage.load(); fit(); if (stage.project) ui.project = (x, y, z) => stage.project(x, y, z); addEventListener('resize', fit); ui.title(true);
+if (Q.has('test')) window.game = { get W() { return W; }, I, stage };          // tools/check.mjs looks in here
 if (Q.has('film')) window.film = { // tools/film.mjs drives this by hand
   get W() { return W; }, stage, ui, fit,
   async start({ seed, wave = 0, skill = 0.85, title = false }) { const { createPilot } = await import('./sim/pilot.js'); W = createWorld({ seed, wave }); W.heard = []; W.over = 0; if (title) { W.mode = 'title'; W.foes = []; } ui.title(title); this.pilot = createPilot({ skill, seed }); stage.reset?.(); },
