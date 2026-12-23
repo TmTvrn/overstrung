@@ -2,6 +2,7 @@
  * Rebuilds the game's assets from the masters:  cd blender && npm install && npm run assets [-- tuner set ...]
  * masters/<who>.glb, <who>-base.webp, -orm.webp, -normal.webp  ->  ../assets/models.json and ../assets/<who>-*.webp
  */
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readGlb } from './glb.mjs';
@@ -12,7 +13,7 @@ import { polish } from './polish.mjs';
 import { encode } from './shapes.mjs';
 import { cull } from './set.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname),
+const HERE = path.dirname(fileURLToPath(import.meta.url)),
   MASTERS = path.join(HERE, '../masters'),
   ASSETS = path.join(HERE, '../../assets'),
   round = n => Array.from({ length: n }, (_, i) => (i * 2 * Math.PI) / n);

@@ -42,6 +42,8 @@ npm test
 
 Replays thirty whole games tick for tick, tries every promise the rules make to a player's hands, plays the fight at three skill levels, then drives the real page with a keyboard and mouse. `npm run` lists the parts.
 
+Only the parts that open the page need anything installed (Node 22, and once: `npm install -g playwright && npx playwright install chromium`). Films need `ffmpeg` too.
+
 ```bash
 npm run benchmark -- cpu
 ```

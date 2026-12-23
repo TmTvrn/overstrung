@@ -1,4 +1,5 @@
 // A little server, a browser with software WebGL, and a list of everything that went wrong.
+import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,7 @@ try {
 } catch {
   pw = need(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
 }
-export const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+export const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TYPE = {
   '.html': 'text/html',
   '.js': 'text/javascript',
