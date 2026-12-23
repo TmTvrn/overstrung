@@ -1,6 +1,6 @@
 /** The Tuner's one steel foot. It is planted or it is in the air; planted, it stays exactly where it bit while the body
     travels over it like a pole-vaulter, so it can never slide. */
-import { smooth } from '../util.js';
+import { smooth } from '../../shared/math.js';
 
 const LEAD = 0.27, // units ahead of the body it comes down at a full run; the rules sound a step every 1.1
   LAG = 0.27, // and how far behind it is left before it lifts

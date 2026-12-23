@@ -1,0 +1,136 @@
+/** Overstrung, heard from inside the piano. Give it a live AudioContext or an offline one and call hear() once a tick.
+    Every sound is scheduled from the context's own clock; there are no timers, so a run rendered offline is the game you heard. */
+import { sampleBank } from './samples.js';
+import { seededRandom } from '../shared/random.js';
+import { Mixer } from './mixer.js';
+import { Voices } from './voices.js';
+import { SustainedSounds, SoundLoop } from './sustained.js';
+import { Music } from './music.js';
+import { STRING_EVENTS } from './reactions/string-events.js';
+import { WORLD_EVENTS } from './reactions/world-events.js';
+import { MENU_EVENTS } from './reactions/menu-events.js';
+export { prepare } from './samples.js';
+
+const SAYS = { ...STRING_EVENTS, ...WORLD_EVENTS };
+const NEVER = -9;
+const SOME_NOTE = 50;
+
+export class AudioEngine {
+  constructor(ctx, dest = ctx.destination) {
+    this.ctx = ctx;
+    this.live = !(ctx instanceof OfflineAudioContext);
+    this.dice = seededRandom(4242);
+    this.bank = sampleBank(ctx.sampleRate);
+    if (this.live) this.bank.begin();
+    else this.bank.finish();
+    this.mixer = new Mixer(ctx, dest);
+    this.bank.when('box', buffer => (this.mixer.box.buffer = buffer));
+    this.bank.when('hum', buffer => (this.mixer.hum.buffer = buffer));
+    this.voices = new Voices(ctx, this.mixer, this.bank, () => this.dice());
+    this.pitches = new Map(); // what note each string is
+    this.enemies = new Map(); // where each creature was last tick, and what it was doing
+    this.ringing = new Map(); // what each string is sounding
+    this.last = new Map(); // when each kind of sound was last made
+    this.lasting = new SustainedSounds(this);
+    this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
+    this.reset();
+  }
+  reset() {
+    this.voices.stopAll();
+    this.dice = seededRandom(4242);
+    for (const map of [this.pitches, this.enemies, this.ringing, this.last]) map.clear();
+    this.reel = null; // the wire running out, while it does
+    this.climb = 0; // chords in a row
+    this.tick = -1;
+    this.lasting.reset();
+    this.score.reset();
+    this.mixer.reset();
+  }
+  configure(settings) {
+    this.mixer.set(settings);
+  }
+  /** Paused, the piano is still there with its lid down: what rings goes on ringing, softly. */
+  pause(on) {
+    this.mixer.pause(on);
+    if (on) this.lasting.quiet();
+  }
+  /** After an interruption (a call, a sleeping laptop, another tab) sound comes back at the next touch. */
+  wake() {
+    if (this.live && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
+  }
+  /** name: 'move', 'pick', 'back', 'start'. k: 0..1, how far along the list or the scale, which is how high it sounds. */
+  ui(name, k = 0) {
+    MENU_EVENTS[name]?.(this, k);
+  }
+
+  hear(W, dt = 1 / 60) {
+    // A context that isn't running has a clock that isn't either: everything said now would be shouted at once when it wakes.
+    if (this.live && this.ctx.state !== 'running') return;
+    this.mixer.hear();
+    if (W.tick < this.tick) this.reset();
+    this.tick = W.tick;
+    for (let i = 0; i < W.strings.length; i++) this.pitches.set(W.strings[i].id, W.strings[i].note);
+    for (let i = 0; i < W.enemies.length; i++) if (!this.enemies.has(W.enemies[i].id)) this.meet(W.enemies[i]);
+    if (this.reel && W.player.mode !== 'fire') {
+      this.stop(this.reel, 0.012);
+      this.reel = null;
+    }
+    for (let i = 0; i < W.events.length; i++) SAYS[W.events[i].type]?.(this, W.events[i], W);
+    this.lasting.hear(W, dt);
+    this.score.hear(W, dt);
+  }
+  meet({ id, kind, x, z, mode, enter }) {
+    this.enemies.set(id, { kind, x, z, mode, enter, gone: 0, cocked: false });
+    if (kind === 'metronome') this.one('gears', { vol: 0.3, rate: 0.7, x, z });
+  }
+
+  // ── for the sounds themselves ─────────────────────────────────────────────
+  get now() {
+    return this.ctx.currentTime;
+  }
+  one(name, options) {
+    return this.voices.one(name, options);
+  }
+  note(kind, midi, options) {
+    return this.voices.note(kind, midi, options);
+  }
+  stop(voice, k = 0.04) {
+    this.voices.stop(voice, k);
+  }
+  /** A string sounds one note at a time: speaking again takes over from whatever it was saying. */
+  speak(string, ...voices) {
+    const old = this.ringing.get(string);
+    if (old) for (const v of old) this.stop(v, 0.02);
+    this.ringing.set(string, voices);
+  }
+  pitch(string) {
+    return this.pitches.get(string) ?? SOME_NOTE;
+  }
+  /** A slingshot is always a bass string, whatever octave the note lives in. */
+  deep(string) {
+    let n = this.pitch(string);
+    while (n > 47) n -= 12;
+    return n;
+  }
+  forget(string) {
+    this.pitches.delete(string);
+    this.last.delete(string);
+    this.ringing.delete(string);
+  }
+  since(what) {
+    return this.now - (this.last.get(what) ?? NEVER);
+  }
+  /** False if the same thing was heard less than `gap` seconds ago: the same sound twice at once is mush, not detail. */
+  apart(what, gap) {
+    if (this.since(what) < gap) return false;
+    this.last.set(what, this.now);
+    return true;
+  }
+  vary(by = 0.06) {
+    return 1 + (this.dice() * 2 - 1) * by;
+  }
+  /** Voices sounding now, for the measuring tools. */
+  get busy() {
+    return this.voices.busy;
+  }
+}

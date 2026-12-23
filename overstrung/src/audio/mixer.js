@@ -9,7 +9,7 @@
 
     When your strings speak, the score and the foley step back. When a warning speaks, everything does, and most of all in the
     warning's own part of the spectrum. (The room hears tell and last as well.) */
-import { JOIN } from './strings.js';
+import { ROOM_CROSSOVER } from './synthesis/string-sounds.js';
 
 const LANES = {
   //      loudness, how much of it the room hears, whether it makes way for warnings
@@ -99,7 +99,7 @@ export class Mixer {
     const after = ctx.createDelay(1);
     const later = ctx.createDelay(1);
     const ears = ctx.createChannelMerger(2);
-    after.delayTime.value = JOIN;
+    after.delayTime.value = ROOM_CROSSOVER;
     later.delayTime.value = WIDTH;
     this.room.connect(this.hum);
     this.hum.connect(after);

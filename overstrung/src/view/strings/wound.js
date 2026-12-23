@@ -1,6 +1,6 @@
 /** What the wire is made of: copper wound on steel, its shadow, and the blur it leaves in the eye when it rings. */
 import * as THREE from 'three';
-import { clamp } from '../util.js';
+import { clamp } from '../../shared/math.js';
 import { R, TUBE, WIRE } from './wire.js';
 
 /** Turns of copper seen up close: round ridges with dark between, wrapping on a slant. */

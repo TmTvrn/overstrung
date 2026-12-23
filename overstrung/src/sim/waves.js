@@ -1,6 +1,6 @@
 // Three waves and the boss. Each brings one new thing in alone, lets you learn it, then mixes it with what you know.
-import { spawn } from './foes/spawn.js';
-import { hyp } from './geometry.js';
+import { spawnEnemy } from './enemies/spawn.js';
+import { hyp } from '../shared/math.js';
 import { DT } from './tuning.js';
 
 const WAVES = [
@@ -30,7 +30,7 @@ const ENCORE = {
 
 /** createWorld({ wave: n }) begins after the nth wave, so 3 goes straight to the boss. */
 export function stepWaves(W) {
-  if (W.mode !== 'play' || W.foes.length) return;
+  if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
   at.wait -= DT;
   if (at.wait > 0) return;
@@ -98,6 +98,6 @@ function place(W, kinds) {
       if (!best || score > best.score) best = { x, z, score };
     }
     taken.push(best);
-    spawn(W, kind, best.x, best.z);
+    spawnEnemy(W, kind, best.x, best.z);
   }
 }

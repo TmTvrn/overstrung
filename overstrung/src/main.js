@@ -1,12 +1,12 @@
 /** Puts the pieces together and starts them. */
 import { Stage } from './view/stage.js';
-import { Audio, prepare } from './audio/audio.js';
-import { Ui } from './ui/ui.js';
-import { Settings } from './app/settings.js';
-import { Hands } from './app/hands.js';
-import { Rumble } from './app/rumble.js';
-import { Loop } from './app/loop.js';
-import { Game } from './app/game.js';
+import { AudioEngine, prepare } from './audio/index.js';
+import { UserInterface } from './ui/index.js';
+import { Settings } from './game/settings.js';
+import { Input } from './game/input.js';
+import { Rumble } from './game/rumble.js';
+import { GameLoop } from './game/loop.js';
+import { Session } from './game/session.js';
 
 const ask = new URLSearchParams(location.search);
 const filming = ask.has('film');
@@ -40,23 +40,27 @@ function fit() {
   box.style.height = `${h}px`;
   box.style.fontSize = `${h / 45}px`;
   stage.resize(w, h, Number(ask.get('dpr')) || devicePixelRatio || 1);
-  if (game) game.stale = true;
+  if (session) session.stale = true;
 }
 
-let game = null;
+let session = null;
 const act = {
-  start: how => game.start(how),
-  restart: () => game.restart(),
-  resume: () => game.pause(false),
-  quit: () => game.quit(),
+  start: how => session.start(how),
+  restart: () => session.restart(),
+  resume: () => session.pause(false),
+  quit: () => session.quit(),
   set: (key, value) => settings.set(key, value),
   fullscreen: () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
 };
-const ui = new Ui($('lettering'), { settings: settings.now, act });
+const ui = new UserInterface($('lettering'), { settings: settings.now, act });
 ui.project = (x, y, z) => stage.project(x, y, z);
-const hands = new Hands(box, word => game?.say(word) ?? true);
-const rumble = new Rumble(hands);
+const input = new Input(box, {
+  onWord: word => session?.onWord(word) ?? true,
+  onKey: code => session?.onKey(code) ?? true,
+  onDevice: device => session?.onDevice(device),
+});
+const rumble = new Rumble(input);
 
 // ── The sound: browsers allow none until the first key or click ─────────────
 let ctx = null;
@@ -67,9 +71,9 @@ function wake() {
   }
   try {
     ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
-    game.sound = new Audio(ctx, ctx.destination);
-    settings.tell(s => game.sound.configure?.(s));
-    ui.sound = game.sound;
+    session.sound = new AudioEngine(ctx, ctx.destination);
+    settings.tell(s => session.sound.configure(s));
+    ui.sound = session.sound;
   } catch {
     /* silent, then */
   }
@@ -84,28 +88,28 @@ try {
   for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => location.reload(), { once: true });
   sorry('Part of the piano went missing on the way here. Press any key to try again.', e);
 }
-game = new Game({ stage, ui, hands, rumble, settings });
-game.wake = filming ? null : wake;
+session = new Session({ stage, ui, input, rumble, settings });
+session.wake = filming ? null : wake;
 settings.tell(s => {
-  for (const one of [stage, ui, hands, rumble]) one.configure?.(s);
-  game.stale = true;
+  for (const one of [stage, ui, input, rumble]) one.configure(s);
+  session.stale = true;
 });
 $('wait').remove();
-game.quit();
+session.quit();
 
 addEventListener('resize', fit);
-addEventListener('blur', () => game.pause(true));
-document.addEventListener('visibilitychange', () => document.hidden && game.pause(true));
+addEventListener('blur', () => session.pause(true));
+document.addEventListener('visibilitychange', () => document.hidden && session.pause(true));
 
 if (filming) {
-  const { filmed } = await import('./app/filmed.js');
-  window.film = filmed({ game, stage, ui, fit });
+  const { createHarness } = await import('./dev/harness.js');
+  window.film = createHarness({ session, stage, ui, fit });
 } else {
-  const loop = new Loop(
-    () => game.paused || game.tick(),
+  const loop = new GameLoop(
+    () => session.paused || session.tick(),
     (k, dt) => {
-      hands.poll(performance.now());
-      game.draw(k, dt);
+      input.poll(performance.now());
+      session.draw(k, dt);
     },
   );
   loop.start();
@@ -113,13 +117,13 @@ if (filming) {
 }
 if (ask.has('test'))
   window.game = {
-    game,
+    session,
     stage,
     ui,
-    hands,
+    input,
     settings,
     get W() {
-      return game.W;
+      return session.W;
     },
   };
 window.ready = true;

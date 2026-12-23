@@ -1,6 +1,6 @@
 /** Small physical consequences: what the fight leaves in the air and on the boards. What it throws is in fx/parts.js; what each event makes of that, in fx/recipes.js. */
 import * as THREE from 'three';
-import { lerp } from './util.js';
+import { lerp } from '../shared/math.js';
 import { Chalk } from './fx/chalk.js';
 import { Figures } from './fx/figures.js';
 import { Parts } from './fx/parts.js';

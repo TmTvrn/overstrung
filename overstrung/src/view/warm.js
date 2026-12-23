@@ -1,5 +1,5 @@
 /** Everything the graphics chip will ever be asked to do, done once behind the curtain: every shader compiled, every picture uploaded.
-    Whatever is missed here is a stall in the middle of a fight. `node tools/bench.mjs warm` counts them. */
+    Whatever is missed here is a stall in the middle of a fight. `node tools/benchmark.mjs warm` counts them. */
 import * as THREE from 'three';
 
 /** One of each player, as it lives and as it lies in pieces. A cast that offers `samples()` knows better than we do. */

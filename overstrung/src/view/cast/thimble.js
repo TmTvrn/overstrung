@@ -1,5 +1,5 @@
 /** A thimble on six bent pins. It goes sideways like a crab, rears to spit, and when knocked over has to get up again. */
-import { clamp, smooth, turn } from '../util.js';
+import { clamp, smooth, turn } from '../../shared/math.js';
 import { Puppet, patience } from './puppet.js';
 
 const LEGS = 6,

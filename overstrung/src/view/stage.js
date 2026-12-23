@@ -1,7 +1,8 @@
 /** Everything on screen that isn't lettering. `pose` works out the picture from the game's state; `render` takes it.
     The parts each have their own file; this one only says who goes when. */
 import * as THREE from 'three';
-import { chance, damp } from './util.js';
+import { damp } from '../shared/math.js';
+import { seededRandom } from '../shared/random.js';
 import { Camera } from './camera.js';
 import { CUES } from './cues.js';
 import { Film, pack } from './film.js';
@@ -47,7 +48,7 @@ export class Stage {
     this.plate = new Plate(this.scene, this.lights, this.mirror.texture);
     this.eye = new Camera(this.plate.view);
     this.camera = this.eye.lens;
-    this.dice = chance(DICE);
+    this.dice = seededRandom(DICE);
     const rand = () => this.dice();
     this.bodies = new Bodies(this.scene);
     this.fx = new Fx(this.scene, rand);
@@ -164,7 +165,7 @@ export class Stage {
     Object.assign(clocks.now, { width: w, height: h, scale: w / wide });
   }
   reset() {
-    this.dice = chance(DICE);
+    this.dice = seededRandom(DICE);
     this.sour = 0;
     this.bodies.clear();
     this.bodies.left = 0;
@@ -246,4 +247,4 @@ export class Stage {
 }
 
 const here = new THREE.Vector3(),
-  EMPTY = { mode: 'title', player: { x: 0, z: 0, aim: 0, string: 0 }, strings: [], foes: [] };
+  EMPTY = { mode: 'title', player: { x: 0, z: 0, aim: 0, string: 0 }, strings: [], enemies: [] };

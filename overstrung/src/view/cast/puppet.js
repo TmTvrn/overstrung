@@ -1,7 +1,7 @@
 /** What all the characters share: a rig, springs, a flash when struck, and a fall from above to come in on. */
-import { SIZE } from '../../sim/arena.js';
-import { clamp } from '../util.js';
-import { Sway } from './sway.js';
+import { SIZE } from '../../shared/arena.js';
+import { clamp } from '../../shared/math.js';
+import { Spring } from '../../shared/motion.js';
 import { Trail } from './trail.js';
 
 const DROP = 0.8, // seconds a creature is in the air on its way in, as the rules have it
@@ -29,7 +29,7 @@ export class Puppet {
     this.hitZ = this.spring(210, 13);
   }
   spring(stiff, drag) {
-    const s = new Sway(stiff, drag);
+    const s = new Spring(stiff, drag);
     this.springs.push(s);
     return s;
   }

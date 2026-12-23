@@ -1,6 +1,6 @@
 /** A glass cat's-eye: all weight. It turns by exactly as much as it travels, except when it means to frighten you. */
 import * as THREE from 'three';
-import { clamp, damp, smooth } from '../util.js';
+import { clamp, damp, smooth } from '../../shared/math.js';
 import { Puppet } from './puppet.js';
 
 const R = 0.75, // as modelled

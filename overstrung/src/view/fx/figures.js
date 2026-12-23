@@ -1,7 +1,7 @@
 /** The best thing dust does. When a space rings, what lies on the spruce leaps off the places that shake and comes down on the lines that don't:
  *  a figure that belongs to the outline, because every side of it sends back its own wave. */
 import * as THREE from 'three';
-import { TAU, damp, smooth } from '../util.js';
+import { TAU, damp, smooth } from '../../shared/math.js';
 import { NOISE } from './glsl.js';
 import { GRAIN } from './soft.js';
 
@@ -174,7 +174,7 @@ export class Figures {
         p.landed *= 0.35; // what lay there goes up again
       }
       p.ring = c.ring;
-      p.hum = c.tuned ? (c.foes.length ? 1 : 0.45) : 0;
+      p.hum = c.tuned ? (c.enemies.length ? 1 : 0.45) : 0;
       if (c.ring > 0.25) this.leap(p, dt, air, now, detail);
     }
     for (const p of this.pans) if (p.n) this.show(p, W.t, dt);

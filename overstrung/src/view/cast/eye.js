@@ -1,6 +1,6 @@
 /** The Tuner's one eye: a painted disc behind the lens, two brass shutters and a pupil. Nearly all its feelings are here. */
-import { TAU, clamp } from '../util.js';
-import { Sway } from './sway.js';
+import { TAU, clamp } from '../../shared/math.js';
+import { Spring } from '../../shared/motion.js';
 
 /* [top shutter, bottom shutter, slant, pupil]: shutters run from 1 at the top of the lens to -1 at the bottom. */
 const LOOKS = {
@@ -66,9 +66,9 @@ export function readIris({ geometry }, dials) {
 export class Eye {
   constructor(dials) {
     this.dials = dials;
-    this.part = [new Sway(420, 34), new Sway(420, 34), new Sway(160, 20), new Sway(120, 18)];
-    this.x = new Sway(700, 45);
-    this.y = new Sway(700, 45);
+    this.part = [new Spring(420, 34), new Spring(420, 34), new Spring(160, 20), new Spring(120, 18)];
+    this.x = new Spring(700, 45);
+    this.y = new Spring(700, 45);
     this.begin();
   }
   begin() {

@@ -1,7 +1,7 @@
 /** Copper-wound wire: flying, taut, drawn, let go, ringing, worn and cut. Says how each string stands; the card draws it (strings/wire.js). */
 import * as THREE from 'three';
-import { HEIGHT } from '../sim/arena.js';
-import { TAU, clamp, lerp, smooth } from './util.js';
+import { HEIGHT } from '../shared/arena.js';
+import { TAU, clamp, lerp, smooth } from '../shared/math.js';
 import { Fittings } from './strings/fittings.js';
 import { Motion } from './strings/motion.js';
 import { GRAVE, Whips } from './strings/whips.js';
@@ -109,7 +109,7 @@ export class Strings {
     let most = 0;
     const ex = (s.b[0] - s.a[0]) / s.L,
       ez = (s.b[1] - s.a[1]) / s.L;
-    for (const f of W.foes) {
+    for (const f of W.enemies) {
       if (f.ghost || f.enter > 0) continue;
       const t = ((f.x - s.a[0]) * ex + (f.z - s.a[1]) * ez) / s.L,
         d = (f.x - s.a[0]) * -ez + (f.z - s.a[1]) * ex,

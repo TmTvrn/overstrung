@@ -1,7 +1,7 @@
 /** Everyone ends as the ordinary object they were: the parts they were made of, and what was inside, thrown on the floor. */
 import * as THREE from 'three';
-import { SIZE } from '../../sim/arena.js';
-import { TAU } from '../util.js';
+import { SIZE } from '../../shared/arena.js';
+import { TAU } from '../../shared/math.js';
 import { Plan, Rig } from './rig.js';
 
 /* How each comes apart. out, up: how hard. spill: what falls from inside, [part, how many, scale], and from how high.

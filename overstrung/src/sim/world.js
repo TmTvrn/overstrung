@@ -1,12 +1,12 @@
 // The whole state of a game, and one tick of it. The shape of W is in CONTRACT.md.
-import { dice } from './dice.js';
-import { keepIn } from './geometry.js';
-import { stepFoes } from './foes.js';
-import { createPlayer, notice, stepPlayer } from './player.js';
+import { seededRandom } from '../shared/random.js';
+import { keepIn } from '../shared/arena.js';
+import { stepEnemies } from './enemies/index.js';
+import { createPlayer, bufferInput, stepPlayer } from './player.js';
 import { stepShots } from './shots.js';
-import { cutFloor, stepSpaces } from './spaces.js';
-import { stepStrings } from './strings.js';
-import { count, createTally } from './tally.js';
+import { findSpaces, stepSpaces } from './strings/chords.js';
+import { stepStrings } from './strings/weapon.js';
+import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS } from './tuning.js';
 import { stepWaves } from './waves.js';
 
@@ -27,26 +27,26 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     player: createPlayer(rules.hp),
     strings: [],
     shots: [],
-    foes: [],
+    enemies: [],
     cells: [],
     events: [],
     // for the rules alone
     rules,
     id: 1, // the next free one
-    rand: dice(seed), // the only chance there is
+    rand: seededRandom(seed), // the only chance there is
     held: false, // fire was down when last looked at
     pressing: false, // fire is down this tick
     dirty: false, // a string went up or came down: the floor wants cutting again
     strikeAt: 0, // nobody may begin an attack before this
     script: { groups: [], group: 0, wait: 1, fresh: true }, // where waves.js has got to
   };
-  W.cells = cutFloor(W);
+  W.cells = findSpaces(W);
   return W;
 }
 /** input: { mx, mz: -1..1, aim: radians, fire: held, dash: pressed this tick } */
 export function step(W, input) {
   W.events.length = 0;
-  notice(W, input);
+  bufferInput(W, input);
   if (W.hitstop > 0) {
     W.hitstop -= DT;
     return W;
@@ -62,19 +62,19 @@ export function step(W, input) {
   }
   stepStrings(W);
   stepWaves(W);
-  stepFoes(W);
+  stepEnemies(W);
   keepIn(p); // a big body may have shoved you
   stepShots(W);
   stepSpaces(W);
   sweepUp(W);
-  count(W);
+  countEvents(W);
   return W;
 }
 
 function sweepUp(W) {
   let n = 0;
-  for (const f of W.foes) if (!f.dead) W.foes[n++] = f;
-  W.foes.length = n;
+  for (const f of W.enemies) if (!f.dead) W.enemies[n++] = f;
+  W.enemies.length = n;
   n = 0;
   for (const q of W.shots) if (!q.dead) W.shots[n++] = q;
   W.shots.length = n;

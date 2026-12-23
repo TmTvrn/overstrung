@@ -1,8 +1,8 @@
 /** Cut ends. Each keeps its hook in the iron; all the tension it held goes into the loose end, which curls, lashes, falls and lies there
  *  until the iron takes it back. The only wire with a memory, so the only wire worked out here instead of on the card. */
 import * as THREE from 'three';
-import { clamp, lerp, smooth } from '../util.js';
-import { EDGES } from '../fx/rim.js';
+import { clamp, lerp, smooth } from '../../shared/math.js';
+import { EDGES } from '../../shared/arena.js';
 import { ENDS, POINTS, R } from './wire.js';
 
 const STEP = 1 / 120,
@@ -177,7 +177,7 @@ function keep(p) {
     if (p[o + 1] < R + 0.01) p[o + 1] = R + 0.01;
     if (p[o] > -11 && p[o] < 7.7 && p[o + 2] > -4.5 && p[o + 2] < 6.8) continue; // nowhere near an edge
     for (const e of EDGES) {
-      const d = (p[o] - e.x) * e.nx + (p[o + 2] - e.z) * e.nz - 0.12;
+      const d = (p[o] - e.ax) * e.nx + (p[o + 2] - e.az) * e.nz - 0.12;
       if (d < 0) {
         p[o] -= e.nx * d;
         p[o + 2] -= e.nz * d;

@@ -2,7 +2,7 @@
     move, and the lacquer gives back whatever is standing on it. */
 import * as THREE from 'three';
 import './shading.js';
-import { CAMERA } from '../sim/arena.js';
+import { CAMERA } from '../shared/arena.js';
 import { PACKED, draw, screen } from './film.js';
 
 const CLUMP = 40; // triangles

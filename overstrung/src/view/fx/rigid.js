@@ -1,6 +1,6 @@
 /** How one hard thing falls, knocks, rolls and comes to rest. Contact points against the boards, a soft band of felt at the rim, and round-about
  *  bumps between things. All plain numbers: nothing here makes rubbish. */
-import { EDGES } from './rim.js';
+import { EDGES } from '../../shared/arena.js';
 
 export const STEP = 1 / 120;
 const G = 38,
@@ -104,7 +104,7 @@ export function move(b) {
     deep = 0,
     touching = 0;
   for (const e of EDGES) {
-    const d = (p.x - e.x) * e.nx + (p.z - e.z) * e.nz - b.r * 0.7;
+    const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz - b.r * 0.7;
     if (d < edge) edge = d;
     if (d >= 0) continue;
     p.x -= e.nx * d;

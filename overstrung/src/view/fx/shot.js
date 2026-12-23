@@ -1,7 +1,7 @@
 /** Lead shot in the air: the ball, the dark under it, and the streak it leaves while the shutter is open. */
 import * as THREE from 'three';
-import { HEIGHT } from '../../sim/arena.js';
-import { smooth } from '../util.js';
+import { HEIGHT } from '../../shared/arena.js';
+import { smooth } from '../../shared/math.js';
 import { STREAK } from './soft.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
@@ -56,6 +56,6 @@ export function poseShots(W, fx) {
 }
 /** A thrown marble that broke this instant has no streak left to leave. */
 function living(W, q) {
-  for (const f of W.foes) if (f.id === q.foe) return true;
+  for (const f of W.enemies) if (f.id === q.enemy) return true;
   return false;
 }

@@ -12,7 +12,7 @@ export const createTally = () => ({
 });
 
 /** Adds up what this tick said. */
-export function count(W) {
+export function countEvents(W) {
   const T = W.tally;
   if (W.mode === 'play') T.time += DT;
   for (const e of W.events)

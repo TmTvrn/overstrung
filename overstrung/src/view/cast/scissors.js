@@ -1,7 +1,7 @@
 /** Shears that walk the way a pair of dividers walks a map: one point holds, the whole of them swings round it, and the
     other comes down ahead. To cut, they rear, open, tip over and go in points first; then they have to get them out. */
 import * as THREE from 'three';
-import { clamp, damp, lerp, smooth, turn } from '../util.js';
+import { clamp, damp, lerp, smooth, turn } from '../../shared/math.js';
 import { Puppet, patience } from './puppet.js';
 
 const PIVOT = 1.75, // from the points up to the screw

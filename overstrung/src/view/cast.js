@@ -31,7 +31,7 @@ export class Cast {
     this.models = {}; // the stage fills this by name, then calls ready()
     this.plans = {};
     this.idle = {};
-    this.foes = [];
+    this.enemies = [];
     this.picture = 0;
     this.fresh = true; // the next picture is the first of a new game
   }
@@ -65,8 +65,8 @@ export class Cast {
     return rigs.map(rig => rig.mesh);
   }
   reset() {
-    for (const p of this.foes) this.leave(p);
-    this.foes.length = 0;
+    for (const p of this.enemies) this.leave(p);
+    this.enemies.length = 0;
     this.wrecks.clear();
     this.leave(this.tuner);
     this.tuner = this.enter('tuner', 0, 0, FACING_US);
@@ -74,17 +74,17 @@ export class Cast {
   }
 
   find(id) {
-    for (let i = 0; i < this.foes.length; i++) if (this.foes[i].id === id) return this.foes[i];
+    for (let i = 0; i < this.enemies.length; i++) if (this.enemies[i].id === id) return this.enemies[i];
     return null;
   }
   on(e) {
     this.tuner.on(e);
-    const p = e.foe && this.find(e.foe);
+    const p = e.enemy && this.find(e.enemy);
     if (!p) return;
     p.on(e);
     if (e.type === 'hit') p.struck(e.dir, e.dmg);
     if (e.type !== 'die') return;
-    this.foes.splice(this.foes.indexOf(p), 1);
+    this.enemies.splice(this.enemies.indexOf(p), 1);
     p.root.updateMatrixWorld(true);
     this.wrecks.fell(p, e, this.tuner, () => this.leave(p));
   }
@@ -99,21 +99,21 @@ export class Cast {
     else this.tuner.hold(fx);
     this.tuner.posed = true;
     const now = ++this.picture;
-    for (let i = 0; i < W.foes.length; i++) {
-      const f = W.foes[i];
+    for (let i = 0; i < W.enemies.length; i++) {
+      const f = W.enemies[i];
       let p = this.find(f.id);
       if (!p) {
         p = this.enter(f.kind, f.x, f.z, f.face);
         p.id = f.id;
         if (f.kind === 'metronome') this.wrecks.makeWay(f.kind);
-        this.foes.push(p);
+        this.enemies.push(p);
       }
       p.seen = now;
       if (dt > 0 || !p.posed) p.pose(f, W, dt, fx);
       else p.hold(fx);
       p.posed = true;
     }
-    for (let i = this.foes.length; i--;) if (this.foes[i].seen !== now) this.leave(this.foes.splice(i, 1)[0]);
+    for (let i = this.enemies.length; i--;) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
     this.wrecks.pose(dt);
   }
 

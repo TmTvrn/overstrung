@@ -1,0 +1,81 @@
+/** Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, a little of it worn away.
+    The glint that crosses it is a second, brighter copy seen through a narrow slot; slot and copy are only ever moved, never redrawn. */
+import { createElement, Fade } from '../dom.js';
+import { down, LEAN } from './perspective.js';
+
+const SLOT = 1.1; // em, how wide the glint is
+const PACE = 24; // em a second
+const SLANT = -14; // degrees
+
+const wear = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420"><filter id="w" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".16 .3" numOctaves="3" seed="9" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 8 0 0 0 -1.75"/></filter><rect width="420" height="420" filter="url(#w)"/></svg>`;
+export const WEAR = `url("data:image/svg+xml,${encodeURIComponent(wear)}")`;
+
+const paper = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><filter id="p" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="5" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .36 0 0 0 0 .2 0 0 0 0 .07 1.1 0 0 0 -.6"/></filter><filter id="f" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".7 .22" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .28 0 0 0 0 .15 0 0 0 0 .06 .7 0 0 0 -.27"/></filter><rect width="480" height="480" filter="url(#p)"/><rect width="480" height="480" filter="url(#f)"/></svg>`;
+/** Old card: foxed, and with a fibre to it. */
+export const PAPER = `url("data:image/svg+xml,${encodeURIComponent(paper)}")`;
+
+/** The plane everything in this file is written on. */
+export function layFloor(root) {
+  const floor = createElement('div', 'ov-floor', root);
+  floor.style.transform = `rotateX(${LEAN}deg)`;
+  return floor;
+}
+/** Put an element on the floor, its middle at depth z. Its own lettering must be the page's size, or its em isn't ours. */
+export function layOnFloor(element, z) {
+  element.style.transform = `translate(-50%, -50%) translateY(${down(z).toFixed(3)}em)`;
+}
+
+/** One line of gold. `again`: seconds between glints, or 0 for one as it arrives. */
+export class GoldLettering extends Fade {
+  constructor(floor, style, z, { rise = 0.7, fall = 0.5, again = 0 } = {}) {
+    super(createElement('div', 'ov-line', floor), rise, fall);
+    layOnFloor(this.element, z);
+    this.gold = createElement('span', `ov-leaf ${style}`, this.element);
+    this.slot = createElement('span', 'ov-glint', this.element);
+    this.bright = createElement('span', `ov-leaf ov-bright ${style}`, this.slot);
+    this.slot.ariaHidden = 'true';
+    this.again = again;
+    this.glint = 0;
+    this.wide = 0;
+  }
+  write(words) {
+    for (const e of [this.gold, this.bright]) {
+      e.textContent = words;
+      e.dataset.t = words;
+    }
+    this.wide = 0;
+    this.glint = 0;
+  }
+  move(dt) {
+    this.step(dt);
+    if (!this.shown) {
+      this.glint = 0;
+      return;
+    }
+    this.glint += dt;
+    if (this.again && this.glint > this.again) this.glint = 0;
+    const x = (this.glint - 0.25) * PACE;
+    if (!this.wide) this.wide = this.gold.offsetWidth / parseFloat(getComputedStyle(this.element).fontSize);
+    const on = x > -SLOT && x < this.wide + SLOT;
+    if (on !== this.lit) {
+      this.lit = on;
+      this.slot.style.visibility = on ? '' : 'hidden';
+    }
+    if (!on) return;
+    this.slot.style.transform = `translateX(${x.toFixed(2)}em) skewX(${SLANT}deg)`;
+    this.bright.style.transform = `skewX(${-SLANT}deg) translateX(${(-x).toFixed(2)}em)`;
+  }
+}
+
+/** A plain line of words on the floor, for hints. */
+export class PlainLettering extends Fade {
+  constructor(floor, style, z) {
+    super(createElement('div', 'ov-line', floor), 0.4, 0.3);
+    layOnFloor(this.element, z);
+    this.span = createElement('div', style, this.element);
+    this.words = '';
+  }
+  write(words) {
+    if (words !== this.words) this.span.textContent = this.words = words;
+  }
+}

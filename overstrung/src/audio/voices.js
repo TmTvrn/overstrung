@@ -1,7 +1,8 @@
 /** Who is sounding. Each lane owns a few channel strips that are built once and used again and again; only the player of the recording
     itself is new each time, because Web Audio allows no other way. When a lane is full, the least important and oldest voice is
     faded out over a few milliseconds, never cut. */
-import { NEAREST } from './bank.js';
+import { clamp } from '../shared/math.js';
+import { NEAREST } from './samples.js';
 
 /** Voices at once, and strips kept spare so that one can fade while another begins. */
 const LANES = { tell: 8, wire: 16, foley: 14, score: 14, last: 4, ui: 4 };
@@ -12,8 +13,6 @@ const WIDE = 0.68; // hard left and hard right are for headphones demos
 const NEAR = 7; // z of the front rim, where your ears are
 const DEEP = 14; // and how far it is to the back
 const OPEN = 20000;
-
-export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 
 class Strip {
   constructor(ctx, lane, grit) {

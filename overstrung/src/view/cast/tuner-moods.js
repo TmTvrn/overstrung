@@ -1,5 +1,5 @@
 /** The Tuner off duty: what it does when you do nothing, when you win, and when you lose. Each writes over what is asked. */
-import { clamp, lerp, smooth, turn } from '../util.js';
+import { clamp, lerp, smooth, turn } from '../../shared/math.js';
 
 const TO_US = Math.PI / 2, // facing the camera
   hump = u => Math.sin(clamp(u) * Math.PI);

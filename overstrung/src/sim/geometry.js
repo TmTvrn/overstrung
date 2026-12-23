@@ -1,73 +1,12 @@
 // Small flat geometry. Points are [x, z].
 // Whatever has more than one number to give back writes it into a scratch object, so asking costs nothing: read it before you ask again.
-import { ARENA } from './arena.js';
-
-export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const lerp = (a, b, t) => a + (b - a) * t;
-/** Math.hypot is careful about overflow and costs an allocation for it. Nothing here is that big. */
-export const hyp = (x, z) => Math.sqrt(x * x + z * z);
-
-const TAU = Math.PI * 2;
-/** Signed shortest way round from one angle to another. */
-export function turn(from, to) {
-  const d = (to - from) % TAU;
-  return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d;
-}
-
-/** The rim, edge by edge: where it starts, how it runs, and which way is in. */
-const RIM = ARENA.map(([ax, az], i) => {
-  const [bx, bz] = ARENA[(i + 1) % ARENA.length];
-  const ex = bx - ax;
-  const ez = bz - az;
-  const L = hyp(ex, ez);
-  let nx = -ez / L;
-  let nz = ex / L;
-  if (nx * -ax + nz * -az < 0) {
-    nx = -nx;
-    nz = -nz;
-  }
-  return { ax, az, ex, ez, nx, nz };
-});
-
-/** How far from (x,z) along the unit direction (dx,dz) to the rim. */
-export function toRim(x, z, dx, dz) {
-  let best = 1e9;
-  for (let i = 0; i < RIM.length; i++) {
-    const { ax, az, ex, ez } = RIM[i];
-    const den = dx * ez - dz * ex;
-    if (Math.abs(den) < 1e-9) continue;
-    const t = ((ax - x) * ez - (az - z) * ex) / den;
-    const u = ((ax - x) * dz - (az - z) * dx) / den;
-    if (t > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
-  }
-  return best;
-}
-
-/** Push a round body back inside the rim. Returns the edge it was touching (nx, nz point inward), or null. */
-export function keepIn(b) {
-  // bodies come in many shapes, and reading a number off one costs a little: so once each
-  const { r } = b;
-  let { x, z } = b;
-  let hit = null;
-  for (let i = 0; i < RIM.length; i++) {
-    const e = RIM[i];
-    const d = (x - e.ax) * e.nx + (z - e.az) * e.nz;
-    if (d >= r) continue;
-    x += e.nx * (r - d);
-    z += e.nz * (r - d);
-    hit = e;
-  }
-  if (!hit) return null;
-  b.x = x;
-  b.z = z;
-  return hit;
-}
+import { clamp, hyp } from '../shared/math.js';
 
 /** A nearest point on a segment: how far, how far along (0..1), where, and which side of it you asked from. */
-export const spot = () => ({ d: 0.5, t: 0.5, x: 0.5, z: 0.5, side: 1 });
-const NEAR = spot();
+export const createSpot = () => ({ d: 0.5, t: 0.5, x: 0.5, z: 0.5, side: 1 });
+const NEAR = createSpot();
 /** Nearest point to (x,z) on the segment a-b. */
-export function near(x, z, a, b, out = NEAR) {
+export function nearestOnSegment(x, z, a, b, out = NEAR) {
   const ex = b[0] - a[0];
   const ez = b[1] - a[1];
   const L2 = ex * ex + ez * ez || 1e-9;
@@ -84,7 +23,7 @@ export const sideOf = (x, z, a, b) => ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]
 
 const CROSS = [0.5, 0.5];
 /** Where the segments a-b and c-d cross, or null. */
-export function cross(a, b, c, d) {
+export function segmentCrossing(a, b, c, d) {
   const rx = b[0] - a[0];
   const rz = b[1] - a[1];
   const sx = d[0] - c[0];
@@ -99,7 +38,7 @@ export function cross(a, b, c, d) {
   return CROSS;
 }
 
-export function area(poly) {
+export function polygonArea(poly) {
   let sum = 0;
   for (let i = 0; i < poly.length; i++) {
     const v = poly[i];
@@ -109,7 +48,7 @@ export function area(poly) {
   return Math.abs(sum) / 2;
 }
 
-export function inside(x, z, poly) {
+export function insidePolygon(x, z, poly) {
   let odd = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const v = poly[i];

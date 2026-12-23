@@ -1,0 +1,72 @@
+/** The first thing you see: the name in gold on the soundboard, and under it what you can do. */
+import { GoldLettering, layOnFloor } from '../hud/lettering.js';
+import { createElement, Fade } from '../dom.js';
+import { Menu } from './menu.js';
+import { Action, Choice } from './menu-items.js';
+import { TEXT } from '../text.js';
+import { clock } from './results.js';
+
+const words = TEXT.title;
+const LAST = 6.5; // depth on the floor of the end of the list, clear of the rim
+const PITCH = 1.15; // and of each line
+
+export class Title {
+  constructor(ui, floor) {
+    this.ui = ui;
+    this.name = new GoldLettering(floor, 'ov-title', -3.1, { again: 6.8 });
+    this.name.write(TEXT.name);
+    this.fade = new Fade(createElement('div', 'ov-list', floor), 0.5, 0.25);
+    this.build();
+  }
+  /** Built again each time it is shown: winning adds a line. */
+  build() {
+    const { ui } = this;
+    const list = this.fade.element;
+    list.replaceChildren();
+    const { settings, records } = ui;
+    const best = createElement('span', 'ov-best');
+    const farthest = createElement('span', 'ov-best is-near');
+    const showBest = () => {
+      const { time } = records.best(settings.level);
+      const { wave } = records.best(`encore.${settings.level}`);
+      farthest.textContent = wave ? `${TEXT.results.farthest} ${wave}` : '';
+      best.textContent = time ? `${TEXT.results.yours} ${clock(time)}` : '';
+    };
+    this.level = new Choice(list, TEXT.options.rows.level[0], Object.entries(TEXT.options.level), {
+      get: () => settings.level,
+      set: v => {
+        ui.act.set('level', v);
+        showBest();
+      },
+    });
+    this.level.element.append(best);
+    showBest();
+    const rows = [new Action(list, words.play, () => ui.act.start())];
+    if (records.wonAny) {
+      const encore = new Action(list, words.encore, () => ui.act.start({ encore: true }));
+      encore.element.append(farthest);
+      rows.push(encore);
+    }
+    rows.push(this.level);
+    rows.push(new Action(list, words.how, () => ui.show('how')));
+    rows.push(new Action(list, words.options, () => ui.show('options')));
+    for (const row of rows) list.append(row.element);
+    layOnFloor(list, LAST - (rows.length * PITCH) / 2);
+    this.menu = new Menu(list, rows, { hear: ui.hear });
+    this.menu.mark(true);
+  }
+  /** `from`: the card just put away, whose line you come back to. */
+  show(on, from) {
+    if (on && !this.on) {
+      this.build();
+      this.menu.focus(this.menu.named(words[from]), true);
+    }
+    this.on = on;
+    this.name.want = this.fade.want = on ? 1 : 0;
+  }
+  move(dt) {
+    this.name.move(dt);
+    this.fade.step(dt);
+    if (this.fade.shown) this.menu.move(dt);
+  }
+}

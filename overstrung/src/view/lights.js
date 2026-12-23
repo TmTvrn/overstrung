@@ -1,8 +1,8 @@
 /** The work lamp, the cold window, and the brief fires of a blow landing. */
 import * as THREE from 'three';
 import './shading.js';
-import { ARENA } from '../sim/arena.js';
-import { clamp } from './util.js';
+import { ARENA } from '../shared/arena.js';
+import { clamp } from '../shared/math.js';
 import { decode } from './plate.js';
 
 export const FIRES = 4; // flashes at once

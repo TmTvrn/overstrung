@@ -1,8 +1,8 @@
 /** The last thing in the piano: a walnut case that keeps time with an arm as long as the floor. The rules own the arm;
     the case is everything the arm does to whoever has to swing it. */
 import * as THREE from 'three';
-import { HEIGHT } from '../../sim/arena.js';
-import { TAU, clamp, damp, lerp, smooth } from '../util.js';
+import { HEIGHT } from '../../shared/arena.js';
+import { TAU, clamp, damp, lerp, smooth } from '../../shared/math.js';
 import { Puppet } from './puppet.js';
 
 const SMALLER = 0.92, // than the rest of its scale: at full size its top is off the page

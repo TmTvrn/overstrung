@@ -1,11 +1,11 @@
-/* Films a pilot's run at a steady 60 pictures a second, whatever this machine can manage, and scores it.
+/* Films a bot's run at a steady 60 pictures a second, whatever this machine can manage, and scores it.
    node tools/film.mjs <out.mp4> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--from s] [--to s] [--size 1280x720] [--workers 4] [--fps 60] [--stills 3.2,8,...] */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { lab } from './lab.mjs';
-import { createWorld, step } from '../src/sim/core.js';
-import { createPilot } from '../src/sim/pilot.js';
+import { openGame } from './browser.mjs';
+import { createWorld, step } from '../src/sim/index.js';
+import { createBot } from '../src/dev/bot/index.js';
 const A = process.argv.slice(2),
   out = path.resolve(A[0]),
   opt = (k, d) => (A.includes(`--${k}`) ? A[A.indexOf(`--${k}`) + 1] : d),
@@ -24,11 +24,11 @@ const seed = num('seed', 7),
     .map(s => Math.round(s * 60));
 // Play it once in the dark to learn how long it runs.
 const W = createWorld({ seed, wave }),
-  pilot = createPilot({ skill, seed });
+  bot = createBot({ skill, seed });
 let n = 0,
   tail = 0;
 while (tail < 60 * num('tail', 6.5) && n < 60 * 300) {
-  step(W, pilot(W));
+  step(W, bot(W));
   n++;
   if (W.mode !== 'play') tail++;
 }
@@ -38,7 +38,7 @@ console.log(
   `${W.mode} after ${(n / 60 - tail / 60).toFixed(1)} s with ${W.player.hp} left; filming ${((total - from) / 60).toFixed(1)} s`,
 );
 const dir = fs.mkdtempSync(path.join(path.dirname(out), 'film-')),
-  L = await lab();
+  L = await openGame();
 let done = 0;
 const t0 = Date.now();
 const want = i => (stills.length ? stills.includes(i) : i >= from && i % every === 0),

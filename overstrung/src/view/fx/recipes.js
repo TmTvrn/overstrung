@@ -1,6 +1,6 @@
 /** What each thing that happens looks like, in the order the eye takes it in: the flash of contact, what flies off, the dust, and what is left to settle.
  *  Small things stay small. Five moments are allowed to be big: a parry, a full throw, a chord, the metronome opening, and its end. */
-import { clamp } from '../util.js';
+import { clamp } from '../../shared/math.js';
 import { BRASS, COPPER, GLASS } from './tones.js';
 
 const find = (list, id) => list.find(s => s.id === id);
@@ -159,7 +159,7 @@ export const RECIPES = {
     fx.wait = 0.05;
     fx.smoke(e.x, e.z, 8, 3.6, 0.3, 0.65, 0.12);
     // The last one of a wave falls into a quieter room, so let its dust hang.
-    if (W.foes.length <= 1) fx.smoke(e.x, e.z, 4, 1.2, 0.6, 0.9, 0.09);
+    if (W.enemies.length <= 1) fx.smoke(e.x, e.z, 4, 1.2, 0.6, 0.9, 0.09);
   },
   hurt(fx, e) {
     fx.flash(e.x, 1, e.z, 1.3, 0.8, 0.1);
@@ -194,7 +194,7 @@ export const RECIPES = {
     }
   },
   phase(fx, e, W) {
-    const f = find(W.foes, e.foe);
+    const f = find(W.enemies, e.enemy);
     if (!f) return;
     fx.smoke(f.x, f.z + 1, 8, 4, 0.2, 0.7, 0.11);
     fx.splinters(f.x, f.z + 1, 12, 6, 0, 1);

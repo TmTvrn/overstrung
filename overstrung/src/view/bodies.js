@@ -1,11 +1,9 @@
 /** Loose things: whatever has fallen off somebody, plus the glass a marble becomes. Whoever adds one draws it; this only says where it is.
  *  Things settle, lie about for a while, and when there are too many the oldest roll away under the rim. */
 import * as THREE from 'three';
-import { EDGES } from './fx/rim.js';
+import { depthInside, nearestEdge } from '../shared/arena.js';
 import { STEP, STUFF, knock, move, shoulder, spin, struck, wake } from './fx/rigid.js';
 import { Glass } from './fx/glass.js';
-
-export { EDGES, toRim } from './fx/rim.js';
 
 const PUSHERS = 16;
 
@@ -92,7 +90,7 @@ export class Bodies {
   feel(W) {
     const p = W.player;
     if (p.vx * p.vx + p.vz * p.vz > 1) this.shove(p.x, p.z, p.r + 0.1, p.vx, p.vz);
-    for (const f of W.foes)
+    for (const f of W.enemies)
       if (!(f.enter > 0) && f.vx * f.vx + f.vz * f.vz > 0.5) this.shove(f.x, f.z, f.r, f.vx, f.vz);
     for (const s of W.shots) if (s.heavy && !s.held) this.shove(s.x, s.z, s.r, s.vx, s.vz);
   }
@@ -169,20 +167,12 @@ export class Bodies {
 
 /** Off to the nearest way out. */
 function send(b) {
-  let best = EDGES[0],
-    d = 1e9;
-  for (const e of EDGES) {
-    const k = (b.p.x - e.x) * e.nx + (b.p.z - e.z) * e.nz;
-    if (k < d) {
-      d = k;
-      best = e;
-    }
-  }
+  const out = nearestEdge(b.p.x, b.p.z);
   wake(b);
   b.going = 0.01;
-  b.outX = -best.nx;
-  b.outZ = -best.nz;
-  b.far = d + 1.1 + b.reach;
+  b.outX = -out.nx;
+  b.outZ = -out.nz;
+  b.far = depthInside(b.p.x, b.p.z) + 1.1 + b.reach;
 }
 
 /** The eight corners of a box, or two rings for a drum, as flat numbers. */

@@ -1,6 +1,6 @@
 /** You: a reel of copper wire on one steel foot, two arms held out to the wire, and one eye. */
 import * as THREE from 'three';
-import { TAU, clamp, damp, dampAngle, lerp, smooth, turn } from '../util.js';
+import { TAU, clamp, damp, dampAngle, lerp, smooth, turn } from '../../shared/math.js';
 import { Puppet } from './puppet.js';
 import { Foot } from './footwork.js';
 import { Eye } from './eye.js';
@@ -31,8 +31,8 @@ function watch(W, w) {
       z = q.z - w.z;
     if (x * q.vx + z * q.vz < 0) see(x, z, 1 - Math.sqrt(x * x + z * z) / 5.5);
   }
-  for (let i = 0; i < W.foes.length; i++) {
-    const f = W.foes[i],
+  for (let i = 0; i < W.enemies.length; i++) {
+    const f = W.enemies[i],
       x = f.x - w.x,
       z = f.z - w.z,
       d = Math.sqrt(x * x + z * z);

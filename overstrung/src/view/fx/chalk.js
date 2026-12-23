@@ -1,7 +1,7 @@
 /** The restorer's chalk: a dashed line showing which way it will go, and faint ticks where a wire would run. */
 import * as THREE from 'three';
-import { damp, lerp, smooth } from '../util.js';
-import { toRim } from './rim.js';
+import { damp, lerp, smooth } from '../../shared/math.js';
+import { toRim } from '../../shared/arena.js';
 import { CHALK } from './soft.js';
 
 const WHITE = new THREE.Color(1, 1, 1);

@@ -1,0 +1,9 @@
+// Every kind of creature by name. Filled in by enemies.js; kept apart so that the rules of a blow need not know who they land on.
+//   r, hp       its size and how much it takes
+//   weight      for when two of them meet
+//   init(W, f)  what only this kind has
+//   step(W, f)  one tick of its mind, as velocities
+//   hit(W, f, dmg, dir, by) -> dmg   what a blow comes to   (if left out, all of it)
+//   after(W, f, rim)   once it has moved                    (optional)
+//   fixed, rolls       it does its own moving; it rolls
+export const ENEMIES = {};

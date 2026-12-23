@@ -1,0 +1,204 @@
+/** What everything else says: you on your feet, the things that hunt you, and the end. Each function answers one event from the rules;
+    `a` is the Audio it speaks through. */
+import { clamp } from '../../shared/math.js';
+
+const BRUSH = 1.2; // slower than this, a knock is only a touch
+const near = (f, x, z, r) => (f.x - x) ** 2 + (f.z - z) ** 2 < r * r;
+
+/** Dropped in from above, each on its own weight. */
+function land(a, kind, x, z) {
+  const hit = (name, after, o) => a.one(name, { at: a.now + after, x, z, ...o });
+  if (kind === 'thimble') {
+    hit('thimble', 0, { vol: 0.34, rate: 0.9, hold: 0.09 });
+    hit('lead', 0, { vol: 0.34 });
+    for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
+  } else if (kind === 'marble') {
+    hit('glass', 0, { vol: 0.55, rate: 0.72 });
+    hit('thump', 0, { vol: 0.62 });
+    hit('glass', 0.15, { vol: 0.24, rate: 0.75 });
+    hit('glass', 0.23, { vol: 0.12, rate: 0.76 });
+  } else {
+    hit('shear', 0, { vol: 0.42, rate: 0.8, hold: 0.3 });
+    hit('knock', 0, { vol: 0.5 });
+    hit('shear', 0.045, { vol: 0.24, rate: 1.12, hold: 0.16 });
+    hit('lead', 0.045, { vol: 0.35 });
+  }
+}
+/** A handful of small parts, dropped, over `long` seconds. */
+function scatter(a, name, count, { after, long, vol, x, z }) {
+  for (let i = 0; i < count; i++) {
+    const k = i / count;
+    const at = a.now + after + long * k ** 1.3 + a.dice() * 0.03;
+    a.one(name, { at, vol: vol * (1 - k * 0.7), rate: a.vary(0.2), x: x + (a.dice() - 0.5) * 7, z, rank: 0 });
+  }
+}
+/** Bouncing or spinning to rest, quicker and quieter. */
+function settle(a, name, count, { after, gap, quicker, vol, quieter, rate, hold, x, z }) {
+  let at = a.now + after;
+  for (let i = 0; i < count; i++) {
+    a.one(name, { at, vol: vol * quieter ** i, rate, hold, x: x + i * 0.2, z, rank: 0 });
+    at += gap;
+    gap *= quicker;
+  }
+}
+
+/** Beaten, each thing drops back into being the ordinary object it was, a piece at a time. */
+const FALLS = {
+  thimble(a, x, z) {
+    a.one('thimble', { vol: 0.5, rate: 0.85, x, z, rank: 2 });
+    scatter(a, 'pin', 6, { after: 0.08, long: 0.6, vol: 0.3, x, z });
+    settle(a, 'thimble', 7, {
+      after: 0.2,
+      gap: 0.17,
+      quicker: 0.8,
+      vol: 0.24,
+      quieter: 0.84,
+      rate: 1.05,
+      hold: 0.07,
+      x,
+      z,
+    });
+  },
+  marble(a, x, z) {
+    a.one('glass', { vol: 0.7, rate: 0.8, x, z, rank: 2 });
+    settle(a, 'glass', 7, { after: 0.16, gap: 0.2, quicker: 0.74, vol: 0.4, quieter: 0.72, rate: 0.95, x, z });
+  },
+  scissors(a, x, z) {
+    const at = a.now;
+    a.one('snip', { vol: 0.5, rate: 0.8, x, z, rank: 2 });
+    a.one('shear', { at: at + 0.16, vol: 0.5, rate: 0.72, x: x - 1, z, rank: 2 });
+    a.one('shear', { at: at + 0.33, vol: 0.38, rate: 0.93, x: x + 2, z });
+    scatter(a, 'pin', 3, { after: 0.42, long: 0.35, vol: 0.3, x, z });
+  },
+  metronome(a, x, z) {
+    const at = a.now;
+    a.one('crack', { vol: 0.95, x, z, rank: 3 });
+    a.one('clunk', { at: at + 0.22, vol: 0.7, x, z, rank: 3 });
+    a.one('gears', { at: at + 0.3, vol: 0.5, x, z, rank: 3 });
+    a.one('crack', { at: at + 0.7, vol: 0.55, rate: 0.75, x: x + 3, z, rank: 3 });
+    a.one('thump', { at: at + 0.72, vol: 0.8, x, z, rank: 3 });
+    a.one('shear', { at: at + 1.05, vol: 0.3, rate: 0.6, x: x - 4, z, rank: 2 });
+    scatter(a, 'pin', 9, { after: 0.5, long: 1.5, vol: 0.36, x, z });
+  },
+};
+/** Being struck, and shrugging off lead. */
+const STRUCK = {
+  marble: (a, o) => a.one('glass', o),
+  scissors: (a, o) => a.one('shear', { ...o, hold: 0.4 }),
+  thimble: (a, o) => a.one('thimble', o),
+  metronome(a, o) {
+    a.one('knock', { ...o, vol: o.vol * 1.2 });
+    a.one('tick', { ...o, rate: 0.7 });
+  },
+};
+
+export const WORLD_EVENTS = {
+  dash(a, { x, z, arrow }) {
+    a.one('air', { vol: arrow ? 0.6 : 0.36, rate: (arrow ? 1 : 1.5) * a.vary(), x, z, rank: 2 });
+    a.one('zip', { vol: 0.1, rate: 1.7, hold: 0.08, x, z });
+  },
+  step(a, { x, z }) {
+    a.one('step', { vol: 0.11, rate: a.vary(0.12), x, z, rank: 0 });
+  },
+  hurt(a, { x, z }) {
+    a.one('slap', { vol: 0.75, x, z, lane: 'tell', rank: 3 });
+    a.mixer.dip(0.3, 0.9);
+    a.mixer.clear(900, 0.2, 10, 4);
+  },
+  spit(a, { x, z }) {
+    a.one('spit', { vol: 0.64, rate: a.vary(), x, z, lane: 'tell' });
+    a.mixer.clear(1300, 0.14, 9, 3);
+  },
+  snip(a, { x, z }) {
+    a.one('snip', { vol: 0.6, rate: a.vary(0.04), x, z, lane: 'tell', rank: 2 });
+    a.mixer.clear(2600, 0.2, 8, 2);
+  },
+  /** `heavy` covers glass on iron, steel points landing, and shot turned away by the boss's case: ask who is standing there. */
+  bump(a, { x, z, speed = 5, heavy }, W) {
+    let by = null;
+    for (const f of W.enemies) {
+      if (!(f.enter > 0) && a.enemies.get(f.id).enter > 0 && near(f, x, z, 0.5)) return land(a, f.kind, x, z);
+      if (heavy && !by && f.kind !== 'marble' && near(f, x, z, 2.2)) by = f.kind;
+    }
+    if (speed < BRUSH || !a.apart(heavy ? 'clack' : 'bump', 0.035)) return;
+    const k = clamp(speed / 14, 0, 1);
+    if (by === 'scissors') {
+      a.one('shear', { vol: 0.34, rate: 0.9, hold: 0.25, x, z });
+      a.one('lead', { vol: 0.3, x, z });
+    } else if (by === 'metronome') {
+      a.one('knock', { vol: 0.4, x, z });
+      a.one('tick', { vol: 0.3, rate: 0.8, x, z });
+    } else {
+      const lp = 1500 + 9000 * k;
+      if (heavy) a.one('glass', { vol: 0.55 * k, rate: a.vary() * 0.9, lp, x, z });
+      else a.one('lead', { vol: 0.34 * k, rate: a.vary(), lp, x, z, rank: 0 });
+    }
+  },
+  hit(a, { enemy, x, z, dmg = 1 }) {
+    if (!a.apart('hit', 0.03)) return;
+    const kind = a.enemies.get(enemy)?.kind;
+    STRUCK[kind]?.(a, { vol: clamp(0.36 + dmg * 0.09, 0, 0.7), rate: a.vary(0.05), x, z, rank: 2 });
+    a.score.stir(0.12);
+  },
+  die(a, { enemy, kind, x, z }) {
+    FALLS[kind]?.(a, x, z);
+    a.enemies.delete(enemy);
+    a.score.stir(0.3);
+  },
+
+  // ── the boss ──────────────────────────────────────────
+  tick(a, { side = 0, phase = 1, enemy }) {
+    const x = (a.enemies.get(enemy)?.x || 0) + (side > 0 ? 5 : -5);
+    a.one(side > 0 ? 'tick' : 'tock', { vol: 0.74 + phase * 0.05, x, lane: 'tell', rank: 3 });
+    a.mixer.clear(1300, 0.13);
+  },
+  jam(a, { enemy, string }) {
+    const { x = 0, z = 0 } = a.enemies.get(enemy) || {};
+    a.one('clunk', { vol: 0.85, x, z, rank: 3 });
+    a.one('creak', { vol: 0.5, rate: 0.5, x, z });
+    const strained = { vol: 0.5, fall: -3, tau: 0.25, lp: 2500, hold: 0.9, x, z, lane: 'wire', rank: 3, grit: 0.5 };
+    a.speak(string, a.note('wire', a.deep(string), strained));
+    a.mixer.dip(0.4, 0.6);
+  },
+  open(a, { x, z }) {
+    const at = a.now;
+    for (let i = 0; i < 3; i++) a.one('creak', { at: at + i * 0.035, vol: 0.3, rate: 1.9 + i * 0.25, x, z });
+    a.one('slab', { at: at + 0.13, vol: 0.95, x, z, rank: 3 });
+    a.one('gears', { at: at + 0.16, vol: 0.55, x, z, rank: 2 });
+    a.mixer.dip(0.5, 0.4);
+    a.score.stir(0.5);
+  },
+  phase(a, { enemy }) {
+    const { x = 0, z = 0 } = a.enemies.get(enemy) || {};
+    const at = a.now;
+    a.one('crack', { vol: 0.8, x, z, rank: 3 });
+    a.one('gears', { at: at + 0.2, vol: 0.45, x, z, rank: 2 });
+    a.one('scrape', { at: at + 0.3, vol: 0.34, lane: 'score' });
+  },
+
+  // ── the evening ───────────────────────────────────────
+  wave(a, { n = 1 }) {
+    a.score.wave(n - 1);
+    const at = a.now;
+    a.note('felt', 26, { at, vol: 0.62, lp: 1400, lane: 'score', grit: 0.8, rank: 3 });
+    a.note('felt', 38, { at: at + 0.015, vol: 0.3, lp: 1400, lane: 'score', rank: 3 });
+    a.one('scrape', { vol: 0.14 + n * 0.03, lane: 'score' });
+  },
+  /** Everything stops, the room is damped, and into the silence one soft note. */
+  won(a) {
+    const REST = 3.4;
+    a.score.off = true;
+    a.mixer.silence(0.08);
+    a.mixer.damp(1.6, REST - 0.1);
+    const at = a.now + REST;
+    a.note('felt', 26, { at, vol: 0.5, lp: 1500, lane: 'last', rank: 3 });
+    a.note('felt', 38, { at: at + 0.01, vol: 0.42, lp: 1800, lane: 'last', rank: 3 });
+    a.note('felt', 57, { at: at + 0.03, vol: 0.26, lp: 2200, lane: 'last', rank: 3 });
+  },
+  lost(a) {
+    a.score.off = true;
+    a.mixer.silence(0.15);
+    a.one('spang', { vol: 0.75, rate: 0.62, lane: 'last', rank: 3 });
+    a.note('wire', 26, { at: a.now + 0.05, vol: 0.6, fall: 7, tau: 0.5, lp: 1200, lane: 'last', rank: 3 });
+  },
+};

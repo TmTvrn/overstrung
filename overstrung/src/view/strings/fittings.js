@@ -1,7 +1,7 @@
 /** What a string has besides wire: a hook at each end, and the copper that springs loose where it is worn. */
 import * as THREE from 'three';
-import { HEIGHT } from '../../sim/arena.js';
-import { lerp } from '../util.js';
+import { HEIGHT } from '../../shared/arena.js';
+import { lerp } from '../../shared/math.js';
 import { Solids, solidLook } from '../fx/solids.js';
 import { AT } from './wire.js';
 

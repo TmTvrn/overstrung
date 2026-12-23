@@ -1,10 +1,12 @@
 // Shot: lead, and marbles while a string has them. Theirs until a string turns it round, and then yours.
-import { hitFoe, hurt } from './combat.js';
-import { cross, hyp, keepIn, near, spot } from './geometry.js';
-import { KINDS } from './foes/kinds.js';
-import { sound } from './spaces.js';
+import { hitEnemy, hurtPlayer } from './combat.js';
+import { keepIn } from '../shared/arena.js';
+import { hyp } from '../shared/math.js';
+import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
+import { ENEMIES } from './enemies/registry.js';
+import { ringSpaces } from './strings/chords.js';
 import { DT, TUNE } from './tuning.js';
-import { corner, legs, nearest, stringOf } from './wire.js';
+import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
 const LIFE = 6; // seconds before a shot that has hit nothing gives up
 const HARD = 22; // thrown faster than this, it does double
@@ -28,7 +30,7 @@ export function shoot(W, x, z, dir, speed, o) {
     age: 0,
     bounced: 0,
     volley: null, // what it was thrown with: { hits }
-    struck: null, // foes a heavy one has already gone through
+    struck: null, // enemies a heavy one has already gone through
     past: false, // it went by you while nothing could touch you, and so it always will have
     spent: 0, // seconds since it hit something: harmless, and on its way out
     dead: false,
@@ -56,7 +58,7 @@ function fly(W, q) {
   TO[0] = q.x += q.vx * DT;
   TO[1] = q.z += q.vz * DT;
   if (q.mine) {
-    if (meetFoe(W, q)) return;
+    if (meetEnemy(W, q)) return;
     passWire(W, q);
   } else if (meetWire(W, q) ? q.held : meetYou(W, q)) return;
   meetRim(W, q);
@@ -91,7 +93,7 @@ function settle(W, q) {
   q.z += (s.bend[1] + s.dir[1] * row + s.dir[0] * across - q.z) * 0.24;
 }
 
-const AT = spot();
+const AT = createSpot();
 /** The first wire in the way of an enemy shot catches it, or bats it back. */
 function meetWire(W, q) {
   let first = null;
@@ -99,11 +101,11 @@ function meetWire(W, q) {
   let soonest = Infinity;
   for (const s of W.strings) {
     if (s.mode === 'gone') continue;
-    for (let i = 0; i < legs(s); i++) {
-      const a = corner(s, i);
-      const b = corner(s, i + 1);
-      const at = cross(FROM, TO, a, b);
-      const n = at ? near(at[0], at[1], a, b) : near(q.x, q.z, a, b);
+    for (let i = 0; i < stringSegments(s); i++) {
+      const a = stringEnd(s, i);
+      const b = stringEnd(s, i + 1);
+      const at = segmentCrossing(FROM, TO, a, b);
+      const n = at ? nearestOnSegment(at[0], at[1], a, b) : nearestOnSegment(q.x, q.z, a, b);
       if (!at && n.d >= q.r + WIRE) continue;
       const when = at ? hyp(n.x - FROM[0], n.z - FROM[1]) : hyp(TO[0] - FROM[0], TO[1] - FROM[1]);
       if (when >= soonest) continue;
@@ -119,7 +121,7 @@ function meetWire(W, q) {
     first.loads++;
     first.amp = Math.max(first.amp, 0.22);
     W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads });
-  } else bat(W, q, first, corner(first, leg), corner(first, leg + 1), AT);
+  } else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
   return true;
 }
 function bat(W, q, s, a, b, n) {
@@ -147,18 +149,19 @@ function bat(W, q, s, a, b, n) {
     W.hitstop = Math.max(W.hitstop, 0.03);
   } else s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
-  if (s.mode !== 'fly') sound(W, s, 1);
+  if (s.mode !== 'fly') ringSpaces(W, s, 1);
 }
 
 function meetYou(W, q) {
   const p = W.player;
-  if (q.past || W.mode !== 'play' || near(p.x, p.z, FROM, TO).d >= q.r + p.r * 0.75 || guarded(W, q)) return false;
+  if (q.past || W.mode !== 'play' || nearestOnSegment(p.x, p.z, FROM, TO).d >= q.r + p.r * 0.75 || guarded(W, q))
+    return false;
   if (p.safe > 0) {
     q.past = true;
     return false;
   }
   q.dead = true;
-  return hurt(W, q.x, q.z);
+  return hurtPlayer(W, q.x, q.z);
 }
 /** A wire you are standing at meets the shot before you do, if the shot comes from the far side of it. */
 function guarded(W, q) {
@@ -166,13 +169,13 @@ function guarded(W, q) {
   const toward = q.vx * Math.cos(p.aim) + q.vz * Math.sin(p.aim);
   for (const s of W.strings) {
     if (s.mode === 'gone') continue;
-    for (let i = 0; i < legs(s); i++) {
-      const a = corner(s, i);
-      const b = corner(s, i + 1);
-      const you = near(p.x, p.z, a, b);
+    for (let i = 0; i < stringSegments(s); i++) {
+      const a = stringEnd(s, i);
+      const b = stringEnd(s, i + 1);
+      const you = nearestOnSegment(p.x, p.z, a, b);
       if (you.d > 1) continue;
       const { d, side } = you;
-      const it = near(q.x, q.z, a, b);
+      const it = nearestOnSegment(q.x, q.z, a, b);
       if (it.d > 1.3 || (it.x - q.x) * q.vx + (it.z - q.z) * q.vz <= 0) continue;
       if (d < 0.2 ? toward < 0 : side !== it.side) return true;
     }
@@ -181,19 +184,19 @@ function guarded(W, q) {
 }
 
 /** The first body in the way of your shot. Lead glances off it; a marble goes straight on through. */
-function meetFoe(W, q) {
+function meetEnemy(W, q) {
   let first = null;
   let soonest = Infinity;
-  for (const f of W.foes) {
+  for (const f of W.enemies) {
     if (f.ghost || f.dead || q.struck?.includes(f.id)) continue;
-    const n = near(f.x, f.z, FROM, TO);
+    const n = nearestOnSegment(f.x, f.z, FROM, TO);
     if (n.d >= q.r + f.r + 0.1 || n.t >= soonest) continue;
     soonest = n.t;
     first = f;
   }
   if (!first) return false;
   const hard = q.fierce || hyp(q.vx, q.vz) > HARD;
-  const harm = hitFoe(W, first, (q.heavy ? 4 : 1) * (hard ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot');
+  const harm = hitEnemy(W, first, (q.heavy ? 4 : 1) * (hard ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot');
   if (harm && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
   if (q.heavy) plough(q, first);
   else glance(W, q, first);
@@ -203,8 +206,8 @@ function meetFoe(W, q) {
 function plough(q, f) {
   (q.struck ||= []).push(f.id);
   let keep = THROUGH;
-  if (KINDS[f.kind].fixed) {
-    const n = near(f.x, f.z, FROM, TO);
+  if (ENEMIES[f.kind].fixed) {
+    const n = nearestOnSegment(f.x, f.z, FROM, TO);
     const nx = (n.x - f.x) / (n.d || 1);
     const nz = (n.z - f.z) / (n.d || 1);
     const into = q.vx * nx + q.vz * nz;
@@ -219,7 +222,7 @@ function plough(q, f) {
   q.vz *= keep;
 }
 function glance(W, q, f) {
-  const n = near(f.x, f.z, FROM, TO);
+  const n = nearestOnSegment(f.x, f.z, FROM, TO);
   const out = Math.atan2(n.z - f.z, n.x - f.x) + W.rand(-SPENT.spread, SPENT.spread);
   const speed = hyp(q.vx, q.vz) * SPENT.speed;
   q.x = n.x;
@@ -232,12 +235,12 @@ function glance(W, q, f) {
 function passWire(W, q) {
   if (q.age <= 0.05) return;
   for (const s of W.strings) {
-    if (s.mode !== 'set' || !cross(FROM, TO, s.a, s.b)) continue;
-    const n = nearest(q.x, q.z, s);
+    if (s.mode !== 'set' || !segmentCrossing(FROM, TO, s.a, s.b)) continue;
+    const n = nearestOnString(q.x, q.z, s);
     s.amp = Math.max(s.amp, 0.3);
     s.at = n.t;
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: 0.3 });
-    sound(W, s, 1);
+    ringSpaces(W, s, 1);
   }
 }
 function meetRim(W, q) {

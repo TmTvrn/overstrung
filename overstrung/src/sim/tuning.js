@@ -42,3 +42,11 @@ export const TUNE = {
   tuned: 55, // a space this small rings (the floor is about 320)
   again: 0.6, // least time between two rings of one space, so each one counts
 };
+
+/** The Metronome's time, by phase: seconds at rest, seconds to cross, shot in a fan. The music and the bot keep it too. */
+export const BEAT = [
+  null,
+  { rest: 1.35, swing: 1.6, fan: 5 },
+  { rest: 1.2, swing: 1.35, fan: 6 },
+  { rest: 1.05, swing: 1.15, fan: 7 },
+];

@@ -1,7 +1,8 @@
 /** The camera: what it frames, how it is knocked about, and why it never looks past the edge of the photograph. */
 import * as THREE from 'three';
-import { CAMERA } from '../sim/arena.js';
-import { Glide, Spring, clamp, lerp, smooth } from './util.js';
+import { CAMERA } from '../shared/arena.js';
+import { clamp, lerp, smooth } from '../shared/math.js';
+import { Glide, Spring } from '../shared/motion.js';
 
 const RAD = Math.PI / 360, // half an angle, in degrees, to radians
   WIDE = 15.3, // half the floor the camera sees at rest, across and down: turns shares of the picture into distance
@@ -45,6 +46,7 @@ export class Camera {
     this.kickX = new Spring(230, 15);
     this.kickZ = new Spring(230, 15);
     this.breath = new Spring(40, 6);
+    this.springs = [this.back, this.kickX, this.kickZ, this.breath];
     this.shake = 1;
     this.reset();
   }
@@ -88,8 +90,8 @@ export class Camera {
       z += (s.a[1] + s.b[1]) * 0.3;
       n += 0.6;
     }
-    for (let i = 0; i < W.foes.length; i++) {
-      const f = W.foes[i],
+    for (let i = 0; i < W.enemies.length; i++) {
+      const f = W.enemies[i],
         dx = f.x - p.x,
         dz = f.z - p.z;
       if (f.kind === 'metronome') boss = f;
@@ -119,11 +121,13 @@ export class Camera {
 
   /** Put the camera there, with everything that is shaking it. */
   stand(pull, dt) {
+    this.back.to = pull * 0.35;
+    for (let i = 0; i < this.springs.length; i++) this.springs[i].step(dt);
     const { lens, clock: t, zoom } = this,
-      back = this.back.step(pull * 0.35, dt),
-      kx = hold(this.kickX.step(0, dt), 0.45),
-      kz = hold(this.kickZ.step(0, dt), 0.4),
-      breath = this.breath.step(0, dt),
+      back = this.back.x,
+      kx = hold(this.kickX.x, 0.45),
+      kz = hold(this.kickZ.x, 0.4),
+      breath = this.breath.x,
       rattle = this.trauma * this.trauma * this.shake,
       wide = Math.min(1, lens.aspect / CAMERA.aspect);
     this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012) / wide;

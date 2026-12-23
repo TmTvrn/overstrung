@@ -1,16 +1,18 @@
 // You: feet, hands, and the dash.
-import { hitFoe } from './combat.js';
-import { hyp, keepIn, lerp, near, sideOf } from './geometry.js';
-import { sound } from './spaces.js';
-import { draw, fireString, loose } from './strings.js';
+import { hitEnemy } from './combat.js';
+import { keepIn } from '../shared/arena.js';
+import { hyp, lerp } from '../shared/math.js';
+import { nearestOnSegment, sideOf } from './geometry.js';
+import { ringSpaces } from './strings/chords.js';
+import { drawString, fireString, releaseString } from './strings/weapon.js';
 import { DT, TUNE } from './tuning.js';
-import { nearest, stringOf } from './wire.js';
+import { nearestOnString, stringOf } from './strings/wire.js';
 
 const STRIDE = 1.1; // floor covered between two footfalls
 const STRETCH = 1.2; // how much further than your reach a string you have just left can be taken from
 
 /** Presses are noticed even while the world is stopped for a blow; they are answered as soon as your hands are free. */
-export function notice(W, I) {
+export function bufferInput(W, I) {
   const p = W.player;
   if (I.dash) p.wantDash = TUNE.early;
   if (I.fire && !W.held && p.mode !== 'fire') p.wantFire = TUNE.early;
@@ -36,7 +38,7 @@ export const createPlayer = hp => ({
   dz: 0,
   dashSpeed: 0,
   arrow: false,
-  struck: [], // foes this arrow has already gone through
+  struck: [], // enemies this arrow has already gone through
   stagger: 0, // seconds before your hands work again after a string is cut in them
   stride: 0,
   // what makes the hands feel quick
@@ -75,7 +77,7 @@ export function stepPlayer(W, I) {
   p.x += p.vx * DT;
   p.z += p.vz * DT;
   keepIn(p);
-  if (p.mode === 'hold') draw(W, s);
+  if (p.mode === 'hold') drawString(W, s);
   brush(W, ox, oz);
   footfall(W);
 }
@@ -99,7 +101,7 @@ function dash(W, mx, mz) {
     dx = Math.cos(p.aim);
     dz = Math.sin(p.aim);
   }
-  if (s) loose(W, s);
+  if (s) releaseString(W, s);
   const L = hyp(dx, dz) || 1;
   p.mode = 'dash';
   p.string = 0;
@@ -120,7 +122,7 @@ function inReach(W) {
   let reach = TUNE.grab;
   for (const s of W.strings) {
     if (s.mode !== 'set') continue;
-    const { d } = nearest(p.x, p.z, s);
+    const { d } = nearestOnString(p.x, p.z, s);
     if (d >= reach) continue;
     reach = d;
     best = s;
@@ -138,7 +140,7 @@ function remember(W) {
 }
 /** Just out of reach, you meant the old string only if a new one would lie along it. Across it, you are closing off a corner. */
 function meant(p, s) {
-  const { d } = nearest(p.x, p.z, s);
+  const { d } = nearestOnString(p.x, p.z, s);
   if (d <= TUNE.grab) return true;
   const along = ((s.b[1] - s.a[1]) * Math.cos(p.aim) - (s.b[0] - s.a[0]) * Math.sin(p.aim)) / s.L;
   return d <= TUNE.grab + STRETCH && Math.abs(along) > 0.85;
@@ -161,10 +163,10 @@ function rush(W) {
   p.vz = p.dz * p.dashSpeed;
   p.safe = Math.max(p.safe, 0.12);
   if (p.arrow)
-    for (const f of W.foes) {
+    for (const f of W.enemies) {
       if (f.ghost || p.struck.includes(f.id) || hyp(f.x - p.x, f.z - p.z) >= f.r + 0.9) continue;
       p.struck.push(f.id);
-      hitFoe(W, f, 3, Math.atan2(p.dz, p.dx), 'arrow');
+      hitEnemy(W, f, 3, Math.atan2(p.dz, p.dx), 'arrow');
     }
   if (p.dash <= 0) {
     p.mode = 'free';
@@ -188,12 +190,12 @@ function brush(W, ox, oz) {
   const amp = hard ? 0.6 : 0.16;
   for (const s of W.strings) {
     if (s.mode !== 'set' || s.id === p.string) continue;
-    const n = near(p.x, p.z, s.a, s.b);
+    const n = nearestOnSegment(p.x, p.z, s.a, s.b);
     if (n.side === sideOf(ox, oz, s.a, s.b)) continue;
     s.amp = Math.max(s.amp, amp);
     s.at = n.t;
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp });
-    if (hard) sound(W, s, 1);
+    if (hard) ringSpaces(W, s, 1);
   }
 }
 

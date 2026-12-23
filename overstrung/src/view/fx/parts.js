@@ -1,9 +1,8 @@
 /** The box of parts every impact is made from: sparks, splinters, flecks, dust, flashes.
  *  Each is written to the card once and never touched again; its whole life is a function of time in the shader. */
 import * as THREE from 'three';
-import { HEIGHT } from '../../sim/arena.js';
-import { TAU, lerp } from '../util.js';
-import { toRim, within } from './rim.js';
+import { HEIGHT, toRim, depthInside } from '../../shared/arena.js';
+import { TAU, lerp } from '../../shared/math.js';
 import { GLEAM, PUFF, SPARK } from './soft.js';
 import { COPPER, WOOD } from './tones.js';
 
@@ -66,7 +65,7 @@ export class Parts {
       );
     }
   }
-  /** Hot bits struck off one way, like a grinder's: few, fast, and all within `spread` of `dir`. */
+  /** Hot bits struck off one way, like a grinder's: few, fast, and all depthInside `spread` of `dir`. */
   fan(x, y, z, dir, spread, n, power, life = 0.3) {
     const r = this.rand;
     for (let i = this.many(n); i--;) {
@@ -249,4 +248,4 @@ export class Parts {
 }
 
 /** How far it can go that way before the rim; what is already out on the iron may go where it likes. */
-const room = (x, z, dx, dz) => (within(x, z) > 0.05 ? toRim(x, z, dx, dz) : 60);
+const room = (x, z, dx, dz) => (depthInside(x, z) > 0.05 ? toRim(x, z, dx, dz) : 60);
