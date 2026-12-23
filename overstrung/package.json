@@ -1,1 +1,13 @@
-{ "name": "overstrung", "private": true, "type": "module" }
+{
+  "name": "overstrung",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run replay && npm run rules && npm run loop && npm run page",
+    "replay": "node tests/replay.mjs",
+    "rules": "node tests/rules.mjs && node tests/game.mjs rules guard balance",
+    "loop": "node tests/loop.mjs",
+    "page": "node tests/game.mjs page",
+    "benchmark": "node tools/benchmark.mjs"
+  }
+}

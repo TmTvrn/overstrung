@@ -54,7 +54,7 @@ const act = {
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
 };
 const ui = new UserInterface($('lettering'), { settings: settings.now, act });
-ui.project = (x, y, z) => stage.project(x, y, z);
+ui.project = (x, y, z, out) => stage.project(x, y, z, out);
 const input = new Input(box, {
   onWord: word => session?.onWord(word) ?? true,
   onKey: code => session?.onKey(code) ?? true,

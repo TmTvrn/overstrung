@@ -1,6 +1,6 @@
 /** How one string is moving, beyond where the rules say it is: ringing, bending, dented, tired. */
 import { TAU, clamp, smooth } from '../../shared/math.js';
-import { MODES } from './wire.js';
+import { MODES } from './wire-geometry.js';
 
 const STEP = 1 / 240, // the bend's spring is stiff
   SPEED = 74, // how fast a kink runs along the wire

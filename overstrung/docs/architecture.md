@@ -1,6 +1,60 @@
-# Overstrung: build contract
+# How Overstrung is put together
 
-Working title. Three short waves and a boss, about two and a half minutes, that look path traced and feel like a slingshot. The slice works and the owner loves how it looks. **This round turns it from a jam game into one people would pay for: the same picture, but fast, smooth, solid, and finished.**
+Plain ES modules, no build step. Rules on one side, everything you see and hear on the other, and a narrow path between them.
+
+```
+input ──> rules (60 a second) ──> interpolation ──> picture
+             │                         └──────────> lettering
+             └─ events ──────────────────────────> sound, rumble
+```
+
+## Where things are
+
+```
+src/
+  main.js              puts the pieces together and starts them
+  shared/              used by every side, depends on nothing
+    arena.js             the floor, its rim, the camera, sizes
+    math.js  motion.js  random.js  projection.js  default-keys.js
+  sim/                 the rules: plain data, no graphics, no chance but its own
+    index.js             what the rest of the game may use
+    world.js             one tick, in order
+    tuning.js            every number you would change to change how it feels
+    player.js  shots.js  combat.js  waves.js  tally.js  geometry.js
+    strings/             wire.js (one string), weapon.js (yours), chords.js (closed spaces)
+    enemies/             one file each, registry.js, and what they share
+  game/                one sitting: session, loop, input, interpolation, settings, rumble
+  view/                three.js
+    stage.js             who goes when
+    event-reactions.js   what the lamp and the camera do about each event
+    camera.js  assets.js
+    rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
+    characters/          one file each, and the rig, eye, trail and debris they share
+    strings/             wire on the graphics chip
+    effects/             sparks, dust, chips; event-effects.js says what each event throws
+    physics/             loose things that fall, roll and settle
+  audio/               index.js is the engine
+    synthesis/           every sound made from numbers, in a worker
+    reactions/           what each event sounds like
+  ui/                  index.js; menus/, hud/, styles/, fonts/, and text.js for every word
+  dev/                 the bot that plays, and the harness the tools drive
+assets/                what players download, made by blender/
+tests/  tools/  vendor/
+```
+
+**What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`.
+
+**Where to go to...**
+| | |
+|---|---|
+| change how it feels | `sim/tuning.js` |
+| add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
+| add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
+| change a word | `ui/text.js` |
+| add a setting | `game/settings.js`, then a line in `ui/menus/options.js` |
+| change what a quality level buys | `view/rendering/quality.js` |
+
+Reaction tables all read the same way: `event(what it works on, e, W)`.
 
 ## The game
 You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
@@ -26,9 +80,9 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
 
 ## Space
-`src/sim/arena.js` has the outline, the string height and the camera. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
+`src/shared/arena.js` has the outline, the string height and the camera. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
 
-Model at the size in the first two columns. The view then scales each by `SIZE` in `src/sim/arena.js`, because at true size they were too small to read. The rules use the last column.
+Model at the size in the first two columns. The view then scales each by `SIZE` in `src/shared/arena.js`, because at true size they were too small to read. The rules use the last column.
 
 | | model radius | model height | radius in the rules |
 |---|---|---|---|
@@ -47,45 +101,38 @@ W.t, W.tick, W.mode: 'play'|'won'|'lost', W.wave: 0.., W.hitstop (seconds)
 W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'free'|'fire'|'hold'|'dash', string (id in hand or 0), draw: 0..1, dash (seconds left), cool }
 W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null }]
 W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, age }]
-W.foes    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
-W.cells   [{ poly:[[x,z]...], area, strings:[ids], foes:[ids], tuned: bool, ring (1 fades to 0) }]
+W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
+W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0) }]
 W.events  [] refilled every tick
 ```
-New in round two: `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
+`player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
 
-Foe extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
+Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
 
 ## Events
 ```
 fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z,count} loose{string,x,z,power,count,dir}
-twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,foes} dash{x,z,dir,arrow} step{x,z}
-spit{foe,x,z,dir} snip{foe,string,x,z} bump{x,z,speed,heavy} hit{foe,x,z,dmg,dir} die{foe,kind,x,z,dir} hurt{x,z,hp}
-open{foe,x,z} mend{x,z,hp} wave{n,name} tick{foe,side,phase} jam{foe,string} phase{foe,n} won{} lost{}
+twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies} dash{x,z,dir,arrow} step{x,z}
+spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir} die{enemy,kind,x,z,dir} hurt{x,z,hp}
+open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 ```
 
 ## How the pieces meet
-The loop steps the rules at a fixed 60 a second and draws at whatever the screen does. Between ticks it hands the view a **blended** world, so 144 Hz is smooth and nothing is ever seen mid-step.
+The loop steps the rules at a fixed 60 a second and draws at whatever the screen does. Between ticks it hands the picture an **interpolated** world, so 144 Hz is smooth and nothing is ever seen mid-step.
 
 ```
-app    one frame:  hands -> step(W) x n -> sound.hear(W, DT) each tick -> F = blend(alpha) -> stage.pose(F, dt) -> stage.render() -> ui.update(F, dt)
+one frame   input -> step(W) x n -> sound.hear(W, DT) each tick -> F = interpolation.show(W, k) -> stage.pose(F, dt) -> ui.update(F, dt) -> stage.render()
 ```
-`F` has exactly the shape of `W` above, with positions blended, plus `F.heard` (every event since the last picture). It and everything in it is **reused** next frame: objects in `F.foes`, `F.shots` and `F.strings` keep their identity for as long as the thing lives, but don't hold on to `F.heard` or any array. `dt` can be anything from 0 (paused) to 0.1 s; springs and timers must behave the same at 30, 60 and 240 frames a second. The film tool calls the same `pose` at exactly 1/60 and must get the same picture every time: view chance comes from the stage's seeded dice, never `Math.random`.
+`F` has exactly the shape of `W`, with positions interpolated, plus `F.heard` (every event since the last picture). It and everything in it is **reused** next frame: things in `F.enemies`, `F.shots` and `F.strings` keep their identity for as long as they live, but don't hold on to `F.heard` or any array. `dt` can be anything from 0 (paused) to 0.1 s; springs and timers behave the same at 30, 60 and 240 frames a second. The film tool calls the same `pose` at exactly 1/60 and gets the same picture every time: chance in the picture comes from the stage's seeded dice, never `Math.random`.
 
-**Settings** (`src/app/settings.js`, Lead) is one plain object, saved in the browser, that anyone may read:
 ```
-{ quality: 'auto'|'low'|'medium'|'high'|'ultra', sharpness: 0.5..1 (share of full resolution), shake: 0..1, flashes: 0..1,
-  master, music, effects: 0..1, rumble: bool, hints: bool, stats: bool, level: 'gentle'|'true'|'fierce', keys: { up, down, left, right, dash, pause: [codes] } }
+stage   load(progress)  warm(): every program compiled and texture uploaded before the title shows
+        configure(settings)  resize(w, h, dpr)  reset()  pose(F, dt)  render()  project(x, y, z)  stats()
+sound   hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name)
+ui      update(F, dt)  configure(settings)  title(on)  show(screen)  input(word)  key(code)  useDevice(device)
+input   read(player) -> what the rules take   poll(now)   and tells its listener: onWord, onKey, onDevice
+rules   createWorld({ seed, wave, level, encore })  step(W, input)
 ```
-**What each piece offers the app**
-```
-stage  load(progress) -> Promise   warm() -> Promise: every program compiled, every texture uploaded, before the title shows
-       configure(settings)  resize(w, h, dpr)  reset()  pose(F, dt)  render()  project(x, y, z) -> [0..1, 0..1]  stats() -> { fps, cpu, gpu, draws, triangles, scale, quality }
-sound  hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name): 'move'|'pick'|'back'|'start'
-ui     update(F, dt)  configure(settings)  title(on)  show(screen): 'title'|'play'|'pause'|'options'|'results'  input(action): 'up'|'down'|'left'|'right'|'pick'|'back' -> true if it used it
-       new Ui(root, { settings, act })   act: { start, resume, restart, quit, set(key, value) }   ui.project is set by the app
-rules  createWorld({ seed, wave, level, encore })  step(W, input)  W.tally: { time, chords, parries, catches, loosed, hurts, best (most hit by one throw) }
-```
-Until a neighbour's half lands, write yours against this and check for the method before calling it.
 
 ## Budgets
 Measured with `node tools/bench.mjs`, seed 185, 1280x720, `high`. *Was* is the slice as sent to the owner.
@@ -105,26 +152,7 @@ Measured with `node tools/bench.mjs`, seed 185, 1280x720, `high`. *Was* is the s
 The picture must be **as good or better at `high`**. The owner loves it: no change of palette, framing, grade or character. A saving anyone could see is not a saving. `ref/` in the scratch folder has stills of the original; put yours beside them.
 
 ## Code
-Someone will pay for this and someone else will maintain it.
-- Modules of one idea each, about 80 to 300 lines. Names that say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line. No dead code, no unused arguments, no magic number without a name when it is used twice or tuned by hand.
+- One idea a module, about 80 to 300 lines. Names say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line.
 - Nothing in a per-frame path makes rubbish: no closures, spreads, `map`/`filter`/`find` chains, temporary vectors, template strings or `Math.hypot`. Pools, typed arrays, module-level scratch, plain loops. Elsewhere, write whatever reads best.
-- Plain ES modules, no build step, no new dependencies. Formatted by Prettier with `.prettierrc.json`; no lint errors.
-
-## Files and owners
-Edit only your own; read anything. If you need a change in someone else's file, put it in your report, exactly.
-| | |
-|---|---|
-| Lead | `src/app/*`, `src/main.js`, `src/sim/arena.js`, `index.html`, `tools/*`, `README.md`, this file |
-| Rules | `src/sim/*` except arena.js |
-| Render | `src/view/stage.js`, `film.js`, `plate.js`, `util.js`, and new `camera.js`, `lights.js`, `quality.js`, `warm.js`, `stats.js` |
-| Matter | `src/view/fx.js`, `bodies.js`, `strings.js`, and new `src/view/fx/*`, `src/view/strings/*` |
-| Cast | `src/view/cast.js` and new `src/view/cast/*` |
-| Kit | `kit/*`, `blender/*`, and new `src/view/kit.js` (loading) |
-| Shell | `src/ui/*`, `src/audio/*` |
-
-## Working together on one machine
-- Each of you has your **own copy** of the whole project (a git worktree) and works only there. Nobody else's half-finished work can break yours. **Never run git** except `git status` and `git diff` in your own copy. The lead merges by owner, so anything you change in a file you don't own is lost.
-- Four CPU cores for seven of us, and no graphics card: WebGL here is software. **Anything heavy goes through the queue**: `/tmp/claude-0/s/560580639777/scratchpad/two/turn <command>` for every browser, Blender or ffmpeg run. It waits for one of two places. Keep each turn under about a minute; Blender with 2 threads. Rules, golden and lint checks don't need it.
-- Scratch goes in `/tmp/claude-0/s/560580639777/scratchpad/two/<role>/`, not the project. Stop only processes you started.
-- Prettier and ESLint: `/tmp/claude-0/s/560580639777/scratchpad/two/tidy <files>` formats and lints.
-- No network beyond the npm registry, and nothing downloaded goes in the project.
+- No new dependencies. Formatted by Prettier with `.prettierrc.json`.
+- `node tests/replay.mjs` after touching the rules: thirty whole games, tick for tick. If it changes and you didn't mean it to, you broke something.

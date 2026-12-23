@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { lerp } from '../../shared/math.js';
-import { Solids, solidLook } from '../fx/solids.js';
-import { AT } from './wire.js';
+import { Chunks, chunkMaterial } from '../effects/chunks.js';
+import { ROW } from './wire-geometry.js';
 
 const STEEL = new THREE.Color('#9aa0a8'),
   COPPER = new THREE.Color('#e08a4c'),
@@ -14,14 +14,14 @@ const turnA = new THREE.Quaternion(),
 
 export class Fittings {
   constructor(scene) {
-    const look = solidLook({ value: 0 });
-    this.hooks = new Solids(
+    const look = chunkMaterial({ value: 0 });
+    this.hooks = new Chunks(
       scene,
       new THREE.TorusGeometry(0.15, 0.042, 6, 14, Math.PI * 1.25).rotateX(Math.PI / 2).translate(0.13, 0, 0.06),
       look,
       { each: 32 },
     );
-    this.frays = new Solids(
+    this.frays = new Chunks(
       scene,
       new THREE.TorusGeometry(0.2, 0.02, 4, 12, Math.PI * 1.3).translate(0.2, 0, 0),
       look,
@@ -47,8 +47,8 @@ export class Fittings {
   /** The copper parts where it was struck, and stands up in curls that shiver when it does. */
   fray(d, o, q, k) {
     const at = q.sore[k],
-      x = lerp(d[o + AT.a], d[o + AT.b], at),
-      z = lerp(d[o + AT.a + 2], d[o + AT.b + 2], at),
+      x = lerp(d[o + ROW.a], d[o + ROW.b], at),
+      z = lerp(d[o + ROW.a + 2], d[o + ROW.b + 2], at),
       shiver = q.off[2] * 3 + q.dimple();
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4 + k + q.phase,

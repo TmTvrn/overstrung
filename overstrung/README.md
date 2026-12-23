@@ -15,9 +15,9 @@ npx http-server overstrung
 | **Hold left button** | fire wire from both sides; keep holding and you have its middle in your hands |
 | **Walk back** | draw the string; aim with the mouse; let go to throw back everything it caught |
 | **Space** or **right button** | dash through anything; dash from a drawn string and you are the arrow |
-| **R / P / M** | again / pause / mute |
+| **Esc** or **P** | pause, options, keys |
 
-A gamepad works too: sticks to move and aim, right trigger to string, right bumper to dash.
+A gamepad works too: sticks to move and aim, right trigger to string, right bumper to dash, Start to pause. Every key can be changed.
 
 ## What it is
 
@@ -27,25 +27,31 @@ Everything is something you could pick up. You are a brass reel of copper wire. 
 
 ## How it is made
 
-- **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics. `core.js` is you, your strings, the shot and the spaces; `foes.js`, `boss.js` and `waves.js` are the fight; `pilot.js` plays it.
-- **Room** (`blender/set*.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
-- **Cast** (`blender/cast*.py`): modelled from code, with paint, wear and dents packed into `kit/` by `blender/pack`.
+- **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics.
+- **Room** (`blender/room.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
+- **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`.
 - **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized; string length sets pitch, all in D minor.
 
-No downloaded models, textures or samples. `CONTRACT.md` has the full rules and the shape of the state.
+No downloaded models, textures or samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.
 
-## Tools
-
-```bash
-node tools/check.mjs
-```
-
-Hammers the rules with random input, plays the fight at three skill levels, then drives the real page with a keyboard and mouse.
+## Checks and tools
 
 ```bash
-node tools/film.mjs demo.mp4 --seed 185 --title 4 --sound demo.wav
+npm test
 ```
 
-Films a pilot's run frame by frame, however slow the machine (`tools/score.mjs` makes the matching sound).
+Replays thirty whole games tick for tick, tries every promise the rules make to a player's hands, plays the fight at three skill levels, then drives the real page with a keyboard and mouse. `npm run` lists the parts.
+
+```bash
+npm run benchmark -- cpu
+```
+
+Script time, garbage, draw calls and late shaders (`cpu`, `heap`, `gpu`, `warm`).
+
+```bash
+node tools/film.mjs demo.mp4 --seed 8 --title 4 --sound demo.wav
+```
+
+Films a bot's run frame by frame, however slow the machine (`tools/render-audio.mjs` makes the matching sound).
 
 three.js is MIT licensed (`vendor/THREE-LICENSE`). Lettering is Marcellus and Alegreya Sans, both under the SIL Open Font License.

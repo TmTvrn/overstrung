@@ -1,0 +1,61 @@
+/** Lead shot in the air: the ball, the dark under it, and the streak it leaves while the shutter is open. */
+import * as THREE from 'three';
+import { HEIGHT } from '../../shared/arena.js';
+import { smooth } from '../../shared/math.js';
+import { STREAK } from './sprites.js';
+
+const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
+  COLD = new THREE.Color('#c9cdd6'),
+  HOT = new THREE.Color(1.5, 0.85, 0.42),
+  FIERCE = new THREE.Color(3.2, 1.5, 0.5),
+  PALE = new THREE.Color(0.75, 0.78, 0.85),
+  LEAVING = 0.36; // seconds a new shot takes to come out of whoever spat it
+const SPENT = 0.5, // seconds it lasts once it has done its work
+  DEAD = new THREE.Color('#5d5f66'),
+  tone = new THREE.Color(),
+  turn = new THREE.Quaternion(),
+  euler = new THREE.Euler();
+
+export function poseProjectiles(W, effects) {
+  for (const q of W.shots) {
+    // The marble itself is one of the cast, so nothing of a heavy one is drawn here but its streak.
+    const speed = Math.sqrt(q.vx * q.vx + q.vz * q.vz),
+      new_ = !q.mine && !q.held && q.age < LEAVING ? 1 - q.age / LEAVING : 0,
+      // A fan that leaves all at once hangs there like beads on a thread. Every other one comes out a little behind its neighbours, and all of them small.
+      lag = Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
+      x = q.x - q.vx * lag,
+      z = q.z - q.vz * lag;
+    if (!q.heavy) {
+      const own = q.id * 1.7,
+        // Harmless now: it goes dull at once and small as it skitters off, so nobody dodges it.
+        over = Math.min(1, (q.spent || 0) / SPENT),
+        r = q.r * 1.12 * (0.3 + 0.7 * smooth((1 - new_) * 1.2)) * (1 - over * over);
+      tone.copy(q.mine || q.held ? WARM : COLD).lerp(DEAD, smooth(over * 3));
+      turn.setFromEuler(euler.set(q.vz * q.age * 3 + own, own, -q.vx * q.age * 3));
+      effects.lead.put(x, Math.max(r, HEIGHT - 16 * (q.spent || 0) ** 2), z, r, r, r, turn, tone, 0.85, 0.33);
+      effects.shade(x, z, 0.3 * (1 - over));
+    }
+    if (q.held || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
+    const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
+      color = q.fierce ? FIERCE : q.mine ? HOT : PALE,
+      wide = q.r * (q.heavy ? 0.7 : 0.95);
+    effects.air.put(
+      STREAK,
+      x,
+      q.heavy ? 1 : HEIGHT,
+      z,
+      q.vx * len,
+      0,
+      q.vz * len,
+      color,
+      q.heavy ? 0.22 : q.mine ? 1 : 0.42 * (1 + 1.4 * new_),
+      wide,
+      0,
+    );
+  }
+}
+/** A thrown marble that broke this instant has no streak left to leave. */
+function living(W, q) {
+  for (const f of W.enemies) if (f.id === q.enemy) return true;
+  return false;
+}

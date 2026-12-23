@@ -1,0 +1,193 @@
+/** The set is a photograph worn by its own geometry. It takes live shadows, flashes light its bare paint, its gilding glints as you
+    move, and the lacquer gives back whatever is standing on it. */
+import * as THREE from 'three';
+import './shading.js';
+import { CAMERA } from '../../shared/arena.js';
+import { damp } from '../../shared/math.js';
+import { PACKED, drawFullScreen, screenMaterial } from './postprocessing.js';
+
+const CLUMP = 40; // triangles
+/** Sorts a mesh's triangles, a clump at a time, nearest to `eye` first, so what is hidden is thrown away before it is shaded. The camera never
+    goes far enough to spoil it. Clumps, because neighbours share corners the chip has already worked out. */
+function nearestFirst(geometry, eye) {
+  const { index, attributes } = geometry,
+    at = attributes.position.array,
+    from = index.array,
+    size = CLUMP * 3,
+    n = Math.ceil(from.length / size),
+    order = Array.from({ length: n }, (_, c) => {
+      let near = Infinity;
+      for (let i = c * size; i < Math.min(from.length, (c + 1) * size); i++) {
+        const v = from[i] * 3;
+        near = Math.min(near, (at[v] - eye[0]) ** 2 + (at[v + 1] - eye[1]) ** 2 + (at[v + 2] - eye[2]) ** 2);
+      }
+      return { c, near };
+    }).sort((a, b) => a.near - b.near),
+    to = new from.constructor(from.length);
+  let k = 0;
+  for (const { c } of order) {
+    const part = from.subarray(c * size, (c + 1) * size);
+    to.set(part, k);
+    k += part.length;
+  }
+  geometry.setIndex(new THREE.BufferAttribute(to, 1));
+  return geometry;
+}
+
+const EXAGGERATE = 3.5; // the camera hardly moves; its effect on a glint is made this much larger
+
+/** Turns a picture stored in a curve into plain light, once, so no pixel ever has to again. */
+export function decode(renderer, texture, { top, gamma }, width, height, mipmaps = false) {
+  const out = new THREE.WebGLRenderTarget(width, height, {
+    ...PACKED,
+    depthBuffer: false,
+    generateMipmaps: mipmaps,
+    minFilter: mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
+    wrapT: THREE.MirroredRepeatWrapping,
+  });
+  const m = screenMaterial(
+    { from: { value: texture }, curve: { value: new THREE.Vector2(top, gamma) } },
+    'uniform sampler2D from; uniform vec2 curve; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(from, vUv).rgb, vec3(curve.y))*curve.x, 1.); }',
+  );
+  drawFullScreen(renderer, m, out);
+  renderer.setRenderTarget(null);
+  m.dispose();
+  return out;
+}
+
+const VERTEX = /* glsl */ `
+  uniform mat4 view; varying vec4 vOn; varying vec3 vP, vN;
+  #include <common>
+  #include <shadowmap_pars_vertex>
+  void main(){
+    #include <beginnormal_vertex>
+    #include <defaultnormal_vertex>
+    #include <begin_vertex>
+    #include <project_vertex>
+    #include <worldpos_vertex>
+    #include <shadowmap_vertex>
+    vP = worldPosition.xyz; vN = mat3(modelMatrix)*normal; vOn = view*worldPosition;
+  }`;
+
+const FRAGMENT = fires => /* glsl */ `
+  uniform sampler2D photo, paint, mirror; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home;
+  uniform vec2 pixel; uniform float boards, gloss, blaze;
+  varying vec4 vOn; varying vec3 vP, vN;
+  #include <common>
+  #include <packing>
+  #include <bsdfs>
+  #include <lights_pars_begin>
+  #include <shadowmap_pars_fragment>
+  float shine(vec3 eye, vec3 L, vec3 N){ float h = max(dot(N, normalize(L + normalize(eye - vP))), 0.); h *= h; h *= h; h *= h; h *= h; h *= h; return h*h; }
+  void main(){
+    vec2 uv = vOn.xy/vOn.w*.5 + .5;
+    // Off its sides there is nothing. Off its top it folds back on itself (the texture wraps so), sinking into the dark.
+    float inside = smoothstep(0., .006, min(min(uv.x, 1. - uv.x), uv.y))*(1. - .8*smoothstep(.985, 1.07, uv.y));
+    vec3 c = texture2D(photo, uv, -.6).rgb, N = normalize(vN);
+    // What the lamp doesn't reach, the window and the room still do. Nothing here throws a shadow past the rim.
+    if (abs(vP.x) < 13.4 && abs(vP.z) < 8.6) { SpotLightShadow S = spotLightShadows[0];
+      c *= mix(vec3(.17,.20,.27), vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }
+    // The work lamp follows you a little.
+    vec2 o = (vP.xz - pool.xy)*vec2(.85,1.); c *= mix(1., mix(.74, 1.62, exp(-dot(o,o)*.11)), pool.w);
+    if (boards > .5) {
+      // Lacquer over the wood: a mirror one part in twenty clear, more at a slant.
+      if (gloss > 0.) { float slant = 1. - max(normalize(cameraPosition - vP).y, 0.); vec2 s = gl_FragCoord.xy*pixel;
+        c += texture2D(mirror, vec2(1. - s.x, s.y)).rgb*gloss*(.05 + .95*slant*slant*slant*slant*slant); }
+    } else {
+      // The photograph holds the glints as one eye saw them. Slide them along the metal to where yours sees them.
+      float hot = smoothstep(.18, .9, max(c.r, c.g));
+      if (hot > 0.) { vec3 L = normalize(lamp - vP), eye = home + (cameraPosition - home)*${EXAGGERATE.toFixed(1)};
+        c *= 1. + hot*clamp((shine(eye, L, N) - shine(home, L, N))*2.2, -.5, 1.6); }
+    }
+    if (blaze > 0.) {
+      vec3 lit = vec3(0.);
+      for (int i=0;i<${fires};i++) { vec3 L = at[i].xyz - vP; float d2 = dot(L,L); lit += tint[i]*at[i].w/(1. + d2*.5)*max(dot(N,L*inversesqrt(d2))*.8+.2,0.); }
+      c += lit*textureLod(paint, uv, 0.).rgb;
+    }
+    gl_FragColor = vec4(squash(c*inside), 1.);
+  }`;
+
+export class Backdrop {
+  /** `mirror`: the texture that holds what the lacquer reflects. */
+  constructor(scene, lights, mirror) {
+    this.lights = lights;
+    this.set = new THREE.Group();
+    scene.add(this.set);
+    /** Lays the photograph on the world. */
+    this.view = new THREE.Matrix4();
+    this.uniforms = {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      photo: { value: null },
+      paint: { value: null },
+      mirror: { value: mirror },
+      view: { value: this.view },
+      pool: { value: new THREE.Vector4(0, 0, 0, 1) },
+      at: { value: lights.at },
+      tint: { value: lights.tint },
+      lamp: { value: lights.lamp.position },
+      home: { value: new THREE.Vector3(...CAMERA.at) },
+      pixel: { value: new THREE.Vector2(1, 1) },
+      gloss: { value: 0 },
+      blaze: { value: 0 }, // how much is burning; mostly nothing
+    };
+    const wear = boards =>
+      new THREE.ShaderMaterial({
+        lights: true,
+        uniforms: { ...this.uniforms, boards: { value: boards } },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT(lights.at.length),
+      });
+    this.iron = wear(0);
+    this.wood = wear(1);
+    this.negative = null;
+  }
+  /** `geometry`: the set's scene, whose floor is named so. `camera` and `fov`: where the photograph was taken. */
+  setGeometry(geometry, { camera, photoFov }) {
+    const e = new THREE.PerspectiveCamera(photoFov, camera.aspect, 1, 200);
+    e.position.set(...camera.at);
+    e.lookAt(...camera.to);
+    e.updateMatrixWorld();
+    this.view.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse);
+    geometry.updateMatrixWorld(true);
+    geometry.traverse(o => {
+      if (!o.isMesh) return;
+      const floor = o.name.startsWith('floor');
+      this.put(nearestFirst(o.geometry.applyMatrix4(o.matrixWorld), camera.at), floor ? this.wood : this.iron);
+    });
+    // Whatever the geometry leaves open shows the photograph all the same.
+    this.put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2).translate(0, -4, 0), this.iron);
+  }
+  put(geometry, material) {
+    const m = new THREE.Mesh(geometry, material);
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    m.renderOrder = 10; // after everything solid, so nothing hidden behind that is ever shaded
+    this.set.add(m);
+  }
+  /** Expose the photograph. Again after a lost context: what was drawn into a texture is gone, the pictures aren't. */
+  setPhotos(renderer, { photo, paint, info }) {
+    this.negative?.dispose();
+    const { width, height } = photo.image;
+    this.negative = decode(renderer, photo, info.photo, width, height, true);
+    photo.dispose();
+    this.uniforms.photo.value = this.negative.texture;
+    this.uniforms.paint.value = paint;
+  }
+  /** The graphics chip lost it: there is nothing left to dispose of. */
+  forget() {
+    this.negative = null;
+  }
+  setSize(w, h) {
+    this.uniforms.pixel.value.set(1 / w, 1 / h);
+  }
+  /** A pool of light follows you about. `blaze`: how brightly the flashes are burning. */
+  pose(you, blaze, dt) {
+    const pool = this.uniforms.pool.value;
+    pool.x = damp(pool.x, you.x, 5, dt);
+    pool.y = damp(pool.y, you.z, 5, dt);
+    this.uniforms.blaze.value = blaze;
+  }
+  reset() {
+    this.uniforms.pool.value.set(0, 0, 0, 1);
+  }
+}

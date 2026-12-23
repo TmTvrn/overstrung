@@ -17,7 +17,7 @@ export const ARENA = [
   [-12, 6.2],
 ];
 export const HEIGHT = 0.7; // strings and shots all live at this height
-// How much larger than their .glb the cast stand on this floor, so they read from the camera.
+// How much larger than their models the characters stand on this floor, so they read from the camera.
 export const SIZE = { tuner: 1.35, thimble: 1.3, marble: 1.3, scissors: 1.3, metronome: 1.2, shot: 1.35 };
 // The game camera. Blender photographs the set from exactly here. Angles in degrees; fov is vertical.
 export const CAMERA = { at: [0, 29.04, 24.13], to: [0, 0.7, 0.35], fov: 26, aspect: 16 / 9 };

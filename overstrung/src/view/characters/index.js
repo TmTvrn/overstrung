@@ -1,0 +1,128 @@
+/** The characters: who is on, what has just happened to them, and what becomes of them after. Each acts for itself in its own file. */
+import { RigTemplate, Rig } from './rig.js';
+import { Debris } from './debris.js';
+import { onLens, readIris } from './eye.js';
+import { Player } from './player.js';
+import { Thimble } from './thimble.js';
+import { Marble, onFront } from './marble.js';
+import { Scissors } from './scissors.js';
+import { Metronome } from './metronome.js';
+import { RIM_LIGHT } from './materials.js';
+
+export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'metronome', 'bits'];
+
+/* `ready`: how many to have made before the curtain, enough that none is ever made in play. */
+const ROLES = {
+  tuner: { Act: Player, look: { edge: 1, bright: 1.18 }, eye: onLens, ready: 1 },
+  thimble: { Act: Thimble, ready: 6 },
+  marble: { Act: Marble, look: { glass: true }, eye: onFront, ready: 3 },
+  scissors: { Act: Scissors, ready: 2 },
+  metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
+};
+
+const FACING_US = Math.PI / 2;
+
+export class Characters {
+  /** `rand` is the stage's seeded dice. */
+  constructor(scene, bodies, glass, rand) {
+    this.scene = scene;
+    this.bodies = bodies;
+    this.glass = glass;
+    this.dice = rand;
+    this.models = {}; // the stage fills this by name, then calls ready()
+    this.plans = {};
+    this.idle = {};
+    this.enemies = [];
+    this.picture = 0;
+    this.newGame = true; // the next picture is the first of a new game
+  }
+  setLights({ sky }) {
+    RIM_LIGHT.sky.value.copy(sky);
+  }
+  ready() {
+    for (const [who, { look, eye, ready }] of Object.entries(ROLES)) {
+      this.plans[who] = new RigTemplate(this.models[who], look, eye);
+      this.idle[who] = Array.from({ length: ready }, () => this.make(who));
+    }
+    this.wrecks = new Debris(this.scene, this.bodies, this.glass, this.dice, this.models);
+    this.tuner = this.enter('tuner', 0, 0, FACING_US);
+  }
+  make(who) {
+    const rig = new Rig(this.plans[who]);
+    if (who === 'tuner') readIris(this.plans[who], rig.dials);
+    return new ROLES[who].Act(rig, this.dice);
+  }
+  enter(who, x, z, face) {
+    const p = this.idle[who].pop() || this.make(who);
+    p.begin(x, z, face);
+    p.rig.enter(this.scene);
+    return p;
+  }
+  leave(p) {
+    p.rig.leave(this.scene);
+    this.idle[p.who].push(p);
+  }
+  /** One of everything there is to draw, for the stage to draw once before the title so nothing stalls a fight. */
+  samples() {
+    const rigs = [this.tuner.rig, ...this.wrecks.all()];
+    for (const crew of Object.values(this.idle)) for (const p of crew) rigs.push(p.rig);
+    return rigs.map(rig => rig.mesh);
+  }
+  reset() {
+    for (const p of this.enemies) this.leave(p);
+    this.enemies.length = 0;
+    this.wrecks.clear();
+    this.leave(this.tuner);
+    this.tuner = this.enter('tuner', 0, 0, FACING_US);
+    this.newGame = true;
+  }
+
+  find(id) {
+    for (let i = 0; i < this.enemies.length; i++) if (this.enemies[i].id === id) return this.enemies[i];
+    return null;
+  }
+  on(e) {
+    this.tuner.on(e);
+    const p = e.enemy && this.find(e.enemy);
+    if (!p) return;
+    p.on(e);
+    if (e.type === 'hit') p.struck(e.dir, e.dmg);
+    if (e.type !== 'die') return;
+    this.enemies.splice(this.enemies.indexOf(p), 1);
+    p.root.updateMatrixWorld(true);
+    this.wrecks.breakApart(p, e, this.tuner, () => this.leave(p));
+  }
+
+  pose(W, dt, effects) {
+    const w = W.player;
+    if (this.newGame) {
+      this.newGame = false;
+      this.tuner.begin(w.x, w.z, w.aim);
+    }
+    if (dt > 0 || !this.tuner.posed) this.tuner.pose(W, dt, effects);
+    else this.tuner.hold(effects);
+    this.tuner.posed = true;
+    const now = ++this.picture;
+    for (let i = 0; i < W.enemies.length; i++) {
+      const f = W.enemies[i];
+      let p = this.find(f.id);
+      if (!p) {
+        p = this.enter(f.kind, f.x, f.z, f.face);
+        p.id = f.id;
+        if (f.kind === 'metronome') this.wrecks.makeWay(f.kind);
+        this.enemies.push(p);
+      }
+      p.seen = now;
+      if (dt > 0 || !p.posed) p.pose(f, W, dt, effects);
+      else p.hold(effects);
+      p.posed = true;
+    }
+    for (let i = this.enemies.length; i--;) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
+    this.wrecks.pose(dt);
+  }
+
+  /** Where the wire leaves your two nozzles. The same two vectors every time. */
+  hands() {
+    return this.tuner.hands;
+  }
+}

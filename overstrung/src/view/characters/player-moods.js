@@ -1,0 +1,159 @@
+/** The Tuner off duty: what it does when you do nothing, when you win, and when you lose. Each writes over what is asked. */
+import { clamp, lerp, smooth, turn } from '../../shared/math.js';
+
+const TO_US = Math.PI / 2, // facing the camera
+  hump = u => Math.sin(clamp(u) * Math.PI);
+
+/* Idle habits: how long each lasts, and what it asks for, u running 0..1. */
+const HABITS = [
+  [
+    1.8, // looks left, looks right, as if it heard something
+    (t, u) => {
+      t.eyes.x = Math.sin(u * Math.PI * 2) > 0 ? 0.9 : -0.9;
+      t.nod.to = 0.1 * hump(u);
+      t.roll.to += Math.sin(u * Math.PI * 2) * 0.05;
+    },
+  ],
+  [
+    1.1, // takes up its slack: three clicks of the reel
+    (t, u) => {
+      t.spin = u * 3 - Math.floor(u * 3) < 0.35 ? 9 : 0;
+      t.eyes.look = 'keen';
+      t.eyes.y = -0.8;
+      t.nod.to = 0.25 * hump(u);
+    },
+  ],
+  [
+    1.5, // stretches its arms, and lets them drop
+    (t, u) => {
+      t.liftL.to += 0.8 * hump(u * 1.25);
+      t.liftR.to += 0.8 * hump(u * 1.25 - 0.12);
+      t.squash.to += 0.45 * hump(u);
+      t.eyes.look = u > 0.2 && u < 0.7 ? 'weary' : 'calm';
+    },
+  ],
+  [
+    0.9, // two little hops on the spot
+    (t, u) => {
+      t.hop = Math.abs(Math.sin(u * Math.PI * 2)) * 0.12;
+      t.squash.to += 0.3 * Math.sin(u * Math.PI * 4);
+      t.liftL.to = t.liftR.to = 0.25 * hump(u);
+    },
+  ],
+];
+
+export function idle(t, W, v, dt) {
+  const title = W.mode === 'title';
+  t.hop = 0;
+  t.idle = v > 0.3 || t.wince > 0 ? 0 : t.idle + dt;
+  if (title) {
+    t.want = TO_US - 0.35 + Math.sin(W.t * 0.23) * 0.3;
+    t.lead = 0;
+    t.eyes.x = Math.sin(W.t * 0.7) * 0.6;
+    t.eyes.y = Math.sin(W.t * 0.43) * 0.3 + 0.2;
+  }
+  if (t.idle < 2 || t.afraid > 0.2) {
+    t.habit = null;
+    t.wait = title ? 0.8 : 1.2;
+    return;
+  }
+  if (t.habit) {
+    t.habitT += dt;
+    const [length, move] = t.habit;
+    if (t.habitT < length) return move(t, t.habitT / length);
+    t.habit = null;
+    t.wait = 1.4 + t.dice() * 2.6;
+  } else if (dt > 0 && (t.wait -= dt) <= 0) {
+    t.habit = HABITS[Math.floor(t.dice() * HABITS.length)];
+    t.habitT = 0;
+  }
+}
+
+/** It stops and stares at what it has done; it gathers itself; it leaps, spinning; and it stands there, enormous. */
+export function win(t, w, effects) {
+  const k = t.over,
+    { eyes } = t,
+    LEAP = 1.5,
+    AIR = 0.62;
+  eyes.lively = 1;
+  t.lead = 0;
+  t.hop = 0;
+  if (k < LEAP) {
+    const crouch = smooth((k - LEAP + 0.45) / 0.3);
+    eyes.look = 'alarmed';
+    eyes.x = eyes.y = 0;
+    t.want = t.from = t.face;
+    t.squash.to = -0.65 * crouch;
+    t.liftL.to = t.liftR.to = -0.1 - 0.5 * crouch;
+    return;
+  }
+  const u = (k - LEAP) / AIR,
+    up = smooth((k - LEAP) * 5);
+  eyes.look = 'proud';
+  eyes.x = eyes.y = 0;
+  if (u < 1) {
+    t.want = t.face = t.from + (turn(t.from, TO_US) + Math.PI * 2) * smooth(u);
+    t.hop = 4 * u * (1 - u) * 0.95;
+    t.spin = 26;
+  } else {
+    if (!t.proud) {
+      t.squash.v -= 11;
+      t.nod.v += 5;
+      effects.smoke(w.x, w.z, 6, 2.2, 0.08, 0.4, 0.08);
+    }
+    t.want = TO_US;
+    // A slow swell of the chest, and now and then a hop it can't keep in.
+    const beat = (k - LEAP - AIR) % 2.6;
+    if (beat > 2.1) t.hop = Math.abs(Math.sin(((beat - 2.1) / 0.5) * Math.PI)) * 0.16;
+    t.squash.to = 0.22 + Math.sin(k * 2.2) * 0.1;
+    t.pitch.to = -0.1;
+    t.roll.to = Math.sin(k * 1.6) * 0.05;
+  }
+  t.proud = u >= 1;
+  t.liftL.to = lerp(-0.1, 0.82 + Math.sin(k * 6.3) * 0.07, up);
+  t.liftR.to = lerp(-0.1, 0.82 + Math.sin(k * 6.3 + 1) * 0.07, up);
+  t.yawL.to = t.yawR.to = 0;
+}
+
+/** Knocked upright and rigid, it teeters once each way, goes over on its side facing us, and the light goes out of it. */
+export function lose(t, w, effects) {
+  const k = t.over,
+    { eyes } = t,
+    TEETER = 1.05,
+    DOWN = 0.42,
+    FLAT = 1.36; // radians: as far as its reel lets it lie
+  t.lead = 0;
+  t.hop = 0;
+  t.want = TO_US - 0.25;
+  eyes.lively = 0;
+  eyes.x = eyes.y = 0;
+  t.pitch.to = 0;
+  if (k < TEETER) {
+    t.roll.to = Math.sin((k / TEETER) * Math.PI * 2) * 0.8 * smooth(k * 3);
+    t.liftL.to = 0.5 * Math.sin(k * 15) * smooth(k * 4);
+    t.liftR.to = -t.liftL.to;
+    eyes.look = k < 0.3 ? 'hurt' : 'alarmed';
+    return;
+  }
+  const f = (k - TEETER) / DOWN;
+  if (f >= 1 && t.fallen < 1) {
+    t.jolt.v += 7;
+    t.squash.v -= 6;
+    t.spin = -11; // a few turns run off the reel, and it ticks to a stop
+    effects.smoke(w.x, w.z, 7, 1.8, 0.1, 0.4, 0.08);
+  }
+  t.fallen = f < 1 ? f * f : 1;
+  const since = k - TEETER - DOWN,
+    bounce = since > 0 ? Math.abs(Math.sin(since * 9)) * 0.2 * Math.exp(-since * 5) : 0;
+  t.roll.to = 0;
+  t.tilt = t.fallen * FLAT - bounce;
+  t.hop = Math.sin(t.tilt) * 0.42;
+  // One arm stays in the air a moment, and then that goes too.
+  t.liftL.to = -0.3;
+  t.liftR.to = since < 1.5 ? 0.35 : -0.5;
+  t.yawL.to = t.yawR.to = -0.15;
+  t.squash.to = 0;
+  t.nod.to = 0.25 * smooth(since - 1);
+  eyes.look = since < 0.25 ? 'hurt' : since < 2.4 ? 'failing' : 'shut';
+  eyes.x = since > 0.8 ? 0.5 : 0;
+}

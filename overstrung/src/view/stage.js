@@ -4,24 +4,24 @@ import * as THREE from 'three';
 import { damp } from '../shared/math.js';
 import { seededRandom } from '../shared/random.js';
 import { Camera } from './camera.js';
-import { CUES } from './cues.js';
-import { Film, pack } from './film.js';
-import { Lights } from './lights.js';
-import { Mirror } from './mirror.js';
-import { Plate } from './plate.js';
-import { LEVELS, Pace, guess } from './quality.js';
-import { Stats } from './stats.js';
-import { warm } from './warm.js';
-import { Strings } from './strings.js';
-import { Fx } from './fx.js';
-import { Bodies } from './bodies.js';
-import { Cast, EDGE } from './cast.js';
-import { loadKit } from './kit.js';
+import { STAGE_REACTIONS } from './event-reactions.js';
+import { PostProcessing, usePackedTargets } from './rendering/postprocessing.js';
+import { Lights } from './rendering/lights.js';
+import { Reflections } from './rendering/reflections.js';
+import { Backdrop } from './rendering/backdrop.js';
+import { LEVELS, AdaptiveQuality, guessLevel } from './rendering/quality.js';
+import { PerformanceOverlay } from './rendering/performance-overlay.js';
+import { prewarm } from './rendering/prewarm.js';
+import { Strings } from './strings/index.js';
+import { Effects } from './effects/index.js';
+import { Glass } from './effects/glass.js';
+import { LooseBodies } from './physics/index.js';
+import { Characters } from './characters/index.js';
+import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
   SLOWED = 0.12, // how fast things still move while a blow freezes the rules
-  MOST = 8.3e6, // pixels shown: true 4K
-  MOST_LOW = 2.1e6,
+  PLENTY = 1500, // lines, past which the usual photograph looks soft
   GLOSS = 2.2; // the lacquer, against a real one: a stage mirror, so you notice it without looking for it
 
 export class Stage {
@@ -34,7 +34,7 @@ export class Stage {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: keep,
     }));
-    pack(r);
+    usePackedTargets(r);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false; // once a picture, not once a pass
@@ -42,28 +42,28 @@ export class Stage {
     this.steady = keep; // filming: never adapt
     this.canvas = canvas;
     this.scene = new THREE.Scene();
-    this.film = new Film();
-    this.mirror = new Mirror(this.film.halves);
+    this.postprocessing = new PostProcessing();
+    this.reflections = new Reflections(this.postprocessing.blurChain);
     this.lights = new Lights(this.scene);
-    this.plate = new Plate(this.scene, this.lights, this.mirror.texture);
-    this.eye = new Camera(this.plate.view);
-    this.camera = this.eye.lens;
+    this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture);
+    this.camera = new Camera(this.backdrop.view);
     this.dice = seededRandom(DICE);
     const rand = () => this.dice();
-    this.bodies = new Bodies(this.scene);
-    this.fx = new Fx(this.scene, rand);
+    this.bodies = new LooseBodies(this.scene);
+    this.effects = new Effects(this.scene, rand);
     this.strings = new Strings(this.scene, rand);
-    this.cast = new Cast(this.scene, this.bodies, rand);
-    this.bodies.onHit = (p, v) => this.fx.knock(p, v);
-    this.clocks = new Stats(r);
-    this.pace = new Pace();
+    this.glass = new Glass(this.scene, this.bodies);
+    this.characters = new Characters(this.scene, this.bodies, this.glass, rand);
+    this.bodies.onHit = (p, v) => this.effects.knock(p, v);
+    this.overlay = new PerformanceOverlay(r);
+    this.adaptive = new AdaptiveQuality();
     this.settings = { quality: 'high', sharpness: 1, shake: 1, flashes: 1, stats: false };
     this.level = LEVELS.high;
     this.sour = 0;
+    this.sharpened = false;
     this.began = 0;
     this.still = false;
-    this.page = { w: 1280, h: 720, dpr: 1, stale: true };
-    this.spot = [0, 0];
+    this.display = { w: 1280, h: 720, dpr: 1, stale: true };
     this.lost = false;
     // three puts its own house in order first; these run after.
     canvas.addEventListener('webglcontextlost', () => (this.lost = true));
@@ -72,40 +72,56 @@ export class Stage {
 
   // ── Getting ready ─────────────────────────────────────────────────────────
   async load(progress = () => {}) {
-    const { info, photo, paint, env: room, set, cast } = await loadKit(progress);
-    this.cast.models = cast;
-    this.negatives = { photo, paint, room, info };
-    this.plate.lay(set, info);
+    const { info, photo, paint, env: room, set, characters } = await loadAssets(progress);
+    this.characters.models = characters;
+    this.photos = { photo, paint, room, info };
+    this.backdrop.setGeometry(set, info);
     this.lights.place(info);
-    const { sun, blur } = this.strings,
-      lamp = this.lights.lamp.position;
-    blur.material.uniforms.lamp.value.copy(lamp);
-    sun.lamp.value.copy(lamp);
-    sun.sky.value.copy(this.lights.sky);
-    EDGE.sky.value.copy(this.lights.sky);
+    this.strings.setLights(this.lights);
+    this.characters.setLights(this.lights);
     this.develop();
-    this.cast.ready();
+    this.characters.ready();
     this.apply();
   }
   develop() {
-    const { negatives: n, renderer } = this;
-    this.plate.expose(renderer, n);
+    const { photos: n, renderer } = this;
+    this.backdrop.setPhotos(renderer, n);
     this.lights.room(renderer, n.room, n.info.env);
+  }
+  /** A photograph in twice the detail, for a screen that would show it. Asked for once, and the fight goes on meanwhile. */
+  async sharpen() {
+    this.sharpened = true;
+    try {
+      this.photos.photo = await largePhoto();
+      this.backdrop.setPhotos(this.renderer, this.photos);
+    } catch {
+      /* the usual one will do */
+    }
   }
   async warm() {
     this.refit();
-    this.eye.pose(EMPTY, 0);
+    this.camera.pose(EMPTY, 0);
     await this.rehearse();
     this.reset();
   }
   rehearse() {
-    const { renderer, scene, camera, cast, film, mirror } = this;
-    return warm({ renderer, scene, camera, cast, film, mirror, set: this.plate.set, render: () => this.take() });
+    const { renderer, scene, camera, characters, postprocessing, reflections } = this;
+    return prewarm({
+      renderer,
+      scene,
+      camera: camera.lens,
+      characters,
+      postprocessing,
+      reflections,
+      set: this.backdrop.set,
+      render: () => this.take(),
+    });
   }
   /** The graphics chip was taken away and given back: every shader is gone, and everything drawn into a texture. */
   async recover() {
-    this.clocks.gpu.renew();
-    this.plate.negative = this.scene.environment = null; // gone already; nothing to dispose of
+    this.overlay.gpu.renew();
+    this.backdrop.forget();
+    this.scene.environment = null; // gone already; nothing to dispose of
     this.develop();
     await this.rehearse(); // still `lost` till then, so nobody draws the stage with everyone on it
     this.lost = false;
@@ -116,13 +132,13 @@ export class Stage {
   configure(settings) {
     const was = this.settings.quality;
     this.settings = { ...settings };
-    this.eye.shake = settings.shake;
+    this.camera.shake = settings.shake;
     if (settings.quality === 'auto' && (was !== 'auto' || !this.guessed)) {
       this.guessed = true;
-      const { w, h, dpr } = this.page;
-      this.pace.start(guess(this.renderer.getContext(), w * h * dpr * dpr));
+      const { w, h, dpr } = this.display;
+      this.adaptive.start(guessLevel(this.renderer.getContext(), w * h * dpr * dpr));
     }
-    this.clocks.show(settings.stats, this.canvas.parentElement);
+    this.overlay.show(settings.stats, this.canvas.parentElement);
     this.apply();
   }
   get auto() {
@@ -130,119 +146,113 @@ export class Stage {
   }
   /** Puts the current level to work. Cheap enough to do in the middle of a fight. */
   apply() {
-    const name = this.settings.quality === 'auto' ? this.pace.level : this.settings.quality,
+    const name = this.settings.quality === 'auto' ? this.adaptive.level : this.settings.quality,
       level = (this.level = LEVELS[name]);
-    this.film.configure(level);
+    this.postprocessing.configure(level);
     this.lights.configure(level, this.settings);
-    this.plate.uniforms.gloss.value = level.mirror ? GLOSS : 0;
+    this.backdrop.uniforms.gloss.value = level.mirror ? GLOSS : 0;
     const chosen = { flashes: this.settings.flashes, detail: level.detail };
-    for (const part of [this.fx, this.strings, this.bodies]) part.configure(chosen);
-    this.clocks.now.quality = this.settings.quality === 'auto' ? `auto: ${name}` : name;
-    this.clocks.timing = this.auto || this.settings.stats;
-    this.page.stale = true;
+    for (const part of [this.effects, this.strings, this.glass]) part.configure(chosen);
+    this.overlay.now.quality = this.settings.quality === 'auto' ? `auto: ${name}` : name;
+    this.overlay.timing = this.auto || this.settings.stats;
+    this.display.stale = true;
   }
   resize(w, h, dpr = 1) {
-    this.page = { w, h, dpr, stale: true };
-    this.camera.aspect = w / h;
+    this.display = { w, h, dpr, stale: true };
+    this.camera.lens.aspect = w / h;
   }
-  /** Changing a canvas's size blanks it, so it waits until there is a picture to put there. */
+  /** The canvas is exactly as big as what is drawn, and the browser stretches it over the page: the one enlargement that costs nothing.
+      Changing its size blanks it, so that waits until there is a picture to put there. */
   refit() {
-    const { page, level, film, clocks } = this;
-    page.stale = false;
-    const area = page.w * page.h,
-      shown = Math.min(page.dpr, Math.sqrt((level === LEVELS.low ? MOST_LOW : MOST) / area)),
-      wide = Math.round(page.w * shown),
-      high = Math.round(page.h * shown),
-      share = level.scale * this.settings.sharpness * (this.auto ? this.pace.scale : 1),
+    const { display, level, postprocessing, overlay } = this;
+    display.stale = false;
+    const wide = display.w * display.dpr,
+      high = display.h * display.dpr,
+      share = level.scale * this.settings.sharpness * (this.auto ? this.adaptive.scale : 1),
       scale = Math.min(share, Math.sqrt(level.pixels / (wide * high))),
       w = Math.max(16, Math.round(wide * scale)),
       h = Math.max(9, Math.round(high * scale));
-    if (this.canvas.width !== wide || this.canvas.height !== high) this.renderer.setSize(wide, high, false);
-    film.setSize(w, h, wide, high);
-    this.mirror.setSize(w, h);
-    this.plate.uniforms.pixel.value.set(1 / w, 1 / h);
-    this.fx.dust.material.uniforms.px.value = h;
-    Object.assign(clocks.now, { width: w, height: h, scale: w / wide });
+    if (this.canvas.width !== w || this.canvas.height !== h) this.renderer.setSize(w, h, false);
+    if (level === LEVELS.ultra && h > PLENTY && !this.sharpened) this.sharpen();
+    postprocessing.setSize(w, h, scale);
+    this.reflections.setSize(w, h);
+    this.backdrop.setSize(w, h);
+    this.effects.setHeight(h);
+    Object.assign(overlay.now, { width: w, height: h, scale });
   }
   reset() {
     this.dice = seededRandom(DICE);
     this.sour = 0;
     this.bodies.clear();
-    this.bodies.left = 0;
-    this.fx.clear();
+    this.glass.clear();
+    this.effects.clear();
     this.strings.clear();
-    this.cast.reset();
+    this.characters.reset();
     this.lights.reset();
-    this.eye.reset();
-    this.plate.reset();
+    this.camera.reset();
+    this.backdrop.reset();
   }
 
   // ── One picture ───────────────────────────────────────────────────────────
   pose(W, dt) {
     this.began = performance.now();
     this.still = dt === 0;
-    const { lights, eye, fx, cast, strings, bodies, plate } = this,
-      slow = W.hitstop > 0 ? dt * SLOWED : dt,
-      you = W.player;
-    eye.pose(W, dt);
-    fx.begin();
+    const { lights, camera, effects, characters, strings, bodies, backdrop } = this,
+      slow = W.hitstop > 0 ? dt * SLOWED : dt;
+    camera.pose(W, dt);
+    effects.begin();
     const heard = W.heard || W.events;
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
-    cast.pose(W, slow, fx);
-    strings.hands = cast.hands();
-    strings.pose(W, slow, eye.lens);
+    characters.pose(W, slow, effects);
+    strings.hands = characters.hands();
+    strings.pose(W, slow, camera.lens);
     bodies.feel(W);
     bodies.keep = W.mode === 'won' ? 60 : 8;
     bodies.step(slow);
-    fx.pose(W, slow, eye.lens, lights.lamp.position);
+    this.glass.pose();
+    effects.pose(W, slow, camera.lens, lights.lamp.position);
     lights.pose(slow);
-    plate.uniforms.blaze.value = lights.level;
-    const pool = plate.uniforms.pool.value;
-    pool.x = damp(pool.x, you.x, 5, dt);
-    pool.y = damp(pool.y, you.z, 5, dt);
+    backdrop.pose(W.player, lights.level, dt);
     this.sour = damp(this.sour, W.mode === 'lost' ? 0.8 : 0, 2.2, dt);
-    const g = this.film.grade.uniforms;
-    g.time.value = this.film.halves.up.uniforms.time.value = eye.clock;
-    g.sour.value = this.sour;
-    g.flash.value = Math.min(1, lights.level * 0.05);
+    this.postprocessing.pose(camera.clock, this.sour, Math.min(1, lights.level * 0.05));
   }
   hear(e, W) {
     this.strings.on(e, W);
-    this.cast.on(e, W, this.fx);
-    this.fx.on(e, W);
+    this.characters.on(e, W, this.effects);
+    this.effects.on(e, W);
     if (e.type === 'hurt') this.sour = 1;
-    CUES[e.type]?.(this.lights, this.eye, e, W);
+    STAGE_REACTIONS[e.type]?.(this, e, W);
   }
 
   render() {
     if (this.lost) return;
-    const { clocks, pace } = this,
+    const { overlay, adaptive } = this,
       at = this.began || performance.now();
     this.began = 0;
-    if (this.page.stale) this.refit();
-    clocks.begin();
+    if (this.display.stale) this.refit();
+    overlay.begin();
     this.take();
-    clocks.end(at, !this.still);
+    overlay.end(at, !this.still);
     if (!this.auto) return;
-    if (this.still) pace.rest();
-    else if (pace.frame(at, clocks.cpu, clocks.gpu.ms)) this.apply();
+    if (this.still) adaptive.rest();
+    else if (adaptive.frame(at, overlay.cpu, overlay.gpu.ms)) this.apply();
   }
   take() {
-    const { renderer, scene, camera, mirror } = this;
+    const { renderer, scene, camera, reflections } = this;
     renderer.shadowMap.needsUpdate = true; // the first pass draws it, the rest share it
-    if (this.level.mirror) mirror.render(renderer, scene, camera, this.plate.set, this.bodies.list);
-    this.film.render(renderer, scene, camera);
+    if (this.level.mirror) reflections.render(renderer, scene, camera.lens, this.backdrop.set, this.bodies.list);
+    this.postprocessing.render(renderer, scene, camera.lens);
   }
 
-  /** Where a spot in the world lands, as shares of the picture. The answer is reused: read it before you ask again. */
-  project(x, y, z) {
-    const p = here.set(x, y, z).project(this.camera);
-    this.spot[0] = p.x * 0.5 + 0.5;
-    this.spot[1] = 0.5 - p.y * 0.5;
-    return this.spot;
+  /** Where a spot in the world lands, as shares of the picture, written into `out`. */
+  project(x, y, z, out = [0, 0]) {
+    const p = here.set(x, y, z).project(this.camera.lens);
+    out[0] = p.x * 0.5 + 0.5;
+    out[1] = 0.5 - p.y * 0.5;
+    return out;
   }
   stats() {
-    return this.clocks.read();
+    return this.overlay.read();
   }
 }
 

@@ -1,6 +1,6 @@
 /**
- * Rebuilds the game's kit from the masters:  cd blender && npm install && npm run kit [-- tuner set ...]
- * masters/<who>.glb, <who>-base.webp, -orm.webp, -normal.webp  ->  ../kit/kit.json and ../kit/<who>-*.webp
+ * Rebuilds the game's assets from the masters:  cd blender && npm install && npm run assets [-- tuner set ...]
+ * masters/<who>.glb, <who>-base.webp, -orm.webp, -normal.webp  ->  ../assets/models.json and ../assets/<who>-*.webp
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { cull } from './set.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname),
   MASTERS = path.join(HERE, '../masters'),
-  KIT = path.join(HERE, '../../kit'),
+  ASSETS = path.join(HERE, '../../assets'),
   round = n => Array.from({ length: n }, (_, i) => (i * 2 * Math.PI) / n);
 
 /**
@@ -83,7 +83,7 @@ async function character(who, how) {
   straighten(made.normal);
   for (const [kind, size] of Object.entries(how.sizes)) {
     const data = made[kind];
-    bytes += await save(data, size, kind, path.join(KIT, `${who}-${kind}.webp`), QUALITY[kind]);
+    bytes += await save(data, size, kind, path.join(ASSETS, `${who}-${kind}.webp`), QUALITY[kind]);
   }
   const shapes = parts.map(p => ({
     name: p.name,
@@ -111,13 +111,13 @@ function room(info) {
 }
 
 const only = process.argv.slice(2),
-  file = path.join(KIT, 'kit.json'),
+  file = path.join(ASSETS, 'models.json'),
   info = JSON.parse(fs.readFileSync(path.join(MASTERS, 'set.json'))),
   old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {},
-  kit = { info, cast: {}, set: null };
+  models = { info, characters: {}, set: null };
 for (const [who, how] of Object.entries(CAST))
-  kit.cast[who] = only.length && !only.includes(who) && old.cast?.[who] ? old.cast[who] : await character(who, how);
-kit.set = only.length && !only.includes('set') && old.set ? old.set : room(info);
-fs.writeFileSync(file, JSON.stringify(kit));
-const all = fs.readdirSync(KIT).map(f => fs.statSync(path.join(KIT, f)).size);
-console.log(`kit.json ${kb(fs.statSync(file).size)}; the whole kit ${kb(all.reduce((a, b) => a + b, 0))}`);
+  models.characters[who] = only.length && !only.includes(who) && old.characters?.[who] ? old.characters[who] : await character(who, how);
+models.set = only.length && !only.includes('set') && old.set ? old.set : room(info);
+fs.writeFileSync(file, JSON.stringify(models));
+const all = fs.readdirSync(ASSETS).map(f => fs.statSync(path.join(ASSETS, f)).size);
+console.log(`models.json ${kb(fs.statSync(file).size)}; all the assets ${kb(all.reduce((a, b) => a + b, 0))}`);

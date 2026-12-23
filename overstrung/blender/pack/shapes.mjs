@@ -1,6 +1,6 @@
 /**
  * Geometry as text. Numbers are rounded to steps nobody can see, stored as differences from the one before, split into
- * low and high bytes, deflated and written in base64, so it can travel inside .json. `src/view/kit.js` reads it back.
+ * low and high bytes, deflated and written in base64, so it can travel inside .json. `src/view/assets.js` reads it back.
  */
 import zlib from 'node:zlib';
 
