@@ -58,19 +58,10 @@ export class UserInterface {
     new ResizeObserver(() => this.resize()).observe(root);
     new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
     document.addEventListener('fullscreenchange', () => this.page?.refresh?.());
-    this.ready = this.link().then(() =>
-      Promise.all(['Display', 'Text'].map(f => document.fonts.load(`20px "Overstrung ${f}"`))),
-    );
-    this.ready.then(() => this.resize());
+    // Lettering is measured, so it is measured again once its own faces are in.
+    const faces = ['Display', 'Text'].map(f => document.fonts.load(`20px "Overstrung ${f}"`));
+    Promise.all(faces).then(() => this.resize());
     this.fresh();
-  }
-  /** The page usually has the style sheet already. If not, fetch it: nothing can be measured without it. */
-  async link() {
-    if ([...document.styleSheets].some(s => s.href?.endsWith('/ui.css'))) return;
-    const link = createElement('link', '', document.head);
-    link.rel = 'stylesheet';
-    link.href = new URL('./styles/main.css', import.meta.url);
-    await new Promise(done => (link.onload = link.onerror = done));
   }
   resize() {
     const em = parseFloat(getComputedStyle(this.root).fontSize);
