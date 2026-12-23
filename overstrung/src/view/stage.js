@@ -11,7 +11,6 @@ import { Plate } from './plate.js';
 import { LEVELS, Pace, guess } from './quality.js';
 import { Stats } from './stats.js';
 import { warm } from './warm.js';
-import { marks } from './marks.js';
 import { Strings } from './strings.js';
 import { Fx } from './fx.js';
 import { Bodies } from './bodies.js';
@@ -54,10 +53,7 @@ export class Stage {
     this.fx = new Fx(this.scene, rand);
     this.strings = new Strings(this.scene, rand);
     this.cast = new Cast(this.scene, this.bodies, rand);
-    if (!this.fx.on)
-      this.bodies.onHit = (p, v) => {
-        if (v > 5 && this.fx.p.length < 300) this.fx.smoke(p.x, p.z, 1, 0.8, 0.08, 0.28, 0.06);
-      };
+    this.bodies.onHit = (p, v) => this.fx.knock(p, v);
     this.clocks = new Stats(r);
     this.pace = new Pace();
     this.settings = { quality: 'high', sharpness: 1, shake: 1, flashes: 1, stats: false };
@@ -139,7 +135,7 @@ export class Stage {
     this.lights.configure(level, this.settings);
     this.plate.uniforms.gloss.value = level.mirror ? GLOSS : 0;
     const chosen = { flashes: this.settings.flashes, detail: level.detail };
-    for (const part of [this.fx, this.strings, this.bodies]) part.configure?.(chosen);
+    for (const part of [this.fx, this.strings, this.bodies]) part.configure(chosen);
     this.clocks.now.quality = this.settings.quality === 'auto' ? `auto: ${name}` : name;
     this.clocks.timing = this.auto || this.settings.stats;
     this.page.stale = true;
@@ -194,8 +190,7 @@ export class Stage {
     cast.pose(W, slow, fx);
     strings.hands = cast.hands();
     strings.pose(W, slow, eye.lens);
-    if (bodies.feel) bodies.feel(W);
-    else this.jostle(W);
+    bodies.feel(W);
     bodies.keep = W.mode === 'won' ? 60 : 8;
     bodies.step(slow);
     fx.pose(W, slow, eye.lens, lights.lamp.position);
@@ -213,16 +208,9 @@ export class Stage {
   hear(e, W) {
     this.strings.on(e, W);
     this.cast.on(e, W, this.fx);
-    if (this.fx.on) this.fx.on(e, W);
-    else marks(this.fx, e);
+    this.fx.on(e, W);
     if (e.type === 'hurt') this.sour = 1;
     CUES[e.type]?.(this.lights, this.eye, e, W);
-  }
-  /** Whoever walks past nudges what is lying there. Until bodies.feel does it properly. */
-  jostle(W) {
-    const p = W.player;
-    if (p.vx * p.vx + p.vz * p.vz > 9) this.bodies.shove(p.x, p.z, 1, p.vx, p.vz);
-    for (const f of W.foes) if (f.vx * f.vx + f.vz * f.vz > 2.25) this.bodies.shove(f.x, f.z, f.r + 0.2, f.vx, f.vz);
   }
 
   render() {
