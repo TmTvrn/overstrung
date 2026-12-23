@@ -16,14 +16,20 @@ const settings = new Settings(
   ask.has('quality') ? { quality: ask.get('quality') } : filming ? { quality: 'high' } : {},
 );
 
+/** It can't go on: say so in words, not with a line that never fills. */
+function sorry(words, e) {
+  $('sorry').textContent = words;
+  $('sorry').style.display = 'grid';
+  $('wait').remove();
+  throw e;
+}
+
 // ── The picture ─────────────────────────────────────────────────────────────
 let stage;
 try {
   stage = new Stage($('view'), { keep: filming });
 } catch (e) {
-  $('sorry').style.display = 'grid';
-  $('wait').remove();
-  throw e;
+  sorry('This needs WebGL 2, which this browser has switched off.', e);
 }
 
 /** 16:9, as large as the window allows. Lettering is measured in 45ths of its height. */
@@ -70,9 +76,14 @@ function wake() {
 }
 
 // ── Go ──────────────────────────────────────────────────────────────────────
-await stage.load(v => $('wait').style.setProperty('--v', v * 0.8));
-fit();
-await stage.warm?.();
+try {
+  await stage.load(v => $('wait').style.setProperty('--v', v * 0.8));
+  fit();
+  await stage.warm();
+} catch (e) {
+  for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => location.reload(), { once: true });
+  sorry('Part of the piano went missing on the way here. Press any key to try again.', e);
+}
 game = new Game({ stage, ui, hands, rumble, settings });
 game.wake = filming ? null : wake;
 settings.tell(s => {

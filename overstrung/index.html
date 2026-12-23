@@ -8,6 +8,8 @@
     content="Overstrung is a short 3D action game set inside a grand piano. You are a brass reel that fires copper wire from both sides, catches enemy shots in it, draws it back like a slingshot, and boxes enemies in until the wire rings. Photoreal piano interior, tilted camera, three waves and a metronome boss. Arcade action, slingshot, arena battle; keyboard and mouse or gamepad."
   />
   <meta name="description" content="You are trapped inside a grand piano, and your only weapon is stringing it." />
+  <meta name="theme-color" content="#050403" />
+  <link rel="icon" href="icon.svg" />
   <link rel="stylesheet" href="src/ui/ui.css" />
   <style>
     html,
@@ -67,7 +69,7 @@
   <main id="stage">
     <canvas id="view" aria-label="Overstrung"></canvas>
     <div id="lettering"></div>
-    <p id="sorry">This needs WebGL 2, which this browser has switched off.</p>
+    <p id="sorry" role="alert"></p>
   </main>
   <div id="wait" role="progressbar" aria-label="Loading"></div>
   <script type="module" src="src/main.js"></script>
