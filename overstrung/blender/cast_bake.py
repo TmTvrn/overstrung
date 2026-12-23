@@ -1,4 +1,5 @@
-"""Bakes one of the cast to a real-time PBR model: python cast_bake.py tuner|thimble|marble|scissors|metronome|bits <out dir> [size] [margin of scratch]
+"""Bakes one of the cast to a master: python -I cast_bake.py tuner|thimble|marble|scissors|metronome|bits masters [size]
+Writes <who>.glb (shapes only) and <who>-base, -orm, -normal and, if anything glows, -glow.webp; pack/ makes the game's files from them.
 Every empty becomes one mesh with its origin on the pivot. Needs pillow; CAST_PY can name a folder that has it.
 Adapted from the owner's kitchen/blender/bake.py."""
 import sys, os, math, time
@@ -9,7 +10,7 @@ from cast_kit import *
 from PIL import Image, ImageFilter
 
 who, out, size = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1024
-tmp = os.path.join(os.environ.get('CAST_TMP', '/tmp'), 'cast_' + who); os.makedirs(tmp, exist_ok=True); os.makedirs(out, exist_ok=True)
+os.makedirs(out, exist_ok=True)
 t0 = time.time(); s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('CAST_THREADS', 2)); s.cycles.samples = 5; s.cycles.use_denoising = False
 root = getattr(cast, who)(); bpy.context.view_layer.update()
 def pick(objs):
@@ -75,20 +76,13 @@ if glows: G = image('glow', True); u = through(glow); bake('EMIT', G); u()
 s.cycles.samples = 3; bake('NORMAL', N); s.cycles.samples = 24; w = bpy.data.worlds.new('w'); s.world = w; w.light_settings.distance = 1.2; bake('AO', A)
 def arr(i): a = np.empty(size * size * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3]
 srgb = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - 0.055)
-save = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(tmp, n))
+save = lambda a, n, q=95: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, f'{who}-{n}.webp'), quality=q, method=6, use_sharp_yuv=True)
 o = arr(O).copy(); ao = np.asarray(Image.fromarray((np.clip(arr(A)[..., 0], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255; o[..., 0] = ao
-save(srgb(np.clip(arr(B), 0, 1)), 'base.png'); save(o, 'orm.png'); save(arr(N), 'normal.png')
-if glows: save(srgb(np.clip(arr(G), 0, 1))[::2, ::2], 'glow.png')
+save(srgb(np.clip(arr(B), 0, 1)), 'base'); save(o, 'orm', 97); save(arr(N), 'normal')
+if glows: save(srgb(np.clip(arr(G), 0, 1))[::2, ::2], 'glow')
 for i, n in enumerate(getattr(cast, 'APART', {}).get(who, [])): bpy.data.objects[n].location.x -= 40 * (i + 1)
 
-g = bpy.data.materials.new(who); g.use_nodes = True; t = g.node_tree; p = t.nodes['Principled BSDF']
-def tex(f, data): n = t.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(os.path.join(tmp, f)); n.image.name = who + '_' + f[:-4]; n.image.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; return n
-t.links.new(tex('base.png', 0).outputs[0], p.inputs['Base Color']); q = tex('orm.png', 1); c = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(q.outputs[0], c.inputs[0]); t.links.new(c.outputs[1], p.inputs['Roughness']); t.links.new(c.outputs[2], p.inputs['Metallic'])
-if glows: t.links.new(tex('glow.png', 0).outputs[0], p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = 1
-nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(tex('normal.png', 1).outputs[0], nm.inputs[1]); t.links.new(nm.outputs[0], p.inputs['Normal'])
-# The exporter looks for occlusion on a group with this name.
-grp = bpy.data.node_groups.new('glTF Material Output', 'ShaderNodeTree'); grp.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat'); gn = t.nodes.new('ShaderNodeGroup'); gn.node_tree = grp; t.links.new(c.outputs[0], gn.inputs[0])
-for m in M: m.data.materials.clear(); m.data.materials.append(g)
+for m in M: m.data.materials.clear()
 swap, info = {}, []
 for e in E:
     name = e.name; k = P.get(e); e.name = name + '__'; o = bpy.data.objects.new(name, k.data if k else None); s.collection.objects.link(o); swap[e] = o
@@ -102,5 +96,5 @@ for e, o in swap.items():
     v = o.location; info.append(f'{o.name}<{o.parent.name if o.parent else "-"} at glTF ({v.x:.3f},{v.z:.3f},{-v.y:.3f})')
 for e in E: bpy.data.objects.remove(e)
 bpy.ops.object.select_all(action='SELECT'); path = os.path.join(out, who + '.glb')
-bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_image_format='WEBP', export_image_quality=88, export_animations=False, export_apply=False)
+bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_materials='NONE', export_animations=False, export_apply=False)
 print('BAKED', who, os.path.getsize(path) // 1024, 'KB', tris, 'tris', round(time.time() - t0, 1), 's\n  ' + '\n  '.join(info))

@@ -1,6 +1,6 @@
 """Photographs the set from the game's camera.
 python -I setshoot.py look <out.png> <width> <samples>      a graded still, for judging
-python -I setshoot.py kit <out dir> <width> <samples> [paint,env,glb,photo]    everything the game loads"""
+python -I setshoot.py kit <kit dir> <width> <samples> [paint,env,glb,photo]    the pictures, and masters/set.glb and set.json for pack/"""
 import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setbuild as B
@@ -9,6 +9,7 @@ import numpy as np
 OVER = 1.12                      # the picture reaches 6% of a screen past each side
 TOP, GAMMA = 4.0, 2.6            # stored = (light / TOP) ** (1 / GAMMA)
 ENVTOP, ENVGAMMA = 60.0, 4.0
+MASTERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'masters')
 KEY = dict(at=(-15.5, 18.5, -11.5), to=(0.2, 0, -0.5), color=(1.0, 0.68, 0.38), watts=26000)
 COLD = dict(at=(30, 15, -27), to=(5, 0, -1), color=(0.26, 0.49, 1.0), watts=3700, size=7.0)
 FILL = dict(at=(4, 26, 22), color=(1.0, 0.80, 0.62), watts=480, size=16.0)
@@ -60,7 +61,6 @@ def glb(path):
     reset(); B.build(0.5); bpy.ops.object.select_all(action='DESELECT'); dg = bpy.context.evaluated_depsgraph_get(); total = 0
     for o in [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(o.matrix_world); me.materials.clear(); n = bpy.data.objects.new('set_' + o.name, me); link(n)
-        if o.name == 'floor': pass
         n.select_set(True); me.calc_loop_triangles(); total += len(me.loop_triangles); bpy.context.view_layer.objects.active = n
     # Two meshes: the floor (receives), and everything standing on it (casts and hides).
     fl = next(o for o in bpy.context.selected_objects if o.name.startswith('set_floor')); fl.select_set(False); bpy.context.view_layer.objects.active = next(iter(bpy.context.selected_objects)); bpy.ops.object.join(); p = bpy.context.active_object; p.name = 'piano'; fl.name = 'floor'; fl.select_set(True)
@@ -70,7 +70,7 @@ if __name__ == '__main__':
     from PIL import Image
     what, out, width, spp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); tmp = os.environ.get('TMP_DIR', '/tmp'); os.makedirs(tmp, exist_ok=True); exr = os.path.join(tmp, f'set_{what}.exr')
     im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + np.random.default_rng(1).random(a.shape)).astype(np.uint8)); parts = (sys.argv[5] if len(sys.argv) > 5 else 'glb,photo,paint,env').split(',')
-    if what == 'kit' and 'glb' in parts: tris = glb(os.path.join(out, 'set.glb'))
+    if what == 'kit' and 'glb' in parts: tris = glb(os.path.join(MASTERS, 'set.glb'))
     if what == 'look' or any(p in parts for p in ('photo', 'paint', 'env')):
         reset(); B.build(1.0); lights(); camera(1.0 if what == 'look' else OVER); setup(width, round(width * 9 / 16), spp)
     if os.environ.get('CROP'): x = bpy.context.scene.render; x.use_border = x.use_crop_to_border = True; x.border_min_x, x.border_min_y, x.border_max_x, x.border_max_y = map(float, os.environ['CROP'].split(','))
@@ -97,5 +97,5 @@ if __name__ == '__main__':
         'env': {'file': 'env.webp', 'top': ENVTOP, 'gamma': ENVGAMMA, 'at': [0, 0.8, 0], 'decode': 'linear = pow(texel, gamma) * top; equirect in three\'s own orientation'},
         'key': {**un(KEY), 'cone': 29, 'blend': 1.0, 'radius': 0.9}, 'cold': un(COLD), 'fill': un(FILL), 'floor': [list(p) for p in B.ARENA],
         'rim': {'felt': [0, 0.4, 0.35], 'iron': [0.34, 1.26, 0.85], 'about': '[starts, ends (outside the floor outline), height]'},
-    }, open(os.path.join(out, 'set.json'), 'w'), indent=1)
+    }, open(os.path.join(MASTERS, 'set.json'), 'w'), indent=1)
     print('files', {f: os.path.getsize(os.path.join(out, f)) // 1024 for f in os.listdir(out)})

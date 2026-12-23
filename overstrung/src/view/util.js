@@ -43,3 +43,23 @@ export class Spring {
     return this.x;
   }
 }
+/** Eases to a stop without overshooting, and stays smooth when the goal jumps. Exact, so any frame rate lands in the same place. */
+export class Glide {
+  /** `time`: seconds to cover most of the way. */
+  constructor(time, x = 0) {
+    this.time = time;
+    this.set(x);
+  }
+  set(x) {
+    this.x = x;
+    this.v = 0;
+  }
+  step(to, dt) {
+    const w = 2 / this.time,
+      d = this.x - to,
+      pull = (this.v + w * d) * dt,
+      fade = Math.exp(-w * dt);
+    this.v = (this.v - w * pull) * fade;
+    return (this.x = to + (d + pull) * fade);
+  }
+}

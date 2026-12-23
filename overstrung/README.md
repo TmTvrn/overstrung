@@ -29,7 +29,7 @@ Everything is something you could pick up. You are a brass reel of copper wire. 
 
 - **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics. `core.js` is you, your strings, the shot and the spaces; `foes.js`, `boss.js` and `waves.js` are the fight; `pilot.js` plays it.
 - **Room** (`blender/set*.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
-- **Cast** (`blender/cast*.py`): modelled from code, with paint, wear and dents baked into `kit/*.glb`.
+- **Cast** (`blender/cast*.py`): modelled from code, with paint, wear and dents packed into `kit/` by `blender/pack`.
 - **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized; string length sets pitch, all in D minor.
 
 No downloaded models, textures or samples. `CONTRACT.md` has the full rules and the shape of the state.

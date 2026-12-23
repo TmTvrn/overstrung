@@ -20,7 +20,6 @@ const TYPE = {
   '.json': 'application/json',
   '.webp': 'image/webp',
   '.png': 'image/png',
-  '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
 };
 export async function lab() {

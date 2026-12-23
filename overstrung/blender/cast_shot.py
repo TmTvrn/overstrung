@@ -1,16 +1,16 @@
-"""Photographs the cast: python cast_shot.py <out.png> <kit dir, or 'raw' for the unbaked shaders> '<json>' [w h samples]
+"""Photographs the cast: python cast_shot.py <out.png> '<json>' [w h samples], with the unbaked shaders
 json: {"items":[{"who":"tuner","at":[x,y],"turn":deg,"pose":{"armL":{"rx":20,"tz":3}},"tag":"a"}],"look":[x,y,z],"dist":9,"tilt":48,"lens":60}. Poses are in glTF axes, degrees."""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cast
 from cast_kit import *
 from mathutils import Euler, Quaternion
 
-out, kitdir, J = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); w, h, spp = (int(x) for x in (sys.argv[4:7] + ['900', '600', '32'][len(sys.argv[4:7]):]))
+out, J = sys.argv[1], json.loads(sys.argv[2]); w, h, spp = (int(x) for x in (sys.argv[3:6] + ['900', '600', '32'][len(sys.argv[3:6]):]))
 s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = 2
 for it in J['items']:
     old = set(s.objects)
-    if kitdir == 'raw': import cast; getattr(cast, it['who'])()
-    else: bpy.ops.import_scene.gltf(filepath=os.path.join(kitdir, it['who'] + '.glb'))
+    getattr(cast, it['who'])()
     new = [o for o in s.objects if o not in old]; by = {o.name.split('.')[0]: o for o in new}
     for o in new: o.rotation_mode = 'QUATERNION'
     for n, p in it.get('pose', {}).items():
