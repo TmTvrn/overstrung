@@ -40,6 +40,7 @@ function fit() {
   box.style.height = `${h}px`;
   box.style.fontSize = `${h / 45}px`;
   stage.resize(w, h, Number(ask.get('dpr')) || devicePixelRatio || 1);
+  ui.resize();
   if (session) session.stale = true;
 }
 

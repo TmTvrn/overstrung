@@ -55,7 +55,6 @@ export class UserInterface {
     const obey = () => (this.card.calm = calm.matches);
     calm.addEventListener('change', obey);
     obey();
-    new ResizeObserver(() => this.resize()).observe(root);
     new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
     document.addEventListener('fullscreenchange', () => this.page?.refresh?.());
     // Lettering is measured, so it is measured again once its own faces are in.
@@ -63,6 +62,7 @@ export class UserInterface {
     Promise.all(faces).then(() => this.resize());
     this.fresh();
   }
+  /** The page calls this whenever it sets the size of the lettering, 1em. */
   resize() {
     const em = parseFloat(getComputedStyle(this.root).fontSize);
     if (em !== this.em) {
@@ -137,7 +137,7 @@ export class UserInterface {
     const { paper } = this.card;
     const turning = this.card.up;
     this.page = page;
-    paper.className = `ov-card ov-${page.constructor.name.toLowerCase()}`;
+    paper.className = `ov-card ov-${this.screen}`;
     paper.replaceChildren();
     const { box, rows, foot } = page.build(paper);
     this.notes = createElement('p', 'ov-note', paper);
