@@ -1,0 +1,121 @@
+/** Teaches by situation: each thing is said when it would help, until you have done it once, and then never again. */
+import { WORDS, say } from './words.js';
+
+const near = (a, b, r) => {
+  const dx = a.x - b.x;
+  const dz = a.z - b.z;
+  return dx * dx + dz * dz < r * r;
+};
+const count = (list, test) => {
+  let n = 0;
+  for (let i = 0; i < list.length; i++) if (test(list[i])) n++;
+  return n;
+};
+const standing = s => s.mode === 'set';
+const flying = s => !s.held && !s.mine;
+const boss = F => {
+  for (let i = 0; i < F.foes.length; i++) if (F.foes[i].kind === 'metronome') return F.foes[i];
+  return null;
+};
+const inHand = F => {
+  for (let i = 0; i < F.strings.length; i++) if (F.strings[i].id === F.player.string) return F.strings[i];
+  return null;
+};
+const holding = F => F.player.mode === 'hold';
+const danger = F => {
+  for (let i = 0; i < F.shots.length; i++) if (flying(F.shots[i]) && near(F.shots[i], F.player, 5)) return true;
+  return false;
+};
+
+/** In order of need: the first that is due is the one that is said. `after`: what has to have been learnt before. */
+const LESSONS = [
+  { name: 'haul', due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
+  { name: 'open', due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
+  { name: 'loose', due: F => holding(F) && inHand(F)?.loads > 0, done: e => e.type === 'loose' && e.count > 0 },
+  { name: 'draw', due: F => holding(F) && F.player.draw < 0.4, done: e => e.type === 'loose' && e.power > 0.4 },
+  {
+    name: 'move',
+    due: F => F.t > 3, // after the first name has gone
+    done: (e, F) => F.player.vx ** 2 + F.player.vz ** 2 > 9,
+  },
+  { name: 'string', due: F => F.foes.length > 0 && !holding(F), done: e => e.type === 'bite' },
+  { name: 'catch', after: 'draw', due: danger, done: e => e.type === 'catch' },
+  { name: 'jam', due: F => boss(F)?.mode === 'sweep', done: e => e.type === 'jam' },
+  { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 1, done: e => e.type === 'dash' },
+  { name: 'parry', after: 'loose', due: F => F.wave > 1 && danger(F), done: e => e.type === 'twang' && e.parry },
+  {
+    name: 'chord',
+    after: 'loose',
+    due: F => F.wave > 1 && count(F.strings, standing) > 1,
+    done: e => e.type === 'chord',
+  },
+];
+const READ = 1.6; // seconds a hint stays, at least, once it is up
+const TIRED = 7; // and at most: then it lets you be
+const REST = 5; // seconds between one hint and the next
+const TELLS = 2; // times it will say a thing you don't do
+
+export class Hints {
+  /** line: where to write. names(): the words for the device in hand. */
+  constructor(line, records, names) {
+    Object.assign(this, { line, records, names });
+    this.on = true;
+    this.fresh();
+  }
+  fresh() {
+    this.now = null;
+    this.up = 0;
+    this.quiet = 0;
+    this.told = {};
+    this.line.want = 0;
+  }
+  configure({ hints }) {
+    if (hints && this.on === false) this.records.forget(); // asked for again, so begin again
+    this.on = hints;
+    if (!hints) this.drop();
+  }
+  /** Somebody changed from keys to a gamepad with a hint on the screen. */
+  reword() {
+    if (this.now) this.line.write(say(WORDS.hints[this.now.name], this.names()));
+  }
+  drop() {
+    this.now = null;
+    this.line.want = 0;
+  }
+  /** `clear`: nothing else is written there. */
+  update(F, dt, clear) {
+    for (let i = 0; i < LESSONS.length; i++) {
+      const lesson = LESSONS[i];
+      if (this.records.taught(lesson.name)) continue;
+      let done = lesson.name === 'move' && lesson.done(null, F);
+      for (let k = 0; k < F.heard.length && !done; k++) done = lesson.name !== 'move' && lesson.done(F.heard[k], F);
+      if (!done) continue;
+      this.records.teach(lesson.name);
+      if (this.now === lesson) this.learnt = true;
+    }
+    if (!this.on) return;
+    if (this.now) {
+      this.up += dt;
+      const stale = this.up > READ && !this.now.due(F);
+      if (!clear || stale || this.up > TIRED || (this.learnt && this.up > READ * 0.5)) {
+        this.quiet = this.learnt ? 0.6 : REST;
+        this.drop();
+      }
+      return;
+    }
+    if (!clear || (this.quiet -= dt) > 0 || this.line.shown) return;
+    for (let i = 0; i < LESSONS.length; i++) {
+      const lesson = LESSONS[i];
+      const { name, after } = lesson;
+      if ((this.told[name] || 0) >= TELLS || this.records.taught(name)) continue;
+      if ((after && !this.records.taught(after)) || !lesson.due(F)) continue;
+      this.told[name] = (this.told[name] || 0) + 1;
+      this.now = lesson;
+      this.learnt = false;
+      this.up = 0;
+      this.line.write(say(WORDS.hints[name], this.names()));
+      this.line.want = 1;
+      return;
+    }
+  }
+}

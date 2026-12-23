@@ -26,6 +26,7 @@ const SHAPE = {
   hints: flag(true),
   stats: flag(false),
   level: one('true', 'gentle', 'fierce'),
+  text: one(1, 1.2, 1.4), // lettering, times its usual size
   keys: { otherwise: KEYS, check: isKeys },
 };
 const PLACE = 'overstrung.settings';

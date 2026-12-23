@@ -1,0 +1,243 @@
+/* The lines of a menu: gold on the wood of the title, print everywhere else. A line's own em is its lettering, which --text enlarges. */
+
+/* ── a line ─────────────────────────────────────────────────────────────── */
+.ov-list {
+  position: absolute;
+  width: calc(6em + 14em * var(--text, 1));
+  margin-left: -15.5em;
+}
+.ov-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(2.72em - 1.1em * var(--text, 1)); /* larger lettering, but not so much larger lines: eight must fit */
+  padding: 0 0.7em;
+  border: 0;
+  background: none;
+  appearance: none;
+  outline: none;
+  color: inherit;
+  text-align: left;
+  font:
+    calc(1.62em * var(--text, 1)) / 1 'Overstrung Text',
+    'Gill Sans',
+    sans-serif;
+  letter-spacing: 0.01em;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.ov-label {
+  flex: 1;
+  white-space: nowrap;
+  transition: transform 0.12s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.ov-row.is-on .ov-label {
+  transform: translateX(0.35em);
+}
+.ov-row:active .ov-label {
+  transform: translateX(0.35em) scale(0.985);
+}
+.ov-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 8.6em;
+}
+.ov-word {
+  text-align: center;
+  white-space: nowrap;
+}
+.ov-less,
+.ov-more {
+  width: 1.5em;
+  height: 1.5em;
+  opacity: 0.75;
+  background: currentColor;
+  clip-path: polygon(62% 30%, 62% 70%, 34% 50%);
+}
+.ov-more {
+  transform: scaleX(-1);
+}
+.is-end {
+  opacity: 0.18;
+}
+
+/* the copper wire under the line you are on */
+.ov-wire {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.ov-wire svg {
+  position: absolute;
+  left: 0;
+  top: -1.6em;
+  width: 100%;
+  height: 3.2em;
+  overflow: visible;
+}
+.ov-wire path {
+  fill: none;
+  stroke-linecap: round;
+}
+.ov-wire-shade {
+  stroke: rgba(20, 8, 2, 0.35);
+  transform: translate(0, 5px);
+}
+.ov-wire-dark {
+  stroke: #3a1407;
+}
+.ov-wire-copper {
+  stroke: #b3592a;
+}
+.ov-wire-light {
+  stroke: #ffd2a0;
+  transform: translate(0, -2.5px);
+}
+
+/* ── on the wood ────────────────────────────────────────────────────────── */
+.ov-list .ov-row {
+  height: calc(1.5em * (0.6 + 0.4 * var(--text, 1)));
+  font-size: calc(2.15em * (0.5 + 0.5 * var(--text, 1)));
+  color: #d9b878;
+  text-shadow:
+    0 0 0.1em #160a04,
+    0 0 0.1em #160a04,
+    0 0.05em 0.22em #160a04,
+    0 0 0.6em rgba(22, 10, 4, 0.85);
+}
+.ov-list .ov-row.is-on {
+  color: #fff0c4;
+}
+.ov-list .ov-choice {
+  width: 5.4em;
+}
+.ov-list .ov-less,
+.ov-list .ov-more {
+  background: #f3d596;
+}
+.ov-best {
+  position: absolute;
+  left: 100%;
+  padding-left: 0.6em;
+  font-size: 0.72em;
+  color: #d9b878;
+  white-space: nowrap;
+}
+.ov-best.is-near {
+  position: static;
+}
+.ov-list .ov-label:has(+ .is-near) {
+  flex: none;
+}
+
+/* the pages of the options */
+.ov-pages {
+  justify-content: space-between;
+  gap: 0.4em;
+  margin-bottom: 0.45em;
+  padding: 0 calc(4.9em - 3.5em * var(--text, 1));
+}
+.ov-pages .ov-label {
+  display: none;
+}
+.ov-page {
+  padding: 0.25em 0.5em 0.2em;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+.ov-page.is-open {
+  opacity: 1;
+  background: #3b1f0e;
+  color: #f0dcae;
+  text-shadow: none;
+}
+
+/* a scale, and the metronome's brass weight on it */
+.ov-scale {
+  display: flex;
+  align-items: center;
+  width: 11.4em;
+  height: 100%;
+}
+.ov-line-scale {
+  position: relative;
+  flex: 1;
+  height: 1.1em;
+  margin-left: 0.4em;
+}
+.ov-line-scale::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 0.09em;
+  background: currentColor;
+  opacity: 0.7;
+}
+.ov-tick {
+  position: absolute;
+  top: 18%;
+  width: 0.05em;
+  height: 64%;
+  background: currentColor;
+  opacity: 0.55;
+}
+.ov-rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ov-weight {
+  position: absolute;
+  left: -0.36em;
+  top: -0.05em;
+  width: 0.72em;
+  height: 1.2em;
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+  background:
+    linear-gradient(90deg, transparent 44%, rgba(60, 30, 5, 0.75) 46% 54%, transparent 56%),
+    linear-gradient(100deg, #f8dd94, #d09a42 45%, #7f4f18);
+}
+.ov-number {
+  width: 2em;
+  text-align: right;
+}
+
+/* keys */
+.ov-caps {
+  display: flex;
+  gap: 0.4em;
+}
+.ov-row kbd,
+.ov-foot kbd {
+  min-width: 1.1em;
+  padding: 0.16em 0.42em 0.1em;
+  border: 0.06em solid #4a2913;
+  border-bottom-width: 0.17em;
+  border-radius: 0.2em;
+  background: rgba(255, 246, 220, 0.5);
+  font: inherit;
+  font-size: 0.86em;
+  text-align: center;
+}
+.ov-caps em {
+  color: #7d1d10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-label,
+  .ov-stamp.is-down {
+    transition: none;
+  }
+}

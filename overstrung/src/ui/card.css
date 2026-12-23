@@ -1,0 +1,158 @@
+/* The tuner's card, hung on its wire. 1em outside a line of text is 1/45 of the picture's height. */
+
+/* the options turn their pages without the card changing size */
+.ov-card.ov-options {
+  min-height: 36em;
+}
+.ov-hang {
+  position: absolute;
+  left: 50%;
+  top: 4.2em;
+  width: 0;
+  height: 0;
+  transform-origin: 0 -14em;
+  will-change: transform;
+}
+.ov-hung {
+  position: absolute;
+  left: -0.17em;
+  bottom: -1.5em;
+  width: 0.34em;
+  height: 60em;
+  background:
+    repeating-linear-gradient(172deg, rgba(30, 9, 2, 0.6) 0 0.05em, transparent 0.07em 0.17em),
+    linear-gradient(90deg, #a5522a, #ffcf9c 32%, #a24a20 58%, #3a1407);
+  box-shadow: 0.5em 0.4em 0.6em rgba(0, 0, 0, 0.35);
+}
+.ov-shadow {
+  position: absolute;
+  left: -17em;
+  top: 2em;
+  width: 36em;
+  height: 33em;
+  background: rgba(4, 2, 1, 0.75);
+  box-shadow: 0 0 3em 2.6em rgba(4, 2, 1, 0.75);
+}
+.ov-card {
+  position: absolute;
+  --wide: calc(19em + 19em * var(--text, 1));
+  left: calc(var(--wide) / -2);
+  top: 0;
+  box-sizing: border-box;
+  width: var(--wide);
+  min-height: 28em;
+  padding: 3.3em 3em 4.4em;
+  color: #2a1609;
+  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
+  pointer-events: auto;
+  cursor: default;
+  /* corners cut like a parcel tag */
+  clip-path: polygon(3.4em 0, calc(100% - 3.4em) 0, 100% 3.4em, 100% 100%, 0 100%, 0 3.4em);
+  background:
+    linear-gradient(160deg, rgba(255, 244, 214, 0.55), transparent 32%, rgba(92, 52, 20, 0.34) 100%),
+    var(--paper) 0 0 / 30em 30em,
+    #dcc597;
+}
+/* printed rules, cut corners and all */
+.ov-card::before,
+.ov-card::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0.75em;
+  background: #4a2913;
+  opacity: 0.75;
+  clip-path: polygon(
+    evenodd,
+    3em 0,
+    calc(100% - 3em) 0,
+    100% 3em,
+    100% 100%,
+    0 100%,
+    0 3em,
+    3em 0,
+    3.05em 0.13em,
+    0.13em 3.05em,
+    0.13em calc(100% - 0.13em),
+    calc(100% - 0.13em) calc(100% - 0.13em),
+    calc(100% - 0.13em) 3.05em,
+    calc(100% - 3.05em) 0.13em,
+    3.05em 0.13em
+  );
+}
+.ov-card::after {
+  inset: 1.05em;
+  opacity: 0.35;
+}
+.ov-eyelet {
+  position: absolute;
+  left: -0.95em;
+  top: 0.75em;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #160b05 0 34%, transparent 36%),
+    radial-gradient(circle at 34% 28%, #fff0bd, #d6a24a 34%, #7a4c17 74%, #40230a);
+  box-shadow: 0.12em 0.18em 0.3em rgba(40, 18, 4, 0.7);
+}
+.ov-head {
+  margin: 0 0 0.35em;
+  font:
+    2.9em / 1.1 'Overstrung Display',
+    Georgia,
+    serif;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.ov-under {
+  margin: -0.4em 0 1.1em;
+  text-align: center;
+  font-size: 1.4em;
+  opacity: 0.8;
+}
+.ov-rows {
+  position: relative;
+  margin: 0 -1.2em;
+}
+.ov-rows.ov-narrow {
+  margin: 0 5em;
+}
+.ov-narrow .ov-row {
+  justify-content: center;
+}
+.ov-narrow .ov-label {
+  flex: none;
+}
+.ov-narrow .is-on .ov-label {
+  transform: none;
+}
+.ov-card .ov-row {
+  color: rgba(42, 22, 9, 0.86);
+}
+.ov-card .ov-row.is-on {
+  color: #140803;
+  text-shadow: 0 0 0.02em #140803;
+}
+.ov-note,
+.ov-foot {
+  margin: 0;
+  text-align: center;
+  font-size: calc(1.3em * (0.4 + 0.6 * var(--text, 1)));
+  line-height: 1.35;
+}
+.ov-note {
+  min-height: 1.35em;
+  margin-top: 0.75em;
+}
+.ov-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.5em;
+  color: rgba(42, 22, 9, 0.88);
+  cursor: pointer;
+}
+.ov-foot kbd {
+  margin-right: 0.45em;
+}

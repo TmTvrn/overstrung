@@ -1,0 +1,140 @@
+/* What is particular to one page of the card: the engravings, and the report with its stamp. */
+
+/* how to play */
+.ov-how {
+  left: -32em;
+  width: 64em;
+  padding: 2.7em 3.6em 3.9em;
+}
+.ov-plates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5em 2em;
+  margin: 0.4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ov-plates li {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+.ov-plate {
+  width: 13.4em;
+  margin: 0 auto;
+  fill: none;
+  stroke: #2a1609;
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ov-plate .r {
+  fill: #2a1609;
+  opacity: 0.75;
+}
+.ov-plate .w {
+  stroke: #9c4218;
+  stroke-width: 1.5;
+}
+.ov-plate .f,
+.ov-plate .s {
+  fill: #2a1609;
+}
+.ov-plate .f + circle {
+  fill: #dcc597;
+}
+.ov-plate .g {
+  opacity: 0.3;
+}
+.ov-plate .h {
+  fill: rgba(42, 22, 9, 0.3);
+}
+.ov-plate .b {
+  stroke: #7d1d10;
+  stroke-width: 1;
+}
+.ov-plates b {
+  font:
+    1.75em / 1.15 'Overstrung Display',
+    Georgia,
+    serif;
+}
+.ov-plates span {
+  font-size: calc(1.36em * (0.5 + 0.5 * var(--text, 1)));
+  line-height: 1.25;
+}
+
+/* the report */
+.ov-results .ov-rows {
+  margin: 0 17em 0 1.2em;
+}
+.ov-results .ov-row {
+  justify-content: flex-start;
+}
+.ov-table {
+  display: grid;
+  grid-template-columns: 1fr auto 6.6em;
+  align-items: baseline;
+  margin: 0 1.6em 1.1em;
+  font-size: calc(1.55em * (0.6 + 0.4 * var(--text, 1)));
+  line-height: 1.55;
+}
+.ov-table dt,
+.ov-table dd {
+  margin: 0;
+  border-bottom: 0.04em dotted rgba(42, 22, 9, 0.45);
+}
+.ov-figure {
+  text-align: right;
+  font-family: 'Overstrung Display', Georgia, serif;
+  font-size: 1.12em;
+}
+.ov-old,
+.ov-fresh {
+  text-align: right;
+  align-self: stretch;
+  padding-top: 0.25em;
+  font-size: 0.86em;
+}
+.ov-old {
+  opacity: 0.75;
+}
+.ov-fresh {
+  color: #7d1d10;
+}
+.ov-stamp {
+  position: absolute;
+  z-index: 2;
+  right: 2em;
+  bottom: 3.4em;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-11deg) scale(1.7);
+  color: #8a1c10;
+  mix-blend-mode: multiply;
+}
+.ov-stamp span {
+  display: block;
+  padding: 0.16em 0.5em 0.08em;
+  border: 0.09em solid;
+  outline: 0.035em solid;
+  outline-offset: 0.09em;
+  font:
+    2.7em / 1.1 'Overstrung Display',
+    Georgia,
+    serif;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  -webkit-mask: var(--wear) 3em 2em / 9em 9em;
+  mask: var(--wear) 3em 2em / 9em 9em;
+}
+.ov-stamp.is-lost {
+  color: #27394f;
+}
+.ov-stamp.is-down {
+  opacity: 0.92;
+  transform: rotate(-11deg);
+  transition:
+    transform 0.09s cubic-bezier(0.6, 0, 1, 0.6),
+    opacity 0.05s;
+}

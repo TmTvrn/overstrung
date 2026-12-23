@@ -1,58 +1,92 @@
-// Turns the arithmetic in synth.js into AudioBuffers, once per sample rate. Buffers may be shared between contexts, so a second
-// Audio (a restart, an offline film) costs nothing. prepare() does the work in small bites while the page loads.
-import { piano, foley, resonance } from './synth.js';
+/** The recordings, once per sample rate. A live game starts them in a worker and plays whatever has arrived; the tools ask for
+    everything at once. Buffers are shared between contexts, so a second Audio costs nothing. */
+import { RECIPE, WIRE, FELT } from './recipe.js';
 
-const banks = new Map(),
-  range = (a, b, step) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
-export const WIRE = range(26, 98, 3),
-  FELT = range(26, 74, 4);
-const MANY = ['creak', 'lead', 'glass', 'pin'];
+const banks = new Map();
 
-function open(sr) {
-  if (banks.has(sr)) return banks.get(sr);
-  const b = { wire: {}, felt: {}, todo: [] },
-    wrap = (...chans) => {
-      const a = new AudioBuffer({ numberOfChannels: chans.length, length: chans[0].length, sampleRate: sr });
-      chans.forEach((c, i) => a.copyToChannel(c, i));
-      return a;
-    };
-  for (const m of WIRE)
-    b.todo.push(() => {
-      b.wire[m] = wrap(piano(m, sr, { seconds: Math.max(1.2, 7 * 2 ** (-(m - 26) / 26)) }));
+class Bank {
+  constructor(sampleRate) {
+    this.sampleRate = sampleRate;
+    this.sounds = {};
+    this.left = RECIPE.length;
+    this.waiting = [];
+    this.hopes = {};
+    this.begun = null;
+  }
+  /** One AudioBuffer, or undefined if it isn't made yet. */
+  get(group, slot) {
+    const found = this.sounds[group];
+    return slot === undefined ? found : found?.[slot];
+  }
+  /** Calls `use(buffer)` as soon as there is one. */
+  when(group, use) {
+    if (this.sounds[group]) use(this.sounds[group]);
+    else (this.hopes[group] ||= []).push(use);
+  }
+  put(i, channels) {
+    const { group, slot } = RECIPE[i];
+    if (this.get(group, slot)) return;
+    const buffer = new AudioBuffer({
+      numberOfChannels: channels.length,
+      length: channels[0].length,
+      sampleRate: this.sampleRate,
     });
-  for (const m of FELT)
-    b.todo.push(() => {
-      b.felt[m] = wrap(piano(m, sr, { felt: 1, seconds: Math.max(1.5, 6 * 2 ** (-(m - 26) / 26)), seed: m + 100 }));
+    channels.forEach((c, n) => buffer.copyToChannel(c, n));
+    if (slot === undefined) {
+      this.sounds[group] = buffer;
+      this.hopes[group]?.forEach(use => use(buffer));
+      delete this.hopes[group];
+    } else (this.sounds[group] ||= [])[slot] = buffer;
+    if (!--this.left) for (const tell of this.waiting.splice(0)) tell();
+  }
+  /** Everything, now, however long it takes. */
+  finish() {
+    RECIPE.forEach((part, i) => {
+      if (!this.get(part.group, part.slot)) this.put(i, part.make(this.sampleRate));
     });
-  for (const k in foley)
-    if (k !== 'roll')
-      b.todo.push(() => {
-        b[k] = MANY.includes(k) ? range(0, 3, 1).map(i => wrap(foley[k](sr, i))) : wrap(foley[k](sr));
-      });
-  b.todo.push(
-    () => {
-      b.rollLead = wrap(foley.roll(sr, false));
-    },
-    () => {
-      b.rollGlass = wrap(foley.roll(sr, true));
-    },
-    () => {
-      b.resonance = wrap(...resonance(sr));
-    },
-  );
-  banks.set(sr, b);
-  return b;
-}
-export function bank(sr) {
-  const b = open(sr);
-  while (b.todo.length) b.todo.shift()();
-  return b;
-}
-export async function prepare(sr = 48000) {
-  const b = open(sr);
-  while (b.todo.length) {
-    b.todo.shift()();
-    await new Promise(r => setTimeout(r));
+  }
+  /** Everything, soon. */
+  begin() {
+    return (this.begun ||= new Promise(done => {
+      if (!this.left) return done();
+      this.waiting.push(done);
+      try {
+        const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }) => {
+          this.put(data.i, data.channels);
+          if (!this.left) worker.terminate();
+        };
+        worker.onerror = () => {
+          worker.terminate();
+          this.trickle();
+        };
+        worker.postMessage(this.sampleRate);
+      } catch {
+        this.trickle();
+      }
+    }));
+  }
+  /** No workers here: do it on the page, one part between pictures. */
+  async trickle() {
+    for (let i = 0; i < RECIPE.length; i++) {
+      const { group, slot, make } = RECIPE[i];
+      if (this.get(group, slot)) continue;
+      this.put(i, make(this.sampleRate));
+      await new Promise(r => setTimeout(r, 8));
+    }
   }
 }
-export const nearest = (list, midi) => list.reduce((a, m) => (Math.abs(m - midi) < Math.abs(a - midi) ? m : a));
+
+export function bank(sampleRate) {
+  if (!banks.has(sampleRate)) banks.set(sampleRate, new Bank(sampleRate));
+  return banks.get(sampleRate);
+}
+/** Call as early as you like: the recordings are begun, and the promise is kept when the last one is in. */
+export const prepare = (sampleRate = 48000) => bank(sampleRate).begin();
+
+/** For each midi note, which recorded one stands in for it. */
+const stand = notes =>
+  Uint8Array.from({ length: 128 }, (_, midi) =>
+    notes.reduce((best, m) => (Math.abs(m - midi) < Math.abs(best - midi) ? m : best)),
+  );
+export const NEAREST = { wire: stand(WIRE), felt: stand(FELT) };

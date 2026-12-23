@@ -1,5 +1,9 @@
 /* Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, so it lies in the same
-   perspective as the floor. 1em is 1/45 of the picture's height. Nothing here animates; ui.js sets every frame. */
+   perspective as the floor. 1em is 1/45 of the picture's height, and --text is how much larger than that the player wants it. */
+@import url('rows.css');
+@import url('card.css');
+@import url('pages.css');
+
 @font-face {
   font-family: 'Overstrung Display';
   src: url('fonts/marcellus.woff2') format('woff2');
@@ -21,8 +25,12 @@
   position: absolute;
   white-space: nowrap;
   text-align: center;
+  will-change: opacity;
+}
+/* what was written on the floor when the card came down would show round its edges */
+.is-carded .ov-line > * {
   opacity: 0;
-  will-change: opacity, transform;
+  transition: opacity 0.15s;
 }
 .ov-leaf {
   position: relative;
@@ -43,18 +51,35 @@
   text-shadow: 0 0.02em 0.16em rgba(20, 8, 2, 0.75);
 }
 .ov-leaf::after {
-  background:
-    linear-gradient(
-      100deg,
-      transparent calc(var(--glint, -40%) - 9%),
-      rgba(255, 250, 222, 0.95) var(--glint, -40%),
-      transparent calc(var(--glint, -40%) + 9%)
-    ),
-    linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
+  background: linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-mask: var(--wear) 0 0 / 17em 17em;
   mask: var(--wear) 0 0 / 17em 17em;
+}
+/* the glint: a slot that slides, and in it a brighter copy that doesn't */
+.ov-glint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.1em;
+  height: 100%;
+  overflow: hidden;
+  opacity: 0.85;
+  will-change: transform;
+}
+.ov-glint .ov-leaf {
+  position: absolute;
+  font-size: 1em;
+  will-change: transform;
+}
+.ov-bright::before {
+  display: none;
+}
+.ov-bright::after {
+  background: #fffbe2;
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 .ov-title {
   font-size: 7.4em;
@@ -68,10 +93,12 @@
   font-size: 6.4em;
   letter-spacing: 0.02em;
 }
-.ov-small,
 .ov-hint {
-  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
-  line-height: 1.5;
+  font:
+    calc(1.75em * var(--text, 1)) / 1.5 'Overstrung Text',
+    'Gill Sans',
+    sans-serif;
+  letter-spacing: 0.015em;
   color: #fbe6b4;
   text-shadow:
     0 0 0.12em #160a04,
@@ -79,26 +106,46 @@
     0 0.06em 0.3em #160a04,
     0 0 0.7em rgba(22, 10, 4, 0.8);
 }
-.ov-small {
-  font-size: 1.5em;
-  margin-top: 0.7em;
-  letter-spacing: 0.015em;
-}
-.ov-hint {
-  font-size: 1.75em;
-  letter-spacing: 0.015em;
-}
-.ov-night {
+.ov-night,
+.ov-dusk {
   position: absolute;
   inset: 0;
-  opacity: 0;
+}
+.ov-night {
   background: radial-gradient(ellipse 62% 66% at 46% 52%, rgba(8, 4, 2, 0.18), rgba(6, 3, 2, 0.82));
 }
+.ov-dusk {
+  background: rgba(7, 4, 2, 0.6);
+}
+
+/* turns of wire on the rim: painted by turns.js, 8 of its units to the em */
 .ov-turns {
   position: absolute;
-  width: 17.5em;
-  height: 11.25em;
-  margin: -5.6em 0 0 -8.75em;
-  overflow: visible;
-  opacity: 0;
+  left: 50%;
+  top: 50%;
+  will-change: transform, opacity;
+}
+.ov-turn {
+  position: absolute;
+  will-change: transform, opacity;
+}
+.ov-turn canvas {
+  position: absolute;
+  left: -3.75em;
+  top: -2.75em;
+  /* min-, because the page stretches every canvas in the picture to 100% */
+  min-width: 7.5em;
+  min-height: 5.5em;
+}
+.ov-stats {
+  position: absolute;
+  left: 1.2em;
+  top: 0.8em;
+  visibility: hidden;
+  font:
+    calc(1.15em * var(--text, 1)) / 1.4 'Overstrung Text',
+    'Gill Sans',
+    sans-serif;
+  color: #f0d9a8;
+  text-shadow: 0 0 0.3em #000;
 }
