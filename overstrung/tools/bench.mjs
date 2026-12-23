@@ -31,9 +31,10 @@ const run = {
       };
       for (let i = 0; i < 7200; i++) {
         timed(time.rules, () => film.tick());
-        timed(time.view, () => film.stage.pose(film.W, 1 / 60));
-        timed(time.lettering, () => film.ui.update(film.W, 1 / 60));
-        film.W.heard.length = 0;
+        const F = film.see();
+        timed(time.view, () => film.stage.pose(F, 1 / 60));
+        timed(time.lettering, () => film.ui.update(F, 1 / 60));
+        film.seen();
       }
       return Object.entries(time).map(([who, a]) => {
         const s = a.slice().sort((x, y) => x - y);
