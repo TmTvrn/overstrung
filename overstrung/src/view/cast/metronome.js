@@ -1,0 +1,242 @@
+/** The last thing in the piano: a walnut case that keeps time with an arm as long as the floor. The rules own the arm;
+    the case is everything the arm does to whoever has to swing it. */
+import * as THREE from 'three';
+import { HEIGHT } from '../../sim/arena.js';
+import { TAU, clamp, damp, lerp, smooth } from '../util.js';
+import { Puppet } from './puppet.js';
+
+const SMALLER = 0.92, // than the rest of its scale: at full size its top is off the page
+  STOOP = 0.045, // radians it leans out over the floor
+  AHEAD = 0.42, // units its hinge stands in front of the line the rules sweep; more would tell lies close to the case
+  UPRIGHT = -1.72, // radians the rod is folded back by when it stands in the case
+  ROD = 10, // modelled length
+  BOB = [2.6, 8.7], // the weight's travel along it
+  DOOR = 2.05, // radians, fully open
+  WALK = 1.8, // seconds it takes to walk on
+  STEPS = 5,
+  END = 0.12, // radians short of level that a stroke ends, at either side
+  STROKE = [0, 2.95, 2.55, 2.2], // seconds from tick to tick, by phase
+  BACK = 0.11; // radians the rules draw the arm back before a stroke
+/* As it dies its feet give, one after another: how far gone it is by then, and how far that leaves it leaning. */
+const GIVES = [
+  [0.28, 0.06],
+  [0.55, -0.065],
+  [0.8, 0.13],
+];
+const TURN = new THREE.Euler(0, 0, 0, 'YXZ'),
+  Q = new THREE.Quaternion(),
+  SPOT = new THREE.Vector3();
+
+export class Metronome extends Puppet {
+  constructor(rig, dice) {
+    super('metronome', rig, dice);
+    this.size *= SMALLER;
+    this.sway = this.spring(70, 6.5);
+    this.twist = this.spring(80, 8);
+    this.lean = this.spring(110, 9);
+    this.door = this.spring(95, 7.5);
+    this.crank = this.spring(300, 14); // the key, turned a notch at a time
+    this.jolt = this.spring(300, 13);
+    this.settling = this.spring(60, 6);
+    this.sink = this.spring(160, 11);
+    this.flop = this.spring(190, 9); // the free end of the arm, when it is dropped
+    const { rod, bob } = this.part;
+    this.hinge = rod.home.z;
+    this.bobAt = bob.home.z;
+  }
+  begin(x, z, face) {
+    super.begin(x, z, face);
+    this.steps = this.cog = this.key = this.beat = this.gave = 0;
+    this.tremble = 0;
+    this.shut = true;
+    this.mood = '';
+    this.glow = 1;
+  }
+  landed() {}
+
+  on(e) {
+    switch (e.type) {
+      case 'tick':
+        this.sway.v += (e.side ? 1 : -1) * (0.55 + 0.12 * e.phase);
+        this.jolt.v -= 1.2 + 0.4 * e.phase;
+        this.crank.v += 6;
+        break;
+      case 'jam':
+        this.lean.v += 1.6;
+        this.sway.v += 1.4;
+        this.jolt.v -= 4;
+        break;
+      case 'open':
+        this.lean.v -= 3.4;
+        this.door.v += 16;
+        this.jolt.v -= 5;
+        break;
+      case 'phase':
+        this.lean.v -= 2.6;
+        this.sway.v += 1.8;
+        break;
+      case 'spit':
+        this.lean.v -= 1.5;
+        this.jolt.v -= 3;
+        break;
+    }
+  }
+
+  pose(f, W, dt, fx) {
+    this.track(f, dt);
+    const { model, root, size } = this,
+      droop = f.droop || 0,
+      entering = f.mode === 'enter';
+    if (entering) this.walkOn(f, fx);
+    if (f.mode === 'dying') this.give(droop, fx, f);
+
+    const coil = f.resting && f.mode === 'sweep' ? this.coiled(f) : 0,
+      side = f.side ? 1 : -1,
+      hauled = f.mode === 'jammed' ? f.haul : 0;
+    this.sway.to = clamp(f.armV * -0.016, -0.075, 0.075) + side * coil * -0.035;
+    this.twist.to = clamp(f.armV * -0.02, -0.07, 0.07) + side * coil * 0.05;
+    this.lean.to = hauled * 0.15 + (f.mode === 'open' ? -0.05 : 0) + droop * 0.05;
+    this.sink.to = this.gave * 0.07;
+    this.settling.to = this.gave ? GIVES[this.gave - 1][1] : 0;
+    this.hang(f, W, droop, fx);
+    this.settle(dt);
+    const sway = this.sway.x,
+      tip = this.settling.x,
+      sunk = this.sink.x;
+    root.scale.setScalar(size);
+    // Hauled, it comes up onto its front feet; it never quite gets the pivot off the boards.
+    model.rotation.set(
+      STOOP + this.lean.x + this.bz * 0.05,
+      this.twist.x,
+      sway + this.shudder(f, W, coil) + tip - this.bx * 0.06,
+    );
+    model.position.set(
+      0,
+      Math.abs(sway + tip) * 0.9 + hauled * 0.1 + this.jolt.x * 0.05 - sunk + 0.04,
+      AHEAD / size - this.hinge,
+    );
+    this.swingArm(f, W);
+    this.works(f, dt, droop);
+    this.shade(fx, f.x, f.z + AHEAD - this.hinge * size, 2.6);
+  }
+
+  /** It walks on like a wardrobe, a corner at a time, stops dead, and winds itself up. */
+  walkOn(f, fx) {
+    const u = clamp(f.modeT / WALK),
+      far = 1 - (1 - u) ** 3, // as the rules move it
+      step = Math.floor(far * STEPS);
+    if (step > this.steps) {
+      this.steps = step;
+      const side = step % 2 ? 1 : -1;
+      this.sway.v += side * 1.5;
+      this.jolt.v -= 6;
+      fx.smoke(f.x + side * 1.9, f.z + 0.6, 5, 2.4, 0.12, 0.55, 0.1);
+      if (step === STEPS) {
+        this.lean.v += 1.5;
+        this.jolt.v -= 5;
+      }
+    }
+    if (f.modeT > WALK + 0.86 && this.mood !== 'down') {
+      this.mood = 'down'; // the arm hits the floor
+      this.jolt.v -= 8;
+      this.lean.v += 0.9;
+      this.flop.v += 2.2;
+      const c = Math.cos(f.arm),
+        s = Math.sin(f.arm);
+      for (let i = 2; i < 7; i++) fx.smoke(f.x + c * i * 1.8, f.z + s * i * 1.8, 1, 1.4, 0.1, 0.4, 0.08);
+    }
+  }
+  /** A foot goes, and it drops a little and hangs there. */
+  give(droop, fx, f) {
+    while (this.gave < GIVES.length && droop > GIVES[this.gave][0]) {
+      const side = Math.sign(GIVES[this.gave++][1]);
+      this.jolt.v -= 9;
+      this.lean.v += 0.8;
+      this.door.v -= side * 3;
+      fx.smoke(f.x + side * -1.6, f.z + 0.4, 6, 2, 0.12, 0.5, 0.1);
+    }
+  }
+  /** How far the rules have drawn the arm back for its next stroke, 0..1. */
+  coiled(f) {
+    const past = f.side ? f.arm - (Math.PI - END) : END - f.arm;
+    return clamp(past / BACK);
+  }
+  shudder(f, W, coil) {
+    if (f.mode === 'jammed') return Math.sin(W.t * 55) * 0.014 * (0.3 + f.haul);
+    if (f.double) return Math.sin(W.t * 62) * 0.012 * (0.35 + coil); // twice, this time
+    return f.phase === 3 && f.mode === 'sweep' ? Math.sin(W.t * 41) * 0.0035 : 0;
+  }
+
+  /** The steel you see lies along the line that hurts you: from the hinge to exactly where the rules say it ends. */
+  swingArm(f, W) {
+    const { rod, bob } = this.part,
+      { size } = this,
+      lift = f.lift || 0,
+      ex = Math.cos(f.arm) * f.reach,
+      ez = Math.sin(f.arm) * f.reach - AHEAD,
+      long = Math.sqrt(ex * ex + ez * ez) / size,
+      hum = Math.sin(W.t * 31) * 0.004 * clamp(Math.abs(f.armV)),
+      sag = (f.droop || 0) * 0.03;
+    // The case rocks; the arm stays level, at the height everything lives at. So take the case's rocking back out.
+    const model = this.model;
+    Q.copy(model.quaternion).invert();
+    TURN.set(
+      lerp(hum + sag - Math.abs(this.flop.x) * 0.3, UPRIGHT + model.rotation.x, lift),
+      Math.atan2(ex, ez) * (1 - lift),
+      0,
+    );
+    SPOT.set(0, HEIGHT / size, AHEAD / size)
+      .sub(model.position)
+      .applyQuaternion(Q);
+    rod.position.copy(rod.home).lerp(SPOT, 1 - lift);
+    rod.quaternion.setFromEuler(TURN).premultiply(Q);
+    rod.scale.z = lerp(long / ROD, 1, lift);
+    bob.set(0, 0, 0, 0, 0, lerp(BOB[0], BOB[1], f.bob) - this.bobAt);
+    bob.scale.z = 1 / rod.scale.z;
+  }
+
+  /** The door bursts open past its hinges and is slammed shut; dying, it swings. */
+  hang(f, W, droop, fx) {
+    if (f.door <= 0 && !this.shut) {
+      this.jolt.v -= 5; // forced shut
+      this.lean.v -= 1.2;
+      this.sway.v += 0.9;
+      fx.smoke(f.x, f.z + 1, 5, 1.8, 1.4, 0.4, 0.09);
+    }
+    this.shut = f.door <= 0;
+    this.door.tune(this.shut ? 420 : 95, this.shut ? 34 : 6.5);
+    this.door.to = f.door + droop * 0.12 * Math.sin(W.t * 2.1);
+  }
+
+  /** Key, door, wheels, and the ruby, which beats. */
+  works(f, dt, droop) {
+    const { part } = this,
+      open = f.mode === 'open',
+      dying = f.mode === 'dying',
+      quick = f.phase,
+      running = open
+        ? 7
+        : dying
+          ? 5 * (1 - droop) ** 2
+          : f.mode === 'jammed'
+            ? 0.25
+            : 0.9 + 0.5 * quick + Math.abs(f.armV);
+    this.cog = (this.cog + running * dt) % (TAU * 10);
+    part.door.set(0, -Math.max(0, this.door.x) * DOOR, 0);
+    // The key: wound by hand on the way in, running down after, freewheeling when the front is off.
+    if (f.mode === 'enter') this.key -= 7 * dt * (1 - smooth((f.modeT - 1.6) * 3));
+    else this.key += running * 0.22 * dt;
+    part.key.set(-this.key - this.crank.x * 0.12);
+    part.wheelA.set(0, 0, this.cog);
+    part.wheelB.set(0, 0, -this.cog * 1.4);
+    part.wheelC.set(0, 0, this.cog * 2);
+    this.heart(f, dt, open, dying, droop, quick);
+  }
+  heart(f, dt, open, dying, droop, quick) {
+    this.beat = (this.beat + (dt * (open ? 10 : 3)) / STROKE[quick]) % 1; // three to a stroke, so it quickens with the arm
+    const pulse = Math.exp(-this.beat * 5) + 0.6 * Math.exp(-((this.beat + 0.75) % 1) * 6),
+      life = dying ? (1 - droop) * (0.5 + pulse) : open ? 0.9 + pulse * 1.6 : 0.6 + pulse * 0.6;
+    this.glow = damp(this.glow, life, 25, dt);
+    this.rig.material.emissiveIntensity = this.glow;
+  }
+}
