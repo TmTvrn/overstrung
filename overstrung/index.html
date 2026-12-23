@@ -29,6 +29,11 @@
       overflow: hidden;
       cursor: crosshair;
     }
+    /* put away while a gamepad is in hand */
+    #stage.is-pad,
+    #stage.is-pad * {
+      cursor: none;
+    }
     #view {
       display: block;
       width: 100%;

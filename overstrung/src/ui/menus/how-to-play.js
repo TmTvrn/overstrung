@@ -29,12 +29,12 @@ export class HowToPlay {
     const names = this.ui.names();
     words.steps.forEach(([name, what], i) => {
       const plate = createElement('li', '', plates);
-      const picture = createSvg('svg', { viewBox: '0 0 90 48', class: 'ov-plate' }, plate);
+      const picture = createSvg('svg', { viewBox: '2 2 86 44', class: 'ov-plate' }, plate);
       picture.innerHTML = PICTURES[i];
       createElement('b', '', plate, name);
       createElement('span', '', plate, fillIn(what, names));
     });
-    return { box: null, rows: [], foot: TEXT.foot.back };
+    return { box: null, rows: [], foot: [['back', TEXT.foot.back]] };
   }
   /** Somebody changed hands: the words change with them. */
   get rewords() {

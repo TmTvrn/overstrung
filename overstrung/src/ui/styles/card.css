@@ -1,13 +1,9 @@
 /* The tuner's card, hung on its wire. 1em outside a line of text is 1/45 of the picture's height. */
 
-/* the options turn their pages without the card changing size */
-.ov-card.ov-options {
-  min-height: 36em;
-}
 .ov-hang {
   position: absolute;
   left: 50%;
-  top: 4.2em;
+  top: 3em;
   width: 0;
   height: 0;
   transform-origin: 0 -14em;
@@ -40,9 +36,12 @@
   top: 0;
   box-sizing: border-box;
   width: var(--wide);
-  min-height: 28em;
   transform-origin: 50% 0;
-  padding: 3.3em 3em 4.4em;
+  /* every page: heading, what the page is for, a note, the foot */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding: var(--space-300) var(--space-300) var(--space-200);
   color: #2a1609;
   font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
   pointer-events: auto;
@@ -97,27 +96,41 @@
     radial-gradient(circle at 34% 28%, #fff0bd, #d6a24a 34%, #7a4c17 74%, #40230a);
   box-shadow: 0.12em 0.18em 0.3em rgba(40, 18, 4, 0.7);
 }
+.ov-card > * {
+  margin: 0;
+}
 .ov-head {
-  margin: 0 0 0.35em;
   font:
-    2.9em / 1.1 'Overstrung Display',
+    var(--size-head) / 1.1 'Overstrung Display',
     Georgia,
     serif;
   text-align: center;
   letter-spacing: 0.02em;
 }
-.ov-under {
-  margin: -0.4em 0 1.1em;
+/* part of the heading: it says it again, plainly */
+.ov-card > .ov-under {
+  margin-top: calc(var(--space-25) - var(--space-150));
   text-align: center;
-  font-size: 1.4em;
-  opacity: 0.8;
+  font-size: var(--size-small);
+  line-height: 1.35;
+  color: var(--ink-quiet);
 }
-.ov-rows {
+/* a line's own padding hangs outside the print, so its words stand on the same edge as everything else */
+.ov-card > .ov-rows {
   position: relative;
-  margin: 0 -1.2em;
+  margin: 0 calc(-1 * var(--space-100));
 }
-.ov-rows.ov-narrow {
-  margin: 0 5em;
+/* one page is as tall as another, or the note would wander: the pages' names, seven lines, one of them
+   apart, and a little more air before the note than after it */
+.ov-options .ov-rows {
+  min-height: calc(8 * var(--row) + var(--space-200));
+}
+.ov-card.ov-options {
+  gap: var(--space-100); /* the fullest page there is */
+}
+.ov-card > .ov-narrow {
+  align-self: center;
+  width: calc(11em + 9em * var(--text, 1));
 }
 .ov-narrow .ov-row {
   justify-content: center;
@@ -129,31 +142,35 @@
   transform: none;
 }
 .ov-card .ov-row {
-  color: rgba(42, 22, 9, 0.86);
+  color: var(--ink-line);
 }
 .ov-card .ov-row.is-on {
-  color: #140803;
-  text-shadow: 0 0 0.02em #140803;
-}
-.ov-note,
-.ov-foot {
-  margin: 0;
-  text-align: center;
-  font-size: calc(1.3em * (0.4 + 0.6 * var(--text, 1)));
-  line-height: 1.35;
+  color: var(--ink);
+  text-shadow: 0 0 0.02em var(--ink);
 }
 .ov-note {
-  min-height: 1.35em;
-  margin-top: 0.75em;
+  min-height: 1.35em; /* its place is kept when it has nothing to say */
+  text-align: center;
+  font-size: var(--size-small);
+  line-height: 1.35;
 }
 .ov-foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 1.5em;
-  color: rgba(42, 22, 9, 0.88);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-150);
+  font-size: var(--size-small);
+  line-height: 1.35;
+}
+.ov-prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-50);
+  min-height: var(--space-200);
+  padding: 0 var(--space-75);
+  color: var(--ink-line);
   cursor: pointer;
 }
-.ov-foot kbd {
-  margin-right: 0.45em;
+.ov-prompt:hover {
+  color: var(--ink);
+  background: rgba(255, 246, 220, 0.4);
 }

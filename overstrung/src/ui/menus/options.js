@@ -22,11 +22,14 @@ export function rebind(keys, what, code) {
   return { next, traded: other || null };
 }
 
+let last = 'picture'; // the page it was left on, and opens at
+
 export class Options {
-  constructor(ui, page = 'picture') {
+  constructor(ui, page = last) {
     this.ui = ui;
-    this.page = page;
+    this.page = last = page;
     this.asking = null;
+    this.before = null; // the keys as they were, while they can still be had back
   }
   // ── the lines ─────────────────────────────────────────────────────────────
   named(id) {
@@ -65,8 +68,6 @@ export class Options {
   picture() {
     this.choose('quality', list(words.quality));
     this.slide('sharpness', 0.5);
-    this.slide('shake', 0);
-    this.slide('flashes', 0);
     this.flag('full', {
       get: () => !!document.fullscreenElement,
       set: () => this.ui.act.fullscreen()?.catch?.(() => {}),
@@ -85,14 +86,22 @@ export class Options {
       this.rows.push(row);
       this.keyRows[what] = row;
     }
-    this.add('defaults', name => new Action(this.box, name, () => this.setKeys(structuredClone(DEFAULT_KEYS))));
-    this.flag('rumble');
+    this.reset = this.add('defaults', name => new Action(this.box, name, () => this.putBack()));
+    this.reset.element.classList.add('is-apart');
     this.showKeys();
   }
   play() {
     const level = this.choose('level', list(words.level));
-    level.said = () => words.levels[this.ui.settings.level];
+    level.said = () => {
+      const what = words.levels[this.ui.settings.level];
+      return this.ui.under === 'pause' ? `${what} ${words.rows.level[1]}` : what;
+    };
     this.flag('hints');
+    // how it feels
+    this.slide('shake', 0);
+    this.rows.at(-1).element.classList.add('is-apart');
+    this.slide('flashes', 0);
+    this.flag('rumble');
   }
 
   /** Fills the card and returns its lines. */
@@ -102,10 +111,23 @@ export class Options {
     this.box = createElement('div', 'ov-rows', paper);
     const pages = new Tabs(this.box, words.pages, key => this.ui.turnTo(new Options(this.ui, key)));
     pages.show(this.page);
-    pages.note = words.rows.page[1];
     this.rows.push(pages);
     this[this.page]();
-    return { box: this.box, rows: this.rows, foot: TEXT.foot.back };
+    const foot = [
+      ['back', TEXT.foot.back],
+      ['turn', TEXT.foot.turn],
+    ];
+    return { box: this.box, rows: this.rows, foot };
+  }
+  /** From anywhere on the page. If you were among the lines you land on the first of the new ones, not on the names of the pages. */
+  turnPage(way) {
+    const { ui } = this;
+    const all = Object.keys(words.pages);
+    const to = (all.indexOf(this.page) + way + all.length) % all.length;
+    const among = ui.menu.at > 0;
+    ui.turnTo(new Options(ui, all[to]));
+    if (among) ui.menu.focus(ui.menu.rows[1], true);
+    ui.hear('move', to / (all.length - 1));
   }
   /** Settings changed, here or elsewhere. */
   refresh() {
@@ -121,10 +143,28 @@ export class Options {
     this.ui.act.set('keys', keys);
     this.showKeys();
   }
+  /** All the keys as they came; and, until something else is changed, back again. */
+  putBack() {
+    this.cancel();
+    const { keys } = this.ui.settings;
+    const { before } = this;
+    const next = before || structuredClone(DEFAULT_KEYS);
+    if (!before && JSON.stringify(next) === JSON.stringify(keys)) return;
+    this.setKeys(next);
+    this.canUndo(before ? null : keys);
+    this.ui.note();
+  }
+  canUndo(keys) {
+    this.before = keys;
+    const { name, note } = this.named(keys ? 'undo' : 'defaults');
+    this.reset.label.textContent = name;
+    this.reset.note = note;
+  }
   ask(what) {
+    this.cancel();
     this.asking = what;
     this.keyRows[what].ask(words.press);
-    this.ui.note(words.waiting);
+    this.ui.note(what === 'pause' ? words.anyKey : words.waiting); // Esc is a fair choice for Pause
   }
   /** Every key comes here while one is being chosen. */
   key(code) {
@@ -139,6 +179,7 @@ export class Options {
     }
     const { next, traded } = rebind(this.ui.settings.keys, what, code);
     this.setKeys(next);
+    this.canUndo(null);
     this.ui.hear('pick');
     this.ui.note(traded && fillIn(words.traded, { key: keyName(code), other: words.keys[traded] }));
     return true;

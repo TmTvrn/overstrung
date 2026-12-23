@@ -1,0 +1,56 @@
+/* The title's menu: the lines of menu-items.css, in gold, lying on the wood. */
+.ov-list {
+  --name: calc(4 * var(--size-list)); /* the longest name */
+  --apart: calc(0.75 * var(--size-list)); /* room for it to lean when you are on it, and still not touch the arrow */
+  --value: calc(4.5 * var(--size-list)); /* the longest word and its arrows */
+  --lead: var(--space-100);
+  --wide: calc(var(--lead) + var(--name) + var(--apart) + var(--value));
+  position: absolute;
+  width: var(--wide);
+  /* it grows to the left: on the right is the Tuner */
+  margin-left: calc(-5 * var(--u) - var(--wide) / 2);
+}
+.ov-list .ov-row {
+  /* larger letters, but not so much larger lines: five must fit between the name and the rim */
+  height: calc(1.6 * var(--u) + 0.75 * var(--size-list));
+  padding: 0 0 0 var(--lead);
+  font-size: var(--size-list);
+  color: #d9b878;
+  text-shadow:
+    0 0 0.1em #160a04,
+    0 0 0.1em #160a04,
+    0 0.05em 0.22em #160a04,
+    0 0 0.6em rgba(22, 10, 4, 0.85);
+}
+.ov-list .ov-row.is-on {
+  color: #fff0c4;
+}
+.ov-list .ov-label {
+  flex: none;
+  width: var(--name);
+}
+.ov-list .ov-choice {
+  width: var(--value);
+  margin-left: var(--apart);
+  /* the arrows are cut shapes and have no text-shadow, so the whole of it is shaded at once */
+  text-shadow: none;
+  filter: drop-shadow(0 0 0.06em #160a04) drop-shadow(0 0.05em 0.14em #160a04);
+}
+.ov-list .is-end {
+  color: rgba(217, 184, 120, 0.45);
+}
+/* what you managed before: told, not offered, in the column of the choice */
+.ov-best {
+  margin-left: var(--apart);
+  padding-top: 0.36em; /* smaller, so centred it would stand above the line it is on */
+  font-size: var(--size-small);
+  color: #cfae70;
+  white-space: nowrap;
+  /* it lies where the lamp is brightest, and is small, so it is shaded closer than a line is */
+  text-shadow:
+    0 0 0.12em #160a04,
+    0 0 0.12em #160a04,
+    0 0 0.12em #160a04,
+    0 0 0.4em #160a04,
+    0 0 0.8em rgba(22, 10, 4, 0.8);
+}

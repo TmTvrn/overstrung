@@ -31,9 +31,10 @@ export const defaults = () =>
   structuredClone(Object.fromEntries(Object.entries(SHAPE).map(([k, s]) => [k, s.otherwise])));
 
 export class Settings {
-  /** `fixed` wins over what was saved and is never saved itself: the film tool and the address bar use it. */
-  constructor(fixed = {}) {
-    this.now = defaults();
+  /** `fixed` wins over what was saved and is never saved itself: the film tool and the address bar use it.
+      `usual`: what suits this computer better than our defaults, for whatever the player hasn't chosen. */
+  constructor(fixed = {}, usual = {}) {
+    this.now = { ...defaults(), ...usual };
     this.fixed = fixed;
     this.told = [];
     let saved = null;

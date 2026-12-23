@@ -21,6 +21,10 @@ const NAMED = 2; // seconds a wave's name stays
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
 const SOON = 0.6;
 const STAMPED = 0.55; // seconds after the report is down
+const SMALL = 1.35; // units, the small print: --size-small in scale.css
+const LEAST = 13; // px it may shrink to with the window
+const LARGEST = 1.4; // times the usual size, however small the window
+const HEADING = 'ov-heading';
 const CARDS = { pause: Pause, options: Options, how: HowToPlay };
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
@@ -43,18 +47,20 @@ export class UserInterface {
     const floor = layFloor(root);
     this.wave = new GoldLettering(floor, 'ov-wave', 4.9, {});
     this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
-    this.hint = new PlainLettering(floor, 'ov-hint', 5.5);
+    this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
     this.health = new Health(root);
     this.health.changed = (n, of) => (this.health.element.ariaLabel = fillIn(TEXT.health, { n, of }));
     this.titles = new Title(this, floor);
     this.card = new Card(root);
+    for (const [k, v] of [
+      ['role', 'dialog'],
+      ['aria-modal', 'true'],
+      ['aria-labelledby', HEADING],
+    ])
+      this.card.paper.setAttribute(k, v);
     this.hints = new Hints(this.hint, this.records, this.names);
 
-    const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const obey = () => (this.card.calm = calm.matches);
-    calm.addEventListener('change', obey);
-    obey();
     new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
     document.addEventListener('fullscreenchange', () => this.page?.refresh?.());
     // Lettering is measured, so it is measured again once its own faces are in.
@@ -68,9 +74,19 @@ export class UserInterface {
     if (em !== this.em) {
       this.em = em;
       this.health.resize(em);
+      this.letter();
     }
     this.wave.wide = this.end.wide = this.titles.name.wide = 0;
     this.fit();
+  }
+  /** How large the lettering is: as the player chose, or larger if the window is so small that the small print couldn't be read. */
+  letter() {
+    const chosen = this.settings.text || 1;
+    const text = this.em ? Math.max(chosen, Math.min(LARGEST, LEAST / (SMALL * this.em))) : chosen;
+    if (text === this.text) return false;
+    this.text = text;
+    this.root.style.setProperty('--text', text);
+    return true;
   }
   /** Tell the open menu where its lines have landed. */
   fit() {
@@ -96,10 +112,8 @@ export class UserInterface {
   configure(settings) {
     this.settings = settings;
     this.hints.configure(settings);
-    this.root.style.setProperty('--text', settings.text || 1);
     this.page?.refresh?.();
-    if (this.text !== settings.text) this.fit();
-    this.text = settings.text;
+    if (this.letter()) this.fit();
   }
   useDevice(which) {
     this.device = which;
@@ -140,11 +154,10 @@ export class UserInterface {
     paper.className = `ov-card ov-${this.screen}`;
     paper.replaceChildren();
     const { box, rows, foot } = page.build(paper);
+    paper.querySelector('.ov-head').id = HEADING;
     this.notes = createElement('p', 'ov-note', paper);
     this.foot = foot;
     this.footer = foot && createElement('p', 'ov-foot', paper);
-    this.footer?.addEventListener('click', () => this.input('back'));
-    this.footer?.setAttribute('role', 'button');
     this.sign();
     this.menu = rows.length ? new Menu(box, rows, { hear: this.hear, told: () => this.note() }) : null;
     this.menu?.measure(this.em);
@@ -158,8 +171,25 @@ export class UserInterface {
     this.card.nudge(turning ? 3 : 0);
     if (!turning) this.hear('card');
   }
+  /** The foot of the card: which button does what, by the names of whatever is in hand. Each can be pressed as well. */
   sign() {
-    this.footer?.replaceChildren(createElement('kbd', '', null, this.names().back), this.foot);
+    if (!this.footer) return;
+    const names = this.names();
+    this.footer.replaceChildren(
+      ...this.foot.map(([name, words]) => {
+        const prompt = createElement('span', 'ov-prompt');
+        prompt.setAttribute('role', 'button');
+        const caps = [names[name]].flat().map(key => createElement('kbd', '', prompt, key));
+        prompt.append(words);
+        prompt.addEventListener('click', ({ clientX }) => {
+          if (name !== 'turn') return this.input(name);
+          // two keys, one prompt: whichever is nearer
+          const [one, other] = caps.map(cap => cap.getBoundingClientRect());
+          this.input(clientX < (one.right + other.left) / 2 ? 'previous' : 'next');
+        });
+        return prompt;
+      }),
+    );
   }
   /** The small print under the lines: what this one does, or something that has just happened. */
   note(words) {
@@ -175,8 +205,12 @@ export class UserInterface {
       return true;
     }
     if (word === 'back') this.back();
-    else if (this.page?.asking) return true;
-    else this.menu?.input(word);
+    else if (word === 'previous' || word === 'next') {
+      if (!this.page?.turnPage) return false;
+      this.page.turnPage(word === 'next' ? 1 : -1);
+    } else if (this.page?.asking) return true;
+    else if (this.menu) this.menu.input(word);
+    else if (word === 'pick') this.back(); // nothing to choose from: you have read it
     return true;
   }
   back() {

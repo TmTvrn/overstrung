@@ -51,7 +51,7 @@ const LESSONS = [
   },
 ];
 const READ = 1.6; // seconds a hint stays, at least, once it is up
-const TIRED = 7; // and at most: then it lets you be
+const TIRED = 12; // and at most: then it lets you be
 const REST = 5; // seconds between one hint and the next
 const TELLS = 2; // times it will say a thing you don't do
 

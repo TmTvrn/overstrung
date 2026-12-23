@@ -1,6 +1,7 @@
 /** Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, a little of it worn away.
     The glint that crosses it is a second, brighter copy seen through a narrow slot; slot and copy are only ever moved, never redrawn. */
 import { createElement, Fade } from '../dom.js';
+import { motion } from '../calm.js';
 import { down, LEAN } from './perspective.js';
 
 const SLOT = 1.1; // em, how wide the glint is
@@ -20,9 +21,9 @@ export function layFloor(root) {
   floor.style.transform = `rotateX(${LEAN}deg)`;
   return floor;
 }
-/** Put an element on the floor, its middle at depth z. Its own lettering must be the page's size, or its em isn't ours. */
-export function layOnFloor(element, z) {
-  element.style.transform = `translate(-50%, -50%) translateY(${down(z).toFixed(3)}em)`;
+/** Put an element on the floor, its middle at depth z, or its foot. Its own lettering must be the page's size, or its em isn't ours. */
+export function layOnFloor(element, z, by = 'middle') {
+  element.style.transform = `translate(-50%, ${by === 'foot' ? -100 : -50}%) translateY(${down(z).toFixed(3)}em)`;
 }
 
 /** One line of gold. `again`: seconds between glints, or 0 for one as it arrives. */
@@ -56,7 +57,7 @@ export class GoldLettering extends Fade {
     if (this.again && this.glint > this.again) this.glint = 0;
     const x = (this.glint - 0.25) * PACE;
     if (!this.wide) this.wide = this.gold.offsetWidth / parseFloat(getComputedStyle(this.element).fontSize);
-    const on = x > -SLOT && x < this.wide + SLOT;
+    const on = !motion.calm && x > -SLOT && x < this.wide + SLOT;
     if (on !== this.lit) {
       this.lit = on;
       this.slot.style.visibility = on ? '' : 'hidden';
@@ -67,11 +68,11 @@ export class GoldLettering extends Fade {
   }
 }
 
-/** A plain line of words on the floor, for hints. */
+/** A line or two of plain words on the floor, for hints. Its foot is at depth z, so a second line goes above and not over the rim. */
 export class PlainLettering extends Fade {
   constructor(floor, style, z) {
     super(createElement('div', 'ov-line', floor), 0.4, 0.3);
-    layOnFloor(this.element, z);
+    layOnFloor(this.element, z, 'foot');
     this.span = createElement('div', style, this.element);
     this.words = '';
   }

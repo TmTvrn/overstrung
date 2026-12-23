@@ -2,7 +2,14 @@
     and right and returns 0..1, how far along it now is, for the note it plays; undefined if there was nowhere to go. */
 import { clamp } from '../../shared/math.js';
 import { Spring } from '../../shared/motion.js';
+import { motion } from '../calm.js';
 import { createElement } from '../dom.js';
+
+/** How far the lettering's ink reaches above and below the middle of a line, in its own em: an l's top, a y's tail. */
+const RISES = 0.41;
+const HANGS = 0.5;
+const WIRE = 0.3; // em of the page, how thick the wire looks
+const CLEAR = 0.1; // and the least there is between it and a tail, however large the lettering
 
 class Row {
   constructor(parent, name, className = '') {
@@ -11,6 +18,19 @@ class Row {
     this.element.tabIndex = -1;
     this.element.setAttribute('role', 'menuitem');
     this.label = createElement('span', 'ov-label', this.element, name);
+  }
+  /** Where the wire goes when this is the line you are on, in em of the page: a quarter of the way from this line's ink to the next one's,
+      so that it plainly belongs to this one. */
+  measure(em) {
+    const { offsetTop, offsetHeight, offsetLeft, offsetWidth } = this.element;
+    const letter = parseFloat(getComputedStyle(this.element).fontSize) / em;
+    const tall = offsetHeight / em;
+    const gap = Math.max(CLEAR, (tall - (RISES + HANGS) * letter - WIRE) / 4);
+    this.wire = {
+      y: offsetTop / em + tall / 2 + HANGS * letter + gap + WIRE / 2,
+      x: offsetLeft / em,
+      wide: offsetWidth / em,
+    };
   }
 }
 
@@ -27,7 +47,8 @@ export class Choice extends Row {
   constructor(parent, name, choices, { get, set, note }) {
     super(parent, name);
     Object.assign(this, { choices, get, set, note });
-    const box = createElement('span', 'ov-choice', this.element);
+    const box = (this.box = createElement('span', 'ov-choice', this.element));
+    this.way = 1;
     this.less = createElement('i', 'ov-less', box);
     this.word = createElement('span', 'ov-word', box);
     this.more = createElement('i', 'ov-more', box);
@@ -45,24 +66,30 @@ export class Choice extends Row {
     this.less.classList.toggle('is-end', at === 0);
     this.more.classList.toggle('is-end', at === this.choices.length - 1);
   }
-  press(event) {
-    this.back = event.target === this.less;
+  /** The left half goes back and the right half on. */
+  press({ target, clientX }) {
+    this.way = 1;
+    this.arrow = target === this.less || target === this.more;
+    if (!this.box.contains(target)) return;
+    const { left, width } = this.box.getBoundingClientRect();
+    if (clientX < left + width / 2) this.way = -1;
   }
   turn(way) {
-    const to = clamp(this.at + way, 0, this.choices.length - 1);
+    return this.to(this.at + way);
+  }
+  to(i) {
+    const to = clamp(i, 0, this.choices.length - 1);
     if (to === this.at) return undefined;
     this.set(this.choices[to][0]);
     this.show();
     return to / (this.choices.length - 1);
   }
-  /** Picking goes on to the next, and round again. */
+  /** Goes round again at the end, except from an arrow, which can be seen to be spent. */
   pick() {
-    if (this.back) this.turn(-1);
-    else if (this.turn(1) === undefined) {
-      this.set(this.choices[0][0]);
-      this.show();
-    }
-    this.back = false;
+    const { way, arrow } = this;
+    this.way = 1;
+    this.arrow = false;
+    if (this.turn(way) === undefined && !arrow) this.to(way > 0 ? 0 : this.choices.length - 1);
   }
 }
 
@@ -78,6 +105,11 @@ export class Slider extends Row {
     this.rail = createElement('span', 'ov-rail', this.line);
     this.weight = createElement('span', 'ov-weight', this.rail);
     this.number = createElement('span', 'ov-number', box);
+    const { element } = this;
+    element.setAttribute('role', 'slider');
+    element.ariaLabel = name;
+    element.ariaValueMin = Math.round(least * 10);
+    element.ariaValueMax = 10;
     this.spring = new Spring(700, 38);
     this.show();
     this.spring.rest(this.k);
@@ -87,7 +119,7 @@ export class Slider extends Row {
     return (this.get() - this.least) / (1 - this.least);
   }
   show() {
-    this.number.textContent = Math.round(this.get() * 10);
+    this.number.textContent = this.element.ariaValueNow = Math.round(this.get() * 10);
   }
   place() {
     this.rail.style.transform = `translateX(${(this.spring.x * 100).toFixed(2)}%)`;
@@ -95,7 +127,8 @@ export class Slider extends Row {
   move(dt) {
     this.spring.to = this.k;
     if (this.spring.settled) return;
-    this.spring.step(dt);
+    if (motion.calm) this.spring.rest(this.k);
+    else this.spring.step(dt);
     this.place();
   }
   to(step) {
@@ -108,15 +141,21 @@ export class Slider extends Row {
   turn(way) {
     return this.to(Math.round(this.k * this.steps) + way);
   }
+  end(way) {
+    return this.to(way < 0 ? 0 : this.steps);
+  }
   /** Take hold of the weight, or put it down anywhere along the scale. */
   press(event) {
     if (!event.target.closest('.ov-scale')) return;
     const { left, width } = this.line.getBoundingClientRect();
+    const { classList } = this.element;
+    classList.add('is-held');
     const drag = e => {
       const k = this.to(Math.round(((e.clientX - left) / width) * this.steps));
       if (k !== undefined) this.dragged?.(k);
     };
     const done = () => {
+      classList.remove('is-held');
       removeEventListener('pointermove', drag);
       removeEventListener('pointerup', done);
       removeEventListener('pointercancel', done);
@@ -134,15 +173,36 @@ export class Tabs extends Row {
     super(parent, '', 'ov-pages');
     this.turnTo = turnTo;
     this.keys = Object.keys(names);
+    this.element.setAttribute('role', 'tablist');
     this.tabs = this.keys.map(key => createElement('span', 'ov-page', this.element, names[key]));
+    for (const tab of this.tabs) tab.setAttribute('role', 'tab');
     this.at = 0;
+    this.hit = -1;
   }
   show(key) {
     this.at = this.keys.indexOf(key);
-    this.tabs.forEach((tab, i) => tab.classList.toggle('is-open', i === this.at));
+    this.tabs.forEach((tab, i) => {
+      tab.classList.toggle('is-open', i === this.at);
+      tab.ariaSelected = i === this.at;
+    });
   }
-  press(event) {
-    this.hit = this.tabs.indexOf(event.target);
+  /** Under the open page alone: it is the pages you are on, and this one of them. */
+  measure(em) {
+    const { element } = this;
+    const tab = this.tabs[this.at];
+    this.wire = {
+      y: (element.offsetTop + tab.offsetTop + tab.offsetHeight) / em + WIRE,
+      x: (element.offsetLeft + tab.offsetLeft) / em,
+      wide: tab.offsetWidth / em,
+    };
+  }
+  /** Between two of them it is the nearer. */
+  press({ clientX }) {
+    const away = this.tabs.map(tab => {
+      const { left, right } = tab.getBoundingClientRect();
+      return Math.max(left - clientX, clientX - right);
+    });
+    this.hit = away.indexOf(Math.min(...away));
   }
   turn(way) {
     const to = this.at + way;

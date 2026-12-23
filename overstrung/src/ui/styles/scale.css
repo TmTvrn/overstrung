@@ -1,0 +1,37 @@
+/* The only sizes there are. Every gap and every letter size on the title and the card comes from here; docs/design.md says which to use when.
+   --u is one em of the picture, a 45th of its height, whatever the lettering around it: a line's own em is its letter size, so gaps
+   counted in that would grow and shrink with the words. */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 16px;
+}
+#lettering {
+  --u: 1em;
+
+  /* inside a thing */
+  --space-25: calc(0.25 * var(--u));
+  --space-50: calc(0.5 * var(--u));
+  --space-75: calc(0.75 * var(--u));
+  --space-100: var(--u);
+  /* between things */
+  --space-150: calc(1.5 * var(--u));
+  --space-200: calc(2 * var(--u));
+  --space-300: calc(3 * var(--u));
+  /* between the parts of a page */
+  --space-400: calc(4 * var(--u));
+
+  /* letters: each grows by the whole of --text, the player's choice, except the heading, which is large enough already */
+  --size-small: calc(1.35 * var(--text, 1) * var(--u));
+  --size-line: calc(1.62 * var(--text, 1) * var(--u));
+  --size-name: calc(1.75 * var(--text, 1) * var(--u));
+  --size-list: calc(2.15 * (0.5 + 0.5 * var(--text, 1)) * var(--u));
+  --size-head: calc(2.9 * var(--u));
+
+  /* ink on the card, by how much it matters */
+  --ink: #140803;
+  --ink-line: rgba(42, 22, 9, 0.88);
+  --ink-quiet: rgba(42, 22, 9, 0.82);
+  --ink-spent: rgba(42, 22, 9, 0.38);
+  --ink-red: #6c190d; /* for good news and for "press a key"; the words say it too */
+}

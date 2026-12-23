@@ -7,8 +7,7 @@ import { TEXT } from '../text.js';
 import { clock } from './results.js';
 
 const words = TEXT.title;
-const LAST = 6.5; // depth on the floor of the end of the list, clear of the rim
-const PITCH = 1.15; // and of each line
+const LAST = 6.4; // depth on the floor of the foot of the list, clear of the rim
 
 export class Title {
   constructor(ui, floor) {
@@ -16,6 +15,7 @@ export class Title {
     this.name = new GoldLettering(floor, 'ov-title', -3.1, { again: 6.8 });
     this.name.write(TEXT.name);
     this.fade = new Fade(createElement('div', 'ov-list', floor), 0.5, 0.25);
+    layOnFloor(this.fade.element, LAST, 'foot');
     this.build();
   }
   /** Built again each time it is shown: winning adds a line. */
@@ -24,8 +24,9 @@ export class Title {
     const list = this.fade.element;
     list.replaceChildren();
     const { settings, records } = ui;
+    // What you have managed is said beside what would better it, not beside the difficulty it was managed at.
     const best = createElement('span', 'ov-best');
-    const farthest = createElement('span', 'ov-best is-near');
+    const farthest = createElement('span', 'ov-best');
     const showBest = () => {
       const { time } = records.best(settings.level);
       const { wave } = records.best(`encore.${settings.level}`);
@@ -39,9 +40,10 @@ export class Title {
         showBest();
       },
     });
-    this.level.element.append(best);
     showBest();
-    const rows = [new Action(list, words.play, () => ui.act.start())];
+    const play = new Action(list, words.play, () => ui.act.start());
+    play.element.append(best);
+    const rows = [play];
     if (records.wonAny) {
       const encore = new Action(list, words.encore, () => ui.act.start({ encore: true }));
       encore.element.append(farthest);
@@ -51,7 +53,6 @@ export class Title {
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));
     for (const row of rows) list.append(row.element);
-    layOnFloor(list, LAST - (rows.length * PITCH) / 2);
     this.menu = new Menu(list, rows, { hear: ui.hear });
     this.menu.mark(true);
   }

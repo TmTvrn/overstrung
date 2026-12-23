@@ -1,6 +1,8 @@
 /* Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, so it lies in the same
    perspective as the floor. 1em is 1/45 of the picture's height, and --text is how much larger than that the player wants it. */
+@import url('scale.css');
 @import url('menu-items.css');
+@import url('title.css');
 @import url('card.css');
 @import url('pages.css');
 
@@ -54,8 +56,14 @@
   background: linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
   -webkit-background-clip: text;
   background-clip: text;
-  -webkit-mask: var(--wear) 0 0 / 17em 17em;
-  mask: var(--wear) 0 0 / 17em 17em;
+  /* where the leaf has worn through, some of it stays: a stroke bitten right across turns an l into an i */
+  --left: linear-gradient(rgb(0 0 0 / 0.4) 0 0);
+  -webkit-mask:
+    var(--left),
+    var(--wear) 0 0 / 17em 17em;
+  mask:
+    var(--left),
+    var(--wear) 0 0 / 17em 17em;
 }
 /* the glint: a slot that slides, and in it a brighter copy that doesn't */
 .ov-glint {
@@ -81,28 +89,37 @@
   -webkit-background-clip: text;
   background-clip: text;
 }
+/* The gold sizes. They are outside the five in scale.css, and --text leaves them alone: these are signs, a word or two seen for a
+   moment, already larger than anything else in the picture. */
 .ov-title {
   font-size: 7.4em;
   letter-spacing: 0.035em;
-}
-.ov-wave {
-  font-size: 4.4em;
-  letter-spacing: 0.03em;
 }
 .ov-end {
   font-size: 6.4em;
   letter-spacing: 0.02em;
 }
+.ov-wave {
+  font-size: 4.4em;
+  letter-spacing: 0.03em;
+}
+
 .ov-hint {
+  width: max-content;
+  max-width: calc(44 * var(--u)); /* the floor brings it nearer: seen, three fifths of the picture */
+  white-space: normal;
+  text-wrap: balance;
   font:
-    calc(1.75em * var(--text, 1)) / 1.5 'Overstrung Text',
+    var(--size-name) / 1.35 'Overstrung Text',
     'Gill Sans',
     sans-serif;
   letter-spacing: 0.015em;
   color: #fbe6b4;
+  /* close and dark first: it has to be read over a lit wire */
   text-shadow:
-    0 0 0.12em #160a04,
-    0 0 0.12em #160a04,
+    0 0 0.09em #160a04,
+    0 0 0.09em #160a04,
+    0 0 0.16em #160a04,
     0 0.06em 0.3em #160a04,
     0 0 0.7em rgba(22, 10, 4, 0.8);
 }

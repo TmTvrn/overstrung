@@ -2,6 +2,7 @@
 import { Stage } from './view/stage.js';
 import { AudioEngine, prepare } from './audio/index.js';
 import { UserInterface } from './ui/index.js';
+import { motion } from './ui/calm.js';
 import { Settings } from './game/settings.js';
 import { Input } from './game/input.js';
 import { Rumble } from './game/rumble.js';
@@ -14,6 +15,7 @@ const $ = id => document.getElementById(id);
 const box = $('stage');
 const settings = new Settings(
   ask.has('quality') ? { quality: ask.get('quality') } : filming ? { quality: 'high' } : {},
+  motion.calm ? { shake: 0.3 } : {},
 );
 
 /** It can't go on: say so in words, not with a line that never fills. */

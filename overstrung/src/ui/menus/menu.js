@@ -10,7 +10,8 @@ export class Menu {
     this.at = 0;
     this.picked = 0;
     this.wire = new Underline(element);
-    element.setAttribute('role', 'menu');
+    const plain = rows.every(row => row.element.getAttribute('role') === 'menuitem');
+    element.setAttribute('role', plain ? 'menu' : 'group'); // a menu may not have a slider in it
     for (const row of rows) {
       const { element: e } = row;
       // Only a pointer that really moves takes the focus; a list sliding in under a resting one doesn't.
@@ -29,7 +30,7 @@ export class Menu {
   }
   /** Read where the lines are. Only ever called as a menu opens or the lettering changes size. */
   measure(em) {
-    for (const row of this.rows) row.y = (row.element.offsetTop + row.element.offsetHeight) / em;
+    for (const row of this.rows) row.measure(em);
     this.mark(true);
   }
   named(label) {
@@ -40,7 +41,7 @@ export class Menu {
   }
   mark(still) {
     for (const row of this.rows) row.element.classList.toggle('is-on', row === this.row);
-    if (this.row.y !== undefined) this.wire.go(this.row.y, still);
+    if (this.row.wire) this.wire.go(this.row.wire, still);
     this.told?.(this.row);
   }
   focus(row, still) {
@@ -54,10 +55,19 @@ export class Menu {
     const n = this.rows.length;
     if (word === 'up' || word === 'down') this.focus(this.rows[(this.at + (word === 'up' ? n - 1 : 1)) % n]);
     else if (word === 'left' || word === 'right') this.turn(word === 'left' ? -1 : 1);
+    else if (word === 'first' || word === 'last') this.end(word === 'first' ? -1 : 1);
     else if (word === 'pick') this.pick();
   }
   turn(way) {
-    const k = this.row.turn?.(way);
+    this.turned(this.row.turn?.(way));
+  }
+  /** As far as it goes: a scale to its end, or else the list to its own. */
+  end(way) {
+    if (this.row.end) this.turned(this.row.end(way));
+    else this.focus(this.rows[way < 0 ? 0 : this.rows.length - 1]);
+  }
+  /** `k`: how far along the line now is, or undefined if it had nowhere to go. */
+  turned(k) {
     if (k === undefined) return;
     this.wire.pluck(0.5);
     this.hear('move', k);

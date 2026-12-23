@@ -43,10 +43,9 @@ export class Results {
     const stamp = createElement('div', `ov-stamp ${won || encore ? '' : 'is-lost'}`, paper);
     createElement('span', '', stamp, verdict(report));
     this.stamp = stamp;
-    const box = createElement('div', 'ov-rows ov-narrow', paper);
+    const box = createElement('div', 'ov-rows', paper);
     const rows = [new Action(box, words.again, () => ui.act.restart())];
     if (ui.records.wonAny && !encore) rows.push(new Action(box, words.encore, () => ui.act.start({ encore: true })));
-    rows.push(new Action(box, words.title, () => ui.act.quit()));
-    return { box, rows };
+    return { box, rows, foot: [['back', TEXT.pause.quit]] };
   }
 }

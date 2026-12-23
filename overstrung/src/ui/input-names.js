@@ -21,14 +21,14 @@ export function keyName(code) {
   return code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 }
 
-/** The words that go in the braces. */
+/** The words that go in the braces, and on the keys at the foot of a card. `turn` is a pair: back a page, on a page. */
 export function inputNames(device, keys) {
   if (device === 'pad') {
     const pads = navigator.getGamepads?.() || [];
     const id = [...pads].find(p => p?.connected)?.id || '';
     const maker = MAKERS.find(([pattern]) => pattern.test(id))?.[1] || 'xbox';
     const [pick, back, fire] = TEXT.hands.pad[maker];
-    return { fire, pick, back, dash: back, move: TEXT.hands.stick };
+    return { fire, pick, back, dash: back, move: TEXT.hands.stick, turn: TEXT.hands.shoulders[maker] };
   }
   const { fire, pick, back } = TEXT.hands.keys;
   return {
@@ -37,5 +37,6 @@ export function inputNames(device, keys) {
     back,
     dash: keyName(keys.dash[0]),
     move: [keys.up, keys.left, keys.down, keys.right].map(k => keyName(k[0])).join(' '),
+    turn: ['KeyQ', 'KeyE'].map(keyName),
   };
 }

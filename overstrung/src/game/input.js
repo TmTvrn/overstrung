@@ -11,14 +11,19 @@ const MENU = {
   ArrowDown: 'down',
   ArrowLeft: 'left',
   ArrowRight: 'right',
+  Home: 'first',
+  End: 'last',
   Enter: 'pick',
   NumpadEnter: 'pick',
 };
+const PAGE = { KeyQ: 'previous', KeyE: 'next' };
+const PICKS = new Set(['Enter', 'NumpadEnter', 'Space']);
 /** Each button: its word in a menu, and if no menu wants it, what it does in play. */
 const PAD = {
   0: ['pick', 'fire'],
   1: ['back', 'dash'],
-  5: ['', 'dash'],
+  4: ['previous', ''],
+  5: ['next', 'dash'],
   7: ['', 'fire'],
   9: ['', 'pause'],
   12: ['up', ''],
@@ -29,7 +34,7 @@ const PAD = {
 
 export class Input {
   /** box: where the picture is. `listener` hears about everything first, and answers true to keep it from moving you:
-        onWord(word)      a menu word ('up', 'pick', 'back'...), 'pause', or 'any' for a press that means nothing else
+        onWord(word)      a menu word ('up', 'pick', 'back', 'next'...), 'pause', or 'any' for a press that means nothing else
         onKey(code)       every key, while one is being chosen
         onDevice(device)  'keys' or 'pad', when the player changes from one to the other */
   constructor(box, listener) {
@@ -46,7 +51,14 @@ export class Input {
     this.byCode = new Map();
     addEventListener('keydown', e => this.keydown(e));
     addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('pointermove', e => this.point(e));
+    // A page moving under a resting pointer is reported as a move too, and mustn't take over from a gamepad.
+    let seen = '';
+    addEventListener('pointermove', e => {
+      const at = `${e.clientX} ${e.clientY}`;
+      if (at === seen) return;
+      seen = at;
+      this.point(e);
+    });
     box.addEventListener('pointerdown', e => this.press(e));
     addEventListener('pointerup', e => {
       if (e.button !== 2) this.trigger.down = false;
@@ -65,6 +77,7 @@ export class Input {
   using(device) {
     if (this.device === device) return;
     this.device = device;
+    this.box.classList.toggle('is-pad', device === 'pad'); // no pointer while a gamepad is in hand
     this.listener.onDevice(device);
   }
 
@@ -72,12 +85,15 @@ export class Input {
   keydown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const what = this.byCode.get(e.code);
-    if (what || MENU[e.code]) e.preventDefault();
+    const tab = e.code === 'Tab' && (e.shiftKey ? 'up' : 'down');
+    if (what || tab || MENU[e.code]) e.preventDefault();
     this.using('keys');
+    if (e.repeat && PICKS.has(e.code)) return; // held down, it would pick from the next card as well
     // The menus come first, and may keep a key to themselves while one is being chosen.
     if (this.listener.onKey(e.code)) return;
+    if (PAGE[e.code] && this.listener.onWord(PAGE[e.code])) return;
     const word =
-      MENU[e.code] || (e.code === 'Escape' ? 'back' : ['up', 'down', 'left', 'right'].includes(what) && what);
+      tab || MENU[e.code] || (e.code === 'Escape' ? 'back' : ['up', 'down', 'left', 'right'].includes(what) && what);
     if (word && this.listener.onWord(word)) return;
     if (e.repeat) return;
     if (what === 'pause' && this.listener.onWord('pause')) return;
@@ -133,7 +149,10 @@ export class Input {
     if (going !== held) {
       this.pad.held = going;
       this.pad.until = now + FIRST * 1000;
-      if (way) this.listener.onWord(way);
+      if (way) {
+        this.using('pad');
+        this.listener.onWord(way);
+      }
     } else if (going && now > this.pad.until) {
       this.pad.until = now + AGAIN * 1000;
       this.listener.onWord(going);

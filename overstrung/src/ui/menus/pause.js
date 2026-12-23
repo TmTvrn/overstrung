@@ -21,6 +21,10 @@ export class Pause {
       new Action(box, words.restart, () => ui.act.restart()),
       new Action(box, words.quit, () => ui.act.quit()),
     ];
-    return { box, rows, foot: TEXT.foot.resume };
+    // The last two end your game, so they stand apart and say so.
+    const [again, quit] = rows.slice(-2);
+    again.element.classList.add('is-apart');
+    again.note = quit.note = words.lost;
+    return { box, rows, foot: [['back', TEXT.foot.resume]] };
   }
 }
