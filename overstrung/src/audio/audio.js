@@ -24,9 +24,8 @@ export class Audio {
     if (this.live) this.bank.begin();
     else this.bank.finish();
     this.mixer = new Mixer(ctx, dest);
-    this.bank.when('resonance', buffer => {
-      this.mixer.room.buffer = buffer;
-    });
+    this.bank.when('box', buffer => (this.mixer.box.buffer = buffer));
+    this.bank.when('hum', buffer => (this.mixer.hum.buffer = buffer));
     this.voices = new Voices(ctx, this.mixer, this.bank, () => this.dice());
     this.pitches = new Map(); // what note each string is
     this.foes = new Map(); // where each creature was last tick, and what it was doing
@@ -67,6 +66,7 @@ export class Audio {
   hear(W, dt = 1 / 60) {
     // A context that isn't running has a clock that isn't either: everything said now would be shouted at once when it wakes.
     if (this.live && this.ctx.state !== 'running') return;
+    this.mixer.hear();
     if (W.tick < this.tick) this.reset();
     this.tick = W.tick;
     for (let i = 0; i < W.strings.length; i++) this.pitches.set(W.strings[i].id, W.strings[i].note);

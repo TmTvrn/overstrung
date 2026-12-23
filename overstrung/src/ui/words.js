@@ -138,7 +138,6 @@ export const WORDS = {
     Equal: '=',
     Backquote: '`',
   },
-  stats: '{fps} fps   {cpu} ms script   {draws} draws   {scale}% size   {quality}',
 };
 
 /** Fill in the braces. */

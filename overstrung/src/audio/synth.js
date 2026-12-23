@@ -61,6 +61,24 @@ export function tidy(out, sr, fade = 0.02) {
   return out;
 }
 
+/** What the desk would otherwise do to every sound, live, for ever: no rumble, and a little more air, because the room swallows some of
+    what makes wire sound like wire. */
+const RUMBLE = 12; // Hz
+const AIR = { above: 3200, by: 1.41 }; // three decibels
+export function voiced(out, sr) {
+  const deep = 1 - Math.exp((-2 * Math.PI * RUMBLE) / sr);
+  const high = 1 - Math.exp((-2 * Math.PI * AIR.above) / sr);
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < out.length; i++) {
+    a += (out[i] - a) * deep;
+    const x = out[i] - a;
+    b += (x - b) * high;
+    out[i] = b + (x - b) * AIR.by;
+  }
+  return out;
+}
+
 // A struck thing: modes as [ratio, amount, T60] over a base pitch, plus the tick of contact.
 export function struck(sr, seconds, seed, parts) {
   const rnd = chance(seed),

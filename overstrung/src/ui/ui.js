@@ -51,7 +51,6 @@ export class Ui {
     this.turns.changed = (n, of) => (this.turns.element.ariaLabel = say(WORDS.health, { n, of }));
     this.titles = new Title(this, floor);
     this.card = new Card(root);
-    this.printed = make('div', 'ov-stats', root);
     this.hints = new Hints(this.hint, this.records, this.names);
 
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,6 +58,7 @@ export class Ui {
     calm.addEventListener('change', obey);
     obey();
     new ResizeObserver(() => this.resize()).observe(root);
+    new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
     document.addEventListener('fullscreenchange', () => this.page?.refresh?.());
     this.ready = this.link().then(() =>
       Promise.all(['Display', 'Text'].map(f => document.fonts.load(`20px "Overstrung ${f}"`))),
@@ -86,7 +86,11 @@ export class Ui {
   /** Tell the open menu where its lines have landed. */
   fit() {
     this.menu?.measure(this.em);
+    this.squeeze();
     if (this.menu !== this.titles.menu) this.titles.menu.measure(this.em);
+  }
+  squeeze() {
+    if (this.page) this.card.fit(this.em, this.root.clientWidth / this.em);
   }
   /** Before a new fight. */
   fresh() {
@@ -104,7 +108,6 @@ export class Ui {
     this.settings = settings;
     this.hints.configure(settings);
     this.root.style.setProperty('--text', settings.text || 1);
-    this.printed.style.visibility = settings.stats ? 'visible' : 'hidden';
     this.page?.refresh?.();
     if (this.text !== settings.text) this.fit();
     this.text = settings.text;
@@ -200,12 +203,6 @@ export class Ui {
     if (code !== 'Space' || this.screen === 'play') return false;
     this.input('pick');
     return true;
-  }
-  /** What the stage has measured, a couple of times a second. */
-  readout(stats) {
-    const scale = Math.round((stats.scale || 1) * 100);
-    const [fps, cpu] = [Math.round(stats.fps), (stats.cpu || 0).toFixed(1)];
-    this.printed.textContent = say(WORDS.stats, { ...stats, fps, cpu, scale });
   }
 
   // ── every picture ─────────────────────────────────────────────────────────

@@ -73,7 +73,7 @@
 }
 .ov-table {
   display: grid;
-  grid-template-columns: 1fr auto 6.6em;
+  grid-template-columns: 1fr auto 4.2em; /* the figure ends the line, as on any form */
   align-items: baseline;
   margin: 0 1.6em 1.1em;
   font-size: calc(1.55em * (0.6 + 0.4 * var(--text, 1)));

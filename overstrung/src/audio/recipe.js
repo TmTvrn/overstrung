@@ -1,8 +1,9 @@
 /** Everything that has to be made before the piano can play, in the order it is wanted: the title's soft notes first, the boss's
     last breath last. The same list is worked through by the worker, by the page if there is no worker, and by the tools. */
-import { piano, resonance, strain, bowed, slap, scrape } from './strings.js';
+import { piano, box, hum, strain, bowed, slap, scrape } from './strings.js';
 import { HANDS } from './hands.js';
 import { THINGS, roll } from './things.js';
+import { voiced } from './synth.js';
 
 /** Notes recorded; the ones between are borrowed from the nearest. */
 export const FELT = [26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66, 70, 74];
@@ -16,17 +17,18 @@ const wire = m => sr => piano(m, sr, { seconds: Math.max(1.2, 7 * 2 ** (-(m - 26
 const shelf = things =>
   Object.entries(things).flatMap(([group, make]) =>
     TAKES[group]
-      ? Array.from({ length: TAKES[group] }, (_, slot) => ({ group, slot, make: sr => [make(sr, slot)] }))
-      : [{ group, make: sr => [make(sr)] }],
+      ? Array.from({ length: TAKES[group] }, (_, slot) => ({ group, slot, make: sr => [voiced(make(sr, slot), sr)] }))
+      : [{ group, make: sr => [voiced(make(sr), sr)] }],
   );
 
 export const RECIPE = [
-  ...FELT.map(m => ({ group: 'felt', slot: m, make: sr => [felt(m)(sr)] })),
-  { group: 'resonance', make: resonance },
+  ...FELT.map(m => ({ group: 'felt', slot: m, make: sr => [voiced(felt(m)(sr), sr)] })),
+  { group: 'box', make: box },
+  { group: 'hum', make: hum },
   ...shelf(HANDS),
-  ...WIRE.map(m => ({ group: 'wire', slot: m, make: sr => [wire(m)(sr)] })),
+  ...WIRE.map(m => ({ group: 'wire', slot: m, make: sr => [voiced(wire(m)(sr), sr)] })),
   ...shelf({ strain, bowed, slap }),
-  { group: 'rollLead', make: sr => [roll(sr, false)] },
-  { group: 'rollGlass', make: sr => [roll(sr, true)] },
+  { group: 'rollLead', make: sr => [voiced(roll(sr, false), sr)] },
+  { group: 'rollGlass', make: sr => [voiced(roll(sr, true), sr)] },
   ...shelf({ ...THINGS, scrape }),
 ];

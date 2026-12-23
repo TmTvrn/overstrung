@@ -4,6 +4,8 @@ import { make, Spring } from './dom.js';
 
 const UP = -58; // em, out of sight
 const TILT = 7; // degrees it leans back, so it hangs in the room and not on the glass
+const ROOM = 39.2; // em from the top of the paper to the foot of the picture, allowing for the lean
+const SIDES = 5; // em left clear, both together
 const SWING = 0.06; // degrees of sway for each em a second it is moving
 
 export class Card {
@@ -27,6 +29,12 @@ export class Card {
       this.element.style.visibility = 'visible';
       this.sway.v = this.calm ? 0 : 34;
     }
+  }
+  /** However large the lettering and whatever the shape of the window, the whole of it is in the picture. `wide`: the picture's, in em. */
+  fit(em, wide) {
+    const { paper } = this;
+    const k = Math.min(1, (ROOM * em) / paper.offsetHeight, ((wide - SIDES) * em) / paper.offsetWidth);
+    paper.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : '';
   }
   /** A page turned, or a stamp brought down: it feels it. */
   nudge(by) {

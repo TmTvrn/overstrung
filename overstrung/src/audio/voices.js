@@ -22,18 +22,16 @@ class Strip {
     this.tone.Q.value = 0.3;
     this.gain = ctx.createGain();
     this.pan = ctx.createStereoPanner();
-    this.send = ctx.createGain();
     this.tone.connect(this.gain);
     this.gain.connect(this.pan);
-    this.pan.connect(lane.in);
-    this.pan.connect(this.send);
-    this.send.connect(lane.send);
+    this.lane = lane;
+    this.grit = grit;
     this.drive = null;
     if (grit) {
       this.drive = ctx.createGain();
       this.gain.connect(this.drive);
-      this.drive.connect(grit);
     }
+    this.on = false;
     this.source = null;
     this.born = 0;
     this.end = 0;
@@ -41,6 +39,20 @@ class Strip {
     this.leaving = false;
     this.turn = 0; // counts its sounds, so an old handle can't stop a new one
   }
+  /** Plugged into the desk only while it sounds: a filter with nothing in it costs as much as one at work, and there are eighty. */
+  plug(on) {
+    if (on === this.on) return;
+    this.on = on;
+    if (on) this.pan.connect(this.lane.in);
+    else this.pan.disconnect();
+    if (!this.drive) return;
+    if (on) this.drive.connect(this.grit);
+    else this.drive.disconnect();
+  }
+}
+function unplug() {
+  const { strip } = this;
+  if (strip.source === this) strip.plug(false);
 }
 
 export class Voices {
@@ -107,10 +119,9 @@ export class Voices {
     source.buffer = buffer;
     source.playbackRate.value = fall ? rate * 2 ** (fall / 12) : rate;
     if (fall) source.playbackRate.setTargetAtTime(rate, at, tau);
-    // The far end of the piano is quieter, duller, and more room than thing.
+    // The far end of the piano is quieter and duller.
     const far = clamp((NEAR - z) / DEEP);
     strip.pan.pan.value = clamp(x / 12, -1, 1) * WIDE;
-    strip.send.gain.value = 0.75 + far * 0.6;
     strip.tone.frequency.value = Math.min(lp, OPEN - 11000 * far);
     strip.gain.gain.cancelScheduledValues(0);
     strip.gain.gain.setValueAtTime(vol * (1.06 - 0.24 * far), at);
@@ -121,6 +132,9 @@ export class Voices {
       end = Math.min(end, at + hold * (1 + 0.35 * FADED));
     }
     source.connect(strip.tone);
+    source.strip = strip;
+    source.onended = unplug;
+    strip.plug(true);
     source.start(at);
     source.stop(end);
     strip.source = source;

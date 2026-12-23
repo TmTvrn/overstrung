@@ -24,25 +24,21 @@ class Slide {
   }
 }
 
-/** A recording that goes round and round, but only while it can be heard: a silent one would still keep the whole room working. */
+/** A recording that goes round and round, but only while it can be heard: even a silent one keeps the whole room working. */
 export class Loop {
-  constructor(audio, name, { lane, type = 'lowpass', Q = 0.7, tone = 600, send = 1 }) {
+  constructor(audio, name, { lane, type = 'lowpass', Q = 0.7, tone = 600 }) {
     const { ctx, bank, mixer } = audio;
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     const pan = ctx.createStereoPanner();
-    const room = ctx.createGain();
     filter.type = type;
     filter.Q.value = Q;
     filter.frequency.value = tone;
     gain.gain.value = 0;
-    room.gain.value = send;
     filter.connect(gain);
     gain.connect(pan);
-    pan.connect(mixer.lanes[lane].in);
-    pan.connect(room);
-    room.connect(mixer.lanes[lane].send);
-    Object.assign(this, { ctx, filter, source: null, buffer: null });
+    filter.frequency.automationRate = 'k-rate'; // a filter that moves every sample costs five times one that moves every 128
+    Object.assign(this, { ctx, filter, out: pan, lane: mixer.lanes[lane], source: null, buffer: null });
     bank.when(name, buffer => (this.buffer = buffer));
     this.rate = new Slide(null);
     this.tone = new Slide(filter.frequency);
@@ -56,6 +52,8 @@ export class Loop {
     source.playbackRate.value = this.rate.last || 1;
     source.connect(this.filter);
     source.start(now, now % this.buffer.duration); // not from the same place each time
+    source.onended = () => this.source || this.out.disconnect();
+    this.out.connect(this.lane.in);
     this.source = source;
     this.rate.param = source.playbackRate;
   }
@@ -179,16 +177,18 @@ export class Lasting {
       audio.one('pin', { vol: 0.09 + audio.dice() * 0.07, rate: audio.vary(0.12), x: f.x, z: f.z, rank: 0 });
     }
     // Tipping back to spit: the pins take the weight, one, two, three.
-    if (f.mode === 'aim' && was !== 'aim')
+    if (f.mode === 'aim' && was !== 'aim') {
+      audio.mixer.clear(2600, 0.32);
       for (let i = 0; i < 3; i++)
         audio.one('pin', {
           at: audio.now + i * 0.11,
-          vol: 0.16 + i * 0.05,
+          vol: 0.36 + i * 0.05,
           rate: 0.7 + i * 0.16,
           x: f.x,
           z: f.z,
           lane: 'tell',
         });
+    }
   }
   scissors(f, seen, was) {
     const { audio } = this;
@@ -196,7 +196,10 @@ export class Lasting {
       seen.gone = 0;
       audio.one('shear', { vol: 0.12, rate: 1.5 * audio.vary(), hold: 0.05, x: f.x, z: f.z });
     }
-    if (f.mode === 'open' && was !== 'open') audio.one('blades', { vol: 0.4, x: f.x, z: f.z, lane: 'tell', rank: 2 });
+    if (f.mode === 'open' && was !== 'open') {
+      audio.one('blades', { vol: 0.46, x: f.x, z: f.z, lane: 'tell', rank: 2 });
+      audio.mixer.clear(4200, 0.3, 6, 2);
+    }
   }
   metronome(f, seen, was, dt) {
     const { audio } = this;
@@ -214,11 +217,12 @@ export class Lasting {
     const cocking = f.mode === 'sweep' && f.resting && f.rest > (BEAT[f.phase]?.rest ?? 1e9) - COCKED;
     if (cocking && !seen.cocked) {
       const x = f.x + (f.side ? -6 : 6);
+      audio.mixer.clear(1100, 0.4, 14, 7);
       for (let i = 0; i < 4; i++)
         audio.one('creak', {
           at: audio.now + i * 0.1,
-          vol: 0.2 + i * 0.05,
-          rate: 0.62 + i * 0.13,
+          vol: 0.8 + i * 0.05,
+          rate: 1.05 + i * 0.14,
           x,
           z: f.z,
           lane: 'tell',

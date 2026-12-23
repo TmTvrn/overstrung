@@ -41,6 +41,7 @@
   box-sizing: border-box;
   width: var(--wide);
   min-height: 28em;
+  transform-origin: 50% 0;
   padding: 3.3em 3em 4.4em;
   color: #2a1609;
   font-family: 'Overstrung Text', 'Gill Sans', sans-serif;

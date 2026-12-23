@@ -107,41 +107,54 @@ export function scrape(sr) {
   }
   return tidy(level(out, 0.8), sr, 0.3);
 }
-/** The room is the piano itself: a short, dense wooden box, then every undamped string in the key singing back what it heard. */
-export function resonance(sr) {
-  const rnd = chance(200),
-    n = (sr * 3.4) | 0,
-    chans = [new Float32Array(n), new Float32Array(n)];
-  for (const out of chans) {
-    for (let i = 0; i < 90; i++)
-      mode(
-        out,
-        sr,
-        70 * (1 + i * 0.31) * (0.96 + rnd() * 0.08),
-        0.05 * (rnd() - 0.5) * 2,
-        0.32 / (1 + i * 0.035) + 0.05,
-        0.002 + rnd() * 0.012,
-        rnd() * 6.28,
-      );
+/** The room is the piano itself: a short, dense wooden box, then every undamped string in the key singing back what it heard. Playing
+    through it costs by its length and its channels, so it is cut in two where nobody can hear the join: the wood, short and in stereo,
+    and the strings after it, a hum with no place, long and in mono. */
+export const JOIN = 0.2; // seconds in that the strings begin to take over
+const CROSS = 0.16; // and how long that takes
+const RING = 2.1;
+const GAIN = 3540; // over the sample rate: as loud as a convolver left to judge the whole of it for itself
+function resonance(sr, channels) {
+  const rnd = chance(200);
+  return Array.from({ length: channels }, () => {
+    const out = new Float32Array((sr * (channels > 1 ? 0.55 : RING)) | 0);
+    for (let i = 0; i < 90; i++) {
+      const f = 70 * (1 + i * 0.31) * (0.96 + rnd() * 0.08);
+      const amp = 0.05 * (rnd() - 0.5) * 2;
+      mode(out, sr, f, amp, 0.32 / (1 + i * 0.035) + 0.05, 0.002 + rnd() * 0.012, rnd() * 6.28);
+    }
     noise(out, sr, rnd, { at: 0.004, len: 0.5, amp: 0.28, lo: 120, hi: 3800, attack: 0.004, curve: 5 });
     for (let o = 0; o < 5; o++)
       for (const s of [0, 3, 5, 7, 10])
         for (let k = 1; k < 5; k++) {
           const f = hz(26 + o * 12 + s) * k * (1 + (rnd() - 0.5) * 0.0012);
-          if (f < 5000)
-            mode(
-              out,
-              sr,
-              f,
-              (0.011 * (rnd() - 0.5) * 2) / Math.sqrt(k),
-              4.6 / (1 + f / 900),
-              0.01 + rnd() * 0.05,
-              rnd() * 6.28,
-            );
+          const amp = (0.011 * (rnd() - 0.5) * 2) / Math.sqrt(k);
+          if (f < 5000) mode(out, sr, f, amp, 4.6 / (1 + f / 900), 0.01 + rnd() * 0.05, rnd() * 6.28);
         }
-    tidy(out, sr, 0.5);
-  }
-  return chans;
+    return out;
+  });
+}
+export function box(sr) {
+  const from = (JOIN * sr) | 0;
+  const long = (CROSS * sr) | 0;
+  return resonance(sr, 2).map(out =>
+    tidy(
+      out.slice(0, from + long).map(v => (v * GAIN) / sr),
+      sr,
+      CROSS,
+    ),
+  );
+}
+export function hum(sr) {
+  const [out] = resonance(sr, 1);
+  const cross = CROSS * sr;
+  return [
+    tidy(
+      out.slice((JOIN * sr) | 0).map((v, i) => (v * GAIN * Math.min(1, i / cross)) / sr),
+      sr,
+      0.6,
+    ),
+  ];
 }
 /** The lowest strings bowed, for the score to lean on: a loop of whole cycles at D2, slowly beating. Most of it is overtones, so a
     small speaker that can't move that much air still suggests the note. */

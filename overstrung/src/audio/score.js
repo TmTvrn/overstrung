@@ -31,7 +31,7 @@ export class Score {
     this.replies = []; // notes owed to the player, one an eighth
     this.home = 0; // the root the player chose, and for how many bars it holds
     this.stay = 0;
-    this.drone.vol.to(0, this.audio.now, 0.3);
+    this.drone.volume(0, this.audio.now, 0.3);
   }
   wave(n) {
     this.heat = Math.max(0, Math.min(2, n));
@@ -65,7 +65,7 @@ export class Score {
   // ── keeping time ──────────────────────────────────────────────────────────
   hear(W, dt) {
     if (this.off || (W.mode !== 'play' && W.mode !== 'title')) {
-      this.drone.vol.to(0, this.audio.now, 0.1);
+      this.drone.volume(0, this.audio.now, 0.1);
       return;
     }
     this.press *= Math.exp(-dt / CALM);
@@ -115,7 +115,7 @@ export class Score {
   bow(vol) {
     const now = this.audio.now;
     const root = this.stay > 0 ? this.home : ROOTS[(this.n >> 2) % ROOTS.length];
-    this.drone.vol.to(vol, now, 0.5);
+    this.drone.volume(vol, now, 0.5);
     this.drone.rate.to(2 ** ((root - 26) / 12), now, 0.12);
     this.drone.tone.to(260 + 1300 * vol + 420 * this.press, now, 0.4);
   }

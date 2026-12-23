@@ -35,10 +35,10 @@ export class Results {
       if (run[k] === undefined) continue;
       const print = k === 'time' ? clock : String;
       make('dt', '', table, words[k]);
-      make('dd', 'ov-figure', table, print(run[k]));
       const beaten = fresh.includes(k);
       const old = before[k] === undefined ? '' : `${words.yours} ${print(before[k])}`;
       make('dd', beaten ? 'ov-fresh' : 'ov-old', table, beaten ? words.fresh : old);
+      make('dd', 'ov-figure', table, print(run[k]));
     }
     const stamp = make('div', `ov-stamp ${won || encore ? '' : 'is-lost'}`, paper);
     make('span', '', stamp, verdict(report));

@@ -103,12 +103,15 @@ export const WORLD_SAYS = {
   hurt(a, { x, z }) {
     a.one('slap', { vol: 0.75, x, z, lane: 'tell', rank: 3 });
     a.mixer.dip(0.3, 0.9);
+    a.mixer.clear(900, 0.2, 10, 4);
   },
   spit(a, { x, z }) {
-    a.one('spit', { vol: 0.5, rate: a.vary(), x, z, lane: 'tell' });
+    a.one('spit', { vol: 0.64, rate: a.vary(), x, z, lane: 'tell' });
+    a.mixer.clear(1300, 0.14, 9, 3);
   },
   snip(a, { x, z }) {
     a.one('snip', { vol: 0.6, rate: a.vary(0.04), x, z, lane: 'tell', rank: 2 });
+    a.mixer.clear(2600, 0.2, 8, 2);
   },
   /** `heavy` covers glass on iron, steel points landing, and shot turned away by the boss's case: ask who is standing there. */
   bump(a, { x, z, speed = 5, heavy }, W) {
@@ -146,8 +149,8 @@ export const WORLD_SAYS = {
   // ── the boss ──────────────────────────────────────────
   tick(a, { side = 0, phase = 1, foe }) {
     const x = (a.foes.get(foe)?.x || 0) + (side > 0 ? 5 : -5);
-    a.one(side > 0 ? 'tick' : 'tock', { vol: 0.66 + phase * 0.05, x, lane: 'tell', rank: 3 });
-    a.mixer.dip(0.72, 0.18);
+    a.one(side > 0 ? 'tick' : 'tock', { vol: 0.74 + phase * 0.05, x, lane: 'tell', rank: 3 });
+    a.mixer.clear(1300, 0.13);
   },
   jam(a, { foe, string }) {
     const { x = 0, z = 0 } = a.foes.get(foe) || {};

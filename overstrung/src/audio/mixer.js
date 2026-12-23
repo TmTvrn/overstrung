@@ -1,29 +1,33 @@
 /** The desk. Six lanes in, one pair of ears out:
 
-      tell   what is about to hurt you       ─┐
-      wire   your own strings                 │        ┌ the room: the case, and every open string singing along
-      foley  everything else that knocks      ├─ sum ──┴─ muffle ─ rumble cut ─ volume ─ limiter ─ ceiling ─ out
-      score  the piano playing itself         │                                     │
-      last   the note that ends it           ─┘         ui: menus, never muffled ───┘
+      wire   your own strings             ─┐
+      foley  everything else that knocks   ├─┬──────────── clearing ─┐
+      score  the piano playing itself     ─┘ └─ room ─┘              │
+      tell   what is about to hurt you    ───────────────────────────┼─ sum ─ lid ─ volume ─ limiter ─ ceiling ─ out
+      last   the note that ends it        ───────────────────────────┘                 │
+      ui     menus, never under the lid   ─────────────────────────────────────────────┘
 
-    When `tell` or `wire` speak, the score and the foley step back. */
+    When your strings speak, the score and the foley step back. When a warning speaks, everything does, and most of all in the
+    warning's own part of the spectrum. (The room hears tell and last as well.) */
+import { JOIN } from './strings.js';
+
 const LANES = {
-  //      loudness, how much of it the room hears
+  //      loudness, how much of it the room hears, whether it makes way for warnings
   tell: { level: 1.6, room: 0.2 },
-  wire: { level: 1, room: 0.34 },
-  foley: { level: 0.95, room: 0.22 },
-  score: { level: 0.6, room: 0.4 },
+  wire: { level: 1, room: 0.34, back: true },
+  foley: { level: 0.95, room: 0.22, back: true },
+  score: { level: 0.6, room: 0.4, back: true },
   last: { level: 1, room: 0.6 },
   ui: { level: 0.7, room: 0 },
 };
 const ROOM = 0.55;
-const DRIVE = 0.68; // into the limiter: sets how loud the whole game is
+const WIDTH = 0.011; // seconds between the ears for the part of the room that is in mono
+const DRIVE = 0.76; // into the limiter: sets how loud the whole game is
 const CEILING = 0.8; // about -1.9 dBFS, so that peaks between samples stay under -1 too
 const KNEE = 0.62; // below this the ceiling does nothing at all
-const OPEN = 20000; // a lowpass up here is no lowpass
-const MUFFLED = { tone: 420, level: 0.4 };
+const LID = { tone: 420, level: 0.4 };
+const CLOSING = 0.8; // seconds until the lid is altogether open again
 
-const AIR = { above: 3200, by: 3 }; // dB: the room swallows a little of what makes wire sound like wire
 /** Where the sliders start, and where the mix was balanced. Above these there is still some to spare. */
 const USUAL = { master: 0.9, music: 0.8, effects: 1 };
 /** Sliders are heard as steps of loudness, not of voltage. */
@@ -32,77 +36,102 @@ const taper = (v, usual) => (v / usual) ** 2;
 export class Mixer {
   constructor(ctx, dest) {
     this.ctx = ctx;
-    const gain = (value, to) => {
-      const g = ctx.createGain();
-      g.gain.value = value;
-      if (to) g.connect(to);
-      return g;
-    };
-    const filter = (type, frequency, Q = 0.7) => {
-      const f = ctx.createBiquadFilter();
-      f.type = type;
-      f.frequency.value = frequency;
-      f.Q.value = Q;
-      return f;
-    };
-    const chain = (...nodes) => {
-      for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]);
-      return nodes[0];
-    };
+    this.volume = this.level(1);
+    this.volume.connect(this.level(DRIVE, this.limiter(this.ceiling(dest))));
 
-    this.volume = gain(1);
-    chain(this.volume, gain(DRIVE), this.limiter(), this.ceiling(), dest);
-    this.muffle = filter('lowpass', OPEN, 0.5);
-    this.hush = gain(1);
-    const air = filter('highshelf', AIR.above);
-    air.gain.value = AIR.by;
-    this.sum = chain(filter('highpass', 28), air, this.muffle, this.hush, this.volume);
+    // The lid: a second way through, joined up only while the game is paused.
+    this.open = this.level(1, this.volume);
+    this.sum = this.level(1, this.open);
+    this.muffle = this.filter('lowpass', LID.tone, 0.5);
+    this.shut = this.level(0, this.volume);
+    this.muffle.connect(this.shut);
+    this.lid = 0; // when it can be taken out again: never, while it is down
 
-    this.room = ctx.createConvolver();
-    this.wet = gain(ROOM, this.sum);
-    this.room.connect(this.wet);
+    this.away = this.level(1, this.sum);
+    this.clearing = this.filter('peaking', 1000, 0.6);
+    this.clearing.gain.automationRate = this.clearing.frequency.automationRate = 'k-rate';
+    this.clearing.connect(this.away);
+    this.cleared = 0; // until when
+    this.rooms();
 
     this.lanes = {};
     for (const name in LANES) {
-      const { level, room } = LANES[name];
-      const volume = gain(level, name === 'ui' ? this.volume : this.sum);
-      const duck = gain(1, volume);
-      const echo = gain(1, this.room); // follows the volume and the ducking, so a quiet lane has a quiet room
-      this.lanes[name] = { duck: duck.gain, volume: volume.gain, echo: echo.gain, in: duck, send: echo, level, room };
+      const { level, room, back } = LANES[name];
+      const volume = this.level(level, name === 'ui' ? this.volume : back ? this.clearing : this.sum);
+      if (room) volume.connect(this.level(room, this.room));
+      const duck = this.level(1, volume);
+      this.lanes[name] = { in: duck, duck: duck.gain, volume: volume.gain, level };
     }
     this.ducked = ['score', 'foley'].map(name => ({ lane: this.lanes[name], to: 1, until: 0, soft: name === 'foley' }));
 
     // Overtones for what small speakers can't reach: a hard-driven copy with the fundamental taken out.
-    this.grit = this.overtones(3.2, 0.25, 700, 0.5, gain(0.5, this.lanes.wire.in));
-    this.warmth = this.overtones(5, 0.4, 330, 0.8, gain(0.55, this.lanes.score.in));
+    this.grit = this.overtones(3.2, 0.25, 700, 0.5, this.level(0.5, this.lanes.wire.in));
+    this.warmth = this.overtones(5, 0.4, 330, 0.8, this.level(0.55, this.lanes.score.in));
     this.set(USUAL);
   }
-  overtones(drive, lean, centre, Q, to) {
+  level(value, to) {
+    const g = this.ctx.createGain();
+    g.gain.value = value;
+    if (to) g.connect(to);
+    return g;
+  }
+  filter(type, frequency, Q) {
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = frequency;
+    f.Q.value = Q;
+    return f;
+  }
+  /** The wood, and after it the strings, spread to both ears by a small delay: see strings.js. */
+  rooms() {
     const { ctx } = this;
-    const bend = ctx.createWaveShaper();
+    this.room = this.level(1);
+    this.wet = this.level(ROOM, this.clearing);
+    this.box = ctx.createConvolver();
+    this.box.normalize = false;
+    this.room.connect(this.box);
+    this.box.connect(this.wet);
+
+    this.hum = ctx.createConvolver();
+    this.hum.normalize = false;
+    this.hum.channelCount = 1;
+    this.hum.channelCountMode = 'explicit';
+    const after = ctx.createDelay(1);
+    const later = ctx.createDelay(1);
+    const ears = ctx.createChannelMerger(2);
+    after.delayTime.value = JOIN;
+    later.delayTime.value = WIDTH;
+    this.room.connect(this.hum);
+    this.hum.connect(after);
+    after.connect(ears, 0, 0);
+    after.connect(later);
+    later.connect(ears, 0, 1);
+    ears.connect(this.wet);
+    this.light = false;
+  }
+  overtones(drive, lean, centre, Q, to) {
+    const bend = this.ctx.createWaveShaper();
     bend.curve = Float32Array.from(
       { length: 1025 },
       (_, i) => Math.tanh((i / 512 - 1) * drive + lean) - Math.tanh(lean),
     );
-    const tone = ctx.createBiquadFilter();
-    tone.type = 'bandpass';
-    tone.frequency.value = centre;
-    tone.Q.value = Q;
+    const tone = this.filter('bandpass', centre, Q);
     bend.connect(tone);
     tone.connect(to);
     return bend;
   }
-  limiter() {
+  limiter(to) {
     const c = this.ctx.createDynamicsCompressor();
     c.threshold.value = -9;
     c.knee.value = 6;
     c.ratio.value = 14;
     c.attack.value = 0.002;
     c.release.value = 0.16;
+    c.connect(to);
     return c;
   }
   /** The last word: untouched up to the knee, then bends, and can never pass the ceiling. */
-  ceiling() {
+  ceiling(dest) {
     const SPAN = 4;
     const s = this.ctx.createWaveShaper();
     const room = CEILING - KNEE;
@@ -111,23 +140,39 @@ export class Mixer {
       const a = Math.abs(x);
       return Math.sign(x) * (a < KNEE ? a : KNEE + room * Math.tanh((a - KNEE) / room));
     });
-    // a shaper reads its curve over -1..1, so shrink what goes in to match
-    const fit = this.ctx.createGain();
-    fit.gain.value = 1 / SPAN;
-    fit.connect(s);
-    fit.connect = to => s.connect(to);
-    return fit;
+    s.connect(dest);
+    return this.level(1 / SPAN, s); // a shaper reads its curve over -1..1, so shrink what goes in to match
   }
 
-  set({ master, music, effects }) {
+  set({ master, music, effects, quality }) {
     const t = this.ctx.currentTime;
     this.volume.gain.setTargetAtTime(taper(master, USUAL.master), t, 0.03);
     for (const name in this.lanes) {
       const lane = this.lanes[name];
       const v = name === 'score' ? taper(music, USUAL.music) : taper(effects, USUAL.effects);
       lane.volume.setTargetAtTime(lane.level * v, t, 0.03);
-      lane.echo.setTargetAtTime(lane.room * v, t, 0.03);
     }
+    // On a slow machine the strings stop singing along, and only the wood is left.
+    const light = quality === 'low';
+    if (light === this.light) return;
+    this.light = light;
+    if (light) this.room.disconnect(this.hum);
+    else this.room.connect(this.hum);
+  }
+  /** Make way for a warning around `hz`, by `deep` decibels there and `all` everywhere, for `long` seconds. One warning never cuts
+      short the room made for another. */
+  clear(hz, long, deep = 14, all = 5) {
+    const t = this.ctx.currentTime;
+    const { frequency, gain } = this.clearing;
+    const away = this.away.gain;
+    const end = (this.cleared = Math.max(this.cleared, t + long));
+    frequency.setTargetAtTime(hz, t, 0.004);
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(-deep, t, 0.004);
+    gain.setTargetAtTime(0, end, 0.09);
+    away.cancelScheduledValues(t);
+    away.setTargetAtTime(10 ** (-all / 20), t, 0.004);
+    away.setTargetAtTime(1, end, 0.09);
   }
   /** The score steps back to `to`, the foley half as far, and both return over `back` seconds. A small dip never undoes a deeper one. */
   dip(to, back) {
@@ -160,10 +205,20 @@ export class Mixer {
   /** Lid down: still there, further off. */
   pause(on) {
     const t = this.ctx.currentTime;
-    this.muffle.frequency.cancelScheduledValues(t);
-    this.hush.gain.cancelScheduledValues(t);
-    this.muffle.frequency.setTargetAtTime(on ? MUFFLED.tone : OPEN, t, on ? 0.06 : 0.12);
-    this.hush.gain.setTargetAtTime(on ? MUFFLED.level : 1, t, on ? 0.12 : 0.06);
+    const k = on ? 0.09 : 0.06;
+    if (!this.lid) {
+      if (!on) return;
+      this.sum.connect(this.muffle);
+    }
+    this.lid = on ? Infinity : t + CLOSING;
+    this.open.gain.setTargetAtTime(on ? 0 : 1, t, k);
+    this.shut.gain.setTargetAtTime(on ? LID.level : 0, t, k);
+  }
+  /** Every tick: take the lid's filter out once it has been open a while. */
+  hear() {
+    if (!this.lid || this.ctx.currentTime < this.lid) return;
+    this.lid = 0;
+    this.sum.disconnect(this.muffle);
   }
   reset() {
     const t = this.ctx.currentTime;
