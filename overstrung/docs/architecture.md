@@ -135,21 +135,22 @@ rules   createWorld({ seed, wave, level, encore })  step(W, input)
 ```
 
 ## Budgets
-Measured with `node tools/bench.mjs`, seed 185, 1280x720, `high`. *Was* is the slice as sent to the owner.
+Measured with `node tools/benchmark.mjs`, seed 185, 1280x720, `high`, on a machine with no graphics card: compare the numbers, don't quote them.
 
-| | was | target |
-|---|---|---|
-| script a frame: rules, view, lettering (mean ms) | 0.12, 0.89, 0.31 | 0.05, 0.35, 0.04 |
-| the worst frame in a hundred, all three (ms) | 9.7 | 2 |
-| rubbish a frame | 210 KB | 8 KB |
-| programs compiled during play | 30 | **0** |
-| programs in all | 32 | 20 |
-| draw calls, triangles in the busiest fight | 100, 136k | 60, 90k |
-| software-rendered frame | 560-760 ms | `high` 450, `low` 150 |
-| kit to download | 8.1 MB | 4 MB |
-| texture memory | about 250 MB | 80 MB |
+| | first slice | now | aim |
+|---|---|---|---|
+| script a frame: rules, view, lettering (mean ms) | 0.12, 0.89, 0.31 | 0.07, 0.16, 0.02 | stay here |
+| garbage a frame, about half of it the bot's | 210 KB | 24 KB | 8 KB without the bot |
+| shaders compiled during play | 30 | 0 | **0** |
+| shaders in all | 32 | 15 | 20 |
+| draw calls in a busy fight | 62-100 | 41-59 | 60 |
+| triangles in a busy fight | 100-136k | 84-115k | 90k |
+| download, without the large photograph | 8.3 MB | 3.3 MB | 4 MB |
+| software-rendered frame, wave and boss (CPU ms) | 525, 733 | `high` 570, 680; `low` 265, 335 | `high` 450; `low` 150 |
 
-The picture must be **as good or better at `high`**. The owner loves it: no change of palette, framing, grade or character. A saving anyone could see is not a saving. `ref/` in the scratch folder has stills of the original; put yours beside them.
+Still open: `high` costs about what the first slice did. Most of it is the set's shader (its shadow test and photograph lookup), the characters, and 4x antialiasing. `low` starts from about 120 ms before anything is drawn. Bright rims show dotted edges at `high`, and it isn't interpolation past the triangle's edge: `centroid` changes nothing.
+
+The picture comes first: a saving anyone could see is not a saving.
 
 ## Code
 - One idea a module, about 80 to 300 lines. Names say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line.
