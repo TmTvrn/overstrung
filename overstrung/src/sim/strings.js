@@ -1,0 +1,206 @@
+// Your weapon: fire a string, hold it, draw it, let it loose.
+import { hitFoe } from './combat.js';
+import { clamp, hyp, inside, lerp, near, toRim, turn } from './geometry.js';
+import { sound } from './spaces.js';
+import { DT, TUNE } from './tuning.js';
+import { corner, letGo, pitch } from './wire.js';
+
+const LEAST = 0.25; // nearer the straight line than this it is not drawn at all
+
+export function fireString(W) {
+  const p = W.player;
+  const ux = -Math.sin(p.aim);
+  const uz = Math.cos(p.aim);
+  const A = toRim(p.x, p.z, -ux, -uz);
+  const B = toRim(p.x, p.z, ux, uz);
+  const L = A + B;
+  makeRoom(W);
+  const s = {
+    id: W.id++,
+    a: [p.x - ux * A, p.z - uz * A],
+    b: [p.x + ux * B, p.z + uz * B],
+    o: [p.x, p.z],
+    mode: 'fly',
+    la: 0,
+    lb: 0,
+    A,
+    B,
+    L,
+    bend: [p.x, p.z],
+    at: A / L,
+    pull: 0,
+    square: undefined, // the way it faces, once drawn
+    dir: [Math.cos(p.aim), Math.sin(p.aim)],
+    amp: 0,
+    note: pitch(L),
+    loads: 0,
+    wear: 0,
+    age: 0,
+    gone: 0,
+    cut: null,
+  };
+  W.strings.push(s);
+  p.mode = 'fire';
+  p.string = s.id;
+  p.draw = 0;
+  W.events.push({ type: 'fire', x: p.x, z: p.z, aim: p.aim, string: s.id });
+}
+/** You own so many. One more lets go of the oldest. */
+function makeRoom(W) {
+  let oldest = null;
+  let up = 0;
+  for (const s of W.strings) {
+    if (s.mode === 'gone') continue;
+    up++;
+    if (s.mode === 'set') oldest ||= s;
+  }
+  if (up >= TUNE.most && oldest) letGo(W, oldest);
+}
+
+export function stepStrings(W) {
+  for (const s of W.strings) {
+    s.age += DT;
+    s.amp *= Math.exp(-DT * 2.1);
+    if (s.mode === 'gone') s.gone += DT;
+    else if (s.mode === 'fly') fly(W, s);
+    else if (s.mode === 'hold') {
+      if (!W.pressing) loose(W, s);
+    } else if (s.wear >= 1) letGo(W, s, lerp(s.a[0], s.b[0], s.at), lerp(s.a[1], s.b[1], s.at));
+  }
+}
+
+function fly(W, s) {
+  const p = W.player;
+  const a = s.la;
+  const b = s.lb;
+  s.la = Math.min(1, a + (TUNE.wire * DT) / s.A);
+  s.lb = Math.min(1, b + (TUNE.wire * DT) / s.B);
+  if (s.la === 1 && a < 1) W.events.push({ type: 'bite', string: s.id, end: 'a', x: s.a[0], z: s.a[1] });
+  if (s.lb === 1 && b < 1) W.events.push({ type: 'bite', string: s.id, end: 'b', x: s.b[0], z: s.b[1] });
+  // a body in the way cuts it; shot does not, so stringing at the last instant is a parry
+  for (const f of W.foes) {
+    if (f.ghost) continue;
+    const n = near(f.x, f.z, corner(s, 0), corner(s, 1));
+    if (n.d >= f.r * 0.6) continue;
+    p.stagger = 0.22;
+    letGo(W, s, n.x, n.z);
+    return;
+  }
+  if (s.la < 1 || s.lb < 1) return;
+  s.amp = 0.3;
+  s.mode = 'set';
+  W.dirty = true;
+  if (p.string !== s.id) return;
+  if (W.pressing) s.mode = p.mode = 'hold';
+  else {
+    p.mode = 'free';
+    p.string = 0;
+  }
+}
+
+/** Your hands have the middle. Where you stand is how far it is drawn. */
+export function draw(W, s) {
+  const p = W.player;
+  const ex = (s.b[0] - s.a[0]) / s.L;
+  const ez = (s.b[1] - s.a[1]) / s.L;
+  const most = clamp(s.L * TUNE.bend, TUNE.depth[0], TUNE.depth[1]);
+  let along = (p.x - s.a[0]) * ex + (p.z - s.a[1]) * ez;
+  let off = (p.x - s.a[0]) * -ez + (p.z - s.a[1]) * ex;
+  const lo = Math.min(1.2, s.L * 0.3);
+  if (along < lo || along > s.L - lo) {
+    const k = clamp(along, lo, s.L - lo) - along;
+    p.x += ex * k;
+    p.z += ez * k;
+    along += k;
+  }
+  const side = off < 0 ? -1 : 1;
+  if (Math.abs(off) > most) {
+    const k = (most - Math.abs(off)) * side;
+    p.x += -ez * k;
+    p.z += ex * k;
+    off = most * side;
+  }
+  const seat = Math.min(TUNE.seat, Math.abs(off)) * -side;
+  s.bend[0] = p.x + -ez * seat;
+  s.bend[1] = p.z + ex * seat;
+  s.at = along / s.L;
+  s.pull = clamp((Math.abs(off) - LEAST) / (most - LEAST), 0, 1);
+  p.draw = s.pull;
+  // drawing sets how hard, aiming sets where: a bow, within a swing either side of square
+  const ax = Math.cos(p.aim);
+  const az = Math.sin(p.aim);
+  const face = Math.abs(off) < LEAST ? Math.sign(ez * ax - ex * az) || 1 : side;
+  s.square = Math.atan2(-ex * face, ez * face);
+  const d = Math.atan2(Math.sin(p.aim - s.square), Math.cos(p.aim - s.square));
+  const t = s.square + clamp(d, -TUNE.swing, TUNE.swing);
+  s.dir[0] = Math.cos(t);
+  s.dir[1] = Math.sin(t);
+}
+
+/** Let go: it snaps straight, throws back whatever it had, and stays standing. */
+export function loose(W, s) {
+  const p = W.player;
+  const pull = s.pull;
+  const speed = lerp(TUNE.throw[0], TUNE.throw[1], pull ** 0.8);
+  const dir = steady(W, s.bend[0], s.bend[1], Math.atan2(s.dir[1], s.dir[0]), speed);
+  // whatever stands inside the V gets the string across the back of it
+  if (pull > 0.2) {
+    const V = [s.a, s.bend, s.b];
+    for (const f of W.foes) if (!f.ghost && inside(f.x, f.z, V)) hitFoe(W, f, 1, dir, 'whip');
+  }
+  const count = throwLoad(W, s, dir, speed);
+  W.events.push({ type: 'loose', string: s.id, x: s.bend[0], z: s.bend[1], power: pull, count, dir });
+  s.mode = 'set';
+  s.amp = Math.max(0.15, pull);
+  s.bend[0] = lerp(s.a[0], s.b[0], s.at);
+  s.bend[1] = lerp(s.a[1], s.b[1], s.at);
+  s.pull = 0;
+  s.loads = 0;
+  if (p.mode === 'hold') p.mode = 'free';
+  p.string = 0;
+  p.draw = 0;
+  if (pull > 0.15) {
+    sound(W, s, pull > 0.6 ? 2 : 1);
+    if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.035);
+  }
+}
+/** A throw that would only just miss is turned until it only just hits. One that would hit, or miss by more, is left alone. */
+function steady(W, x, z, dir, speed) {
+  let least = W.rules.assist;
+  let nudge = 0;
+  for (const f of W.foes) {
+    if (f.ghost || (f.kind === 'metronome' && f.mode !== 'open')) continue;
+    const d = hyp(f.x - x, f.z - z) || 1;
+    const t = d / speed;
+    const off = turn(dir, Math.atan2(f.z + f.vz * t - z, f.x + f.vx * t - x));
+    const miss = Math.abs(off) - Math.asin(Math.min(1, (f.r * 0.8) / d));
+    if (miss <= 0) return dir;
+    if (miss >= least) continue;
+    least = miss;
+    nudge = off > 0 ? miss : -miss;
+  }
+  return dir + nudge;
+}
+/** Everything in the crook leaves together in a narrow fan. Returns how many. */
+function throwLoad(W, s, dir, speed) {
+  let count = 0;
+  for (const q of W.shots) if (q.held === s.id) count++;
+  const volley = { hits: 0 };
+  let i = 0;
+  for (const q of W.shots) {
+    if (q.held !== s.id) continue;
+    const a = dir + (i - (count - 1) / 2) * 0.07;
+    const v = speed * (1 - (i % 3) * 0.04) * (q.heavy ? 0.8 : 1);
+    q.held = 0;
+    q.mine = true;
+    q.vx = Math.cos(a) * v;
+    q.vz = Math.sin(a) * v;
+    q.age = 0;
+    q.bounced = 0;
+    q.volley = volley;
+    q.x = s.bend[0] + s.dir[0] * 0.4;
+    q.z = s.bend[1] + s.dir[1] * 0.4;
+    i++;
+  }
+  return count;
+}

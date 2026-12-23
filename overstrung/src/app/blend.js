@@ -5,8 +5,11 @@ import { DT } from '../sim/core.js';
 const TAU = Math.PI * 2;
 /** What moves in a straight line from tick to tick, and what turns. Everything else is simply copied. */
 const PLAYER = { slides: ['x', 'z', 'vx', 'vz', 'draw'], turns: ['aim'] };
-const FOE = { slides: ['x', 'z', 'vx', 'vz', 'enter', 'modeT', 'tilt', 'gape', 'bob', 'spin'], turns: ['face', 'arm'] };
-const SHOT = { slides: ['x', 'z'], turns: [] };
+const FOE = {
+  slides: ['x', 'z', 'vx', 'vz', 'enter', 'modeT', 'tilt', 'gape', 'bob', 'spin', 'twist'],
+  turns: ['face', 'arm'],
+};
+const SHOT = { slides: ['x', 'z', 'spent'], turns: [], snaps: ['mine', 'held'] }; // a bat, a catch or a throw puts it somewhere new
 const STRING = { slides: ['la', 'lb', 'pull', 'amp', 'gone'], turns: [] };
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -31,7 +34,12 @@ class Mirror {
   }
   take(from) {
     const { was, now, bend } = this;
-    const { slides, turns } = this.kind;
+    const { slides, turns, snaps } = this.kind;
+    if (snaps)
+      for (let i = 0; i < snaps.length; i++) {
+        if (from[snaps[i]] !== now[snaps[i]]) this.fresh = true;
+        now[snaps[i]] = from[snaps[i]];
+      }
     for (let i = 0; i < slides.length; i++) {
       const k = slides[i];
       was[k] = this.fresh ? from[k] : now[k];

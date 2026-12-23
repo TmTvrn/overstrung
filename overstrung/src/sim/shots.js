@@ -1,0 +1,252 @@
+// Shot: lead, and marbles while a string has them. Theirs until a string turns it round, and then yours.
+import { hitFoe, hurt } from './combat.js';
+import { cross, hyp, keepIn, near, spot } from './geometry.js';
+import { KINDS } from './foes/kinds.js';
+import { sound } from './spaces.js';
+import { DT, TUNE } from './tuning.js';
+import { corner, legs, nearest, stringOf } from './wire.js';
+
+const LIFE = 6; // seconds before a shot that has hit nothing gives up
+const HARD = 22; // thrown faster than this, it does double
+const WIRE = 0.16; // half as thick as a string is to a shot
+const THROUGH = 0.85; // what a thrown marble keeps of its speed after knocking something flying,
+const OFF = 0.6; // and after meeting the Metronome
+const SPENT = { speed: 0.3, drag: 3, spread: 0.5, life: 0.5 }; // lead that has done its work skitters off and is gone
+
+export function shoot(W, x, z, dir, speed, o) {
+  const q = {
+    id: W.id++,
+    x,
+    z,
+    vx: Math.cos(dir) * speed,
+    vz: Math.sin(dir) * speed,
+    r: 0.27,
+    mine: false,
+    held: 0,
+    heavy: false,
+    fierce: false, // parried: it does double whatever its speed
+    age: 0,
+    bounced: 0,
+    volley: null, // what it was thrown with: { hits }
+    struck: null, // foes a heavy one has already gone through
+    past: false, // it went by you while nothing could touch you, and so it always will have
+    spent: 0, // seconds since it hit something: harmless, and on its way out
+    dead: false,
+    ...o,
+  };
+  W.shots.push(q);
+  return q;
+}
+
+// The path of one shot through one tick. Everything is met along it, never only at the end of it, so nothing is too fast to hit.
+const FROM = [0.5, 0.5];
+const TO = [0.5, 0.5];
+
+export function stepShots(W) {
+  for (const q of W.shots) {
+    q.age += DT;
+    if (q.held) settle(W, q);
+    else if (q.spent) skitter(q);
+    else fly(W, q);
+  }
+}
+function fly(W, q) {
+  FROM[0] = q.x;
+  FROM[1] = q.z;
+  TO[0] = q.x += q.vx * DT;
+  TO[1] = q.z += q.vz * DT;
+  if (q.mine) {
+    if (meetFoe(W, q)) return;
+    passWire(W, q);
+  } else if (meetWire(W, q) ? q.held : meetYou(W, q)) return;
+  meetRim(W, q);
+  if (q.age > LIFE) q.dead = true;
+}
+function skitter(q) {
+  q.spent += DT;
+  const slow = Math.exp(-SPENT.drag * DT);
+  q.vx *= slow;
+  q.vz *= slow;
+  q.x += q.vx * DT;
+  q.z += q.vz * DT;
+  keepIn(q);
+  if (q.spent > SPENT.life) q.dead = true;
+}
+
+/** Caught: it slides down the wire into the crook and sits there, two abreast. */
+function settle(W, q) {
+  const s = stringOf(W, q.held);
+  if (!s || s.mode !== 'hold') {
+    q.dead = true;
+    return;
+  }
+  let seat = 0;
+  for (const o of W.shots) {
+    if (o === q) break;
+    if (o.held === s.id) seat++;
+  }
+  const row = (seat >> 1) * 0.48 + 0.14;
+  const across = (seat % 2 ? 1 : -1) * 0.27;
+  q.x += (s.bend[0] + s.dir[0] * row - s.dir[1] * across - q.x) * 0.24;
+  q.z += (s.bend[1] + s.dir[1] * row + s.dir[0] * across - q.z) * 0.24;
+}
+
+const AT = spot();
+/** The first wire in the way of an enemy shot catches it, or bats it back. */
+function meetWire(W, q) {
+  let first = null;
+  let leg = 0;
+  let soonest = Infinity;
+  for (const s of W.strings) {
+    if (s.mode === 'gone') continue;
+    for (let i = 0; i < legs(s); i++) {
+      const a = corner(s, i);
+      const b = corner(s, i + 1);
+      const at = cross(FROM, TO, a, b);
+      const n = at ? near(at[0], at[1], a, b) : near(q.x, q.z, a, b);
+      if (!at && n.d >= q.r + WIRE) continue;
+      const when = at ? hyp(n.x - FROM[0], n.z - FROM[1]) : hyp(TO[0] - FROM[0], TO[1] - FROM[1]);
+      if (when >= soonest) continue;
+      soonest = when;
+      first = s;
+      leg = i;
+      Object.assign(AT, n);
+    }
+  }
+  if (!first) return false;
+  if (first.mode === 'hold' && first.loads < TUNE.hold) {
+    q.held = first.id;
+    first.loads++;
+    first.amp = Math.max(first.amp, 0.22);
+    W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads });
+  } else bat(W, q, first, corner(first, leg), corner(first, leg + 1), AT);
+  return true;
+}
+function bat(W, q, s, a, b, n) {
+  const ex = b[0] - a[0];
+  const ez = b[1] - a[1];
+  const L = hyp(ex, ez);
+  const nx = -ez / L;
+  const nz = ex / L;
+  const d = q.vx * nx + q.vz * nz;
+  const speed = hyp(q.vx, q.vz) * TUNE.bat;
+  const parry = s.mode === 'fly' || s.age < TUNE.fresh;
+  const { x, z } = n;
+  q.vx = (q.vx - 2 * d * nx) * TUNE.bat;
+  q.vz = (q.vz - 2 * d * nz) * TUNE.bat;
+  q.x = x - nx * Math.sign(d) * 0.4;
+  q.z = z - nz * Math.sign(d) * 0.4;
+  q.mine = true;
+  q.age = 0;
+  s.amp = Math.max(s.amp, 0.5);
+  s.at = n.t;
+  if (parry) {
+    q.vx *= TUNE.parry;
+    q.vz *= TUNE.parry;
+    q.fierce = true;
+    W.hitstop = Math.max(W.hitstop, 0.03);
+  } else s.wear += TUNE.wear;
+  W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
+  if (s.mode !== 'fly') sound(W, s, 1);
+}
+
+function meetYou(W, q) {
+  const p = W.player;
+  if (q.past || W.mode !== 'play' || near(p.x, p.z, FROM, TO).d >= q.r + p.r * 0.75 || guarded(W, q)) return false;
+  if (p.safe > 0) {
+    q.past = true;
+    return false;
+  }
+  q.dead = true;
+  return hurt(W, q.x, q.z);
+}
+/** A wire you are standing at meets the shot before you do, if the shot comes from the far side of it. */
+function guarded(W, q) {
+  const p = W.player;
+  const toward = q.vx * Math.cos(p.aim) + q.vz * Math.sin(p.aim);
+  for (const s of W.strings) {
+    if (s.mode === 'gone') continue;
+    for (let i = 0; i < legs(s); i++) {
+      const a = corner(s, i);
+      const b = corner(s, i + 1);
+      const you = near(p.x, p.z, a, b);
+      if (you.d > 1) continue;
+      const { d, side } = you;
+      const it = near(q.x, q.z, a, b);
+      if (it.d > 1.3 || (it.x - q.x) * q.vx + (it.z - q.z) * q.vz <= 0) continue;
+      if (d < 0.2 ? toward < 0 : side !== it.side) return true;
+    }
+  }
+  return false;
+}
+
+/** The first body in the way of your shot. Lead glances off it; a marble goes straight on through. */
+function meetFoe(W, q) {
+  let first = null;
+  let soonest = Infinity;
+  for (const f of W.foes) {
+    if (f.ghost || f.dead || q.struck?.includes(f.id)) continue;
+    const n = near(f.x, f.z, FROM, TO);
+    if (n.d >= q.r + f.r + 0.1 || n.t >= soonest) continue;
+    soonest = n.t;
+    first = f;
+  }
+  if (!first) return false;
+  const hard = q.fierce || hyp(q.vx, q.vz) > HARD;
+  const harm = hitFoe(W, first, (q.heavy ? 4 : 1) * (hard ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot');
+  if (harm && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
+  if (q.heavy) plough(q, first);
+  else glance(W, q, first);
+  return true;
+}
+/** Once each, and it costs it a little. But nothing goes through the Metronome. */
+function plough(q, f) {
+  (q.struck ||= []).push(f.id);
+  let keep = THROUGH;
+  if (KINDS[f.kind].fixed) {
+    const n = near(f.x, f.z, FROM, TO);
+    const nx = (n.x - f.x) / (n.d || 1);
+    const nz = (n.z - f.z) / (n.d || 1);
+    const into = q.vx * nx + q.vz * nz;
+    if (into >= 0) return;
+    q.x = n.x;
+    q.z = n.z;
+    q.vx -= 2 * into * nx;
+    q.vz -= 2 * into * nz;
+    keep = OFF;
+  }
+  q.vx *= keep;
+  q.vz *= keep;
+}
+function glance(W, q, f) {
+  const n = near(f.x, f.z, FROM, TO);
+  const out = Math.atan2(n.z - f.z, n.x - f.x) + W.rand(-SPENT.spread, SPENT.spread);
+  const speed = hyp(q.vx, q.vz) * SPENT.speed;
+  q.x = n.x;
+  q.z = n.z;
+  q.vx = Math.cos(out) * speed;
+  q.vz = Math.sin(out) * speed;
+  q.spent = DT;
+}
+/** Your own shot goes through your own strings, and plucks them. */
+function passWire(W, q) {
+  if (q.age <= 0.05) return;
+  for (const s of W.strings) {
+    if (s.mode !== 'set' || !cross(FROM, TO, s.a, s.b)) continue;
+    const n = nearest(q.x, q.z, s);
+    s.amp = Math.max(s.amp, 0.3);
+    s.at = n.t;
+    W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: 0.3 });
+    sound(W, s, 1);
+  }
+}
+function meetRim(W, q) {
+  const e = keepIn(q);
+  if (!e) return;
+  const d = q.vx * e.nx + q.vz * e.nz;
+  W.events.push({ type: 'bump', x: q.x, z: q.z, speed: hyp(q.vx, q.vz), heavy: q.heavy });
+  if (q.mine && q.bounced++ < (q.heavy ? 3 : 1)) {
+    q.vx = (q.vx - 2 * d * e.nx) * 0.75;
+    q.vz = (q.vz - 2 * d * e.nz) * 0.75;
+  } else q.dead = true;
+}

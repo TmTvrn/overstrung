@@ -19,7 +19,7 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 
 - **Tuner** (you): a brass reel wound with copper wire on a steel tuning-pin foot, two short arms held out sideways with a nozzle on each (the paddle silhouette), and one round lens for a face.
 - **Thimble**: a dented silver thimble tipped forward on six bent dressmaker's pins, like a crab. Spits lead shot.
-- **Marble**: a heavy glass cat's-eye. Rolls, ricochets, ignores nothing. Can be caught and thrown like a cannonball.
+- **Marble**: a heavy glass cat's-eye. Rolls, ricochets, ignores nothing. Can be caught and thrown like a cannonball; rebounds off the Metronome.
 - **Scissors**: old steel shears that stalk upright on their points and cut strings.
 - **Metronome** (boss): a walnut pyramid with a brass name plate, a winding key, and a long steel arm with a sliding brass weight that lies out flat over the floor and sweeps it, cutting strings, a tick at each end.
 
@@ -51,7 +51,9 @@ W.foes    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], foes:[ids], tuned: bool, ring (1 fades to 0) }]
 W.events  [] refilled every tick
 ```
-Foe extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
+New in round two: `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
+
+Foe extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
 
 ## Events
 ```
@@ -81,7 +83,7 @@ stage  load(progress) -> Promise   warm() -> Promise: every program compiled, ev
 sound  hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name): 'move'|'pick'|'back'|'start'
 ui     update(F, dt)  configure(settings)  title(on)  show(screen): 'title'|'play'|'pause'|'options'|'results'  input(action): 'up'|'down'|'left'|'right'|'pick'|'back' -> true if it used it
        new Ui(root, { settings, act })   act: { start, resume, restart, quit, set(key, value) }   ui.project is set by the app
-rules  createWorld({ seed, wave, level })  step(W, input)  W.tally: { time, chords, parries, catches, loosed, hurts, best (most hit by one throw) }
+rules  createWorld({ seed, wave, level, encore })  step(W, input)  W.tally: { time, chords, parries, catches, loosed, hurts, best (most hit by one throw) }
 ```
 Until a neighbour's half lands, write yours against this and check for the method before calling it.
 

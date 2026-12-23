@@ -39,6 +39,12 @@ const ok = (name, pass, note = '') => {
   }
   ok('a blended world lands exactly on the ticks', off === 0);
   ok('things keep their identity', swapped === 0, `${first.size} creatures`);
+  const q = { id: 1, x: 0, z: 0, mine: false, held: 0, spent: 0 };
+  const only = { ...W, foes: [], strings: [], shots: [q], events: [] };
+  blend.take(only);
+  Object.assign(q, { x: 5, mine: true });
+  blend.take(only);
+  ok('a batted shot leaves from the string, not from before it', blend.show(only, 0.5).shots[0].x === 5);
   ok('no event is lost or told twice', heard === emitted, `${heard}`);
 }
 
