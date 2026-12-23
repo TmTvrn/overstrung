@@ -1,24 +1,104 @@
 /* Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, so it lies in the same
    perspective as the floor. 1em is 1/45 of the picture's height. Nothing here animates; ui.js sets every frame. */
-@font-face { font-family: 'Overstrung Display'; src: url('fonts/marcellus.woff2') format('woff2'); }
-@font-face { font-family: 'Overstrung Text'; src: url('fonts/alegreya-sans.woff2') format('woff2'); }
-
-.ov-floor { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
-.ov-line { position: absolute; white-space: nowrap; text-align: center; opacity: 0; will-change: opacity, transform; }
-.ov-leaf { position: relative; display: block; font-family: 'Overstrung Display', Georgia, serif; line-height: 1.15; color: transparent; }
-.ov-leaf::before, .ov-leaf::after { content: attr(data-t); position: absolute; inset: 0; }
-.ov-leaf::before { color: #160a04; -webkit-text-stroke: 0.075em #160a04; text-shadow: 0 0.02em 0.16em rgba(20, 8, 2, 0.75); }
-.ov-leaf::after {
-  background: linear-gradient(100deg, transparent calc(var(--glint, -40%) - 9%), rgba(255, 250, 222, 0.95) var(--glint, -40%), transparent calc(var(--glint, -40%) + 9%)),
-    linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
-  -webkit-background-clip: text; background-clip: text;
-  -webkit-mask: var(--wear) 0 0 / 17em 17em; mask: var(--wear) 0 0 / 17em 17em;
+@font-face {
+  font-family: 'Overstrung Display';
+  src: url('fonts/marcellus.woff2') format('woff2');
 }
-.ov-title { font-size: 7.4em; letter-spacing: 0.035em; }
-.ov-wave { font-size: 4.4em; letter-spacing: 0.03em; }
-.ov-end { font-size: 6.4em; letter-spacing: 0.02em; }
-.ov-small, .ov-hint { font-family: 'Overstrung Text', 'Gill Sans', sans-serif; line-height: 1.5; color: #fbe6b4; text-shadow: 0 0 0.12em #160a04, 0 0 0.12em #160a04, 0 0.06em 0.3em #160a04, 0 0 0.7em rgba(22, 10, 4, 0.8); }
-.ov-small { font-size: 1.5em; margin-top: 0.7em; letter-spacing: 0.015em; }
-.ov-hint { font-size: 1.75em; letter-spacing: 0.015em; }
-.ov-night { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 62% 66% at 46% 52%, rgba(8, 4, 2, 0.18), rgba(6, 3, 2, 0.82)); }
-.ov-turns { position: absolute; width: 17.5em; height: 11.25em; margin: -5.6em 0 0 -8.75em; overflow: visible; opacity: 0; }
+@font-face {
+  font-family: 'Overstrung Text';
+  src: url('fonts/alegreya-sans.woff2') format('woff2');
+}
+
+.ov-floor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.ov-line {
+  position: absolute;
+  white-space: nowrap;
+  text-align: center;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.ov-leaf {
+  position: relative;
+  display: block;
+  font-family: 'Overstrung Display', Georgia, serif;
+  line-height: 1.15;
+  color: transparent;
+}
+.ov-leaf::before,
+.ov-leaf::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+}
+.ov-leaf::before {
+  color: #160a04;
+  -webkit-text-stroke: 0.075em #160a04;
+  text-shadow: 0 0.02em 0.16em rgba(20, 8, 2, 0.75);
+}
+.ov-leaf::after {
+  background:
+    linear-gradient(
+      100deg,
+      transparent calc(var(--glint, -40%) - 9%),
+      rgba(255, 250, 222, 0.95) var(--glint, -40%),
+      transparent calc(var(--glint, -40%) + 9%)
+    ),
+    linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-mask: var(--wear) 0 0 / 17em 17em;
+  mask: var(--wear) 0 0 / 17em 17em;
+}
+.ov-title {
+  font-size: 7.4em;
+  letter-spacing: 0.035em;
+}
+.ov-wave {
+  font-size: 4.4em;
+  letter-spacing: 0.03em;
+}
+.ov-end {
+  font-size: 6.4em;
+  letter-spacing: 0.02em;
+}
+.ov-small,
+.ov-hint {
+  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
+  line-height: 1.5;
+  color: #fbe6b4;
+  text-shadow:
+    0 0 0.12em #160a04,
+    0 0 0.12em #160a04,
+    0 0.06em 0.3em #160a04,
+    0 0 0.7em rgba(22, 10, 4, 0.8);
+}
+.ov-small {
+  font-size: 1.5em;
+  margin-top: 0.7em;
+  letter-spacing: 0.015em;
+}
+.ov-hint {
+  font-size: 1.75em;
+  letter-spacing: 0.015em;
+}
+.ov-night {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 62% 66% at 46% 52%, rgba(8, 4, 2, 0.18), rgba(6, 3, 2, 0.82));
+}
+.ov-turns {
+  position: absolute;
+  width: 17.5em;
+  height: 11.25em;
+  margin: -5.6em 0 0 -8.75em;
+  overflow: visible;
+  opacity: 0;
+}

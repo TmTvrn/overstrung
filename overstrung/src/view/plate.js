@@ -5,11 +5,21 @@ export const LIGHTS = 4;
 export function photographed() {
   return new THREE.ShaderMaterial({
     lights: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {
-      photo: { value: null }, paint: { value: null }, view: { value: new THREE.Matrix4() }, top: { value: 4 }, gamma: { value: 2.6 }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0, 0, 0, 0) },
-      at: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 1, 0, 0)) }, tint: { value: Array.from({ length: LIGHTS }, () => new THREE.Color()) },
-    }]),
-    vertexShader: /* glsl */`
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.lights,
+      {
+        photo: { value: null },
+        paint: { value: null },
+        view: { value: new THREE.Matrix4() },
+        top: { value: 4 },
+        gamma: { value: 2.6 },
+        dim: { value: 1 },
+        pool: { value: new THREE.Vector4(0, 0, 0, 0) },
+        at: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 1, 0, 0)) },
+        tint: { value: Array.from({ length: LIGHTS }, () => new THREE.Color()) },
+      },
+    ]),
+    vertexShader: /* glsl */ `
       uniform mat4 view; varying vec4 vUv4; varying vec3 vP, vN;
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -22,7 +32,7 @@ export function photographed() {
         #include <shadowmap_vertex>
         vP = (modelMatrix*vec4(position,1.)).xyz; vN = normalize(mat3(modelMatrix)*normal); vUv4 = view*vec4(vP,1.);
       }`,
-    fragmentShader: /* glsl */`
+    fragmentShader: /* glsl */ `
       uniform sampler2D photo, paint; uniform float top, gamma, dim; uniform vec4 pool; uniform vec4 at[${LIGHTS}]; uniform vec3 tint[${LIGHTS}];
       varying vec4 vUv4; varying vec3 vP, vN;
       #include <common>

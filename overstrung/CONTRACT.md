@@ -1,6 +1,6 @@
 # Overstrung: build contract
 
-Working title. One vertical slice: three short waves and a boss, about two and a half minutes, that looks path traced and feels like a slingshot.
+Working title. Three short waves and a boss, about two and a half minutes, that look path traced and feel like a slingshot. The slice works and the owner loves how it looks. **This round turns it from a jam game into one people would pay for: the same picture, but fast, smooth, solid, and finished.**
 
 ## The game
 You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
@@ -61,21 +61,68 @@ spit{foe,x,z,dir} snip{foe,string,x,z} bump{x,z,speed,heavy} hit{foe,x,z,dmg,dir
 open{foe,x,z} mend{x,z,hp} wave{n,name} tick{foe,side,phase} jam{foe,string} phase{foe,n} won{} lost{}
 ```
 
-## Files and owners. Edit only your own; read anything.
+## How the pieces meet
+The loop steps the rules at a fixed 60 a second and draws at whatever the screen does. Between ticks it hands the view a **blended** world, so 144 Hz is smooth and nothing is ever seen mid-step.
+
+```
+app    one frame:  hands -> step(W) x n -> sound.hear(W, DT) each tick -> F = blend(alpha) -> stage.pose(F, dt) -> stage.render() -> ui.update(F, dt)
+```
+`F` has exactly the shape of `W` above, with positions blended, plus `F.heard` (every event since the last picture). It and everything in it is **reused** next frame: objects in `F.foes`, `F.shots` and `F.strings` keep their identity for as long as the thing lives, but don't hold on to `F.heard` or any array. `dt` can be anything from 0 (paused) to 0.1 s; springs and timers must behave the same at 30, 60 and 240 frames a second. The film tool calls the same `pose` at exactly 1/60 and must get the same picture every time: view chance comes from the stage's seeded dice, never `Math.random`.
+
+**Settings** (`src/app/settings.js`, Lead) is one plain object, saved in the browser, that anyone may read:
+```
+{ quality: 'auto'|'low'|'medium'|'high'|'ultra', sharpness: 0.5..1 (share of full resolution), shake: 0..1, flashes: 0..1,
+  master, music, effects: 0..1, rumble: bool, hints: bool, stats: bool, level: 'gentle'|'true'|'fierce', keys: { up, down, left, right, dash, pause: [codes] } }
+```
+**What each piece offers the app**
+```
+stage  load(progress) -> Promise   warm() -> Promise: every program compiled, every texture uploaded, before the title shows
+       configure(settings)  resize(w, h, dpr)  reset()  pose(F, dt)  render()  project(x, y, z) -> [0..1, 0..1]  stats() -> { fps, cpu, gpu, draws, triangles, scale, quality }
+sound  hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name): 'move'|'pick'|'back'|'start'
+ui     update(F, dt)  configure(settings)  title(on)  show(screen): 'title'|'play'|'pause'|'options'|'results'  input(action): 'up'|'down'|'left'|'right'|'pick'|'back' -> true if it used it
+       new Ui(root, { settings, act })   act: { start, resume, restart, quit, set(key, value) }   ui.project is set by the app
+rules  createWorld({ seed, wave, level })  step(W, input)  W.tally: { time, chords, parries, catches, loosed, hurts, best (most hit by one throw) }
+```
+Until a neighbour's half lands, write yours against this and check for the method before calling it.
+
+## Budgets
+Measured with `node tools/bench.mjs`, seed 185, 1280x720, `high`. *Was* is the slice as sent to the owner.
+
+| | was | target |
+|---|---|---|
+| script a frame: rules, view, lettering (mean ms) | 0.12, 0.89, 0.31 | 0.05, 0.35, 0.04 |
+| the worst frame in a hundred, all three (ms) | 9.7 | 2 |
+| rubbish a frame | 210 KB | 8 KB |
+| programs compiled during play | 30 | **0** |
+| programs in all | 32 | 20 |
+| draw calls, triangles in the busiest fight | 100, 136k | 60, 90k |
+| software-rendered frame | 560-760 ms | `high` 450, `low` 150 |
+| kit to download | 8.1 MB | 4 MB |
+| texture memory | about 250 MB | 80 MB |
+
+The picture must be **as good or better at `high`**. The owner loves it: no change of palette, framing, grade or character. A saving anyone could see is not a saving. `ref/` in the scratch folder has stills of the original; put yours beside them.
+
+## Code
+Someone will pay for this and someone else will maintain it.
+- Modules of one idea each, about 80 to 300 lines. Names that say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line. No dead code, no unused arguments, no magic number without a name when it is used twice or tuned by hand.
+- Nothing in a per-frame path makes rubbish: no closures, spreads, `map`/`filter`/`find` chains, temporary vectors, template strings or `Math.hypot`. Pools, typed arrays, module-level scratch, plain loops. Elsewhere, write whatever reads best.
+- Plain ES modules, no build step, no new dependencies. Formatted by Prettier with `.prettierrc.json`; no lint errors.
+
+## Files and owners
+Edit only your own; read anything. If you need a change in someone else's file, put it in your report, exactly.
 | | |
 |---|---|
-| Lead | `src/sim/arena.js`, `src/sim/core.js` (player, strings, shots, cells), `src/main.js`, `index.html`, `tools/`, this file |
-| Set | `blender/set*.py`, `kit/set*` |
-| Cast | `blender/cast*.py`, `kit/*.glb` except set |
-| Stage | `src/view/*` |
-| Combat | `src/sim/foes.js`, `src/sim/boss.js`, `src/sim/waves.js`, `src/sim/pilot.js` |
-| Sound | `src/audio/*`, `src/ui/*` |
-
-Plain ES modules, no build step, no TypeScript. `index.html` maps `three` to `vendor/three.module.js` and `three/addons/` to `vendor/addons/`. No network, no downloaded assets.
+| Lead | `src/app/*`, `src/main.js`, `src/sim/arena.js`, `index.html`, `tools/*`, `README.md`, this file |
+| Rules | `src/sim/*` except arena.js |
+| Render | `src/view/stage.js`, `film.js`, `plate.js`, `util.js`, and new `camera.js`, `lights.js`, `quality.js`, `warm.js`, `stats.js` |
+| Matter | `src/view/fx.js`, `bodies.js`, `strings.js`, and new `src/view/fx/*`, `src/view/strings/*` |
+| Cast | `src/view/cast.js` and new `src/view/cast/*` |
+| Kit | `kit/*`, `blender/*`, and new `src/view/kit.js` (loading) |
+| Shell | `src/ui/*`, `src/audio/*` |
 
 ## Working together on one machine
-- Everyone shares this working tree. **Never run git.** The lead commits.
-- Four CPU cores for six of us. Blender: `/tmp/claude-0/s/560580639777/scratchpad/blender/bin/python -I file.py` with `scene.render.threads_mode='FIXED'; threads=2`; look at small, low-sample renders and save the big one for last. One browser at a time; close it.
-- Scratch goes in `/tmp/claude-0/s/560580639777/scratchpad/crew/<your role>/`, not the repo.
-- Stop only processes you started.
-- The owner's Bomberman kitchen, at `/home/user/stevencasteel/bomberman/kitchen` with notes in `docs/KITCHEN.md`, solved most of this pipeline. It is his code: read it and reuse what helps (materials, baking, plate projection, film grade). Don't reuse its look or its characters.
+- Each of you has your **own copy** of the whole project (a git worktree) and works only there. Nobody else's half-finished work can break yours. **Never run git** except `git status` and `git diff` in your own copy. The lead merges by owner, so anything you change in a file you don't own is lost.
+- Four CPU cores for seven of us, and no graphics card: WebGL here is software. **Anything heavy goes through the queue**: `/tmp/claude-0/s/560580639777/scratchpad/two/turn <command>` for every browser, Blender or ffmpeg run. It waits for one of two places. Keep each turn under about a minute; Blender with 2 threads. Rules, golden and lint checks don't need it.
+- Scratch goes in `/tmp/claude-0/s/560580639777/scratchpad/two/<role>/`, not the project. Stop only processes you started.
+- Prettier and ESLint: `/tmp/claude-0/s/560580639777/scratchpad/two/tidy <files>` formats and lints.
+- No network beyond the npm registry, and nothing downloaded goes in the project.
