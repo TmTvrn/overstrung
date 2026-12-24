@@ -4,9 +4,10 @@
 import { clamp } from '../shared/math.js';
 import { NEAREST } from './samples.js';
 
-/** Voices at once, and strips kept spare so that one can fade while another begins. */
-const LANES = { tell: 8, wire: 16, foley: 14, score: 14, last: 4, ui: 4 };
-const SPARE = 4;
+/** Voices at once, and strips kept spare so that some can fade while others begin. The wire has many, because its rings are let go
+    slowly. A strip costs nothing while it is silent. */
+const LANES = { tell: 8, wire: 20, foley: 14, score: 14, last: 4, ui: 4 };
+const SPARE = { tell: 4, wire: 20, foley: 4, score: 4, last: 4, ui: 4 };
 const FADE = 0.008;
 const FADED = 7; // time constants until a fade can't be heard
 const WIDE = 0.68; // hard left and hard right are for headphones demos
@@ -60,7 +61,10 @@ export class Voices {
     this.lanes = {};
     for (const name in LANES) {
       const grit = name === 'wire' ? mixer.grit : name === 'score' ? mixer.warmth : null;
-      this.lanes[name] = Array.from({ length: LANES[name] + SPARE }, () => new Strip(ctx, mixer.lanes[name], grit));
+      this.lanes[name] = Array.from(
+        { length: LANES[name] + SPARE[name] },
+        () => new Strip(ctx, mixer.lanes[name], grit),
+      );
     }
     this.lastTake = {};
     this.stolen = 0;
@@ -164,6 +168,7 @@ export class Voices {
   }
   fade(strip, when, k) {
     if (when >= strip.end) return;
+    if (strip.born > when) k = Math.min(k, FADE); // not begun yet: it is left unsaid
     const g = strip.gain.gain;
     if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(when);
     else g.cancelScheduledValues(when);

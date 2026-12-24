@@ -14,6 +14,7 @@ export { prepare } from './samples.js';
 const SAYS = { ...STRING_EVENTS, ...WORLD_EVENTS };
 const NEVER = -9;
 const SOME_NOTE = 50;
+const DAMP = 0.02; // time constant of a note taken over by the next
 
 export class AudioEngine {
   constructor(ctx, dest = ctx.destination) {
@@ -30,6 +31,7 @@ export class AudioEngine {
     this.pitches = new Map(); // what note each string is
     this.enemies = new Map(); // where each creature was last tick, and what it was doing
     this.ringing = new Map(); // what each string is sounding
+    this.brushed = new Map(); // and what something brushing past has added to that
     this.last = new Map(); // when each kind of sound was last made
     this.lasting = new SustainedSounds(this);
     this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
@@ -38,7 +40,7 @@ export class AudioEngine {
   reset() {
     this.voices.stopAll();
     this.dice = seededRandom(4242);
-    for (const map of [this.pitches, this.enemies, this.ringing, this.last]) map.clear();
+    for (const map of [this.pitches, this.enemies, this.ringing, this.brushed, this.last]) map.clear();
     this.reel = null; // the wire running out, while it does
     this.climb = 0; // chords in a row
     this.tick = -1;
@@ -99,9 +101,25 @@ export class AudioEngine {
   }
   /** A string sounds one note at a time: speaking again takes over from whatever it was saying. */
   speak(string, ...voices) {
-    const old = this.ringing.get(string);
-    if (old) for (const v of old) this.stop(v, 0.02);
+    this.hush(string);
     this.ringing.set(string, voices);
+  }
+  /** A brush or a passing shot is heard beside the ring, not instead of it. Only the last brush gives way. */
+  brush(string, voice) {
+    this.stop(this.brushed.get(string), DAMP);
+    this.brushed.set(string, voice);
+  }
+  /** Lets go of everything a string is saying, over about `k` seconds. */
+  hush(string, k = DAMP) {
+    this.letGo(string, k);
+    this.stop(this.brushed.get(string), k);
+    this.brushed.delete(string);
+  }
+  /** The same, but what brushed it rings on. */
+  letGo(string, k = DAMP) {
+    const old = this.ringing.get(string);
+    if (old) for (const v of old) this.stop(v, k);
+    this.ringing.delete(string);
   }
   pitch(string) {
     return this.pitches.get(string) ?? SOME_NOTE;
@@ -116,6 +134,7 @@ export class AudioEngine {
     this.pitches.delete(string);
     this.last.delete(string);
     this.ringing.delete(string);
+    this.brushed.delete(string);
   }
   since(what) {
     return this.now - (this.last.get(what) ?? NEVER);

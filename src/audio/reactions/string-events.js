@@ -6,6 +6,10 @@ import { above, LOWEST, HIGHEST } from '../scale.js';
 const TIGHTEN = 5; // semitones a string climbs when drawn all the way back
 const IRON = { from: 2, to: 7 }; // these edges of the floor are cast iron; the others are wood
 const lane = 'wire';
+/** Time constants for letting a ring go: a hand laid on it, a string taken down, and a chord making way for the next. */
+const HAND = 0.08;
+const RETIRED = 0.25;
+const PASSING = 0.25;
 
 const byPitch = (a, b) => a - b;
 
@@ -93,23 +97,25 @@ export const STRING_EVENTS = {
     a.one('pin', { vol: 0.2 * k, x, z, lane, rank: 0 });
     a.mixer.dip(0.75, 0.2);
   },
-  pluck(a, { string, x, z, amp = 0.5 }) {
+  pluck(a, { string, x, z, amp = 0.5 }, W) {
     if (!a.apart(string, 0.045)) return;
     const k = clamp(amp);
-    a.speak(
+    // Taking hold of a string quiets it; anything else only adds to what it is saying.
+    if (W.player.mode === 'hold' && W.player.string === string) a.letGo(string, HAND);
+    a.brush(
       string,
       a.note('wire', a.pitch(string), { vol: 0.05 + 0.45 * k, lp: 900 + 2200 * k, hold: 0.8, x, z, lane }),
     );
   },
   cut(a, { string, x, z }) {
-    a.speak(string);
+    a.hush(string);
     a.stop(a.reel);
     if (!a.apart('cut', 0.05)) return;
     a.one('spang', { vol: 0.8, rate: a.vary(0.08), x, z, lane, rank: 3 });
     a.mixer.dip(0.35, 0.5);
   },
   gone(a, { string }) {
-    a.speak(string);
+    a.hush(string, RETIRED);
     a.forget(string);
     if (a.apart('gone', 0.08)) a.one('whip', { vol: 0.3, rate: a.vary(), lane, rank: 0 });
   },
@@ -137,7 +143,8 @@ export const STRING_EVENTS = {
     });
     const bass = Math.max(LOWEST, all[0] > 47 ? all[0] - 12 : all[0]);
     if (full > 0.5) voices.push(a.note('felt', bass, { vol: 0.34, lp: 1200, hold: 2, lane, grit: 0.5 }));
-    a.speak('chord', ...voices);
+    a.letGo('chord', PASSING);
+    a.ringing.set('chord', voices);
     a.one('knock', { vol: 0.2 + 0.15 * full, lane });
     a.mixer.dip(0.65 - 0.25 * full, 0.4 + 0.7 * full);
     a.score.answer(all);
