@@ -2,7 +2,7 @@
 
 *Working title.* You are trapped inside a grand piano, and your only weapon is stringing it.
 
-A vertical slice: three short waves and a boss, a little over two minutes. Runs in a browser, no build step. Serve this folder with anything and open it:
+A vertical slice: four short waves and a boss, a little over two minutes. Runs in a browser, no build step. Serve this folder with anything and open it:
 
 ```bash
 npx http-server .
@@ -21,9 +21,9 @@ A gamepad works too: sticks to move and aim, right trigger to string, right bump
 
 ## What it is
 
-One verb used four ways. The wire is a **shield** when it stands, a **paddle** at the last instant, a **slingshot** in your hands, and a **cage** when it closes off a small space. A closed space rings like a chord and shakes apart whatever is in it.
+One verb used four ways. The wire is a **shield** when it stands, a **paddle** at the last instant, a **slingshot** in your hands, and a **trap**. Shut something in a small space, be outside it yourself, and it rings like a chord and shakes it apart.
 
-Everything is something you could pick up. You are a brass reel of copper wire. What attacks you is what gets lost in a piano: a thimble on dressmaker's pins, a glass marble, a pair of scissors, and the metronome from the top of the lid.
+Everything is something you could pick up. You are a brass reel of copper wire. What attacks you is what gets lost in a piano: a thimble on dressmaker's pins, a glass marble, a pincushion, a pair of scissors, and the metronome from the top of the lid.
 
 ## How it is made
 

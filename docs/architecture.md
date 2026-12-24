@@ -30,9 +30,10 @@ src/
     event-reactions.js   what the lamp and the camera do about each event
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
-    characters/          one file each, and the rig, eye, trail and debris they share
-    strings/             wire on the graphics chip
+    characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share
+    strings/             wire on the graphics chip, and how caught things sit on it and leave
     effects/             sparks, dust, chips; event-effects.js says what each event throws
+      trap-plan.js         the trap you could close this instant: aim-guide.js chalks it, dust-figures.js lights it
     physics/             loose things that fall, roll and settle
   audio/               index.js is the engine
     synthesis/           every sound made from numbers, in a worker
@@ -59,6 +60,8 @@ tests/  tools/  vendor/
 | change what a quality level buys | `view/rendering/quality.js` |
 
 Reaction tables all read the same way: `event(what it works on, e, W)`.
+
+The key has no model of its own: `ROLES` builds it from the key in the Metronome's case.
 
 ## The game
 You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
@@ -95,6 +98,8 @@ Model at the size in the first two columns. The view then scales each by `SIZE` 
 | Thimble | 0.75 | 1.5 | 0.95 |
 | Marble | 0.75 | 1.5 | 0.95 |
 | Scissors | 0.8 | 3.4 | 1.0 |
+| Pincushion | 0.95 | 1.3 | 1.15 |
+| the key | (from the Metronome's case) | | 0.8 |
 | Metronome | 1.9 (base about 3.4 square) | 6 | 2.3 |
 | lead shot | 0.2 | | 0.27 |
 
@@ -112,13 +117,13 @@ W.events  [] refilled every tick
 ```
 `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
 
-Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'keyless'|'rundown'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`. cushion: `mode 'walk'|'squash'|'puff'|'reel'`, `squash 0..1`, `stuck` (lead in it). key: `mode 'run'|'rest'|'reel'`, `spin` (radians a second).
+Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`, `dazed` (seconds it goes in circles before it knows you are there). marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'keyless'|'rundown'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`. cushion: `mode 'walk'|'squash'|'puff'|'reel'`, `squash 0..1`, `stuck` (lead in it). key: `mode 'run'|'rest'|'reel'`, `spin` (radians a second).
 
 ## Events
 ```
 fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z,count} loose{string,x,z,power,count,dir}
 twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,area,cause: 'close'|'dash'} dash{x,z,dir,arrow} step{x,z}
-spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir} die{enemy,kind,x,z,dir} hurt{x,z,hp}
+spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z}
 ```
@@ -129,7 +134,7 @@ The loop steps the rules at a fixed 60 a second and draws at whatever the screen
 ```
 one frame   input -> step(W) x n -> sound.hear(W, DT) each tick -> F = interpolation.show(W, k) -> stage.pose(F, dt) -> ui.update(F, dt) -> stage.render()
 ```
-`F` has exactly the shape of `W`, with positions interpolated, plus `F.heard` (every event since the last picture). It and everything in it is **reused** next frame: things in `F.enemies`, `F.shots` and `F.strings` keep their identity for as long as they live, but don't hold on to `F.heard` or any array. `dt` can be anything from 0 (paused) to 0.1 s; springs and timers behave the same at 30, 60 and 240 frames a second. The film tool calls the same `pose` at exactly 1/60 and gets the same picture every time: chance in the picture comes from the stage's seeded dice, never `Math.random`.
+`F` has exactly the shape of `W`, with positions interpolated, plus `F.heard` (every event since the last picture) and `F.offered` (0..1, how plainly a trap is chalked in front of you: the session sets it after the stage has posed, and the hints read it). It and everything in it is **reused** next frame: things in `F.enemies`, `F.shots` and `F.strings` keep their identity for as long as they live, but don't hold on to `F.heard` or any array. `dt` can be anything from 0 (paused) to 0.1 s; springs and timers behave the same at 30, 60 and 240 frames a second. The film tool calls the same `pose` at exactly 1/60 and gets the same picture every time: chance in the picture comes from the stage's seeded dice, never `Math.random`.
 
 ```
 stage   load(progress)  warm(): every program compiled and texture uploaded before the title shows

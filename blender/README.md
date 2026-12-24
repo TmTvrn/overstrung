@@ -58,14 +58,18 @@ roughness, metalness in red, green, blue) and `normal` (x and y only; the game w
 
 ## Rebuild a master
 
-Needs Blender's Python module (4.5 or later), numpy and, for the cast, Pillow (`CAST_PY` may name a folder that has it).
+Needs Blender's Python module (`bpy`, 5.x; tried with 5.3) and numpy; for the room also shapely and OpenEXR; and Pillow (`CAST_PY` may
+name a folder that has it).
 
 ```
-python -I bake_characters.py tuner masters 2048        # also metronome; thimble, marble, scissors and bits at 1024
+python -I bake_characters.py tuner masters 2048        # also metronome; thimble, marble, scissors, cushion and bits at 1024
 python -I photograph_room.py assets ../assets 2560 <samples>  # photograph, bare colours, reflections, masters/set.glb and set.json
 python -I photograph_tiles.py <tiles> 4300 5             # the large photograph, resumable
 python -I join_tiles.py <tiles> ../assets/set.webp ../assets/set-4k.webp
 ```
+
+A small one takes a minute or two on two threads (`cushion`: about one). The loose key has no master: it is the one in the
+Metronome's case.
 
 `photograph_room.py look` and `preview_characters.py` make stills for judging. The lettering on the iron uses `SETFONT` and `SETHAND`.
 

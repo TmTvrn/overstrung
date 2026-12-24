@@ -1,10 +1,34 @@
 # How Overstrung is laid out
 
-The rules for everything written or pressed: the title, the hints, the card and its pages. They are distilled from six public guidelines (sources at the end) and kept to what helps *this* game. We take their discipline, never their look: this is lettering on wood and print on a card, not an app.
+[The trap](#the-trap), then the rules for everything written or pressed: the title, the hints, the card and its pages. They are distilled from six public guidelines (sources at the end) and kept to what helps *this* game. We take their discipline, never their look: this is lettering on wood and print on a card, not an app.
 
 How the room and the characters get their look is in [`blender/README.md`](../blender/README.md#why-the-room-looks-real).
 
 The scale lives in [`styles/scale.css`](../src/ui/styles/scale.css). If a number isn't there, there should be a comment saying why.
+
+## The trap
+The one thing the game has to get across. **Chalk plans it, wire closes it, dust proves it.** It is all shown in the room: nothing is tinted, and nothing has an icon or a meter.
+
+A **trap** is a small space shut by strings and rim, with somebody in it and you outside. It closes when the last string lands or snaps straight, or when you step out, whichever is later. A drawn string is open. Closing breaks a thimble or a marble; scissors take two. Only your own dash through its wire rings it again, more softly.
+
+| | What you see |
+|---|---|
+| **Chalk** | when firing now would shut somebody in, or letting go of the drawn string would: the line, hatched on the trap's side |
+| **Wire** | the room dims, the lamp floods the pocket, dust leaps off every side and settles in a figure |
+| **Dust** | while it holds somebody it stays lit, its wires glow and they tremble |
+
+"Trap" is the only word for it. **Trapped** is written in gold where the wave names go, on the first trap kill of each game only.
+
+### Who teaches it
+The first string of a game shuts in a dazed thimble, against an old string that was there before you.
+
+The **pincushion** can only be beaten by a trap. It backs away from you, so you herd it. Lead sticks in it and shoves it. It puffs a ring of pins with a gap facing you. A trap bursts it, and its pins fly out as yours.
+
+The **Metronome** has three phases:
+
+1. **Jam and haul.** Catch its arm on a string in your hands, and walk back until the front falls open.
+2. **Trap its key.** The arm folds away and the key runs the rim. Shot only knocks it over for a moment. Trap it: you get a turn of wire back, and the front falls open by itself.
+3. **Jam and haul again**, now with a marble, and strokes that come straight back.
 
 ## Three questions
 Ask them of any screen before adding to it.
@@ -88,6 +112,19 @@ Nothing you must read comes within 2.25 units of the top or bottom of the pictur
 - **A page-turn fade, a close button, tap outside to dismiss.** The card has weight; it swings away.
 - **The title menu's slanted edge.** It follows the floor. It is straight, in the picture's own perspective.
 - **Lettering up to 200%, and a 7:1 high-contrast mode.** Both good ideas, not done. Ours stops at 140%.
+
+## Decided against
+- Tinted trap areas, icons, enemy meters, a grey "you are inside" warning. They turn a room into a diagram, and stepping out closes the trap, so being inside is a move, not a mistake.
+- Fast flashing on a live trap: a steady light with a slow swell instead.
+- "Trapped" every time: a medal every ten seconds is wallpaper.
+- Legs or a face on the key: the spinning is its character.
+- Three equal guide lines for a volley: the middle one is the aim.
+- A wave counter, and a cause of death on the report: the room stays quiet.
+- A chalk line across the floor and a thimble that lead can't hurt, to teach the first trap: the narrow lane teaches better and forbids nothing.
+- A limit on trap size above 55 (the floor is about 320): traps already do most of the breaking.
+- Simulating how caught balls sit and slide, or aiming from the crook: the picture handles the first, and the second misses the cursor.
+- Letting enough lead beat the pincushion: it would teach that trapping is optional. Eight only slow its puffing by half.
+- More kinds, more waves, another boss phase: the run stays near two minutes.
 
 ## Where it comes from
 | | What we took |
