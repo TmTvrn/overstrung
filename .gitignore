@@ -3,3 +3,6 @@
 
 # Python leftovers from the Blender scripts
 __pycache__/
+
+/kits/agent-kit/
+/kits/design-kit/
