@@ -1,4 +1,12 @@
-# Barrack
+# Overstrung
+
+Trapped inside a grand piano, you string copper wire across the frame to survive three waves and a boss.
+
+Run `python3 -m http.server` from the repository root and open [Overstrung](http://localhost:8000/overstrung/). See the [game guide](overstrung/README.md) for controls, design notes and tests.
+
+## Barrack
+
+The original game still runs from the root `index.html`. The [Barrack checkpoint](https://github.com/TmTvrn/overstrung/tree/barrack-checkpoint) preserves the last revision before Overstrung development.
 
 *Nine lands have gone dark. Wall by wall, bring the light back.*
 
@@ -6,12 +14,12 @@
 
 A wall-building arcade game for the browser. Raise walls to close off ground the creatures of the dark can't reach, and the painting underneath lights up. Reclaim three quarters of a land and the rest follows. In the ninth land, something is waiting.
 
-- **Play:** https://stevencasteel.github.io/barrack/
+- **Play:** https://tmtvrn.github.io/overstrung/
 - **itch.io:** https://stevencasteel.itch.io/barrack
 
 There is no build step and nothing to install. Open `index.html`, or serve the folder with `python3 -m http.server`.
 
-## How to play
+### How to play
 
 | | Mouse | Keyboard | Touch |
 |---|---|---|---|
@@ -35,7 +43,7 @@ A wall grows both ways from where you raise it. If a creature touches it before 
 
 Four gifts drift through the dark: **Swift** (your next three walls fly), **Hush** (everything slows), **Ward** (your next broken wall is free) and **Flame** (one more life). Touch one with a growing wall, or close it in. Beating the Warden opens an endless mode.
 
-## How it is built
+### How it is built
 
 Plain JavaScript, Canvas 2D and Web Audio, in about 1,700 lines. Scripts load in this order:
 
@@ -56,7 +64,7 @@ js/game.js     rules, flow, input, main loop
 
 `window.G` is there to poke at from the console.
 
-## Checks
+### Checks
 
 These need Node and Playwright's Chromium.
 
@@ -78,10 +86,10 @@ node qa/input.mjs
 
 Plays the opening through real mouse, keyboard and touch events.
 
-## Deploying
+### Deploying
 
 GitHub Pages redeploys on every push to `main`. For itch.io, run `./deploy-itch.sh [version]`, which needs [butler](https://itch.io/docs/butler/) and a one-time `butler login`.
 
-## Credits
+### Credits
 
 The nine paintings were made with an image model, downscaled and stored as WebP. Type is [Marcellus](https://fonts.google.com/specimen/Marcellus) and [Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans), both under the SIL Open Font License; the licences are in `assets/fonts/`. The wall-building genre goes back to *JezzBall* (1992) and *Barrack* (1996, Ambrosia Software). This game shares the genre, and the second one's name, but none of their art, characters, levels or code.
