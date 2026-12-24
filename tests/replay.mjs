@@ -6,7 +6,10 @@ import { createHash } from 'node:crypto';
 import { createWorld, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
 
-const FILE = new URL('./replay.txt', import.meta.url);
+// Exact floating-point traces can differ across runtimes. Use a verified
+// platform fixture when available and keep the original for all other builds.
+const runtime = new URL(`./replay-${process.platform}-${process.arch}-${process.version}.txt`, import.meta.url);
+const FILE = fs.existsSync(runtime) ? runtime : new URL('./replay.txt', import.meta.url);
 const print = createHash('sha256');
 let ticks = 0;
 for (let seed = 1; seed <= 30; seed++) {

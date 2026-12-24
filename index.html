@@ -1,36 +1,81 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Barrack</title>
-<meta name="description" content="Nine lands have gone dark. Wall by wall, bring the light back.">
-<meta name="theme-color" content="#080a14">
-<meta property="og:title" content="Barrack">
-<meta property="og:description" content="Nine lands have gone dark. Wall by wall, bring the light back.">
-<meta property="og:image" content="https://stevencasteel.github.io/barrack/docs/cover.jpg">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -9 18 18'><rect x='-9' y='-9' width='18' height='18' rx='4' fill='%23080a14'/><path fill='%23ffd592' d='M0-6.5C2-3 4.6-1.2 4.6 2 4.6 5 2.4 6.5 0 6.5S-4.6 5-4.6 2C-4.6 0-2.6-1-2.2-3-1.2-2.4-.2-3.6 0-6.5Z'/></svg>">
-<link rel="preload" href="assets/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-  @font-face { font-family: Marcellus; src: url(assets/fonts/marcellus.woff2) format('woff2'); font-display: swap; }
-  @font-face { font-family: 'Alegreya Sans'; src: url(assets/fonts/alegreya-sans.woff2) format('woff2'); font-display: swap; }
-  html, body { margin: 0; height: 100%; background: #080a14; overflow: hidden; }
-  body { display: grid; place-items: center; }
-  canvas { position: relative; display: block; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
-  /* a 12x8 thumbnail stretched over the page: a blur that costs nothing */
-  .ambient { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s; }
-</style>
-</head>
-<body>
-<canvas class="ambient" width="12" height="8"></canvas><canvas class="ambient" width="12" height="8"></canvas>
-<canvas id="game" width="800" height="600" role="img" aria-label="Barrack, a game about walling off the dark"></canvas>
-<script src="js/qa.js"></script>
-<script src="js/config.js"></script>
-<script src="js/world.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/art.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/view.js"></script>
-<script src="js/game.js"></script>
-</body>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Overstrung</title>
+  <meta
+    name="claude:search"
+    content="Overstrung is a short 3D action game set inside a grand piano. You are a brass reel that fires copper wire from both sides, catches enemy shots in it, draws it back like a slingshot, and boxes enemies in until the wire rings. Photoreal piano interior, tilted camera, three waves and a metronome boss, three difficulties, and an endless encore once you have won. Arcade action, slingshot, arena battle; keyboard and mouse or gamepad."
+  />
+  <meta name="description" content="You are trapped inside a grand piano, and your only weapon is stringing it." />
+  <meta name="theme-color" content="#050403" />
+  <link rel="icon" href="icon.svg" />
+  <link rel="stylesheet" href="src/ui/styles/main.css" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #050403;
+      overflow: hidden;
+    }
+    #stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    /* put away while a gamepad is in hand */
+    #stage.is-pad,
+    #stage.is-pad * {
+      cursor: none;
+    }
+    #view {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #lettering {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #sorry {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      color: #cbb48a;
+      font:
+        18px/1.5 Georgia,
+        serif;
+      text-align: center;
+    }
+    /* one string, drawn across as the room loads */
+    #wait {
+      position: absolute;
+      left: 30%;
+      right: 30%;
+      top: 50%;
+      height: 2px;
+      background: linear-gradient(#ffd9b0, #a8552a);
+      transform: scaleX(var(--v, 0));
+      transform-origin: left;
+      transition: transform 0.3s;
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+  <main id="stage">
+    <canvas id="view" aria-label="Overstrung"></canvas>
+    <div id="lettering"></div>
+    <p id="sorry" role="alert"></p>
+  </main>
+  <div id="wait" role="progressbar" aria-label="Loading"></div>
+  <script type="module" src="src/main.js"></script>
 </html>
