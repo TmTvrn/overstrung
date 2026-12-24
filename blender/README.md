@@ -7,6 +7,31 @@ characters.py, room.py  ->  masters/  ->  pack/  ->  ../assets/
      (Blender)           (kept here)    (Node)     (what players download)
 ```
 
+## Why the room looks real
+
+The room is a photograph worn by its own geometry. A path tracer has minutes for a picture and a game has milliseconds, so the
+slow light is worked out once, here, and only what changes is worked out live.
+
+1. **Build it.** `room.py` models the set from code, reading the floor's outline and the camera from `src/shared/arena.js`, so
+   the picture and the rules can't disagree.
+2. **Photograph it.** `photograph_room.py` path traces it in Cycles from exactly where the game's camera stands, 12% wider than
+   the screen so there is something past the edges when the camera moves.
+3. **Take three more things from the same scene.** `set-paint.webp`, its bare colours with no light on them; `env.webp`, the
+   room all round, for reflections; and `set.glb`, the shapes alone.
+4. **Put it back.** `src/view/rendering/backdrop.js` projects the photograph from that same spot onto those same shapes. Soft
+   shadows, bounced light and grain come free.
+5. **Add what moves.** Live: the shadows of whoever is on the floor, flashes (they light the bare colours), glints that slide
+   along the metal as the camera moves, reflections in the lacquer. The characters are ordinary baked models, lit by a lamp in
+   the same place and by `env.webp`.
+
+What that asks of any new set:
+
+- **The camera hardly moves.** It may lean, follow and shake a little. Far from where the picture was taken, surfaces it never
+  saw smear. A set that turns or scrolls needs another way.
+- **Only what stands still goes in the photograph.** Anything that moves, breaks or changes its light must be a live model.
+- **Move the camera, the floor, a lamp or a fixture and it must be photographed again**, picture and shapes together.
+- **One photograph a set**, about 0.7 MB, or 1.4 MB with the large one.
+
 ## Rebuild the assets from the masters
 
 ```

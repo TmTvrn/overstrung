@@ -50,6 +50,7 @@ tests/  tools/  vendor/
 | change how it feels | `sim/tuning.js` |
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
 | add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
+| add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do |
 | change a word | `ui/text.js` |
 | lay out anything you read or press | [`docs/design.md`](design.md) first, then `ui/styles/scale.css` |
 | move something for show | read `motion.calm` in `ui/calm.js`: some players have asked for less |

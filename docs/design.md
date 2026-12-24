@@ -2,6 +2,8 @@
 
 The rules for everything written or pressed: the title, the hints, the card and its pages. They are distilled from six public guidelines (sources at the end) and kept to what helps *this* game. We take their discipline, never their look: this is lettering on wood and print on a card, not an app.
 
+How the room and the characters get their look is in [`blender/README.md`](../blender/README.md#why-the-room-looks-real).
+
 The scale lives in [`styles/scale.css`](../src/ui/styles/scale.css). If a number isn't there, there should be a comment saying why.
 
 ## Three questions
