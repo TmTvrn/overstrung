@@ -129,7 +129,11 @@
   inset: 0;
 }
 .ov-night {
-  background: radial-gradient(ellipse 62% 66% at 46% 52%, rgba(8, 4, 2, 0.18), rgba(6, 3, 2, 0.82));
+  /* dark only where there is something to read: under the name, and under the list */
+  background:
+    radial-gradient(ellipse 36% 24% at 52% 33%, rgba(8, 4, 2, 0.5), transparent),
+    radial-gradient(ellipse 27% 32% at 52% 66%, rgba(8, 4, 2, 0.62), transparent),
+    radial-gradient(ellipse 90% 95% at 42% 50%, transparent 45%, rgba(6, 3, 2, 0.5));
 }
 .ov-dusk {
   background: rgba(7, 4, 2, 0.6);

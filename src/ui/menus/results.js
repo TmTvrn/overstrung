@@ -12,8 +12,8 @@ const upTo = (named, n) => named[Object.keys(named).find(most => n <= most)];
 
 /** `W.tally`, or as much of it as there is. */
 export function runOf(W) {
-  const { time = W.t, chords, parries, best, hurts } = W.tally || {};
-  return { wave: W.encore ? W.wave : undefined, time, chords, parries, best, hurts };
+  const { time = W.t, trapped, parries, best, hurts } = W.tally || {};
+  return { wave: W.encore ? W.wave : undefined, time, trapped, parries, best, hurts };
 }
 const UNKNOWN = 1; // turns lost, when nobody counted
 export function verdict({ won, encore, run, wave }) {
@@ -31,7 +31,7 @@ export class Results {
     const { run, before, fresh, won, encore } = report;
     createElement('h2', 'ov-head', paper, words.head);
     const table = createElement('dl', 'ov-table', paper);
-    for (const k of ['wave', 'time', 'chords', 'parries', 'best', 'hurts']) {
+    for (const k of ['wave', 'time', 'trapped', 'parries', 'best', 'hurts']) {
       if (run[k] === undefined) continue;
       const print = k === 'time' ? clock : String;
       createElement('dt', '', table, words[k]);

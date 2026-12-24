@@ -42,7 +42,7 @@ export class Character {
     this.x = x;
     this.z = z;
     this.face = face;
-    this.age = this.flash = 0;
+    this.age = this.flash = this.caught = 0;
     this.up = this.bx = this.bz = this.sunk = this.pressed = 0;
     this.shadowX = this.shadowZ = this.shadow = 0;
     this.high = this.posed = false;

@@ -123,6 +123,47 @@ def thimble():
         pin_leg('pin', P, cream if i == 4 else red, leg, (1.08, 0.98, 1.05, 1.0, 1.1, 0.97)[i])
     return root
 
+def velvet(name, color=(0.40, 0.007, 0.017)):
+    """Crimson pile, black where it is creased and threadbare where a sewing box has rubbed it."""
+    m = Nodes(name); a, b, f = m.noise(3.2, 5, 0.6), m.noise(11, 5, 0.7), m.noise(60, 3, 0.8)
+    weave = m.math('MULTIPLY', m.math('PINGPONG', m.math('MULTIPLY', m.xyz()[2], 34), 0.5), m.math('PINGPONG', m.math('MULTIPLY', m.math('ARCTAN2', m.xyz()[1], m.xyz()[0]), 22), 0.5))
+    bare = m.ramp(m.math('ADD', a, m.math('MULTIPLY', b, 0.35)), 0.70, 0.86, 0, 0.75); deep = m.ramp(m.crease(0.30), 0.35, 0.95, 0.92, 0)
+    base = m.mix(m.ramp(b, 0.3, 0.7), tint(color, 0.62), tint(color, 1.25)); base = m.mix(bare, base, (0.42, 0.11, 0.065)); base = m.mix(deep, base, (0.035, 0.002, 0.004))
+    m.set(Base_Color=base, Roughness=m.mix(bare, 0.92, 0.78), Normal=m.bump(m.math('MULTIPLY', weave, bare), 0.9, 0.03, m.bump(f, 0.5, 0.02, m.bump(a, 0.35, 0.08))))
+    return m.mat
+
+LOBES = 8
+def tomato(a, up, r=0.95, h=1.08):
+    """A point on the stuffed shape: `up` 0 at the floor's middle to 1 at the crown. Thread has pulled it in at eight places."""
+    t = math.pi * (up - 0.5); c = max(0.0, math.cos(t)) ** 0.72; pulled = 1 - 0.17 * (0.5 + 0.5 * math.cos(a * LOBES)) ** 5 * min(1, c * 1.6)
+    z = h * (0.5 + 0.5 * math.sin(t)) - 0.17 * math.exp(-(c / 0.30) ** 2) * (up > 0.5)
+    return Vector((math.sin(a) * r * c * pulled, -math.cos(a) * r * c * pulled, z))
+
+def cushion():
+    """The tomato every sewing box had, with its strawberry of emery on a cord. Two jet-headed pins in front, and it is looking at you."""
+    root = empty('root'); V = velvet('velvet'); P = steel('pinsteel', rough=0.2, tarnish=0.25); pearl = glassy('pearl', (0.86, 0.80, 0.68)); jet = glassy('jet', (0.012, 0.010, 0.012), 0.05); thread = felt('thread', (0.30, 0.17, 0.045)); leaf = felt('leaf', (0.115, 0.135, 0.035)); red = felt('berry', (0.55, 0.05, 0.03)); body = empty('body', (0, 0, 0), root)
+    n, m = 96, 34; loft('velvet', [[tomato(math.tau * i / n, 0.02 + 0.96 * k / m) for i in range(n)] for k in range(m + 1)], V, body)
+    for k in range(LOBES): tube('thread', [tomato(math.tau * k / LOBES, 0.06 + 0.88 * i / 22) * 1.012 + Vector((0, 0, 0.004)) for i in range(23)], 0.021, 8, thread, body)
+    # A felt star for leaves, faded and curling at the points.
+    star = lambda a: 0.23 + 0.40 * abs(math.cos(a * 3)) ** 2.6
+    rings = []
+    for k in range(9):
+        ring = []
+        for i in range(96):
+            a = math.tau * i / 96; d = star(a) * k / 8 + 0.004; q = min(1, d / 0.92); up = 0.5 + math.acos(min(1, (d / 0.95) ** (1 / 0.72))) / math.pi; s = tomato(math.pi / LOBES + a, up); ring.append(Vector((math.sin(a) * d, -math.cos(a) * d, max(s.z, 0.90 if d < 0.2 else 0) + 0.035 + 0.16 * (d / 0.62) ** 5 * (0.6 + 0.4 * math.sin(i * 1.7 // 1)))))
+        rings.append(ring)
+    o = loft('leaf', rings, leaf, body); md = o.modifiers.new('t', 'SOLIDIFY'); md.thickness = 0.035
+    tube('stalk', catmull([(0, 0, 0.90), (0.01, 0.02, 1.02), (0.05, 0.03, 1.12)], 4), 0.045, 10, leaf, body)
+    for i in range(8):
+        a = math.tau * (i + 0.5) / 8; at_ = tomato(a, 0.75); p = empty(f'pin{i}', at_, body); p.rotation_euler[2] = a; out = Vector((0, -0.78, 0.62)).normalized()
+        tube('pin', [out * -0.12, out * 0.20, out * 0.47], 0.027, 8, P, p); ball('pearl', 0.092, out * 0.50, mat=pearl, parent=p, sub=3)
+    for x in (-0.20, 0.20):
+        q = tomato(math.asin(x / 0.95), 0.645); tube('pinshaft', [q * 0.94, q + Vector((x * 0.12, -0.08, 0.05))], 0.03, 8, P, body); ball('jet', 0.105, q + Vector((x * 0.14, -0.10, 0.06)), mat=jet, parent=body, sub=3)
+    tail = empty('tail', (0, 0.86, 0.40), root); tube('cord', catmull([(0, -0.08, 0.06), (0, 0.10, -0.06), (0.03, 0.26, -0.27), (0, 0.44, -0.26)], 6), 0.026, 8, thread, tail)
+    b = lathe('berry', [(0, -0.30), (0.07, -0.27), (0.15, -0.14), (0.20, 0.02), (0.185, 0.12), (0.10, 0.18), (0, 0.19)], 28, red, tail, 0.012, 5); put(b, at(0, 0.62, -0.20) @ rot(82, 'X'))
+    c = lathe('berrycap', [(0.215, 0.09), (0.20, 0.135), (0.11, 0.20), (0, 0.215)], 12, leaf, tail, 0.03, 8); put(c, at(0, 0.62, -0.20) @ rot(82, 'X'))
+    return root
+
 def bits():
     """Loose parts, each at its own origin."""
     root = empty('bits'); L = metal('lead', (0.30, 0.31, 0.34), 0.5, (0.05, 0.05, 0.055), 0.8, 0.25, 0.9, 3.0, tarnish=0.35).mat; S = steel('bitsteel'); B = brass('bitbrass'); C = metal('bitcopper', COPPER, 0.25).mat

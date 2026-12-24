@@ -71,7 +71,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = fires => /* glsl */ `
   uniform sampler2D photo, paint, mirror; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home;
-  uniform vec2 pixel; uniform float boards, gloss, blaze;
+  uniform vec2 pixel; uniform float boards, gloss, blaze, hush;
   varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <packing>
@@ -104,6 +104,7 @@ const FRAGMENT = fires => /* glsl */ `
       for (int i=0;i<${fires};i++) { vec3 L = at[i].xyz - vP; float d2 = dot(L,L); lit += tint[i]*at[i].w/(1. + d2*.5)*max(dot(N,L*inversesqrt(d2))*.8+.2,0.); }
       c += lit*textureLod(paint, uv, 0.).rgb;
     }
+    c *= mix(vec3(1.), vec3(.26,.28,.36), hush);
     gl_FragColor = vec4(squash(c*inside), 1.);
   }`;
 
@@ -128,6 +129,7 @@ export class Backdrop {
       home: { value: new THREE.Vector3(...CAMERA.at) },
       pixel: { value: new THREE.Vector2(1, 1) },
       gloss: { value: 0 },
+      hush: { value: 0 }, // the room holding its breath while a trap goes off
       blaze: { value: 0 }, // how much is burning; mostly nothing
     };
     const wear = boards =>

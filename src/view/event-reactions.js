@@ -34,8 +34,10 @@ export const STAGE_REACTIONS = {
     camera.shove(0, 1.5);
     camera.rattle(0.22);
   },
-  chord({ lights, camera }, e, W) {
+  chord(stage, e, W) {
+    const { lights, camera } = stage;
     camera.breath.v += 0.9;
+    if (e.cause === 'close' || e.cause === undefined) stage.hush = 1;
     const c = W.cells[e.cell];
     if (!c) return;
     let x = 0,
@@ -44,7 +46,7 @@ export const STAGE_REACTIONS = {
       x += p[0] / c.poly.length;
       z += p[1] / c.poly.length;
     }
-    lights.flash(x, 2, z, 5, 0.7, RINGING);
+    lights.flash(x, 1.2, z, 3.2, 0.6, RINGING);
   },
   dash({ camera }, e) {
     camera.shove(e.dir, 2);

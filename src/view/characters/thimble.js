@@ -1,8 +1,10 @@
 /** A thimble on six bent pins. It goes sideways like a crab, rears to spit, and when knocked over has to get up again. */
+import * as THREE from 'three';
 import { clamp, smooth, turn } from '../../shared/math.js';
 import { Character, warningScale } from './character.js';
 
-const LEGS = 6,
+const GLINT = new THREE.Vector3(),
+  LEGS = 6,
   TELL = 0.7, // seconds it rears before it spits
   FOOT = 0.545, // from hip to the point it stands on
   STRIDE = 0.34, // units a foot may be left behind, or a tripod must change over
@@ -76,10 +78,10 @@ export class Thimble extends Character {
     const ready = f.mode === 'aim' ? smooth((f.modeT - TELL * warningScale(W) + 0.18) / 0.12) : 0,
       breath = Math.sin(W.t * 3 + f.id) * (1 - ready),
       bob = this.step(f, down ? 1 : 0, go, dt) * 0.05,
-      back = tilt * 0.62 + kick * 0.1 + ready * 0.05,
+      back = tilt * 1.12 + kick * 0.1 + ready * 0.05,
       crouch = this.sunk * 0.3;
     this.lie(tip);
-    model.position.y += bob * (1 - Math.min(1, tip)) + crouch + tilt * 0.05;
+    model.position.y += bob * (1 - Math.min(1, tip)) + crouch + tilt * 0.24;
     part.root.set(
       -back * 0.35 + this.bz * 0.25 + this.pressed * (0.16 + Math.sin(W.t * 11) * 0.05),
       0,
@@ -95,6 +97,11 @@ export class Thimble extends Character {
     );
     this.stand(f, W, down, tip, tilt, falling);
     this.root.position.y = this.up;
+    if (ready > 0.02) {
+      // what it is about to spit, seen in its mouth
+      GLINT.set(f.x + Math.cos(f.face) * 0.75, 1.15, f.z + Math.sin(f.face) * 0.75);
+      effects.gleam(GLINT, 0.17, ready * 0.4);
+    }
     this.shade(effects, f.x, f.z, this.high ? 0.35 + 0.5 * (1 - this.up / 16) : 1.15);
     if (down && this.trail.pace > 2.5) this.dust(effects, 'skid', dt, 40, f.x, f.z, 0.1);
   }
@@ -201,7 +208,7 @@ export class Thimble extends Character {
           loose * (Math.sin(W.t * 21 + i * 1.9) * 0.45 - 0.25) -
           this.pressed * Math.max(0, Math.sin(W.t * 24 + i * 1.9)) * 0.3;
       l.joint.set(
-        -lift * 0.42 - front * tilt * 0.4 - falling * 0.65 + kick + this.sunk * 0.8,
+        -lift * 0.42 - front * tilt * 1.15 - falling * 0.65 + kick + this.sunk * 0.8,
         yaw + loose * Math.sin(W.t * 13 + i * 2.6) * 0.3,
         0,
         Math.sin(l.out + yaw) * slide,

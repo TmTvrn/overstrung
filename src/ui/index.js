@@ -24,6 +24,7 @@ const STAMPED = 0.55; // seconds after the report is down
 const SMALL = 1.35; // units, the small print: --size-small in scale.css
 const LEAST = 13; // px it may shrink to with the window
 const LARGEST = 1.4; // times the usual size, however small the window
+const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
 const HEADING = 'ov-heading';
 const CARDS = { pause: Pause, options: Options, how: HowToPlay };
 export class UserInterface {
@@ -100,6 +101,7 @@ export class UserInterface {
   /** Before a new fight. */
   fresh() {
     this.named = 0;
+    this.trapped = false;
     this.over = 0;
     this.carded = 0;
     this.ended = '';
@@ -259,6 +261,11 @@ export class UserInterface {
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;
+      } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
+        this.trapped = true;
+        this.wave.write(TEXT.trapped);
+        this.wave.want = 1;
+        this.named = TOLD;
       } else if (e.type === 'won' || e.type === 'lost') this.finish(e.type, F);
     }
     if (this.named) {

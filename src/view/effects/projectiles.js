@@ -12,6 +12,8 @@ const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
   PALE = new THREE.Color(0.75, 0.78, 0.85),
   LEAVING = 0.36; // seconds a new shot takes to come out of whoever spat it
 const SPENT = 0.5, // seconds it lasts once it has done its work
+  STEEL = new THREE.Color('#dfe3ea'),
+  PEARL = new THREE.Color('#f4ead2'),
   DEAD = new THREE.Color('#5d5f66'),
   tone = new THREE.Color(),
   turn = new THREE.Quaternion(),
@@ -26,7 +28,8 @@ export function poseProjectiles(W, effects) {
       lag = Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
       x = q.x - q.vx * lag,
       z = q.z - q.vz * lag;
-    if (!q.heavy) {
+    if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
+    else if (!q.heavy) {
       const own = q.id * 1.7,
         // Harmless now: it goes dull at once and small as it skitters off, so nobody dodges it.
         over = Math.min(1, (q.spent || 0) / SPENT),
@@ -40,7 +43,7 @@ export function poseProjectiles(W, effects) {
     if (q.held || q.riding || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
     const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
       color = q.fierce ? FIERCE : q.mine ? HOT : PALE,
-      wide = q.r * (q.heavy ? 0.7 : 0.95);
+      wide = q.r * (q.heavy ? 0.7 : q.pin ? 0.3 : 0.95);
     effects.air.put(
       STREAK,
       x,
@@ -55,6 +58,18 @@ export function poseProjectiles(W, effects) {
       0,
     );
   }
+}
+/** Out of the pincushion: a sliver of steel with a glass head behind it, copper-lit once it is yours. */
+function pin(q, x, z, new_, effects) {
+  const s = Math.sqrt(q.vx * q.vx + q.vz * q.vz),
+    c = q.held || s < 0.1 ? 1 : q.vx / s,
+    n = q.held || s < 0.1 ? 0 : q.vz / s,
+    k = 0.55 + 0.45 * smooth(1 - new_),
+    mine = q.mine || q.held;
+  turn.setFromEuler(euler.set(0, -Math.atan2(n, c), 0));
+  effects.lead.put(x + c * 0.1 * k, HEIGHT, z + n * 0.1 * k, 0.52 * k, 0.05, 0.05, turn, mine ? WARM : STEEL, 1, 0.2);
+  effects.lead.put(x - c * 0.38 * k, HEIGHT, z - n * 0.38 * k, 0.17 * k, 0.17 * k, 0.17 * k, turn, PEARL, 0, 0.15);
+  effects.shade(x, z, 0.3);
 }
 /** Caught and on its way down the wire: a short tail. */
 function sliding(q, effects) {

@@ -13,6 +13,7 @@ const SKINS = {
   thimble: SURFACE,
   marble: SURFACE,
   scissors: SURFACE,
+  cushion: SURFACE,
   metronome: [...SURFACE, 'glow'],
   bits: SURFACE,
 };

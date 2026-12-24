@@ -40,6 +40,13 @@ const CAST = {
     yaws: round(12),
     tilts: [0.4, 0.87, 1.4],
   },
+  cushion: {
+    error: 0.007,
+    laid: 512,
+    sizes: { base: 512, orm: 512, normal: 512 },
+    yaws: round(12),
+    tilts: [0.4, 0.87, 1.4],
+  },
   marble: { error: 0.004, laid: 512, sizes: { base: 512, orm: 256, normal: 256 }, yaws: round(6), tilts: [-1, 0, 1] },
   scissors: {
     error: 0.006,

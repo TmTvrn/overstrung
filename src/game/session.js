@@ -89,6 +89,7 @@ export class Session {
   pose(k, dt) {
     const F = this.interpolation.show(this.W, k);
     this.stage.pose(F, dt);
+    F.offered = this.stage.effects.chalk.offer; // how plainly a trap is marked out in front of you: a hint speaks of it
     this.ui.update(F, dt);
     this.interpolation.done();
   }

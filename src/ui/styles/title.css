@@ -7,8 +7,8 @@
   --wide: calc(var(--lead) + var(--name) + var(--apart) + var(--value));
   position: absolute;
   width: var(--wide);
-  /* it grows to the left: on the right is the Tuner */
-  margin-left: calc(-5 * var(--u) - var(--wide) / 2);
+  /* the Tuner stands on the left, behind the old string */
+  margin-left: calc(2.4 * var(--u));
 }
 .ov-list .ov-row {
   /* larger letters, but not so much larger lines: five must fit between the name and the rim */

@@ -185,6 +185,7 @@ export class Stage {
     Object.assign(overlay.now, { width: w, height: h, scale });
   }
   reset() {
+    this.hush = 0;
     this.dice = seededRandom(DICE);
     this.sour = 0;
     this.bodies.clear();
@@ -221,6 +222,8 @@ export class Stage {
     effects.pose(W, slow, camera.lens, lights.lamp.position);
     lights.pose(slow);
     backdrop.pose(W.player, lights.level, dt);
+    this.hush = Math.max(0, this.hush - dt * 1.5);
+    backdrop.uniforms.hush.value = Math.min(1, this.hush * 1.6) ** 2 * this.settings.flashes;
     this.sour = damp(this.sour, W.mode === 'lost' ? 0.8 : 0, 2.2, dt);
     this.postprocessing.pose(camera.clock, this.sour, Math.min(1, lights.level * 0.05));
   }

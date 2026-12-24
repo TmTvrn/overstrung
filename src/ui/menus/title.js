@@ -13,6 +13,7 @@ export class Title {
   constructor(ui, floor) {
     this.ui = ui;
     this.name = new GoldLettering(floor, 'ov-title', -3.1, { again: 6.8 });
+    this.name.element.style.left = '11.4em'; // its left edge over the list's, clear of the old string
     this.name.write(TEXT.name);
     this.fade = new Fade(createElement('div', 'ov-list', floor), 0.5, 0.25);
     layOnFloor(this.fade.element, LAST, 'foot');

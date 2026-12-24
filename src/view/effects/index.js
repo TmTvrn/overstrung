@@ -95,6 +95,7 @@ export class Effects extends Particles {
     this.clock.value += dt;
     this.chalk.pose(W, dt, this.floor);
     poseProjectiles(W, this);
+    this.figures.mark(this.chalk.trap.pocket, this.chalk.offer);
     this.figures.pose(W, dt, this.air, this.clock.value, this.detail);
     this.tired(W, dt);
     for (const f of this.families) f.flush(this.clock.value);

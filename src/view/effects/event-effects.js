@@ -87,6 +87,8 @@ export const EVENT_EFFECTS = {
     // The grains that leap are the figure's own (dust-figures.js). The wires that sang it are shaken clean as well.
     const c = W.cells[e.cell];
     if (!c) return;
+    if (e.cause === 'close' || e.cause === undefined)
+      effects.figures.close(c.poly, effects.air, effects.clock.value, effects.detail ?? 1);
     for (const id of c.strings) {
       const s = find(W.strings, id);
       if (s) effects.shed(s, 22, 2);

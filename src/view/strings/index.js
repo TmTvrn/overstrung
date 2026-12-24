@@ -1,7 +1,7 @@
 /** Copper-wound wire: flying, taut, drawn, let go, ringing, worn and cut. Says how each string stands; the card draws it (wire-geometry.js, wire-material.js). */
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
-import { TAU, clamp, lerp, smooth } from '../../shared/math.js';
+import { TAU, clamp, damp, lerp, smooth } from '../../shared/math.js';
 import { Fittings } from './fittings.js';
 import { Motion } from './motion.js';
 import { LIFETIME, LooseEnds } from './loose-ends.js';
@@ -10,6 +10,7 @@ import { blurMaterial, wireMaterial, wireShadowMaterial } from './wire-material.
 
 const HUM = 11.3, // how fast the eye sees a string shake: slow enough for thirty pictures a second to agree with sixty
   OVER = 0.36, // how far past the outline a wire runs, over the felt to the iron
+  ARMED = 0.075, // how wide a wire hums while it holds somebody in
   SEAT = 0.4; // half the width of the flat between your hands
 
 export class Strings {
@@ -92,11 +93,13 @@ export class Strings {
     this.rows.begin();
     this.fittings.begin();
     let humming = false;
-    for (const q of this.live.values()) q.seen = false;
+    for (const q of this.live.values()) q.seen = q.sides = false;
+    for (const c of W.cells) if (c.tuned && c.enemies.length) for (const id of c.strings) this.motion(id).sides = true;
     for (const s of W.strings) {
       if (s.mode === 'gone') continue;
       const q = this.motion(s.id);
       q.seen = q.alive = true;
+      q.armed = damp(q.armed, q.sides ? 1 : 0, 9, dt);
       q.step(dt, s.L, s.mode === 'set' ? this.leaning(s, q, W) : 0);
       q.tire(s.wear || 0, s.at ?? 0.5);
       if (this.lay(s, q, W)) humming = true;
@@ -181,7 +184,7 @@ export class Strings {
     }
     for (let i = 0; i < 12; i++) q.last[i] = d[o + ((i / 3) | 0) * 4 + (i % 3)];
     // Ringing. Short strings swing less.
-    const wide = flying ? 0 : Math.min(0.34, s.amp * 0.3) * clamp(s.L / 9, 0.35, 1),
+    const wide = flying ? 0 : Math.max(Math.min(0.34, s.amp * 0.3) * clamp(s.L / 9, 0.35, 1), q.armed * ARMED),
       worn = s.mode === 'set' ? q.tremble() : 0;
     for (let k = 0; k < q.off.length; k++) d[o + ROW.modes + k] = q.off[k];
     d[o + ROW.modes + 7] += s.pull ** 2 * 0.03 * Math.sin(W.t * 82);
@@ -196,12 +199,12 @@ export class Strings {
     d[o + ROW.dent] = q.dentAt;
     d[o + ROW.dent + 1] = q.dimple();
     d[o + ROW.dent + 2] = 0.5 + q.dentT * 6;
-    d[o + ROW.dent + 3] = q.flash;
+    d[o + ROW.dent + 3] = q.flash + q.armed * (0.3 + 0.1 * Math.sin(W.t * 5.5));
     for (let k = 0; k < 3; k++) d[o + ROW.sore + k] = q.sore[k];
     d[o + ROW.sore + 3] = clamp(q.wear);
     d[o + ROW.fly + 3] = -1;
     d[o + ROW.body] = flying ? s.la * s.A + s.lb * s.B : s.L;
-    d[o + ROW.body + 1] = 0.4 * clamp(q.wear);
+    d[o + ROW.body + 1] = s.old ? 0.62 : 0.4 * clamp(q.wear);
     d[o + ROW.body + 2] = 0.55;
     this.fittings.hook(d, o + ROW.a, -uz, ux, climbA, s.la < 1 ? s.age * 22 : 0);
     this.fittings.hook(d, o + ROW.b, uz, -ux, climbB, s.lb < 1 ? s.age * 22 : 0);

@@ -16,6 +16,7 @@ const SMALLER = 0.92, // than the rest of its scale: at full size its top is off
   STEPS = 5,
   END = 0.12, // radians short of level that a stroke ends, at either side
   STROKE = [0, 2.95, 2.55, 2.2], // seconds from tick to tick, by phase
+  A_GEAR = 4, // damage: four gears to a phase
   BACK = 0.11; // radians the rules draw the arm back before a stroke
 /* As it dies its feet give, one after another: how far gone it is by then, and how far that leaves it leaning. */
 const GIVES = [
@@ -25,7 +26,8 @@ const GIVES = [
 ];
 const TURN = new THREE.Euler(0, 0, 0, 'YXZ'),
   Q = new THREE.Quaternion(),
-  SPOT = new THREE.Vector3();
+  SPOT = new THREE.Vector3(),
+  GLINT = new THREE.Vector3();
 
 export class Metronome extends Character {
   constructor(rig, dice) {
@@ -49,10 +51,19 @@ export class Metronome extends Character {
     this.steps = this.cog = this.key = this.beat = this.gave = 0;
     this.tremble = 0;
     this.shut = true;
+    this.wound = true; // the key is in it
+    this.lost = 0; // damage since its last gear fell out
     this.mood = '';
     this.glow = 1;
   }
   landed() {}
+  /** How many gears that costs it. */
+  lose(dmg) {
+    this.lost += dmg;
+    const n = Math.floor(this.lost / A_GEAR);
+    this.lost -= n * A_GEAR;
+    return n;
+  }
 
   on(e) {
     switch (e.type) {
@@ -71,7 +82,13 @@ export class Metronome extends Character {
         this.door.v += 16;
         this.jolt.v -= 5;
         break;
+      case 'key':
+        this.wound = false;
+        this.sway.v += 1.6;
+        this.jolt.v -= 5;
+        break;
       case 'phase':
+        this.wound = true;
         this.lean.v -= 2.6;
         this.sway.v += 1.8;
         break;
@@ -93,8 +110,8 @@ export class Metronome extends Character {
     const coil = f.resting && f.mode === 'sweep' ? this.coiled(f) : 0,
       side = f.side ? 1 : -1,
       hauled = f.mode === 'jammed' ? f.haul : 0;
-    this.sway.to = clamp(f.armV * -0.016, -0.075, 0.075) + side * coil * -0.035;
-    this.twist.to = clamp(f.armV * -0.02, -0.07, 0.07) + side * coil * 0.05;
+    this.sway.to = clamp(f.armV * -0.016, -0.075, 0.075) + side * coil * -0.11;
+    this.twist.to = clamp(f.armV * -0.02, -0.07, 0.07) + side * coil * 0.13;
     this.lean.to = hauled * 0.15 + (f.mode === 'open' ? -0.05 : 0) + droop * 0.05;
     this.sink.to = this.gave * 0.07;
     this.settling.to = this.gave ? GIVES[this.gave - 1][1] : 0;
@@ -116,6 +133,7 @@ export class Metronome extends Character {
       AHEAD / size - this.hinge,
     );
     this.swingArm(f, W);
+    if (coil > 0.05) this.wind(f, W, coil, effects);
     this.works(f, dt, droop);
     this.shade(effects, f.x, f.z + AHEAD - this.hinge * size, 2.6);
   }
@@ -155,6 +173,12 @@ export class Metronome extends Character {
       this.door.v -= side * 3;
       effects.smoke(f.x + side * -1.6, f.z + 0.4, 6, 2, 0.12, 0.5, 0.1);
     }
+  }
+  /** Its warning: the lamp's light runs down the arm from the hinge, and when it reaches the tip the arm comes. */
+  wind(f, W, coil, effects) {
+    const far = coil * coil * f.reach;
+    GLINT.set(f.x + Math.cos(f.arm) * far, HEIGHT + 0.18, f.z + Math.sin(f.arm) * far);
+    effects.gleam(GLINT, 0.16, 0.3 + 0.5 * coil);
   }
   /** How far the rules have drawn the arm back for its next stroke, 0..1. */
   coiled(f) {
@@ -220,13 +244,18 @@ export class Metronome extends Character {
           ? 5 * (1 - droop) ** 2
           : f.mode === 'jammed'
             ? 0.25
-            : 0.9 + 0.5 * quick + Math.abs(f.armV);
+            : f.mode === 'rundown' || f.mode === 'keyless'
+              ? 0.5 * f.lift
+              : 0.9 + 0.5 * quick + Math.abs(f.armV);
     this.cog = (this.cog + running * dt) % (TAU * 10);
     part.door.set(0, -Math.max(0, this.door.x) * DOOR, 0);
     // The key: wound by hand on the way in, running down after, freewheeling when the front is off.
     if (f.mode === 'enter') this.key -= 7 * dt * (1 - smooth((f.modeT - 1.6) * 3));
     else this.key += running * 0.22 * dt;
     part.key.set(-this.key - this.crank.x * 0.12);
+    // Without it there is only the square peg it fitted on.
+    if (this.wound) part.key.scale.set(1, 1, 1);
+    else part.key.scale.set(0.45, 0.4, 0.16);
     part.wheelA.set(0, 0, this.cog);
     part.wheelB.set(0, 0, -this.cog * 1.4);
     part.wheelC.set(0, 0, this.cog * 2);
@@ -235,7 +264,14 @@ export class Metronome extends Character {
   heart(f, dt, open, dying, droop, quick) {
     this.beat = (this.beat + (dt * (open ? 10 : 3)) / STROKE[quick]) % 1; // three to a stroke, so it quickens with the arm
     const pulse = Math.exp(-this.beat * 5) + 0.6 * Math.exp(-((this.beat + 0.75) % 1) * 6),
-      life = dying ? (1 - droop) * (0.5 + pulse) : open ? 0.9 + pulse * 1.6 : 0.6 + pulse * 0.6;
+      life =
+        f.mode === 'keyless' || f.mode === 'rundown'
+          ? 0.3 + pulse * 0.25
+          : dying
+            ? (1 - droop) * (0.5 + pulse)
+            : open
+              ? 0.9 + pulse * 1.6
+              : 0.6 + pulse * 0.6;
     this.glow = damp(this.glow, life, 25, dt);
     this.rig.material.emissiveIntensity = this.glow;
   }

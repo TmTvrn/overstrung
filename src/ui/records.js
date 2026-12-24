@@ -6,7 +6,7 @@ const BETTER = {
   wave: {},
   time: { less: true, won: true },
   hurts: { less: true, won: true },
-  chords: {},
+  trapped: {},
   parries: {},
   best: {},
 };

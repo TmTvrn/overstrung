@@ -7,7 +7,9 @@ import { GRAIN } from './sprites.js';
 
 const PANS = 7,
   SIDES = 14,
-  LEAP = 620, // grains a second while it sings
+  LEAP = 520, // grains a second while it sings
+  CURTAIN = 7, // grains for each unit of its sides, when a trap closes
+  FIXED = () => 0.5,
   SANDY = new THREE.Color('#ffd9a0');
 
 /** One shader, two jobs: \`veil\` 0 is light, which multiplies what is there so that it's the wood that glows; 1 is the dust lying on it. */
@@ -19,13 +21,13 @@ const LOOK = {
   vertexShader:
     'uniform float veil; varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*viewMatrix*vec4(vP + vec3(0., .012 + .004*veil, 0.), 1.); }',
   fragmentShader: /* glsl */ `
-    uniform float veil, ring, hum, t, dust, old; uniform vec4 nm; uniform vec3 edge[${SIDES}]; uniform int edges; varying vec3 vP;
+    uniform float veil, ring, hum, plan, t, dust, old; uniform vec4 nm; uniform vec3 edge[${SIDES}]; uniform int edges; varying vec3 vP;
     ${NOISE}
     float rim(vec2 p){ float d = 99.; for (int i=0;i<${SIDES};i++) { if (i>=edges) break; d = min(d, dot(edge[i].xy,p) - edge[i].z); } return d; }
     void main(){
       float in_ = rim(vP.xz);
-      if (veil < .5) { float d = max(in_, 0.), w = sin(d*7. - t*26.)*.5+.5, k = ring*ring*(1.5*exp(-d*1.1) + .75 + w*.5*exp(-d*.4)) + hum*(.55*exp(-d*2.2) + .05); gl_FragColor = vec4(vec3(1.,.66,.34)*k, 1.); return; }
-      float jump = ring*ring; vec2 p = vP.xz + jump*.02*vec2(sin(t*90.+vP.z*9.), cos(t*83.+vP.x*9.)); p += (vec2(n2(p*1.1+7.), n2(p*1.1+31.))-.5)*(.10 + old*.9);
+      if (veil < .5) { float d = max(in_, 0.), w = sin(d*7. - t*26.)*.5+.5, k = ring*ring*(3.2*exp(-d*1.1) + 2.2 + w*.9*exp(-d*.4)) + hum*(2.6*exp(-d*1.3) + .75)*(1. + .16*sin(t*5.5)) + plan*(.8*exp(-d*.9) + .5); gl_FragColor = vec4(vec3(1.,.66,.34)*k, 1.); return; }
+      float jump = max(ring*ring, hum*(.10 + .06*sin(t*5.5))); vec2 p = vP.xz + jump*.02*vec2(sin(t*90.+vP.z*9.), cos(t*83.+vP.x*9.)); p += (vec2(n2(p*1.1+7.), n2(p*1.1+31.))-.5)*(.10 + old*.9);
       float f = 0.; vec2 g = vec2(0.);
       for (int i=0;i<${SIDES};i++) { if (i>=edges) break; float d = dot(edge[i].xy,p) - edge[i].z, k = nm.x*(1. + .23*sin(float(i)*2.4 + nm.z)), q = nm.y*(1. + .19*cos(float(i)*1.7 + nm.z)); f += cos(k*d) + .7*cos(q*d + nm.w); g -= edge[i].xy*(k*sin(k*d) + .7*q*sin(q*d + nm.w)); }
       float off = abs(f)/max(length(g), .9), w = .030 + jump*.05 + old*.16, line = exp(-off*off/(w*w)), grit = h(floor(vP.xz*46.)), n = n2(vP.xz*2.3)*.65 + n2(vP.xz*9.)*.35;
@@ -45,6 +47,7 @@ class Pan {
         ring: { value: 0 },
         dust: { value: 0 },
         hum: { value: 0 },
+        plan: { value: 0 }, // light on a space that is only marked out
         t: { value: 0 },
         old: { value: 0 },
         nm: { value: new THREE.Vector4(3, 5, 0, 0) },
@@ -149,6 +152,7 @@ export class DustFigures {
     this.rand = rand;
     this.pans = Array.from({ length: PANS }, () => new Pan(scene));
     this.spot = { x: 0, z: 0 };
+    this.plan = new Pan(scene);
   }
   clear() {
     for (const p of this.pans) p.clear();
@@ -162,10 +166,59 @@ export class DustFigures {
     old?.take(poly, this.rand);
     return old;
   }
+  /** A trap has just closed: dust jumps off every side of it at once and comes down as the figure. */
+  close(poly, air, now, detail) {
+    const { rand, spot } = this,
+      p = this.find(poly);
+    if (!p) return;
+    p.used = true;
+    for (let i = 0; i < p.n; i++) {
+      const ax = p.poly[i * 2],
+        az = p.poly[i * 2 + 1],
+        j = ((i + 1) % p.n) * 2,
+        x = p.poly[j] - ax,
+        z = p.poly[j + 1] - az,
+        long = Math.sqrt(x * x + z * z),
+        n = long * CURTAIN * (0.35 + 0.65 * detail);
+      for (let k = 0; k < n; k++) {
+        const u = rand(),
+          e = p.u.edge.value[i],
+          far = 0.3 + rand() ** 1.5 * 2.6;
+        spot.x = ax + x * u + e.x * far;
+        spot.z = az + z * u + e.y * far;
+        p.settle(spot);
+        const hops = 0.55 + rand() * 0.4;
+        air.throw(
+          GRAIN,
+          now,
+          hops + 0.6 + rand() * 1.4,
+          ax + x * u,
+          0.05,
+          az + z * u,
+          spot.x,
+          1 + rand() ** 2 * 2.6,
+          spot.z,
+          SANDY,
+          1.25,
+          0.018 + rand() * 0.02,
+          0,
+          rand(),
+          hops,
+        );
+      }
+    }
+  }
+  /** Lamplight on the space you'd shut, before you do. `k`: how surely. */
+  mark({ poly }, k) {
+    const { plan } = this;
+    if (k > 0.02 && poly.length > 2) plan.take(poly, FIXED);
+    plan.u.plan.value = k;
+    plan.light.visible = k > 0.02;
+  }
   pose(W, dt, air, now, detail) {
     for (const p of this.pans) p.used = false;
     for (const c of W.cells) {
-      if (!c.strings.length || !(c.ring > 0 || c.tuned)) continue;
+      if (!c.strings.length || !(c.ring > 0 || c.tuned || c.held)) continue;
       const p = this.find(c.poly);
       if (!p) continue;
       p.used = true;
@@ -174,7 +227,9 @@ export class DustFigures {
         p.landed *= 0.35; // what lay there goes up again
       }
       p.ring = c.ring;
-      p.hum = c.tuned ? (c.enemies.length ? 1 : 0.45) : 0;
+      const full = c.enemies.length > 0;
+      p.hum = c.tuned ? (full ? 1 : 0.1) : 0;
+      if (full && p.dust < 0.92) p.dust = Math.min(0.92, p.dust + dt * 2.2); // it lies ready for as long as there's somebody to shake
       if (c.ring > 0.25) this.leap(p, dt, air, now, detail);
     }
     for (const p of this.pans) if (p.n) this.show(p, W.t, dt);

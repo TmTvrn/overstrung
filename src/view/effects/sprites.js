@@ -79,9 +79,10 @@ const FRAGMENT = /* glsl */ `
     else if (kind == ${GLEAM}) c.rgb *= soft;
     else if (kind == ${SHADE}) c.a *= soft;
     else if (kind == ${CHALK}) {
-      vec3 at = vC.xyz; float a = vC.a, len = vK.w, tip = vK.y, x = vU.y, y = vU.x*.25 + (n2(vec2(x*1.3, 3.)) - .5)*.03, m = fract(x/.8)*.8, on = smoothstep(.0,.06,m)*smoothstep(.52,.46,m), back = len - x, head = smoothstep(.05,.028,abs(abs(y) - back*.75))*step(back,.32)*tip;
+      vec3 at = vC.xyz; float a = vC.a, len = vK.w, tip = vK.y, x = vU.y, y = vU.x*.25 + (n2(vec2(x*1.3, 3.)) - .5)*.03, m = fract(x/.8)*.8, on = smoothstep(.0,.06,m)*smoothstep(.52,.46,m), back = len - x, stroke = step(1.5, tip), head = smoothstep(.05,.028,abs(abs(y) - back*.75))*step(back,.32)*tip*(1. - stroke);
+      on = mix(on, 1., stroke); // one plain mark, not dashes
       float grit = .25 + .75*smoothstep(.15,.75,n2(at.xz*vec2(13.,17.))*.55 + n2(at.xz*31.)*.45);
-      a *= max(smoothstep(.075,.02,abs(y))*on, head)*grit*smoothstep(0.,.5,x)*mix(smoothstep(0.,1.4,back),1.,tip)*.8; c = vec4(vec3(.80,.74,.64)*a, a);
+      a *= max(smoothstep(.075,.02,abs(y))*on, head)*grit*smoothstep(0.,mix(.5,.07,stroke),x)*mix(mix(smoothstep(0.,1.4,back),1.,tip), smoothstep(0.,.14,back), stroke)*.8; c = vec4(vec3(.80,.74,.64)*a, a);
     } else if (kind == ${MOTE}) c.rgb *= smoothstep(1., .45, sqrt(d));
     gl_FragColor = c;
   }`;

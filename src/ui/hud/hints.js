@@ -6,12 +6,6 @@ const near = (a, b, r) => {
   const dz = a.z - b.z;
   return dx * dx + dz * dz < r * r;
 };
-const count = (list, test) => {
-  let n = 0;
-  for (let i = 0; i < list.length; i++) if (test(list[i])) n++;
-  return n;
-};
-const standing = s => s.mode === 'set';
 const flying = s => !s.held && !s.mine;
 const boss = F => {
   for (let i = 0; i < F.enemies.length; i++) if (F.enemies[i].kind === 'metronome') return F.enemies[i];
@@ -27,8 +21,32 @@ const danger = F => {
   return false;
 };
 
-/** In order of need: the first that is due is the one that is said. `after`: what has to have been learnt before. */
+const sees = kind => F => {
+  for (let i = 0; i < F.enemies.length; i++) if (F.enemies[i].kind === kind) return true;
+  return false;
+};
+const heldIn = F => {
+  for (let i = 0; i < F.cells.length; i++) if (F.cells[i].held) return true;
+  return false;
+};
+/** Lead has been wasted on it, or it has been about for a while. */
+const stubborn = F => {
+  for (let i = 0; i < F.enemies.length; i++) {
+    const f = F.enemies[i];
+    if (f.kind === 'cushion' && (f.stuck > 0 || F.t - f.born > 6)) return true;
+  }
+  return false;
+};
+const closes = e => e.type === 'chord' && e.cause === 'close';
+const breaks = kind => e => e.type === 'die' && e.kind === kind;
+
+/** In order of need: the first that is due is the one that is said. `after`: what has to have been learnt before.
+    `always`: said as often as it is needed, because there is no other way past. */
 const LESSONS = [
+  { name: 'key', always: true, due: sees('key'), done: breaks('key') },
+  { name: 'out', due: heldIn, done: closes },
+  { name: 'pins', always: true, due: stubborn, done: breaks('cushion') },
+  { name: 'trap', due: F => F.offered > 0.5 && !holding(F), done: closes },
   { name: 'haul', due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
   { name: 'open', due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
   { name: 'loose', due: F => holding(F) && inHand(F)?.loads > 0, done: e => e.type === 'loose' && e.count > 0 },
@@ -41,14 +59,8 @@ const LESSONS = [
   { name: 'string', due: F => F.enemies.length > 0 && !holding(F), done: e => e.type === 'bite' },
   { name: 'catch', after: 'draw', due: danger, done: e => e.type === 'catch' },
   { name: 'jam', due: F => boss(F)?.mode === 'sweep', done: e => e.type === 'jam' },
-  { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 1, done: e => e.type === 'dash' },
-  { name: 'parry', after: 'loose', due: F => F.wave > 1 && danger(F), done: e => e.type === 'twang' && e.parry },
-  {
-    name: 'chord',
-    after: 'loose',
-    due: F => F.wave > 1 && count(F.strings, standing) > 1,
-    done: e => e.type === 'chord',
-  },
+  { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 2, done: e => e.type === 'dash' },
+  { name: 'parry', after: 'loose', due: F => F.wave > 2 && danger(F), done: e => e.type === 'twang' && e.parry },
 ];
 const READ = 1.6; // seconds a hint stays, at least, once it is up
 const TIRED = 12; // and at most: then it lets you be
@@ -107,7 +119,7 @@ export class Hints {
     for (let i = 0; i < LESSONS.length; i++) {
       const lesson = LESSONS[i];
       const { name, after } = lesson;
-      if ((this.told[name] || 0) >= TELLS || this.records.taught(name)) continue;
+      if ((!lesson.always && (this.told[name] || 0) >= TELLS) || this.records.taught(name)) continue;
       if ((after && !this.records.taught(after)) || !lesson.due(F)) continue;
       this.told[name] = (this.told[name] || 0) + 1;
       this.now = lesson;

@@ -27,6 +27,7 @@ export class Motion {
     this.dent = this.dentT = 0;
     this.dentAt = 0.5;
     this.flash = 0;
+    this.armed = 0; // it is a side of a live trap
     this.bellies = 5;
     this.together = 0;
     this.wear = 0;

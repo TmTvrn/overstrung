@@ -7,8 +7,12 @@ import { RigTemplate, Rig } from './rig.js';
 /* How each comes apart. out, up: how hard. spill: what falls from inside, [part, how many, scale], and from how high.
    loose: how much of a full throw a part takes, where that isn't 1. */
 const BREAKUPS = {
+  /* not a creature: the one gear the open Metronome drops for each quarter of what it has left to lose */
+  gear: { out: 4, up: 7, spill: [['gear', 1, 1.5]], from: 2.2, tall: 0, ready: 8 },
   thimble: { out: 6, up: 8, spill: [['shot', 3, SIZE.shot]], from: 0.9, tall: 0 },
   scissors: { out: 6, up: 9, spill: [['screwbit', 1, 1.4]], from: 0.8, tall: 0.6 },
+  cushion: { out: 5, up: 7, spill: [['chip', 6, 1.2]], from: 0.6, tall: 0.4 },
+  key: { out: 0.6, up: 3, spill: [['chip', 2, 1]], from: 0.5, tall: 0 }, // falls where it was
   metronome: {
     out: 7,
     up: 11,
@@ -23,9 +27,10 @@ const BREAKUPS = {
   },
 };
 const ROUND = { cup: 'y', root: 'y' },
-  HEAVY = { case: 0.09, works: 0.09 }, // too big to be thrown: they drop where they stood
+  HEAVY = { case: 0.09, works: 0.09, body: 0.05 }, // too big to be thrown: they drop where they stood
   LEAD_DULL = 0.8, // spilt lead must not be taken for shot in flight
   ROOM = 4.5, // units round the hero that nothing is thrown into
+  LIES = { scissors: 1.6 }, // seconds a wreck is left lying, if it could be taken for the living
   AWAY = 0.45; // seconds an old wreck takes to shrink out of the way
 
 export class Debris {
@@ -38,7 +43,8 @@ export class Debris {
     this.plans = {};
     for (const who of Object.keys(BREAKUPS)) this.plans[who] = RigTemplate.heap(models.bits, BREAKUPS[who].spill);
     this.heaps = {};
-    for (const [who, plan] of Object.entries(this.plans)) this.heaps[who] = [new Rig(plan)];
+    for (const [who, plan] of Object.entries(this.plans))
+      this.heaps[who] = Array.from({ length: BREAKUPS[who].ready || 1 }, () => new Rig(plan));
   }
   /** One of every heap, for the stage to draw once before the title. */
   *all() {
@@ -46,7 +52,7 @@ export class Debris {
   }
 
   /** `character` falls apart where it stands. `back` is called when its last piece has rolled away. */
-  breakApart(character, { x, z, dir }, hero, back) {
+  breakApart(character, { x, z, dir, by }, hero, back) {
     const who = character.who;
     this.heroX = hero.x - x;
     this.heroZ = hero.z - z;
@@ -55,12 +61,19 @@ export class Debris {
       this.glass.shatter(x, z, dir, '#2f7f6a');
       return;
     }
-    const { out, up } = BREAKUPS[who];
+    // Shaken to pieces it goes straight up and comes down where it stood, in the middle of the figure.
+    const plan = by === 'chord' ? { ...BREAKUPS[who], out: 1.6, up: BREAKUPS[who].up * 1.25 } : BREAKUPS[who],
+      { out, up } = plan;
     this.scatter(who, character.rig, back, name => {
       const k = HEAVY[name];
       return this.fling(dir, k ? 0.8 : out, k ? 2.5 : up * (name.startsWith('leg') ? 1.1 : 0.75), k);
     });
-    this.spill(who, x, z, dir, BREAKUPS[who]);
+    this.spill(who, x, z, dir, plan);
+  }
+  /** One gear, out of the open case toward you. */
+  dropGear(x, z) {
+    this.heroX = this.heroZ = 0;
+    this.spill('gear', x, z, Math.PI / 2 + this.dice() - 0.5, BREAKUPS.gear);
   }
   spill(who, x, z, dir, { out, up, from, tall }) {
     const heap = this.heaps[who],
@@ -95,7 +108,7 @@ export class Debris {
       piece.kept = !!piece.object.parent; // some floors keep things in the scene, and let go of them there
       bodies.push(b);
     });
-    this.down.push({ who, left: 1, leaving: false, rig, back, bodies, pieces: rig.pieces.filter(Boolean) });
+    this.down.push({ who, age: 0, left: 1, leaving: false, rig, back, bodies, pieces: rig.pieces.filter(Boolean) });
   }
   fling(dir, out, up, turning = 1) {
     const r = this.dice,
@@ -129,6 +142,8 @@ export class Debris {
     for (let i = this.down.length; i--;) {
       const w = this.down[i];
       let left = 0;
+      w.age += dt;
+      if (w.age > LIES[w.who]) w.leaving = true;
       if (w.leaving) w.left = Math.max(0, w.left - dt / AWAY);
       for (let k = 0, j = 0; k < w.rig.pieces.length; k++) {
         const piece = w.rig.pieces[k];
@@ -139,7 +154,7 @@ export class Debris {
         piece.gone ||= !!b.gone || (piece.kept && !piece.object.parent);
         if (piece.gone) continue;
         left++;
-        w.rig.frames.dull[k] = b.dull || 0;
+        w.rig.frames.dull[k] = LIES[w.who] ? Math.min(1, w.age * 2.5) : b.dull || 0;
       }
       if (!left) {
         this.down.splice(i, 1);
