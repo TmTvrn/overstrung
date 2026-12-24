@@ -2,6 +2,7 @@
 import { hitEnemy } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp, lerp } from '../shared/math.js';
+import { stringMeant } from '../shared/reach.js';
 import { nearestOnSegment, sideOf } from './geometry.js';
 import { ringSpaces } from './strings/chords.js';
 import { drawString, fireString, releaseString } from './strings/weapon.js';
@@ -9,7 +10,6 @@ import { DT, TUNE } from './tuning.js';
 import { nearestOnString, stringOf } from './strings/wire.js';
 
 const STRIDE = 1.1; // floor covered between two footfalls
-const STRETCH = 1.2; // how much further than your reach a string you have just left can be taken from
 
 /** Presses are noticed even while the world is stopped for a blow; they are answered as soon as your hands are free. */
 export function bufferInput(W, I) {
@@ -138,19 +138,12 @@ function remember(W) {
   p.by = s.id;
   p.byT = TUNE.late;
 }
-/** Just out of reach, you meant the old string only if a new one would lie along it. Across it, you are closing off a corner. */
-function meant(p, s) {
-  const { d } = nearestOnString(p.x, p.z, s);
-  if (d <= TUNE.grab) return true;
-  const along = ((s.b[1] - s.a[1]) * Math.cos(p.aim) - (s.b[0] - s.a[0]) * Math.sin(p.aim)) / s.L;
-  return d <= TUNE.grab + STRETCH && Math.abs(along) > 0.85;
-}
 /** Hands: the string you are at, or have only just left, or else a new one. */
 function takeOrFire(W) {
   const p = W.player;
   p.wantFire = 0;
-  const s = p.byT > 0 ? stringOf(W, p.by) : null;
-  if (s?.mode !== 'set' || !meant(p, s)) return fireString(W);
+  const s = stringMeant(p, W.strings, TUNE.grab);
+  if (!s) return fireString(W);
   s.mode = p.mode = 'hold';
   p.string = s.id;
   W.events.push({ type: 'pluck', string: s.id, x: p.x, z: p.z, amp: 0.12 });

@@ -17,6 +17,7 @@ src/
     arena.js             the floor, its rim, the camera, sizes
     math.js  motion.js  random.js  projection.js  default-keys.js
     polygon.js  pocket.js  what a string would shut in, before it is fired
+    reach.js             which string a press would take hold of
   sim/                 the rules: plain data, no graphics, no chance but its own
     index.js             what the rest of the game may use
     world.js             one tick, in order

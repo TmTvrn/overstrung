@@ -1,10 +1,13 @@
 /** The trap you could close this instant: by firing the string you are aiming, or by letting go of the one you have drawn. */
-import { toRim } from '../../shared/arena.js';
-import { createPocket, wouldShut } from '../../shared/pocket.js';
+import { ARENA, toRim } from '../../shared/arena.js';
+import { createPocket, cutBeyond, wouldShut } from '../../shared/pocket.js';
+import { stringMeant } from '../../shared/reach.js';
 import { TUNE } from '../../sim/tuning.js';
 
 const DRAWN = 0.3, // how far a string must be drawn for letting it go to count as closing
-  ON = 1e-3;
+  ON = 1e-3,
+  SLIVER = 0.05, // a cut leaving less than this on one side isn't one, as in the rules
+  KEPT = 8; // strings the recut floor is remembered by: more than ever stand
 
 export class TrapPlan {
   constructor() {
@@ -12,6 +15,10 @@ export class TrapPlan {
     this.spare = createPocket();
     this.cells = [];
     this.bodies = [];
+    // the floor as it will be once the oldest string has let go, and the strings it was cut by
+    this.floor = [];
+    this.key = new Float64Array(KEPT * 5);
+    this.keyed = -1;
     this.on = 0; // how firmly to draw it
     // where the string runs, rim to rim; the part of that which is a side of the trap; and the way in from it
     this.x = this.z = this.dz = this.len = 0;
@@ -31,7 +38,7 @@ export class TrapPlan {
       x = (s.a[0] + s.b[0]) / 2;
       z = (s.a[1] + s.b[1]) / 2;
       firm = 0.6;
-    } else if (p.mode !== 'free' || p.byT > 0) return; // a press would take hold of the string beside you
+    } else if (p.mode !== 'free' || stringMeant(p, W.strings, TUNE.grab)) return; // a press would take hold of it, and fire nothing
     const { pocket } = this;
     if (!this.sort(W, x, z, aim, p.mode === 'free')) return;
     if (!wouldShut(this.cells, this.bodies, p, x, z, aim, TUNE.tuned, 0, pocket, this.spare) || pocket.player) return;
@@ -40,7 +47,7 @@ export class TrapPlan {
   }
   /** Who counts, and which spaces will still be there: a fourth string lets go of your oldest. False if a body would cut the wire. */
   sort(W, x, z, aim, fresh) {
-    const { cells, bodies } = this;
+    const { bodies } = this;
     let up = 0,
       oldest = 0;
     for (let i = 0; i < W.strings.length; i++) {
@@ -50,16 +57,54 @@ export class TrapPlan {
       if (s.mode === 'set') oldest ||= s.id;
     }
     if (up < TUNE.most || !fresh) oldest = 0;
-    bodies.length = cells.length = 0;
+    bodies.length = 0;
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];
       if (f.ghost || f.dead) continue;
       if (fresh && Math.abs((f.x - x) * Math.cos(aim) + (f.z - z) * Math.sin(aim)) < f.r * 0.6) return false;
       if (f.kind !== 'metronome') bodies.push(f);
     }
-    for (let i = 0; i < W.cells.length; i++)
-      if (!oldest || !W.cells[i].strings.includes(oldest)) cells.push(W.cells[i]);
+    this.cells = oldest ? this.without(W.strings, oldest) : W.cells;
     return bodies.length > 0;
+  }
+  /** The floor cut by every string that will still close it off. Recut only when those change: asked every frame. */
+  without(strings, oldest) {
+    const { key } = this;
+    let n = 0,
+      same = true;
+    for (let i = 0; i < strings.length; i++) {
+      const s = strings[i];
+      if (s.id === oldest || !closes(s) || n === KEPT) continue;
+      const k = n++ * 5;
+      // ids start again with each game, so where it lies is part of which string it is
+      if (key[k] !== s.id || key[k + 1] !== s.a[0] || key[k + 2] !== s.a[1]) same = false;
+      else if (key[k + 3] !== s.b[0] || key[k + 4] !== s.b[1]) same = false;
+      key[k] = s.id;
+      key[k + 1] = s.a[0];
+      key[k + 2] = s.a[1];
+      key[k + 3] = s.b[0];
+      key[k + 4] = s.b[1];
+    }
+    if (!same || n !== this.keyed) this.recut(n);
+    this.keyed = n;
+    return this.floor;
+  }
+  recut(n) {
+    const { key } = this;
+    let cells = [{ poly: ARENA }];
+    for (let i = 0; i < n * 5; i += 5) {
+      const x = key[i + 1],
+        z = key[i + 2],
+        c = z - key[i + 4],
+        s = key[i + 3] - x,
+        long = Math.sqrt(c * c + s * s);
+      cells = cells.flatMap(cell => {
+        const one = cutBeyond(cell.poly, x, z, c / long, s / long, createPocket()),
+          other = cutBeyond(cell.poly, x, z, -c / long, -s / long, createPocket());
+        return one.area > SLIVER && other.area > SLIVER ? [one, other] : [cell];
+      });
+    }
+    this.floor = cells;
   }
   measure(x, z, aim) {
     const { poly } = this.pocket,
@@ -89,6 +134,9 @@ export class TrapPlan {
     this.inZ = s * side;
   }
 }
+/** Up, and in line: as the rules have it. */
+const closes = s => (s.mode === 'set' || s.mode === 'hold') && !s.drawn;
+
 function inHand(W) {
   for (let i = 0; i < W.strings.length; i++)
     if (W.strings[i].id === W.player.string && W.strings[i].mode === 'hold') return W.strings[i];

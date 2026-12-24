@@ -30,7 +30,10 @@ export class AimGuide {
     const p = W.player,
       l = this.last;
     let held = null;
-    for (const s of W.strings) if (s.id === p.string && s.mode === 'hold') held = s;
+    for (let i = 0; i < W.strings.length; i++) {
+      const s = W.strings[i];
+      if (s.id === p.string && s.mode === 'hold') held = s;
+    }
     this.shown = damp(this.shown, held ? smooth((held.pull - 0.08) * 5) : 0, held ? 14 : 22, dt);
     if (held) {
       l.dx = held.dir[0];

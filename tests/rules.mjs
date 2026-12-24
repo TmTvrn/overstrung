@@ -2,6 +2,7 @@
 import { createWorld, step, shoot, DT, TUNE } from '../src/sim/index.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
 import { createBot } from '../src/dev/bot/index.js';
+import { TrapPlan } from '../src/view/effects/trap-plan.js';
 
 let failed = 0;
 const ok = (name, pass, note = '') => {
@@ -317,6 +318,41 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
     'lead only sticks in a pincushion; a trap bursts it, and the pins are yours',
     stuck && f.dead && W.shots.some(q => q.pin && q.mine),
   );
+}
+
+// The chalk says so beforehand: a press that will close a trap is marked.
+{
+  const chalk = (W, aim) => {
+    const plan = new TrapPlan();
+    W.player.aim = aim;
+    plan.look(W);
+    return plan.on === 1;
+  };
+  const lay = (W, x, z, aim) => {
+    Object.assign(W.player, { x, z, byT: 0 });
+    run(W, 40, i => ({ fire: i < 2, aim }));
+  };
+  const closes = (W, aim) =>
+    run(W, 40, i => ({ fire: i < 2, aim })).some(e => e.type === 'chord' && e.cause === 'close');
+  const DOWN = Math.PI / 2;
+  {
+    const W = alone();
+    lay(W, -6, 0, 0); // one string upright, and you just past its reach, still remembering it
+    put(W, 'thimble', -9, 5, { mode: 'reel', stun: 99 });
+    Object.assign(W.player, { x: -7.5, z: 3, byT: TUNE.late, by: W.strings.at(-1).id });
+    const along = chalk(W, 0);
+    const across = chalk(W, DOWN);
+    ok('across a string just left, the chalk marks the trap the press will close', across && !along && closes(W, DOWN));
+  }
+  {
+    const W = alone();
+    lay(W, 3, 5, DOWN); // the oldest, which runs through the corner to come
+    lay(W, -6, 0, 0);
+    lay(W, 3, -5, DOWN);
+    put(W, 'thimble', -9, 4, { mode: 'reel', stun: 99 });
+    Object.assign(W.player, { x: -7.5, z: 2, byT: 0 });
+    ok('it marks a trap that only closes once the oldest string lets go', chalk(W, DOWN) && closes(W, DOWN));
+  }
 }
 
 // ── Fairness ────────────────────────────────────────────────────────────────
