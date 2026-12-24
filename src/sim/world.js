@@ -1,4 +1,4 @@
-// The whole state of a game, and one tick of it. The shape of W is in CONTRACT.md.
+// The whole state of a game, and one tick of it. The shape of W is in docs/architecture.md.
 import { seededRandom } from '../shared/random.js';
 import { keepIn } from '../shared/arena.js';
 import { stepEnemies } from './enemies/index.js';

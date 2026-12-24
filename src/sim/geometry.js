@@ -2,6 +2,8 @@
 // Whatever has more than one number to give back writes it into a scratch object, so asking costs nothing: read it before you ask again.
 import { clamp, hyp } from '../shared/math.js';
 
+export { polygonArea, insidePolygon } from '../shared/polygon.js';
+
 /** A nearest point on a segment: how far, how far along (0..1), where, and which side of it you asked from. */
 export const createSpot = () => ({ d: 0.5, t: 0.5, x: 0.5, z: 0.5, side: 1 });
 const NEAR = createSpot();
@@ -36,24 +38,4 @@ export function segmentCrossing(a, b, c, d) {
   CROSS[0] = a[0] + rx * t;
   CROSS[1] = a[1] + rz * t;
   return CROSS;
-}
-
-export function polygonArea(poly) {
-  let sum = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const v = poly[i];
-    const w = poly[(i + 1) % poly.length];
-    sum = sum + v[0] * w[1] - w[0] * v[1];
-  }
-  return Math.abs(sum) / 2;
-}
-
-export function insidePolygon(x, z, poly) {
-  let odd = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const v = poly[i];
-    const w = poly[j];
-    if (v[1] > z !== w[1] > z && x < ((w[0] - v[0]) * (z - v[1])) / (w[1] - v[1]) + v[0]) odd = !odd;
-  }
-  return odd;
 }

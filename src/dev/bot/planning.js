@@ -1,7 +1,8 @@
 // What the bot works out about the floor before it does anything: what is coming, and where a string would be worth laying.
 import { ARENA, toRim } from '../../shared/arena.js';
 import { hyp, lerp, turn } from '../../shared/math.js';
-import { polygonArea, insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
+import { createPocket, cutBeyond } from '../../shared/pocket.js';
+import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
 import { TUNE } from '../../sim/tuning.js';
 
 /** Where will this pass me, and when? Null if it won't come near. */
@@ -29,37 +30,19 @@ export function clear(W, x, z, aim) {
   return !W.enemies.some(f => !f.ghost && cuts(f));
 }
 
-/** What is left of a space beyond a line through (x,z), on the side `aim` points to. */
-function beyond(x, z, aim, poly) {
-  const c = Math.cos(aim);
-  const n = Math.sin(aim);
-  const d = poly.map(v => (v[0] - x) * c + (v[1] - z) * n);
-  const out = [];
-  poly.forEach((v, i) => {
-    const j = (i + 1) % poly.length;
-    const w = poly[j];
-    if (d[i] > 0) out.push(v);
-    if (d[i] > 0 !== d[j] > 0) {
-      const t = d[i] / (d[i] - d[j]);
-      out.push([lerp(v[0], w[0], t), lerp(v[1], w[1], t)]);
-    }
-  });
-  return out;
-}
+const CUT = createPocket();
 
 /** How many this cut would shut in a space small enough to ring. Zero if it is no good. */
 export function shuts(W, x, z, aim, margin = 0.93) {
+  const c = Math.cos(aim);
+  const s = Math.sin(aim);
   let n = 0;
   for (const f of W.enemies) {
     if (f.ghost || f.kind === 'metronome') continue;
-    const c = W.cells.find(c => insidePolygon(f.x, f.z, c.poly));
-    if (!c) continue;
-    const poly = beyond(x, z, aim, c.poly);
-    if (
-      poly.length > 2 &&
-      polygonArea(poly) < TUNE.tuned * margin &&
-      insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly)
-    )
+    const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
+    if (!cell) continue;
+    const { poly, area } = cutBeyond(cell.poly, x, z, c, s, CUT);
+    if (poly.length > 2 && area < TUNE.tuned * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
       n += f.kind === 'marble' ? 0.7 : 1;
   }
   return n;
