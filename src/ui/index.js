@@ -19,7 +19,7 @@ import { TEXT, fillIn } from './text.js';
 const NAMED = 2; // seconds a wave's name stays
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
-const SOON = 0.6;
+const SOON = 0.6; // seconds after an ending, or after the report is let down, that a press isn't yet taken at its word
 const STAMPED = 0.55; // seconds after the report is down
 const SMALL = 1.35; // units, the small print: --size-small in scale.css
 const LEAST = 13; // px it may shrink to with the window
@@ -101,6 +101,7 @@ export class UserInterface {
   fresh() {
     this.named = 0;
     this.over = 0;
+    this.carded = 0;
     this.ended = '';
     this.report = null;
     for (const line of [this.wave, this.end, this.hint]) line.cut(0);
@@ -130,6 +131,7 @@ export class UserInterface {
     this.page?.cancel?.();
     const was = this.screen;
     this.screen = screen;
+    if (screen === 'results') this.carded = this.over;
     if (screen === 'title' || screen === 'play' || screen === 'pause' || screen === 'results') this.under = screen;
     this.night.want = this.under === 'title' ? 1 : 0;
     this.dusk.want = screen === 'title' || screen === 'play' ? 0 : 1;
@@ -199,11 +201,13 @@ export class UserInterface {
 
   input(word) {
     if (this.screen === 'play') {
-      // Beaten, or done: one press and you are off again, card or no card.
+      // Beaten, or done: a press brings the report at once. Only a line on it starts anything.
       if (word !== 'pick' || !(this.over > SOON)) return false;
-      this.act.restart();
+      this.show('results');
       return true;
     }
+    // Someone hurrying the report along mustn't choose from it before it has landed.
+    if (word === 'pick' && this.screen === 'results' && this.over - this.carded < SOON) return true;
     if (word === 'back') this.back();
     else if (word === 'previous' || word === 'next') {
       if (!this.page?.turnPage) return false;

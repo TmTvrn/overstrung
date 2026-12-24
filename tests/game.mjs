@@ -161,6 +161,24 @@ if (want('page')) {
   });
   await p.keyboard.press('Space');
   ok('space dashes', await until(`Math.hypot(game.W.player.x - ${spot[0]}, game.W.player.z - ${spot[1]}) > 1.5`));
+  // An ending: a press only brings the report up, and only the report starts another fight.
+  await p.evaluate(() => game.session.start({ seed: 1, wave: 3 }));
+  await until('game.W.enemies.length > 0');
+  await p.evaluate(() => Object.assign(game.W.enemies[0], { mode: 'dying', modeT: 60 }));
+  await until('game.ui.over > 0.7');
+  await p.evaluate('window.fight = game.W');
+  await p.keyboard.down('Enter');
+  ok(
+    'a press after the win brings the report',
+    await p.evaluate('game.ui.screen === "results" && game.W === window.fight'),
+  );
+  await p.keyboard.down('Enter'); // a second keydown of a held key, as the browser repeats it
+  await p.evaluate(() => game.input.button('pick', 'fire')); // a gamepad's A, at once
+  await p.keyboard.up('Enter');
+  ok('neither a held key nor a hasty second press starts one', await p.evaluate('game.W === window.fight'));
+  await until('game.ui.over > 2.4');
+  await p.keyboard.press('Enter');
+  ok('a choice on the report does', await until('game.W !== window.fight && game.W.mode === "play"'));
   ok('nothing went wrong on the page', !L.problems.length, L.problems[0]);
   await L.close();
 }
