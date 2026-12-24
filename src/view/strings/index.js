@@ -4,6 +4,7 @@ import { HEIGHT } from '../../shared/arena.js';
 import { TAU, clamp, damp, lerp, smooth } from '../../shared/math.js';
 import { Fittings } from './fittings.js';
 import { Motion } from './motion.js';
+import { land } from './landing.js';
 import { LIFETIME, LooseEnds } from './loose-ends.js';
 import { ROW, POINTS, StringRows, ribbonGeometry, tubeGeometry } from './wire-geometry.js';
 import { blurMaterial, wireMaterial, wireShadowMaterial } from './wire-material.js';
@@ -86,7 +87,10 @@ export class Strings {
       q.strike(at, side * 0.24 * force);
       q.flash = Math.max(q.flash, (e.parry ? 1.5 : 0.5) * this.flashes);
     } else if (e.type === 'pluck') q.strike(at, (this.rand() < 0.5 ? -1 : 1) * (0.06 + e.amp * 0.3));
-    else if (e.type === 'catch' && !e.heavy) q.flash = Math.max(q.flash, 0.25 * this.flashes);
+    else if (e.type === 'catch') {
+      if (!e.heavy) q.flash = Math.max(q.flash, 0.25 * this.flashes);
+      land(q, s, e, W, nx, nz);
+    }
   }
 
   pose(W, dt) {

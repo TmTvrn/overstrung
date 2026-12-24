@@ -29,8 +29,10 @@ export const EVENT_EFFECTS = {
     }
     effects.shed(s, 26, 1.6);
   },
-  catch(effects, e) {
-    effects.sparks(e.x, e.z, e.heavy ? 12 : 3, e.heavy ? 6 : 2.6);
+  catch(effects, e, W) {
+    effects.sparks(e.x, e.z, e.heavy ? 12 : 5, e.heavy ? 6 : 2.6);
+    const s = !e.heavy && find(W.strings, e.string);
+    if (s) effects.shed(s, 6, 0.6);
     if (e.heavy) {
       effects.flash(e.x, 0.9, e.z, 1.1, 0.6);
       effects.smoke(e.x, e.z, 5, 2.4, 0.1, 0.45, 0.09);
