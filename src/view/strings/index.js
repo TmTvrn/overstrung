@@ -69,8 +69,13 @@ export class Strings {
       // Where along it, from the event: by the time we hear, something else may have moved the string's own idea of it.
       at = ((e.x - s.a[0]) * nz - (e.z - s.a[1]) * nx) / s.L;
     if (e.type === 'loose') {
-      const depth = (e.x - s.a[0]) * nx + (e.z - s.a[1]) * nz;
-      q.release(at, depth, 11 + 25 * e.power, 0.1 + e.power * 0.25);
+      // Let go from where it was drawn, the flat between your hands and all: the rules' crook is a little further on.
+      const c = q.last,
+        flat = Math.sqrt((c[6] - c[3]) ** 2 + (c[8] - c[5]) ** 2),
+        x = (flat > 0.01 ? (c[3] + c[6]) / 2 : e.x) - s.a[0],
+        z = (flat > 0.01 ? (c[5] + c[8]) / 2 : e.z) - s.a[1],
+        from = flat > 0.01 ? (x * nz - z * nx) / s.L : at;
+      q.release(from, x * nx + z * nz, 11 + 25 * e.power, 0.1 + e.power * 0.25, flat);
       q.flash = Math.max(q.flash, e.power ** 2 * 0.7 * this.flashes);
     } else if (e.type === 'twang') {
       // The shot has already turned round, so it was going the other way.
@@ -167,9 +172,12 @@ export class Strings {
     else {
       const x = lerp(s.a[0], s.b[0], q.at) - uz * q.bow,
         z = lerp(s.a[1], s.b[1], q.at) + ux * q.bow;
-      point(d, o + ROW.m, x, HEIGHT, z);
-      point(d, o + ROW.n, x, HEIGHT, z);
-      d[o + ROW.round] = 0.5;
+      // while it runs home the flat closes up
+      const open = q.snapping && q.deep ? clamp(q.bow / q.deep) : 0,
+        half = (q.flat / 2) * open;
+      point(d, o + ROW.m, x - ux * half, HEIGHT, z - uz * half);
+      point(d, o + ROW.n, x + ux * half, HEIGHT, z + uz * half);
+      d[o + ROW.round] = 0.5 - 0.3 * open;
     }
     for (let i = 0; i < 12; i++) q.last[i] = d[o + ((i / 3) | 0) * 4 + (i % 3)];
     // Ringing. Short strings swing less.
@@ -183,6 +191,8 @@ export class Strings {
     d[o + ROW.hum + 1] = q.bellies;
     d[o + ROW.hum + 2] = Math.sin(W.t * TAU * HUM + q.phase);
     d[o + ROW.hum + 3] = smooth(q.together);
+    q.round = d[o + ROW.round];
+    for (let k = 0; k < 4; k++) q.sway[k] = d[o + ROW.hum + k];
     d[o + ROW.dent] = q.dentAt;
     d[o + ROW.dent + 1] = q.dimple();
     d[o + ROW.dent + 2] = 0.5 + q.dentT * 6;

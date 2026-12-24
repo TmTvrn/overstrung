@@ -2,6 +2,7 @@
     The parts each have their own file; this one only says who goes when. */
 import * as THREE from 'three';
 import { damp } from '../shared/math.js';
+import { SHOT_PLUCK } from '../sim/tuning.js';
 import { seededRandom } from '../shared/random.js';
 import { Camera } from './camera.js';
 import { STAGE_REACTIONS } from './event-reactions.js';
@@ -208,10 +209,11 @@ export class Stage {
     effects.begin();
     const heard = W.heard || W.events;
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
-    this.carried.pose(W, strings);
-    characters.pose(W, slow, effects);
+    characters.poseYou(W, slow, effects);
     strings.hands = characters.hands();
     strings.pose(W, slow, camera.lens);
+    this.carried.pose(W, strings);
+    characters.poseOthers(W, slow, effects);
     bodies.feel(W);
     bodies.keep = W.mode === 'won' ? 60 : 8;
     bodies.step(slow);
@@ -223,8 +225,8 @@ export class Stage {
     this.postprocessing.pose(camera.clock, this.sour, Math.min(1, lights.level * 0.05));
   }
   hear(e, W) {
-    // A volley goes through your own string one ball after another. It is answered once. (0.3 is the loudness only a shot gives it.)
-    if (e.type === 'pluck' && e.amp === 0.3) {
+    // A volley goes through your own string one ball after another. It is answered once.
+    if (e.type === 'pluck' && e.amp === SHOT_PLUCK) {
       if (W.t - (this.volley.get(e.string) ?? -1) < 0.2) return;
       this.volley.set(e.string, W.t);
     }

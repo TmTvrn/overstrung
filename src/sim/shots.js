@@ -5,7 +5,7 @@ import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { ENEMIES } from './enemies/registry.js';
 import { ringSpaces } from './strings/chords.js';
-import { DT, TUNE } from './tuning.js';
+import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
 const LIFE = 6; // seconds before a shot that has hit nothing gives up
@@ -239,7 +239,7 @@ function passWire(W, q) {
     const n = nearestOnString(q.x, q.z, s);
     s.amp = Math.max(s.amp, 0.3);
     s.at = n.t;
-    W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: 0.3 });
+    W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: SHOT_PLUCK });
     ringSpaces(W, s, 1);
   }
 }

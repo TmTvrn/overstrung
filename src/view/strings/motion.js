@@ -19,6 +19,10 @@ export class Motion {
     this.bow = this.bowV = this.left = 0; // how far something bends it to one side, at `at`
     this.at = 0.5;
     this.snapping = 0; // the spring it is let go with, while it is still running home
+    this.deep = this.flat = 0; // how far out it was let go from, and how wide between your hands
+    // as last laid, for whatever rides it (thrown.js): how gently it turns, and its blur's four numbers
+    this.round = 0.5;
+    this.sway = new Float32Array(4);
     this.kick = 0;
     this.dent = this.dentT = 0;
     this.dentAt = 0.5;
@@ -52,7 +56,9 @@ export class Motion {
     this.together = 0;
   }
   /** Let go from `depth` out of line. It runs home about as fast as what it throws, goes past, and only then rings. */
-  release(at, depth, speed, force) {
+  release(at, depth, speed, force, flat = 0) {
+    this.deep = depth;
+    this.flat = flat;
     this.at = clamp(at, 0.04, 0.96);
     this.bow = depth;
     this.bowV = 0;

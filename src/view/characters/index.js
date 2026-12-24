@@ -93,7 +93,8 @@ export class Characters {
     this.wrecks.breakApart(p, e, this.tuner, () => this.leave(p));
   }
 
-  pose(W, dt, effects) {
+  /** You first: the wire leaves your hands, and what rides the wire has to be placed before the others are posed. */
+  poseYou(W, dt, effects) {
     const w = W.player;
     if (this.newGame) {
       this.newGame = false;
@@ -102,6 +103,8 @@ export class Characters {
     if (dt > 0 || !this.tuner.posed) this.tuner.pose(W, dt, effects);
     else this.tuner.hold(effects);
     this.tuner.posed = true;
+  }
+  poseOthers(W, dt, effects) {
     const now = ++this.picture;
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];

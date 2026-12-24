@@ -37,7 +37,7 @@ export function poseProjectiles(W, effects) {
       effects.shade(x, z, 0.3 * (1 - over));
     }
     if (q.held) sliding(q, effects);
-    if (q.held || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
+    if (q.held || q.riding || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
     const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
       color = q.fierce ? FIERCE : q.mine ? HOT : PALE,
       wide = q.r * (q.heavy ? 0.7 : 0.95);

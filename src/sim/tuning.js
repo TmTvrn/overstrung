@@ -2,6 +2,9 @@
 
 export const DT = 1 / 60;
 
+/** How loud your own shot plucks your own string on its way through. Picture and sound know a volley by it. */
+export const SHOT_PLUCK = 0.3;
+
 /** How hard it is. The Metronome keeps the same time at all three, because the music does. */
 export const LEVELS = {
   gentle: { hp: 7, mercy: 2.2, tell: 1.25, rest: 1.35, shot: 0.85, assist: 0.12 },
