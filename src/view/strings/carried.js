@@ -2,6 +2,7 @@
     the picture has it sit against the wire you can see (seating.js), and be thrown by it (thrown.js).
     Only the picture's copy of the world is moved, never the rules'. */
 import { SIZE } from '../../shared/arena.js';
+import { dampAngle } from '../../shared/math.js';
 import { CLOSE, FIRST, Seating } from './seating.js';
 import { fly, launch } from './thrown.js';
 
@@ -23,6 +24,7 @@ const record = () => ({
   h: 0.5,
   v: 0.5,
   sink: 0.5,
+  angle: 0.5, // which way a held pin points
   toSide: 1,
   toS: 0.5,
   toH: 0.5,
@@ -103,6 +105,7 @@ export class Carried {
       // no `side` yet: load() reads it off where the ball is
       c.side = fresh && !q.heavy ? 0 : 2;
       c.sink = Math.max(SINK, Math.sqrt(q.vx * q.vx + q.vz * q.vz));
+      c.angle = Math.atan2(q.vz, q.vx);
       c.v = FIRST;
     } else if (!q.held && c.held) launch(c, q, W, this.clock);
     c.held = q.held;
@@ -123,7 +126,10 @@ export class Carried {
         }
         c.x = p.x;
         c.z = p.z;
+        // a pin is nocked: head on the wire, point the way it will go. It comes round to that as it lands.
+        c.angle = dampAngle(c.angle, Math.atan2(p.inz, p.inx), 18, dt);
       }
+      q.face = c.angle;
       q.x = c.x;
       q.z = c.z;
       return;

@@ -11,6 +11,26 @@ const EMBER = new THREE.Color('#ffb35c'),
   GLINT = new THREE.Color(1, 0.86, 0.66),
   HALO = new THREE.Color(1, 0.58, 0.26);
 
+const AT = { x: 0.5, z: 0.5 };
+/** The point `t` of the way along a drawn wire: corners as [x, y, z] by four, an end, two hands and an end. */
+function along(c, t) {
+  let left = 0;
+  for (let i = 0; i < 9; i += 3) left += Math.sqrt((c[i + 3] - c[i]) ** 2 + (c[i + 5] - c[i + 2]) ** 2);
+  left *= t;
+  for (let i = 0; i < 9; i += 3) {
+    const x = c[i + 3] - c[i],
+      z = c[i + 5] - c[i + 2],
+      l = Math.sqrt(x * x + z * z);
+    if (left <= l || i === 6) {
+      const k = l > 0 ? left / l : 0;
+      AT.x = c[i] + x * k;
+      AT.z = c[i + 2] + z * k;
+      return;
+    }
+    left -= l;
+  }
+}
+
 export class Particles {
   /** `air` holds the soft things, `chips` the hard ones, `clock` the time they were thrown by. */
   constructor(air, chips, clock, rand) {
@@ -210,15 +230,18 @@ export class Particles {
   }
   /** A century of dust shaken off a wire, all along it at once. */
   shed(s, n, power) {
-    const r = this.rand;
+    const r = this.rand,
+      // a drawn wire, or one still running home, is not where its ends would put it
+      bent = this.wire?.(s);
     for (let i = this.many(n); i--;) {
       const t = 0.04 + r() * 0.92,
         a = r() * TAU,
         v = r() * power;
+      if (bent) along(bent, t);
       this.spark(
-        lerp(s.a[0], s.b[0], t),
+        bent ? AT.x : lerp(s.a[0], s.b[0], t),
         HEIGHT,
-        lerp(s.a[1], s.b[1], t),
+        bent ? AT.z : lerp(s.a[1], s.b[1], t),
         Math.cos(a) * v,
         r() * power * 0.7,
         Math.sin(a) * v,

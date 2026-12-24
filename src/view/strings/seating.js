@@ -7,6 +7,9 @@ const ROBOT = 0.72,
   GAIN = 220, // how fast that grows,
   MOST = 30, // and where it stops
   STEP = 0.04,
+  // the marble is the biggest thing you hold, and you are tall: it keeps this much further off, along the wire and round you
+  ALONG = 1.4,
+  ROUND = 0.5,
   ROWS = 4,
   MANY = 24;
 export const CLOSE = 0.15; // a seat that moved less than this has only moved with the wire
@@ -14,7 +17,7 @@ export const CLOSE = 0.15; // a seat that moved less than this has only moved wi
 export class Seating {
   constructor() {
     this.line = []; // one string's load, from the a end to the b end
-    this.spot = { x: 0.5, z: 0.5 };
+    this.spot = { x: 0.5, z: 0.5, inx: 0.5, inz: 0.5 };
     this.wire = { ax: 0, az: 0, mx: 0, mz: 0, nx: 0, nz: 0, bx: 0, bz: 0, flat: 0, dirx: 0, dirz: 0 };
     this.placed = new Float32Array(MANY * 3);
     this.count = 0;
@@ -63,13 +66,15 @@ export class Seating {
       px = -px;
       pz = -pz;
     }
+    out.inx = px;
+    out.inz = pz;
     out.x = fx + tx * s + px * h;
     out.z = fz + tz * s + pz * h;
     // over the flat it rolls round the front of you, not through you
     const dx = out.x - you.x,
       dz = out.z - you.z,
       d = Math.sqrt(dx * dx + dz * dz),
-      clear = ROBOT + r;
+      clear = ROBOT + r + (r > 0.6 ? ROUND : 0);
     if (s < 0 && d < clear && d > 0.01) {
       out.x = you.x + (dx / d) * clear;
       out.z = you.z + (dz / d) * clear;
@@ -161,6 +166,7 @@ export class Seating {
     for (let i = from; i >= 0 && i < line.length; i += step) {
       const c = line[i],
         base = RADIUS + c.r;
+      if (c.r > 0.6) s = Math.max(s, Math.min(ALONG, length - c.r));
       let x = 0,
         z = 0,
         h = base;

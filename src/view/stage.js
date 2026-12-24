@@ -54,6 +54,7 @@ export class Stage {
     this.bodies = new LooseBodies(this.scene);
     this.effects = new Effects(this.scene, rand);
     this.strings = new Strings(this.scene, rand);
+    this.effects.wire = s => this.strings.drawn(s);
     this.carried = new Carried();
     this.volley = new Map(); // when each string last said a thrown ball had gone through it
     this.glass = new Glass(this.scene, this.bodies);

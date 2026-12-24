@@ -41,12 +41,18 @@ export class Strings {
   }
   clear() {
     this.live.clear();
+    this.fallen = null; // ids begin again
     this.looseEnds.clear();
   }
   configure({ flashes }) {
     this.flashes = flashes ?? this.flashes;
   }
 
+  /** Where a string's wire was last laid, if that is off the line between its ends. */
+  drawn(s) {
+    const q = this.live.get(s.id) || (this.fallen?.id === s.id ? this.fallen : null);
+    return q?.bent(s) ?? null;
+  }
   motion(id) {
     let q = this.live.get(id);
     if (!q) this.live.set(id, (q = new Motion(id, this.rand)));
@@ -244,6 +250,7 @@ export class Strings {
     this.live.delete(q.id);
     if (!q.alive) return;
     q.alive = false;
+    this.fallen = q;
     const c = q.last;
     if (!at) {
       const k = this.rand() < 0.5 ? 0 : 1;

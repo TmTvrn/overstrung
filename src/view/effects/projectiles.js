@@ -62,8 +62,9 @@ export function poseProjectiles(W, effects) {
 /** Out of the pincushion: a sliver of steel with a glass head behind it, copper-lit once it is yours. */
 function pin(q, x, z, new_, effects) {
   const s = Math.sqrt(q.vx * q.vx + q.vz * q.vz),
-    c = q.held || s < 0.1 ? 1 : q.vx / s,
-    n = q.held || s < 0.1 ? 0 : q.vz / s,
+    // held, it points where carried.js has turned it
+    c = q.held ? Math.cos(q.face) : s < 0.1 ? 1 : q.vx / s,
+    n = q.held ? Math.sin(q.face) : s < 0.1 ? 0 : q.vz / s,
     k = 0.55 + 0.45 * smooth(1 - new_),
     mine = q.mine || q.held;
   turn.setFromEuler(euler.set(0, -Math.atan2(n, c), 0));

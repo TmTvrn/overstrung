@@ -78,6 +78,13 @@ export class Motion {
     this.wear = wear;
   }
 
+  /** Its corners as last laid, when it is drawn, running home, or was cut while drawn. Else null: it lies between its ends. */
+  bent(s) {
+    const c = this.last,
+      apart = Math.abs(c[6] - c[3]) + Math.abs(c[8] - c[5]) > 0.01;
+    return s.mode === 'hold' || this.snapping || (s.mode === 'gone' && apart) ? c : null;
+  }
+
   step(dt, length, lean) {
     this.length = length;
     this.ring(dt);
