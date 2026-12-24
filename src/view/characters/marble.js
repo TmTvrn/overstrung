@@ -4,7 +4,6 @@ import { clamp, damp, smooth } from '../../shared/math.js';
 import { Character } from './character.js';
 
 const R = 0.75, // as modelled
-  ARM = 0.55, // units further out it is held when it would otherwise be in front of your face
   STARE = 0.26; // of the 0.7 s it winds up, how long it looks at you first
 const Q = new THREE.Quaternion(),
   AIM = new THREE.Quaternion(),
@@ -27,7 +26,6 @@ export class Marble extends Character {
     this.turned.setFromAxisAngle(UP, this.dice() * 6);
     this.revs = null;
     this.stare = 0;
-    this.out = 0;
     this.leap = -1;
   }
   landed() {
@@ -56,7 +54,6 @@ export class Marble extends Character {
     // Spinning about the point it stands on is still rolling true. The rules set it turning; left alone it turns to you.
     else if (Math.abs(f.twist || 0) > 0.3) this.turned.premultiply(Q.setFromAxisAngle(UP, -f.twist * dt));
     else if (!held && this.trail.pace > 0.5) this.heed(f, W.player, dt * 1.6);
-    this.holdOff(f, W.player, held, dt);
     this.small.to = held ? -0.1 : 0;
     this.bounce.to = winding ? -0.12 * smooth(f.modeT / 0.2) : 0;
     this.stepSprings(dt);
@@ -87,15 +84,6 @@ export class Marble extends Character {
     if (winding && f.modeT > STARE) this.dust(effects, 'burn', dt, 60, f.x, f.z, 0.08, 2.2, 0.3, 0.08);
     if (f.mode === 'roll' && this.trail.pace > 9) this.dust(effects, 'wake', dt, 24, f.x, f.z, 0.08, 0.8, 0.32, 0.06);
     this.shade(effects, this.root.position.x, this.root.position.z, this.high ? 0.3 + 0.7 * (1 - this.up / 16) : 1);
-  }
-  /** Caught, and between you and the camera, it is held at arm's length, so there is still a face to see over it. */
-  holdOff(f, you, held, dt) {
-    const x = f.x - you.x,
-      z = f.z - you.z,
-      d = Math.sqrt(x * x + z * z) || 1;
-    this.out = damp(this.out, held ? ARM * smooth((z / d) * 1.5) : 0, held ? 9 : 14, dt);
-    this.root.position.x += (x / d) * this.out;
-    this.root.position.z += (z / d) * this.out;
   }
   roll(x, z, angle) {
     this.turned.premultiply(Q.setFromAxisAngle(AXIS.set(z, 0, -x), Math.min(angle, 1.5)));

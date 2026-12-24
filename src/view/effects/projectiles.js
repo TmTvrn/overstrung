@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { STREAK } from './sprites.js';
+import { LEAD } from '../strings/carried.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
   COLD = new THREE.Color('#c9cdd6'),
@@ -29,12 +30,13 @@ export function poseProjectiles(W, effects) {
       const own = q.id * 1.7,
         // Harmless now: it goes dull at once and small as it skitters off, so nobody dodges it.
         over = Math.min(1, (q.spent || 0) / SPENT),
-        r = q.r * 1.12 * (0.3 + 0.7 * smooth((1 - new_) * 1.2)) * (1 - over * over);
+        r = q.r * LEAD * (0.3 + 0.7 * smooth((1 - new_) * 1.2)) * (1 - over * over);
       tone.copy(q.mine || q.held ? WARM : COLD).lerp(DEAD, smooth(over * 3));
       turn.setFromEuler(euler.set(q.vz * q.age * 3 + own, own, -q.vx * q.age * 3));
       effects.lead.put(x, Math.max(r, HEIGHT - 16 * (q.spent || 0) ** 2), z, r, r, r, turn, tone, 0.85, 0.33);
       effects.shade(x, z, 0.3 * (1 - over));
     }
+    if (q.held) sliding(q, effects);
     if (q.held || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
     const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
       color = q.fierce ? FIERCE : q.mine ? HOT : PALE,
@@ -53,6 +55,13 @@ export function poseProjectiles(W, effects) {
       0,
     );
   }
+}
+/** Caught and on its way down the wire: a short tail. */
+function sliding(q, effects) {
+  const speed = Math.sqrt(q.slideX * q.slideX + q.slideZ * q.slideZ);
+  if (!(speed > 8)) return;
+  const len = Math.min(speed * 0.045, 1.2) / speed;
+  effects.air.put(STREAK, q.x, q.heavy ? 1 : HEIGHT, q.z, q.slideX * len, 0, q.slideZ * len, HOT, 0.6, q.r * 0.8, 0);
 }
 /** A thrown marble that broke this instant has no streak left to leave. */
 function living(W, q) {

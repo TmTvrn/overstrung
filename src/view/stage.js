@@ -13,6 +13,7 @@ import { LEVELS, AdaptiveQuality, guessLevel } from './rendering/quality.js';
 import { PerformanceOverlay } from './rendering/performance-overlay.js';
 import { prewarm } from './rendering/prewarm.js';
 import { Strings } from './strings/index.js';
+import { Carried } from './strings/carried.js';
 import { Effects } from './effects/index.js';
 import { Glass } from './effects/glass.js';
 import { LooseBodies } from './physics/index.js';
@@ -52,6 +53,8 @@ export class Stage {
     this.bodies = new LooseBodies(this.scene);
     this.effects = new Effects(this.scene, rand);
     this.strings = new Strings(this.scene, rand);
+    this.carried = new Carried();
+    this.volley = new Map(); // when each string last said a thrown ball had gone through it
     this.glass = new Glass(this.scene, this.bodies);
     this.characters = new Characters(this.scene, this.bodies, this.glass, rand);
     this.bodies.onHit = (p, v) => this.effects.knock(p, v);
@@ -187,6 +190,8 @@ export class Stage {
     this.glass.clear();
     this.effects.clear();
     this.strings.clear();
+    this.carried.clear();
+    this.volley.clear();
     this.characters.reset();
     this.lights.reset();
     this.camera.reset();
@@ -203,6 +208,7 @@ export class Stage {
     effects.begin();
     const heard = W.heard || W.events;
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
+    this.carried.pose(W, strings);
     characters.pose(W, slow, effects);
     strings.hands = characters.hands();
     strings.pose(W, slow, camera.lens);
@@ -217,6 +223,11 @@ export class Stage {
     this.postprocessing.pose(camera.clock, this.sour, Math.min(1, lights.level * 0.05));
   }
   hear(e, W) {
+    // A volley goes through your own string one ball after another. It is answered once. (0.3 is the loudness only a shot gives it.)
+    if (e.type === 'pluck' && e.amp === 0.3) {
+      if (W.t - (this.volley.get(e.string) ?? -1) < 0.2) return;
+      this.volley.set(e.string, W.t);
+    }
     this.strings.on(e, W);
     this.characters.on(e, W, this.effects);
     this.effects.on(e, W);

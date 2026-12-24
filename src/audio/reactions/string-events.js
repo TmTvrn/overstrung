@@ -98,7 +98,8 @@ export const STRING_EVENTS = {
     a.mixer.dip(0.75, 0.2);
   },
   pluck(a, { string, x, z, amp = 0.5 }, W) {
-    if (!a.apart(string, 0.045)) return;
+    // 0.3 is a shot of yours passing through: a whole volley says it once
+    if (!a.apart(string, amp === 0.3 ? 0.2 : 0.045)) return;
     const k = clamp(amp);
     // Taking hold of a string quiets it; anything else only adds to what it is saying.
     if (W.player.mode === 'hold' && W.player.string === string) a.letGo(string, HAND);
