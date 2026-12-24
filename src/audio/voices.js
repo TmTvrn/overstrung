@@ -7,7 +7,7 @@ import { NEAREST } from './samples.js';
 /** Voices at once, and strips kept spare so that some can fade while others begin. The wire has many, because its rings are let go
     slowly. A strip costs nothing while it is silent. */
 const LANES = { tell: 8, wire: 20, foley: 14, score: 14, last: 4, ui: 4 };
-const SPARE = { tell: 4, wire: 20, foley: 4, score: 4, last: 4, ui: 4 };
+const SPARE = { tell: 4, wire: 24, foley: 4, score: 4, last: 4, ui: 4 };
 const FADE = 0.008;
 const FADED = 7; // time constants until a fade can't be heard
 const WIDE = 0.68; // hard left and hard right are for headphones demos

@@ -5,7 +5,8 @@ import { clamp } from '../shared/math.js';
 import { hz } from './scale.js';
 
 const TIGHTEN = 5; // semitones a string climbs when drawn all the way back
-const STRIDE = { thimble: 0.3, scissors: 1 };
+const STRIDE = { thimble: 0.3, scissors: 1, key: 0.8 };
+const GEAR = 4; // damage the open Metronome takes for each gear it drops
 const COCKED = 0.5; // seconds before the boss's arm moves that it draws back
 const FADED = 7; // time constants until a fade can't be heard
 const ENOUGH = 0.01; // changes smaller than this, as a share, aren't worth sending to the audio thread
@@ -138,6 +139,8 @@ export class SustainedSounds {
       seen.gone += went;
       if (f.enter > 0) continue;
       if (f.kind === 'thimble') this.thimble(f, seen, was);
+      else if (f.kind === 'cushion') this.cushion(f, was);
+      else if (f.kind === 'key') this.key(f, seen);
       else if (f.kind === 'scissors') this.scissors(f, seen, was);
       else if (f.kind === 'marble' && !f.held && went < 1) {
         // rolling at you is louder than rolling
@@ -190,6 +193,29 @@ export class SustainedSounds {
         });
     }
   }
+  /** Squashing down before it puffs: the thimble's warning, an octave lower. */
+  cushion(f, was) {
+    const { audio } = this;
+    if (f.mode !== 'squash' || was === 'squash') return;
+    audio.mixer.clear(1300, 0.32);
+    for (let i = 0; i < 3; i++)
+      audio.one('pin', {
+        at: audio.now + i * 0.11,
+        vol: 0.36 + i * 0.05,
+        rate: (0.7 + i * 0.16) / 2,
+        x: f.x,
+        z: f.z,
+        lane: 'tell',
+      });
+  }
+  /** The loose key ticks as it runs, so you hear it tiring. */
+  key(f, seen) {
+    if (f.mode !== 'run') seen.gone = 0;
+    else if (seen.gone > STRIDE.key) {
+      seen.gone %= STRIDE.key; // never a burst to catch up
+      this.audio.one('tick', { vol: 0.12, x: f.x, z: f.z, rank: 0 });
+    }
+  }
   scissors(f, seen, was) {
     const { audio } = this;
     if (seen.gone > STRIDE.scissors) {
@@ -203,6 +229,12 @@ export class SustainedSounds {
   }
   metronome(f, seen, was, dt) {
     const { audio } = this;
+    // A gear drops out of the open case. The blow that ends a phase shuts it in the same tick, so `was` counts too.
+    const gears = Math.ceil(f.hp / GEAR);
+    if (gears < seen.gears && (f.mode === 'open' || was === 'open'))
+      for (let i = gears; i < seen.gears; i++)
+        audio.one('pin', { at: audio.now + (i - gears) * 0.07, vol: 0.3, rate: 0.7, x: f.x, z: f.z });
+    seen.gears = gears;
     if (was === 'enter' && f.mode !== 'enter') {
       audio.one('clunk', { vol: 0.6, rate: 0.8, x: f.x, z: f.z });
       audio.one('thump', { vol: 0.6, x: f.x, z: f.z });

@@ -8,7 +8,12 @@ const near = (f, x, z, r) => (f.x - x) ** 2 + (f.z - z) ** 2 < r * r;
 /** Dropped in from above, each on its own weight. */
 function land(a, kind, x, z) {
   const hit = (name, after, o) => a.one(name, { at: a.now + after, x, z, ...o });
-  if (kind === 'thimble') {
+  if (kind === 'key') {
+    for (let i = 0; i < 2; i++) hit('pin', i * 0.09, { vol: 0.4, rate: 0.6 });
+  } else if (kind === 'cushion') {
+    hit('thump', 0, { vol: 0.5, rate: 1.3 });
+    for (let i = 0; i < 3; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.15 });
+  } else if (kind === 'thimble') {
     hit('thimble', 0, { vol: 0.34, rate: 0.9, hold: 0.09 });
     hit('lead', 0, { vol: 0.34 });
     for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
@@ -44,6 +49,16 @@ function settle(a, name, count, { after, gap, quicker, vol, quieter, rate, hold,
 
 /** Beaten, each thing drops back into being the ordinary object it was, a piece at a time. */
 const FALLS = {
+  // Only a trap ends these two, so their own small noises wait for the chord to be heard first.
+  cushion(a, x, z) {
+    a.one('whip', { at: a.now + 0.15, vol: 0.3, x, z, rank: 2 });
+  },
+  key(a, x, z) {
+    // running down: each tick later than the last, over 0.6 s
+    [0, 0.06, 0.15, 0.27, 0.43, 0.6].forEach((after, i) =>
+      a.one('tick', { at: a.now + 0.15 + after, vol: 0.5 - i * 0.05, rate: 1.6 - i * 0.12, x, z, rank: 2 }),
+    );
+  },
   thimble(a, x, z) {
     a.one('thimble', { vol: 0.5, rate: 0.85, x, z, rank: 2 });
     scatter(a, 'pin', 6, { after: 0.08, long: 0.6, vol: 0.3, x, z });
@@ -146,7 +161,23 @@ export const WORLD_EVENTS = {
     a.score.stir(0.3);
   },
 
+  // ── the pincushion ────────────────────────────────────
+  /** The wrong answer: lead sinking into stuffing. */
+  stick(a, { x, z }) {
+    if (a.apart('stick', 0.03)) a.one('thup', { vol: 0.35, rate: 0.7, x, z });
+  },
+  puff(a, { x, z }) {
+    a.one('thump', { vol: 0.4, x, z });
+    a.one('whip', { vol: 0.2, x, z });
+  },
+
   // ── the boss ──────────────────────────────────────────
+  /** Its key falling out. Where it lands is heard when it gets there. */
+  key(a, { x, z }) {
+    [1, 1.3, 1.6].forEach((rate, i) =>
+      a.one('tick', { at: a.now + i * 0.07, vol: 0.6, rate, x, z, lane: 'tell', rank: 2 }),
+    );
+  },
   tick(a, { side = 0, phase = 1, enemy }) {
     const x = (a.enemies.get(enemy)?.x || 0) + (side > 0 ? 5 : -5);
     a.one(side > 0 ? 'tick' : 'tock', { vol: 0.74 + phase * 0.05, x, lane: 'tell', rank: 3 });

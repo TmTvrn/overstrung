@@ -116,18 +116,21 @@ export const STRING_EVENTS = {
     a.one('spang', { vol: 0.8, rate: a.vary(0.08), x, z, lane, rank: 3 });
     a.mixer.dip(0.35, 0.5);
   },
-  gone(a, { string }) {
+  gone(a, { string }, W) {
     a.hush(string, RETIRED);
+    // The old string says its own note once on the way down: the coda to the first trap, so nothing steps back for it.
+    const old = W.strings.some(s => s.id === string && s.old);
+    if (old) a.note('wire', a.pitch(string), { vol: 0.4, lp: 2200, hold: 2.5, lane, rank: 2 });
     a.forget(string);
-    if (a.apart('gone', 0.08)) a.one('whip', { vol: 0.3, rate: a.vary(), lane, rank: 0 });
+    if (a.apart('gone', 0.08)) a.one('whip', { at: a.now + (old ? 0.35 : 0), vol: 0.3, rate: a.vary(), lane, rank: 0 });
   },
-  /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. Chords can
-      come thick and fast, so a full one has to be earned by a little quiet. Close on another's heels it is shorter and drier, and turned
-      one inversion higher: a run of them climbs instead of piling up. */
-  chord(a, { notes = [] }) {
+  /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. A trap
+      closing is always given in full. Ringing it again with a dash is shorter and drier. Close on another's heels a chord is turned one
+      inversion higher: a run of them climbs instead of piling up. */
+  chord(a, { notes = [], cause }) {
     const quiet = a.since('chord');
     if (!notes.length || !a.apart('chord', 0.09)) return;
-    const full = clamp((quiet - 0.6) / 3.4);
+    const full = cause === 'dash' ? 0 : 1;
     a.climb = quiet < 4 ? Math.min(4, a.climb + 1) : 0;
     const all = voicing(notes, a.climb);
     const vol = (0.58 + 0.22 * full) / Math.sqrt(all.length);

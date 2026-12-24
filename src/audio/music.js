@@ -26,15 +26,16 @@ export class Music {
     this.n = 0; // beats so far
     this.left = 0.8; // seconds to the next
     this.off = false;
-    this.heat = 0; // which wave: 0..2
+    this.heat = 0; // how hard the waves press: 0..2
     this.press = 0; // 0..1, how busy it is this minute
     this.replies = []; // notes owed to the player, one an eighth
     this.home = 0; // the root the player chose, and for how many bars it holds
     this.stay = 0;
     this.drone.volume(0, this.audio.now, 0.3);
   }
+  /** n: waves before this one. The first two are played alike. */
   wave(n) {
-    this.heat = Math.max(0, Math.min(2, n));
+    this.heat = Math.max(0, Math.min(2, n - 1));
     this.left = 1.9;
     this.n = 0;
     this.stay = 0;
@@ -89,7 +90,7 @@ export class Music {
     let tick = false;
     for (let i = 0; i < W.events.length; i++) if (W.events[i].type === 'tick') tick = true;
     // Held still, all that is left is the bow, leaning harder.
-    const held = boss.mode === 'jammed';
+    const held = boss.mode === 'jammed' || boss.mode === 'rundown';
     this.bow(
       boss.mode === 'dying'
         ? 0
