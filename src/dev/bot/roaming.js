@@ -122,7 +122,14 @@ function toAttack({ W, p, mark, hot, spitter, charge }, M) {
   if (M.box || !M.can('arrow') || !mark) return false;
   const helpless = ['spit', 'reel', 'stuck', 'open'].includes(mark.mode) || mark.stun > 0.3;
   if (!helpless && rnd() >= 0.25) return false;
-  if (value(mark) <= 2 || hot.length || spitter || charge || hyp(mark.x - p.x, mark.z - p.z) >= 9.5) return false;
+  if (
+    (value(mark) <= 2 && M.can('corner')) ||
+    hot.length ||
+    spitter ||
+    charge ||
+    hyp(mark.x - p.x, mark.z - p.z) >= 9.5
+  )
+    return false;
   if (!clear(W, p.x, p.z, M.aim) || rnd() >= 0.7) return false;
   M.plan = 'arrow';
   return true;

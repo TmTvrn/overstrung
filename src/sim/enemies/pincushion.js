@@ -16,6 +16,7 @@ export const cushion = {
   hp: 1,
   weight: 2,
   soaks: true,
+  trapOnly: true,
   init(W, f) {
     f.squash = 0; // 0..1, flat
     f.stuck = 0; // lead in it

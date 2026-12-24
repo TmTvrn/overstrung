@@ -17,6 +17,7 @@ export const key = {
   r: 0.8,
   hp: 1,
   weight: 0.5,
+  trapOnly: true,
   init(W, f) {
     f.mode = 'run';
     f.way = f.x < 0 ? 1 : -1; // round the rim, as nearestEdge runs or against it

@@ -4,6 +4,7 @@ import { ARENA } from '../../shared/arena.js';
 import { hitEnemy } from '../combat.js';
 import { lerp } from '../../shared/math.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
+import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
 import { stringOf, closesOff } from './wire.js';
 
@@ -73,8 +74,20 @@ function recut(W) {
       c.ring = was.ring;
       c.rest = was.rest;
       c.sprung = was.sprung;
-    }
+    } else c.sprung = old.some(o => o.sprung && within(o, c)); // a wire fell, and a trap only grew: that is no closing
   }
+}
+
+/** Is the middle of a in b, and b no smaller? */
+function within(a, b) {
+  if (a.area > b.area) return false;
+  let x = 0;
+  let z = 0;
+  for (const v of a.poly) {
+    x += v[0] / a.poly.length;
+    z += v[1] / a.poly.length;
+  }
+  return insidePolygon(x, z, b.poly);
 }
 
 function cellAt(W, x, z) {
@@ -90,7 +103,7 @@ export const inSmallSpace = (W, x, z) => {
 export function stepSpaces(W) {
   if (W.dirty) recut(W);
   for (const c of W.cells) c.enemies.length = 0;
-  for (const f of W.enemies) if (!f.ghost && !f.dead) cellAt(W, f.x, f.z)?.enemies.push(f.id);
+  for (const f of W.enemies) if (!f.ghost && !f.dead && !ENEMIES[f.kind].fixed) cellAt(W, f.x, f.z)?.enemies.push(f.id);
   for (const c of W.cells) {
     c.ring = Math.max(0, c.ring - DT * 1.4);
     c.rest = Math.max(0, c.rest - DT);
@@ -98,7 +111,8 @@ export function stepSpaces(W) {
     const in_ = small && shutIn(W, c);
     c.tuned = small && !in_;
     c.held = in_ && c.enemies.length > 0;
-    // it closes when the last string lands or snaps straight, or when you step out of it, whichever is later
+    // Whatever comes last closes it: the string landing or snapping straight, you stepping out, or, into one standing empty, somebody
+    // falling or being thrown. Walkers never get in.
     if (!c.tuned || c.sprung || !c.enemies.length) continue;
     c.sprung = true;
     chord(W, c, CLOSING, 'close');

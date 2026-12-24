@@ -320,6 +320,42 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
   );
 }
 
+{
+  // the room helps: whatever only a trap can beat, left loose, ends in a lane that one more string finishes
+  let fell = 0;
+  let rang = 0;
+  let closed = 0;
+  for (const kind of ['cushion', 'key'])
+    for (let k = 0; k < 10; k++) {
+      const W = alone(k - 5, 4);
+      W.strings.length = 0; // without the one the night begins with
+      W.dirty = true;
+      const f = put(W, kind, k * 1.6 - 8, -3);
+      const hush = () => ((W.player.safe = 9), (W.shots.length = 0), {});
+      const old = () => W.strings.some(s => s.old && s.mode === 'set');
+      if (has(run(W, 60 * 34, hush), 'bite')) rang++;
+      const heard = run(W, 60 * 4, hush, old);
+      if (old()) fell++;
+      if (has(heard, 'chord')) rang++;
+      const p = W.player;
+      run(
+        W,
+        40,
+        i => ({ ...hush(), fire: i < 2, aim: Math.atan2(f.z - p.z, f.x - p.x) }),
+        () => f.dead,
+      );
+      if (f.dead && kind === 'cushion') closed++;
+    }
+  ok('left loose too long, it is given a lane, which does not ring by itself', fell === 20 && !rang, `${fell} of 20`);
+  ok('and one string aimed at a pincushion nearly always finishes it', closed >= 8, `${closed} of 10`);
+}
+{
+  const W = alone(-7, 2);
+  run(W, 40, i => ({ fire: i < 2, aim: Math.PI * 0.75 }));
+  W.player.x = 0;
+  const f = put(W, 'metronome', -10, 5, { mode: 'open', modeT: -99, burst: 9 });
+  ok('nothing rings for the Metronome', !has(run(W, 20), 'chord') && f.hp === f.maxHp);
+}
 // The chalk says so beforehand: a press that will close a trap is marked.
 {
   const chalk = (W, aim) => {

@@ -98,6 +98,7 @@ export class Player extends Character {
         this.string = e.string;
         break;
       case 'bite': {
+        if (e.string !== this.string) break; // an old one coming down is not in your hands
         const s = e.end === 'a' ? -1 : 1;
         this.jolt.v += s * 3.4;
         (s < 0 ? this.kickR : this.kickL).v += 6;

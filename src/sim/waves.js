@@ -4,7 +4,7 @@ import { mend } from './combat.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { hyp } from '../shared/math.js';
 import { inSmallSpace } from './strings/chords.js';
-import { createString, dropString } from './strings/wire.js';
+import { dropOld, standOld } from './strings/old.js';
 import { DT } from './tuning.js';
 
 /** The night begins in the narrow left end, walled off by a string that was there before you, looking up it at a thimble too dazed
@@ -38,7 +38,7 @@ const ENCORE = {
   shot: { by: 1.015, to: 1.35 },
 };
 
-/** createWorld({ wave: n }) begins after the nth wave, so 3 goes straight to the boss. */
+/** createWorld({ wave: n }) begins after the nth wave, so 4 goes straight to the boss. */
 export function stepWaves(W) {
   if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
@@ -51,7 +51,7 @@ export function stepWaves(W) {
 }
 
 function announce(W, at) {
-  if (W.wave > 1) letGo(W);
+  if (W.wave > 1) dropOld(W); // the first one has had two waves to be of use
   const wave = W.encore ? compose(W, W.wave) : WAVES[W.wave];
   if (!wave) return;
   W.wave++;
@@ -91,20 +91,11 @@ function hire(W, purse) {
   return group;
 }
 
-/** The old string has had two waves to be of use. */
-function letGo(W) {
-  for (const s of W.strings) if (s.old) dropString(W, s);
-}
 export function openLane(W) {
   const p = W.player;
   p.x = LANE.x;
   p.z = LANE.z;
-  const s = createString(W, LANE.wire, 0, 0);
-  s.mode = 'set';
-  s.old = true;
-  s.la = s.lb = 1;
-  W.strings.push(s);
-  W.dirty = true;
+  standOld(W, LANE.wire, 0, 0);
 }
 
 /** Well apart, well away from you, and never straight into a trap. */

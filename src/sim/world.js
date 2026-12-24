@@ -5,6 +5,7 @@ import { stepEnemies } from './enemies/index.js';
 import { createPlayer, bufferInput, stepPlayer } from './player.js';
 import { stepShots } from './shots.js';
 import { findSpaces, stepSpaces } from './strings/chords.js';
+import { lendHand } from './strings/old.js';
 import { stepStrings } from './strings/weapon.js';
 import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS } from './tuning.js';
@@ -66,6 +67,7 @@ export function step(W, input) {
   stepEnemies(W);
   keepIn(p); // a big body may have shoved you
   stepShots(W);
+  lendHand(W);
   stepSpaces(W);
   sweepUp(W);
   countEvents(W);
