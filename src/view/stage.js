@@ -52,7 +52,7 @@ export class Stage {
     this.dice = seededRandom(DICE);
     const rand = () => this.dice();
     this.bodies = new LooseBodies(this.scene);
-    this.effects = new Effects(this.scene, rand);
+    this.effects = new Effects(this.scene, rand, { paint: this.backdrop.uniforms.paint, view: this.backdrop.uniforms.view });
     this.strings = new Strings(this.scene, rand);
     this.effects.wire = s => this.strings.drawn(s);
     this.carried = new Carried();

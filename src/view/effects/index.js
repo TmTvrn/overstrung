@@ -14,7 +14,7 @@ const MOTES = 230,
   BLACK = new THREE.Color(0, 0, 0);
 
 export class Effects extends Particles {
-  constructor(scene, rand) {
+  constructor(scene, rand, wood) {
     const clock = { value: 0 }, // seconds of fighting; it slows when the fight does
       u = {
         now: clock,
@@ -36,7 +36,7 @@ export class Effects extends Particles {
     this.floor = new Sprites(scene, look, 2, { each: 80 });
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
     this.families = [this.floor, this.air, this.lead, this.chips];
-    this.figures = new DustFigures(scene, rand);
+    this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();
   }
