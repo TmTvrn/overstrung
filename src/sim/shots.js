@@ -4,7 +4,6 @@ import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { ENEMIES } from './enemies/registry.js';
-import { ringSpaces } from './strings/chords.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
@@ -26,6 +25,7 @@ export function shoot(W, x, z, dir, speed, o) {
     mine: false,
     held: 0,
     heavy: false,
+    pin: false, // out of a pincushion: lead to the rules, steel to the eye
     fierce: false, // parried: it does double whatever its speed
     age: 0,
     bounced: 0,
@@ -147,9 +147,8 @@ function bat(W, q, s, a, b, n) {
     q.vz *= TUNE.parry;
     q.fierce = true;
     W.hitstop = Math.max(W.hitstop, 0.03);
-  } else s.wear += TUNE.wear;
+  } else if (!s.old) s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
-  if (s.mode !== 'fly') ringSpaces(W, s, 1);
 }
 
 function meetYou(W, q) {
@@ -199,7 +198,11 @@ function meetEnemy(W, q) {
   const harm = hitEnemy(W, first, (q.heavy ? 4 : 1) * (hard ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot');
   if (harm && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
   if (q.heavy) plough(q, first);
-  else glance(W, q, first);
+  else if (ENEMIES[first.kind].soaks) {
+    q.dead = true;
+    first.stuck++;
+    W.events.push({ type: 'stick', enemy: first.id, x: q.x, z: q.z, dir: Math.atan2(q.vz, q.vx) });
+  } else glance(W, q, first);
   return true;
 }
 /** Once each, and it costs it a little. But nothing goes through the Metronome. */
@@ -240,7 +243,6 @@ function passWire(W, q) {
     s.amp = Math.max(s.amp, 0.3);
     s.at = n.t;
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: SHOT_PLUCK });
-    ringSpaces(W, s, 1);
   }
 }
 function meetRim(W, q) {

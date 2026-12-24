@@ -67,7 +67,7 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 2. **Catch.** Keep holding and you still have the middle of that string in your hands. Walk, and it bends into a V behind you. Enemy shots that hit it sink in and slide to the crook.
 3. **Loose.** Let go: the string snaps straight and throws everything back. **How far you drew it sets how hard; where you aim sets where**, within about 40 degrees of square. It's a bow. The string stays standing.
 4. **Wall.** A standing string bats back about three shots before it snaps, stops walkers, and can be grabbed again. You own three; a fourth lets go of the oldest.
-5. **Chord.** When strings and the rim close off a *small* space, it rings, and whatever is inside is shaken. Any later pluck of a bordering string rings it again.
+5. **Trap.** Shut something in a *small* space of strings and rim, with you outside it, and it rings: a thimble or a marble breaks, scissors need two. It closes when the last string lands or snaps straight, or when you step out, whichever is later. A string you have drawn (past 0.3) is open: it is no side of anything until you let go. Dashing through a wire around a trap rings it again, more softly. Nothing else does: a chord always means harm.
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
 
 ## The world
@@ -79,7 +79,8 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 - **Thimble**: a dented silver thimble tipped forward on six bent dressmaker's pins, like a crab. Spits lead shot.
 - **Marble**: a heavy glass cat's-eye. Rolls, ricochets, ignores nothing. Can be caught and thrown like a cannonball; rebounds off the Metronome.
 - **Scissors**: old steel shears that stalk upright on their points and cut strings.
-- **Metronome** (boss): a walnut pyramid with a brass name plate, a winding key, and a long steel arm with a sliding brass weight that lies out flat over the floor and sweeps it, cutting strings, a tick at each end.
+- **Pincushion**: a stuffed tomato in crimson velvet. Backs away from you, so it can be herded. Puffs out a ring of pins with a gap always facing you. Lead sticks in it and only shoves it; a trap bursts it, and its pins fly out as yours.
+- **Metronome** (boss): a walnut pyramid with a brass name plate, a winding key, and a long steel arm with a sliding brass weight that lies out flat over the floor and sweeps it, cutting strings, a tick at each end. In its second phase the winding key falls out and runs along the rim; the rod folds away until the key is trapped.
 
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
 
@@ -103,22 +104,23 @@ Plain data, 60 ticks a second, no three.js, no DOM, seeded chance only (`W.rand(
 ```
 W.t, W.tick, W.mode: 'play'|'won'|'lost', W.wave: 0.., W.hitstop (seconds)
 W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'free'|'fire'|'hold'|'dash', string (id in hand or 0), draw: 0..1, dash (seconds left), cool }
-W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null }]
-W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, age }]
+W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null, drawn (open: no side of any space), old (there before you: not one of your three, can't be worn, cut or taken) }]
+W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, pin: bool, age }]
 W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
-W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0) }]
+W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
 W.events  [] refilled every tick
 ```
 `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
 
-Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`.
+Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`. marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'keyless'|'rundown'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`. cushion: `mode 'walk'|'squash'|'puff'|'reel'`, `squash 0..1`, `stuck` (lead in it). key: `mode 'run'|'rest'|'reel'`, `spin` (radians a second).
 
 ## Events
 ```
 fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z,count} loose{string,x,z,power,count,dir}
-twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies} dash{x,z,dir,arrow} step{x,z}
+twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,area,cause: 'close'|'dash'} dash{x,z,dir,arrow} step{x,z}
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir} die{enemy,kind,x,z,dir} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
+key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z}
 ```
 
 ## How the pieces meet

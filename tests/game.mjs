@@ -35,7 +35,8 @@ if (want('rules')) {
         tile = W.cells.reduce((s, c) => s + c.area, 0);
       if (![p.x, p.z].every(Number.isFinite) || Math.abs(p.x) > 12.1 || Math.abs(p.z) > 7.1)
         bad = `player out at seed ${seed}`;
-      if (W.strings.filter(s => s.mode === 'set' || s.mode === 'hold').length > TUNE.most) bad = 'too many strings';
+      if (W.strings.filter(s => !s.old && (s.mode === 'set' || s.mode === 'hold')).length > TUNE.most)
+        bad = 'too many strings';
       if (Math.abs(tile - 320.6) > 8) bad = `spaces do not tile: ${tile}`;
     }
   }
@@ -162,7 +163,7 @@ if (want('page')) {
   await p.keyboard.press('Space');
   ok('space dashes', await until(`Math.hypot(game.W.player.x - ${spot[0]}, game.W.player.z - ${spot[1]}) > 1.5`));
   // An ending: a press only brings the report up, and only the report starts another fight.
-  await p.evaluate(() => game.session.start({ seed: 1, wave: 3 }));
+  await p.evaluate(() => game.session.start({ seed: 1, wave: 4 }));
   await until('game.W.enemies.length > 0');
   await p.evaluate(() => Object.assign(game.W.enemies[0], { mode: 'dying', modeT: 60 }));
   await until('game.ui.over > 0.7');

@@ -1,46 +1,19 @@
 // Your weapon: fire a string, hold it, draw it, let it loose.
 import { hitEnemy } from '../combat.js';
-import { toRim } from '../../shared/arena.js';
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { insidePolygon, nearestOnSegment } from '../geometry.js';
-import { ringSpaces } from './chords.js';
 import { DT, TUNE } from '../tuning.js';
-import { stringEnd, dropString, noteFor } from './wire.js';
+import { createString, stringEnd, dropString } from './wire.js';
 
+/** How a throw leaves: so many abreast, so far apart, each this much further round than the next (radians). */
+export const RANK = { most: 4, gap: 0.62, open: 0.02 };
+const SLACK = 0.3; // drawn further than this, a string no longer closes anything off
 const LEAST = 0.25; // nearer the straight line than this it is not drawn at all
 
 export function fireString(W) {
   const p = W.player;
-  const ux = -Math.sin(p.aim);
-  const uz = Math.cos(p.aim);
-  const A = toRim(p.x, p.z, -ux, -uz);
-  const B = toRim(p.x, p.z, ux, uz);
-  const L = A + B;
   makeRoom(W);
-  const s = {
-    id: W.id++,
-    a: [p.x - ux * A, p.z - uz * A],
-    b: [p.x + ux * B, p.z + uz * B],
-    o: [p.x, p.z],
-    mode: 'fly',
-    la: 0,
-    lb: 0,
-    A,
-    B,
-    L,
-    bend: [p.x, p.z],
-    at: A / L,
-    pull: 0,
-    square: undefined, // the way it faces, once drawn
-    dir: [Math.cos(p.aim), Math.sin(p.aim)],
-    amp: 0,
-    note: noteFor(L),
-    loads: 0,
-    wear: 0,
-    age: 0,
-    gone: 0,
-    cut: null,
-  };
+  const s = createString(W, p.x, p.z, p.aim);
   W.strings.push(s);
   p.mode = 'fire';
   p.string = s.id;
@@ -52,7 +25,7 @@ function makeRoom(W) {
   let oldest = null;
   let up = 0;
   for (const s of W.strings) {
-    if (s.mode === 'gone') continue;
+    if (s.mode === 'gone' || s.old) continue;
     up++;
     if (s.mode === 'set') oldest ||= s;
   }
@@ -67,6 +40,8 @@ export function stepStrings(W) {
     else if (s.mode === 'fly') fly(W, s);
     else if (s.mode === 'hold') {
       if (!W.pressing) releaseString(W, s);
+    } else if (s.old) {
+      if (s.last && (s.last -= DT) <= 0) dropString(W, s);
     } else if (s.wear >= 1) dropString(W, s, lerp(s.a[0], s.b[0], s.at), lerp(s.a[1], s.b[1], s.at));
   }
 }
@@ -128,6 +103,7 @@ export function drawString(W, s) {
   s.at = along / s.L;
   s.pull = clamp((Math.abs(off) - LEAST) / (most - LEAST), 0, 1);
   p.draw = s.pull;
+  if (s.pull > SLACK && !s.drawn) s.drawn = W.dirty = true;
   // drawing sets how hard, aiming sets where: a bow, within a swing either side of square
   const ax = Math.cos(p.aim);
   const az = Math.sin(p.aim);
@@ -161,10 +137,9 @@ export function releaseString(W, s) {
   if (p.mode === 'hold') p.mode = 'free';
   p.string = 0;
   p.draw = 0;
-  if (pull > 0.15) {
-    ringSpaces(W, s, pull > 0.6 ? 2 : 1);
-    if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.035);
-  }
+  if (s.drawn) W.dirty = true; // straight again, it closes off whatever is beside it
+  s.drawn = false;
+  if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.035);
 }
 /** A throw that would only just miss is turned until it only just hits. One that would hit, or miss by more, is left alone. */
 function steady(W, x, z, dir, speed) {
@@ -183,7 +158,7 @@ function steady(W, x, z, dir, speed) {
   }
   return dir + nudge;
 }
-/** Everything in the crook leaves together in a narrow fan. Returns how many. */
+/** Everything in the crook leaves together, a rank at a time, abreast and opening a little. Returns how many. */
 function throwLoad(W, s, dir, speed) {
   let count = 0;
   for (const q of W.shots) if (q.held === s.id) count++;
@@ -191,8 +166,12 @@ function throwLoad(W, s, dir, speed) {
   let i = 0;
   for (const q of W.shots) {
     if (q.held !== s.id) continue;
-    const a = dir + (i - (count - 1) / 2) * 0.07;
-    const v = speed * (1 - (i % 3) * 0.04) * (q.heavy ? 0.8 : 1);
+    const rank = Math.floor(i / RANK.most);
+    const wide = Math.min(RANK.most, count - rank * RANK.most);
+    const place = (i % RANK.most) - (wide - 1) / 2;
+    const a = dir + place * RANK.open;
+    const v = speed * (q.heavy ? 0.8 : 1);
+    const back = 0.4 - rank * RANK.gap;
     q.held = 0;
     q.mine = true;
     q.vx = Math.cos(a) * v;
@@ -200,8 +179,8 @@ function throwLoad(W, s, dir, speed) {
     q.age = 0;
     q.bounced = 0;
     q.volley = volley;
-    q.x = s.bend[0] + s.dir[0] * 0.4;
-    q.z = s.bend[1] + s.dir[1] * 0.4;
+    q.x = s.bend[0] + Math.cos(dir) * back - Math.sin(dir) * place * RANK.gap;
+    q.z = s.bend[1] + Math.sin(dir) * back + Math.cos(dir) * place * RANK.gap;
     i++;
   }
   return count;

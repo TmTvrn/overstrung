@@ -23,6 +23,14 @@ export function hurtPlayer(W, x, z) {
   return true;
 }
 
+/** One turn of wire back on the reel. */
+export function mend(W) {
+  const p = W.player;
+  if (p.hp >= p.maxHp) return;
+  p.hp++;
+  W.events.push({ type: 'mend', x: p.x, z: p.z, hp: p.hp });
+}
+
 /** Every blow on an enemy lands here. True if it did any harm. `by`: 'shot', 'arrow', 'whip' or 'chord'. A kind may soften or refuse it with its own hit(). */
 export function hitEnemy(W, f, dmg, dir, by) {
   if (f.dead) return false;
@@ -41,5 +49,6 @@ export function hitEnemy(W, f, dmg, dir, by) {
 /** It falls apart into the ordinary thing it was. */
 export function killEnemy(W, f, dir, by) {
   f.dead = true;
+  ENEMIES[f.kind].fall?.(W, f, by);
   W.events.push({ type: 'die', enemy: f.id, kind: f.kind, x: f.x, z: f.z, dir, by });
 }

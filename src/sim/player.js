@@ -121,7 +121,7 @@ function inReach(W) {
   let best = null;
   let reach = TUNE.grab;
   for (const s of W.strings) {
-    if (s.mode !== 'set') continue;
+    if (s.mode !== 'set' || s.old) continue;
     const { d } = nearestOnString(p.x, p.z, s);
     if (d >= reach) continue;
     reach = d;
@@ -195,7 +195,7 @@ function brush(W, ox, oz) {
     s.amp = Math.max(s.amp, amp);
     s.at = n.t;
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp });
-    if (hard) ringSpaces(W, s, 1);
+    if (hard) ringSpaces(W, s);
   }
 }
 

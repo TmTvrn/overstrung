@@ -29,7 +29,7 @@ export const TUNE = {
   bend: 0.36, // ...as a share of its length
   swing: 0.7, // how far off square you can aim it, radians
   throw: [11, 36], // speed of what you let go, from a twitch to a full draw
-  seat: 0.85, // the crook rides this far in front of your hands
+  seat: 0.45, // the crook rides this far in front of your hands
   hold: 12, // most it can carry
   bat: 1.2, // a standing string returns shot this much faster
   parry: 1.35, // ...and one laid at the last instant this much faster again
@@ -49,7 +49,7 @@ export const TUNE = {
 /** The Metronome's time, by phase: seconds at rest, seconds to cross, shot in a fan. The music and the bot keep it too. */
 export const BEAT = [
   null,
-  { rest: 1.35, swing: 1.6, fan: 5 },
-  { rest: 1.2, swing: 1.35, fan: 6 },
-  { rest: 1.05, swing: 1.15, fan: 7 },
+  { rest: 1.35, swing: 1.6, fan: 4 },
+  { rest: 1.2, swing: 1.35, fan: 4 },
+  { rest: 1.05, swing: 1.15, fan: 6 },
 ];

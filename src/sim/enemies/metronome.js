@@ -1,6 +1,7 @@
 // The Metronome. Its rod lies flat and sweeps the floor on the beat. String between beats. If the rod runs into a string you are
 // holding, you have it by the arm: haul it out of time and the front drops open.
-import { killEnemy, hurtPlayer } from '../combat.js';
+// The second time, its key falls out and runs. It folds its arm away and waits; shut the key in, and it runs down with the front open.
+import { killEnemy, hurtPlayer, mend } from '../combat.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { segmentCrossing, nearestOnSegment } from '../geometry.js';
 import { shoot } from '../shots.js';
@@ -21,6 +22,10 @@ const HAUL = 0.8; // seconds of hard pulling to open it
 const STRUGGLE = 3; // seconds before it tears free
 const MARBLE = 9; // least seconds between two marbles shaken out of the case
 const DYING = 5;
+const FOLD = 0.7; // seconds to put the rod away
+const DROP = 1; // when the key falls out
+const SPIT = { every: 3.2, first: 3, count: 4 }; // lead, while the key is out: enough to throw back
+const DOWN = 0.9; // seconds from the key's last note to the front falling open
 
 export const metronome = {
   r: 2.3,
@@ -57,6 +62,8 @@ export const metronome = {
       hurry: false, // this is it coming straight back
       fired: true, // it has spat in this rest
       nextMarble: 0,
+      dropped: false, // its key is out
+      nextSpit: 0,
       // caught
       snag: 0, // the string that has it
       haul: 0, // 0..1 how nearly it is open
@@ -88,7 +95,7 @@ export const metronome = {
     standAside(W.player, f);
   },
 };
-const MODES = { enter, sweep, jammed, open, dying };
+const MODES = { enter, sweep, keyless, rundown, jammed, open, dying };
 
 /** You cannot walk through it. */
 function standAside(p, f) {
@@ -107,6 +114,7 @@ function enter(W, f) {
   f.lift = 1 - v * v * (3 - 2 * v);
   f.bob = lerp(0.8, 0.25, f.lift);
   if (f.modeT <= 2.9) return;
+  if (f.phase === 2) return loseKey(f);
   become(f, 'sweep');
   W.events.push({ type: 'tick', enemy: f.id, side: 0, phase: f.phase });
 }
@@ -137,8 +145,8 @@ function rest(W, f) {
     f.fired = true;
     fan(W, f, beat.fan, 0.8, 7.5);
   }
-  // from the second phase it shakes a marble out of the case, and in a while another
-  if (f.phase >= 2 && f.rest > 0.2 && W.t > f.nextMarble && !kindOf(W, 'marble')) {
+  // in the third phase it shakes a marble out of the case, and in a while another
+  if (f.phase === 3 && f.rest > 0.2 && W.t > f.nextMarble && !kindOf(W, 'marble')) {
     f.nextMarble = W.t + MARBLE;
     spawnEnemy(W, 'marble', f.x + (W.player.x > f.x ? -5 : 5), f.z + 1.5);
   }
@@ -232,6 +240,55 @@ function jammed(W, f) {
   }
 }
 
+function loseKey(f) {
+  become(f, 'keyless');
+  f.dropped = false;
+  f.beat = 0;
+  f.nextSpit = SPIT.first;
+  f.resting = true;
+  f.hurry = f.double = false;
+}
+/** The rod goes up into the case and only ticks. The floor is yours, and so is the key, if you can shut it in. */
+function keyless(W, f) {
+  const up = clamp(f.modeT / FOLD, 0, 1);
+  f.lift = Math.max(f.lift, up * up * (3 - 2 * up));
+  // still keeping time, a hand's breadth each way, and a tick at each end as ever
+  const bar = f.modeT / (BEAT[2].rest + BEAT[2].swing);
+  f.arm = Math.PI / 2 + Math.cos(bar * Math.PI) * 0.12 * f.lift;
+  if (Math.floor(bar) > f.beat) {
+    f.beat++;
+    f.side = 1 - f.side;
+    W.events.push({ type: 'tick', enemy: f.id, side: f.side, phase: f.phase });
+  }
+  f.bob = lerp(f.bob, 0.25, 0.05);
+  if (!f.dropped) {
+    if (f.modeT < DROP) return;
+    f.dropped = true;
+    const x = f.x + (W.player.x > f.x ? -4 : 4);
+    spawnEnemy(W, 'key', x, f.z + 1);
+    W.events.push({ type: 'key', enemy: f.id, x, z: f.z + 1 });
+    return;
+  }
+  if (!kindOf(W, 'key')) {
+    become(f, 'rundown');
+    mend(W); // it winds you up as well
+    return;
+  }
+  if (f.modeT < f.nextSpit) return;
+  f.nextSpit = f.modeT + SPIT.every * W.rules.rest;
+  fan(W, f, SPIT.count, 0.7, 6.5);
+}
+function rundown(W, f) {
+  const down = clamp(f.modeT / DOWN, 0, 1);
+  f.lift = 1 - down * down;
+  if (down < 1) return;
+  f.burst = 0;
+  f.beaten = false;
+  become(f, 'open');
+  W.hitstop = 0.12;
+  W.events.push({ type: 'open', enemy: f.id, x: f.x, z: f.z });
+}
+
 function open(W, f) {
   f.arm += Math.sin(W.t * 40) * 0.003;
   f.bob = lerp(f.bob, 0.35, 0.05);
@@ -240,7 +297,7 @@ function open(W, f) {
     fan(W, f, 6, 0.75, 6.5);
   }
   if (f.beaten) next(W, f);
-  else if (f.modeT > OPEN) lose(f, 1.4);
+  else if (f.modeT > OPEN) f.phase === 2 ? loseKey(f) : lose(f, 1.4);
 }
 
 function fan(W, f, n, spread, speed) {
@@ -273,7 +330,7 @@ function next(W, f) {
   if (f.phase < 3) {
     f.phase++;
     W.events.push({ type: 'phase', enemy: f.id, n: f.phase });
-    return lose(f, 1.8);
+    return f.phase === 2 ? loseKey(f) : lose(f, 1.8);
   }
   become(f, 'dying');
   for (const q of W.shots) if (!q.mine) q.dead = true;

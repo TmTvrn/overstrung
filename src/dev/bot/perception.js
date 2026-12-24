@@ -41,7 +41,9 @@ export function perceive(W, M) {
       .filter(present)[0],
     blade: enemies.find(f => f.kind === 'scissors'),
     spitter: enemies
-      .filter(f => (f.mode === 'aim' && f.modeT > react) || (f.mode === 'spit' && f.modeT < 0.3))
+      .filter(
+        f => ((f.mode === 'aim' || f.mode === 'squash') && f.modeT > react) || (f.mode === 'spit' && f.modeT < 0.3),
+      )
       .sort((a, b) => b.modeT - a.modeT)[0],
     ...timeArm(p, boss),
   };
@@ -72,6 +74,7 @@ export function value(f, heavy) {
   if (f.kind === 'scissors')
     return (heavy ? 14 : 5) + (f.mode === 'open' || f.mode === 'stuck' || f.mode === 'reel' ? 6 : -2);
   if (f.kind === 'marble') return heavy ? -5 : 1;
+  if (f.kind === 'key' || f.kind === 'cushion') return 2; // it does them no harm, but it moves them
   return 5 + (f.mode === 'aim' || f.mode === 'spit' ? 3 : 0) + (4 - f.hp);
 }
 function pick({ p, S, enemies, load }, M) {

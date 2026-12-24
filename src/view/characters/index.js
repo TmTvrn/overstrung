@@ -108,6 +108,7 @@ export class Characters {
     const now = ++this.picture;
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];
+      if (!ROLES[f.kind]) continue; // its model is still being made
       let p = this.find(f.id);
       if (!p) {
         p = this.enter(f.kind, f.x, f.z, f.face);
@@ -120,7 +121,7 @@ export class Characters {
       else p.hold(effects);
       p.posed = true;
     }
-    for (let i = this.enemies.length; i--;) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
+    for (let i = this.enemies.length; i--; ) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
     this.wrecks.pose(dt);
   }
 

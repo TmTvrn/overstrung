@@ -4,6 +4,8 @@
 //   init(W, f)  what only this kind has
 //   step(W, f)  one tick of its mind, as velocities
 //   hit(W, f, dmg, dir, by) -> dmg   what a blow comes to   (if left out, all of it)
+//   fall(W, f, by)     as it comes apart                    (optional)
+//   soaks       lead sticks in it
 //   after(W, f, rim)   once it has moved                    (optional)
 //   fixed, rolls       it does its own moving; it rolls
 export const ENEMIES = {};

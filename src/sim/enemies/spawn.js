@@ -32,4 +32,5 @@ export function spawnEnemy(W, kind, x, z) {
   };
   k.init(W, f);
   W.enemies.push(f);
+  return f;
 }

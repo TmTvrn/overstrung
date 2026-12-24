@@ -27,6 +27,7 @@ export const scissors = {
   // shut, it is a steel bar and shot rings off it; open, you are hitting the pivot
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
+    if (by === 'chord') dmg *= 4 / 3; // two traps break it
     const open = by === 'chord' || f.mode === 'open' || f.mode === 'stuck' || f.mode === 'reel';
     if (!open) return dmg * 0.5;
     if (f.mode !== 'reel' && (f.stung += dmg) >= 2) {

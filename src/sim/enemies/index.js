@@ -1,18 +1,21 @@
 // Things lost in the piano. Each is one idea about string:
 //   thimble  - shot worth catching           marble    - a cannonball, if you are holding when it arrives
-//   scissors - the end of your best string   metronome - all of it, on the beat
+//   cushion  - nothing but a trap will do    scissors  - the end of your best string
+//   metronome - all of it, on the beat       key      - its key, which has to be caught
 import { keepIn } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
 import { become, blocked } from './behaviour.js';
 import { separateEnemies } from './collisions.js';
 import { marble, marbleMeetsString, runDownPlayer, carryMarble } from './marble.js';
+import { key } from './key.js';
 import { metronome } from './metronome.js';
+import { cushion } from './pincushion.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { DT } from '../tuning.js';
 
-Object.assign(ENEMIES, { thimble, marble, scissors, metronome });
+Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key });
 
 export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next

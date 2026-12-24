@@ -4,6 +4,7 @@ import { DT } from './tuning.js';
 export const createTally = () => ({
   time: 0, // seconds played
   chords: 0,
+  trapped: 0, // enemies a trap finished
   parries: 0,
   catches: 0,
   loosed: 0, // shots sent back
@@ -17,6 +18,7 @@ export function countEvents(W) {
   if (W.mode === 'play') T.time += DT;
   for (const e of W.events)
     if (e.type === 'chord') T.chords++;
+    else if (e.type === 'die') T.trapped += e.by === 'chord' ? 1 : 0;
     else if (e.type === 'twang') T.parries += e.parry ? 1 : 0;
     else if (e.type === 'catch') T.catches++;
     else if (e.type === 'loose') T.loosed += e.count;

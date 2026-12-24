@@ -1,4 +1,5 @@
 // A string as a thing: where it lies, what it is tuned to, and how it comes down. What you do with one is in strings.js.
+import { toRim } from '../../shared/arena.js';
 import { clamp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../geometry.js';
 
@@ -9,6 +10,9 @@ export function stringOf(W, id) {
 }
 /** Up, and bearing on both ends. */
 export const isTaut = s => !!s && (s.mode === 'set' || s.mode === 'hold');
+
+/** ...and lying straight, which is what makes it a side of the spaces beside it. Drawn, it is open: they can walk out under it. */
+export const closesOff = s => isTaut(s) && !s.drawn;
 
 /** How many straight runs of wire it is made of right now... */
 export const stringSegments = s => (s.mode === 'hold' ? 2 : 1);
@@ -27,6 +31,42 @@ export function stringEnd(s, i) {
   }
   if (i === 0) return s.a;
   return i === 1 && s.mode === 'hold' ? s.bend : s.b;
+}
+
+/** Laid from (x,z), square to `aim`, from rim to rim. */
+export function createString(W, x, z, aim) {
+  const ux = -Math.sin(aim);
+  const uz = Math.cos(aim);
+  const A = toRim(x, z, -ux, -uz);
+  const B = toRim(x, z, ux, uz);
+  const L = A + B;
+  return {
+    id: W.id++,
+    a: [x - ux * A, z - uz * A],
+    b: [x + ux * B, z + uz * B],
+    o: [x, z],
+    mode: 'fly',
+    la: 0,
+    lb: 0,
+    A,
+    B,
+    L,
+    bend: [x, z],
+    at: A / L,
+    pull: 0,
+    drawn: false, // pulled out of line since it was taken hold of
+    square: undefined, // the way it faces, once drawn
+    dir: [Math.cos(aim), Math.sin(aim)],
+    amp: 0,
+    note: noteFor(L),
+    loads: 0,
+    wear: 0,
+    age: 0,
+    gone: 0,
+    cut: null,
+    old: false, // it was here before you: not one of yours, not to be taken hold of, and nothing wears it
+    last: 0, // seconds an old one has left, once it has rung
+  };
 }
 
 const BEST = createSpot();

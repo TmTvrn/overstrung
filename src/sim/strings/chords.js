@@ -1,23 +1,30 @@
-// The floor, cut into spaces by your strings. A small one with something in it rings.
+// The floor, cut into spaces by your strings. Shut something in a small one, be outside it yourself, and it rings: a trap.
+// It rings once by itself, when it closes. After that only your own hand rings it again: a chord always means harm.
 import { ARENA } from '../../shared/arena.js';
 import { hitEnemy } from '../combat.js';
 import { lerp } from '../../shared/math.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { DT, TUNE } from '../tuning.js';
-import { stringOf, isTaut } from './wire.js';
+import { stringOf, closesOff } from './wire.js';
 
 const RING = 0.9; // seconds a chord leaves whatever it shook reeling
+const CLOSING = 2; // a trap closing: what breaks a thimble or a marble outright,
+const AGAIN = 1; // and what ringing it again is worth
+const LAST = 1.6; // seconds the old string outlives the first trap it is part of
+const ON = 0.6; // this close to a wire around it, you are on the line and not inside: where you stand when you string
 
 /** The floor, cut along every standing string. A convex floor cut by straight lines is only ever convex pieces. */
 export function findSpaces(W) {
   let pieces = [{ poly: ARENA, strings: [] }];
-  for (const s of W.strings) if (isTaut(s)) pieces = pieces.flatMap(c => halve(c, s));
+  for (const s of W.strings) if (closesOff(s)) pieces = pieces.flatMap(c => halve(c, s));
   return pieces.map(({ poly, strings }) => ({
     poly,
     strings: strings.filter(id => borders(poly, stringOf(W, id))),
     area: polygonArea(poly),
     enemies: [],
     tuned: false,
+    held: false, // small, and somebody is in it, but so are you
+    sprung: false, // it has closed on whoever was in it
     ring: 0,
     rest: 0,
   }));
@@ -62,10 +69,10 @@ function recut(W) {
   W.dirty = false;
   for (const c of W.cells) {
     const was = old.find(o => same(o, c));
-    c.fresh = !was;
     if (was) {
       c.ring = was.ring;
       c.rest = was.rest;
+      c.sprung = was.sprung;
     }
   }
 }
@@ -75,25 +82,45 @@ function cellAt(W, x, z) {
   return null;
 }
 
+export const inSmallSpace = (W, x, z) => {
+  const c = cellAt(W, x, z);
+  return !!c && c.area < TUNE.tuned;
+};
+
 export function stepSpaces(W) {
-  const cut = W.dirty;
-  if (cut) recut(W);
+  if (W.dirty) recut(W);
   for (const c of W.cells) c.enemies.length = 0;
   for (const f of W.enemies) if (!f.ghost && !f.dead) cellAt(W, f.x, f.z)?.enemies.push(f.id);
-  const p = W.player;
   for (const c of W.cells) {
     c.ring = Math.max(0, c.ring - DT * 1.4);
     c.rest = Math.max(0, c.rest - DT);
-    c.tuned = c.strings.length > 0 && c.area < TUNE.tuned && !insidePolygon(p.x, p.z, c.poly);
-    if (cut && c.fresh && c.tuned && c.enemies.length) chord(W, c, 1);
+    const small = c.strings.length > 0 && c.area < TUNE.tuned;
+    const in_ = small && shutIn(W, c);
+    c.tuned = small && !in_;
+    c.held = in_ && c.enemies.length > 0;
+    // it closes when the last string lands or snaps straight, or when you step out of it, whichever is later
+    if (!c.tuned || c.sprung || !c.enemies.length) continue;
+    c.sprung = true;
+    chord(W, c, CLOSING, 'close');
   }
 }
 
-/** A string has been struck: every small space it borders answers. */
-export function ringSpaces(W, s, dmg) {
-  for (const c of W.cells) if (c.tuned && c.enemies.length && c.rest <= 0 && c.strings.includes(s.id)) chord(W, c, dmg);
+function shutIn(W, c) {
+  const p = W.player;
+  if (!insidePolygon(p.x, p.z, c.poly)) return false;
+  for (const id of c.strings) {
+    const s = stringOf(W, id);
+    if (s && nearestOnSegment(p.x, p.z, s.a, s.b).d < ON) return false;
+  }
+  return true;
 }
-function chord(W, c, dmg) {
+
+/** You have dashed through a string: every trap it is a side of rings again. */
+export function ringSpaces(W, s) {
+  for (const c of W.cells)
+    if (c.tuned && c.enemies.length && c.rest <= 0 && c.strings.includes(s.id)) chord(W, c, AGAIN, 'dash');
+}
+function chord(W, c, dmg, cause) {
   c.ring = 1;
   c.rest = TUNE.again;
   const notes = [];
@@ -102,8 +129,9 @@ function chord(W, c, dmg) {
     if (!s) continue;
     s.amp = Math.max(s.amp, 0.7);
     notes.push(s.note);
+    if (s.old && cause === 'close') s.last ||= LAST;
   }
-  W.events.push({ type: 'chord', cell: W.cells.indexOf(c), notes, enemies: c.enemies.slice(), area: c.area });
+  W.events.push({ type: 'chord', cell: W.cells.indexOf(c), notes, enemies: c.enemies.slice(), area: c.area, cause });
   for (const f of W.enemies)
     if (c.enemies.includes(f.id)) {
       f.stun = Math.max(f.stun, RING);

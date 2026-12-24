@@ -6,7 +6,6 @@ import { keepIn } from '../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
 import { shoot } from '../shots.js';
-import { ringSpaces } from '../strings/chords.js';
 import { DT } from '../tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf, isTaut } from '../strings/wire.js';
 import { TELL, become, mayStrike, outOf } from './behaviour.js';
@@ -120,10 +119,9 @@ function offWire(W, f) {
     bounceMarble(f, out.x, out.z, GLASS.wire);
     s.amp = Math.max(s.amp, clamp(v / 12, 0.4, 1));
     s.at = n.t;
-    s.wear += v > 9 ? 0.5 : 0.3;
+    if (!s.old) s.wear += v > 9 ? 0.5 : 0.3;
     W.events.push({ type: 'bump', x: f.x, z: f.z, speed: v, heavy: true });
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
-    ringSpaces(W, s, 1);
   }
 }
 function crossed(f, s, ox, oz) {

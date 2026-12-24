@@ -20,6 +20,7 @@ export const thimble = {
     f.turn = W.rand() < 0.5 ? -1 : 1; // which way round you it goes
     f.shy = 0;
     f.left = 0;
+    f.dazed = 0; // seconds of going round in circles, before it knows you are there
   },
   // lead only dents it, but sends it skidding back toward the rim with its legs in the air: now box it in
   hit(W, f, dmg, dir, by) {
@@ -65,6 +66,11 @@ function walk(W, f, at) {
   const p = W.player;
   const d = hyp(p.x - f.x, p.z - f.z);
   f.tilt = Math.max(0, f.tilt - DT * 4);
+  if (f.dazed > 0) {
+    f.dazed -= DT;
+    face(f, f.modeT * 1.3, 5);
+    return go(f, f.modeT * 1.3, 1);
+  }
   face(f, at, 5);
   // it sees the string drawn on it, and scuttles; but only so often, and never once it has begun to spit
   const s = p.mode === 'hold' ? stringOf(W, p.string) : null;

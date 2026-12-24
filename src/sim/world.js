@@ -8,7 +8,7 @@ import { findSpaces, stepSpaces } from './strings/chords.js';
 import { stepStrings } from './strings/weapon.js';
 import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS } from './tuning.js';
-import { stepWaves } from './waves.js';
+import { openLane, stepWaves } from './waves.js';
 
 const FADE = 1.2; // seconds a fallen string is kept, for whoever is drawing it
 
@@ -40,6 +40,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     strikeAt: 0, // nobody may begin an attack before this
     script: { groups: [], group: 0, wait: 1, fresh: true }, // where waves.js has got to
   };
+  if (!wave && !encore) openLane(W);
   W.cells = findSpaces(W);
   return W;
 }

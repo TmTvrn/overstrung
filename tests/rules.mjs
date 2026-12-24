@@ -254,6 +254,71 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
   ok('nothing overlaps, jams or escapes', !all.length, all[0] || `${ticks} ticks, deepest ${deepest.toFixed(2)}`);
 }
 
+// ── The trap ────────────────────────────────────────────────────────────────
+{
+  const W = createWorld({ seed: 2 });
+  run(W, 240, {}, () => W.t > 3);
+  const heard = run(W, 60, { fire: true });
+  const chord = heard.find(e => e.type === 'chord');
+  ok('the first string of the night can close a trap', chord?.cause === 'close' && has(heard, 'die'));
+  run(W, 120);
+  ok('and the old string goes after it', !W.strings.some(s => s.old && s.mode === 'set'));
+}
+{
+  const W = alone(-7, 2);
+  const aim = Math.PI * 0.75; // the near left corner
+  put(W, 'thimble', -10, 5, { mode: 'reel', stun: 99 });
+  run(W, 40, i => ({ fire: i < 2, aim }));
+  ok('shut in by one string, a thimble is done for', !W.enemies.length, W.cells.map(c => c.area | 0).join());
+}
+{
+  const W = alone(-7, 2);
+  const aim = Math.PI * 0.75;
+  run(W, 40, i => ({ fire: i < 2, aim }));
+  Object.assign(W.player, { x: -9.5, z: 3.5 });
+  put(W, 'thimble', -10.8, 5.8, { mode: 'reel', stun: 99 });
+  const inside = run(W, 30);
+  const held = W.cells.some(c => c.held);
+  const out = run(W, 60, { mx: 1, mz: -1 });
+  ok('shut in with it, nothing rings until you step out', !has(inside, 'chord') && held && has(out, 'chord'));
+}
+{
+  const W = alone(-6.4, 1.4);
+  const aim = Math.PI * 0.75;
+  put(W, 'scissors', -10, 5, { stun: 99, mode: 'reel' });
+  const first = run(W, 40, { fire: true, aim });
+  run(W, 60, { fire: true, aim, mx: 1, mz: -1 });
+  const open = W.strings.some(s => s.drawn) && !W.cells.some(c => c.enemies.length && c.area < TUNE.tuned);
+  const again = run(W, 3, { aim });
+  ok('drawn, a string is open; let go, it shuts', has(first, 'chord') && open && has(again, 'chord'));
+}
+{
+  const W = alone(-7, 2);
+  const aim = Math.PI * 0.75;
+  put(W, 'scissors', -10, 5, { stun: 99, mode: 'reel' });
+  run(W, 40, i => ({ fire: i < 2, aim }));
+  W.player.x = 0;
+  shoot(W, 0, -5, Math.PI * 0.75, 30, { mine: true });
+  ok('a passing shot rings nothing', !has(run(W, 60), 'chord'));
+}
+{
+  const W = alone(-6.4, 1.4);
+  const f = put(W, 'cushion', -9.6, 4.6);
+  shoot(W, -6, 1, Math.PI * 0.75, 30, { mine: true });
+  const lead = run(W, 20);
+  const stuck = has(lead, 'stick') && f.stuck === 1 && !f.dead;
+  run(
+    W,
+    60,
+    i => ({ fire: i < 2, aim: Math.PI * 0.75 }),
+    () => f.dead,
+  );
+  ok(
+    'lead only sticks in a pincushion; a trap bursts it, and the pins are yours',
+    stuck && f.dead && W.shots.some(q => q.pin && q.mine),
+  );
+}
+
 // ── Fairness ────────────────────────────────────────────────────────────────
 {
   let hurts = 0;
@@ -287,14 +352,14 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
 {
   const warned = {};
   for (let seed = 1; seed <= 12; seed++) {
-    const W = createWorld({ seed, wave: seed % 3 });
+    const W = createWorld({ seed, wave: seed % 4 });
     const began = new Map();
     run(W, 2400, () => {
       W.player.hp = 5;
       for (const f of W.enemies) {
         const was = began.get(f.id);
         if (was?.mode === f.mode) continue;
-        const struck = { aim: 'spit', wind: 'roll', open: 'snip' }[was?.mode];
+        const struck = { aim: 'spit', wind: 'roll', squash: 'puff', open: 'snip' }[was?.mode];
         if (struck === f.mode) (warned[f.kind] ??= []).push(W.t - was.t);
         began.set(f.id, { mode: f.mode, t: W.t });
       }
@@ -305,7 +370,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
   const least = Math.min(...Object.values(warned).flat());
   ok(
     'every attack warns you, for the same time every time',
-    spread.length === 3 && Math.max(...spread) < 3 * DT && least > 0.6,
+    spread.length === 4 && Math.max(...spread) < 3 * DT && least > 0.6,
     Object.entries(warned)
       .map(([kind, a]) => `${kind} ${a[0].toFixed(2)} s`)
       .join(', '),
