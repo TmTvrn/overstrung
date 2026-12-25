@@ -29,6 +29,7 @@ export const SIZE = {
   cushion: 1.2,
   bunny: 1,
   moth: 1,
+  cymbal: 1,
   key: 1,
   metronome: 1.2,
   shot: 1.35,

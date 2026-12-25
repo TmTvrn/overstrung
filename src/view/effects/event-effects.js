@@ -143,6 +143,14 @@ export const EVENT_EFFECTS = {
     effects.fan(x, 0.8, z, e.dir, 0.5, 4, 7, 0.2);
     effects.gust(x, z, e.dir, 0.6, 2, 2, 0.25, 0.08);
   },
+  crash(effects, e) {
+    effects.flash(e.x, 0.9, e.z, 1.6, 1, 0.12);
+    effects.sparks(e.x, e.z, 16, 8);
+    for (let i = 0; i < 10; i++) {
+      const a = i * 0.628;
+      effects.smoke(e.x + Math.cos(a) * 1.5, e.z + Math.sin(a) * 1.5, 1, 2.4, 0.1, 0.5, 0.08);
+    }
+  },
   snip(effects, e) {
     effects.flash(e.x, 0.8, e.z, 0.8, 0.8, 0.07);
     effects.sparks(e.x, e.z, 10, 6);

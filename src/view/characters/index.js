@@ -14,6 +14,8 @@ import { Bunny } from './bunny.js';
 import { Moth } from './moth.js';
 import { moth } from './moth-model.js';
 import { dustBunny } from './bunny-model.js';
+import { Cymbal } from './cymbal.js';
+import { cymbals } from './cymbal-model.js';
 import { Key } from './key.js';
 import { Metronome } from './metronome.js';
 import { RIM_LIGHT } from './materials.js';
@@ -32,6 +34,7 @@ const ROLES = {
   cushion: { Act: Cushion, ready: 2 },
   bunny: { Act: Bunny, ready: 6, build: dustBunny, look: { edge: 0.22 } },
   moth: { Act: Moth, ready: 3, build: moth, look: { edge: 0.3 } },
+  cymbal: { Act: Cymbal, ready: 2, build: cymbals, look: { edge: 0.2 } },
   key: { Act: Key, ready: 1, off: 'metronome' }, // no model of its own: the one in the case
   metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
 };

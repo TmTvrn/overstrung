@@ -51,6 +51,11 @@ export const STAGE_REACTIONS = {
   dash({ camera }, e) {
     camera.shove(e.dir, 2);
   },
+  crash({ lights, camera }, e) {
+    lights.flash(e.x, 1.4, e.z, 5, 0.4, GOLD);
+    camera.shove(DOWN, 4);
+    camera.rattle(0.5);
+  },
   snip({ lights }, e) {
     lights.flash(e.x, 1, e.z, 1.6, 0.14, AMBER);
   },

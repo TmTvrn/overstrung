@@ -19,6 +19,9 @@ function land(a, kind, x, z) {
     for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
   } else if (kind === 'bunny' || kind === 'moth') {
     hit('thump', 0, { vol: 0.22, rate: 1.9 });
+  } else if (kind === 'cymbal') {
+    hit('shear', 0, { vol: 0.34, rate: 0.62, hold: 0.25 });
+    hit('thump', 0, { vol: 0.35, rate: 1.2 });
   } else if (kind === 'bobbin') {
     hit('biteWood', 0, { vol: 0.45 });
     hit('biteWood', 0.09, { vol: 0.22 });
@@ -86,6 +89,21 @@ const FALLS = {
     a.one('glass', { vol: 0.7, rate: 0.8, x, z, rank: 2 });
     settle(a, 'glass', 7, { after: 0.16, gap: 0.2, quicker: 0.74, vol: 0.4, quieter: 0.72, rate: 0.95, x, z });
   },
+  // Dropped plates, going round and round on their edges.
+  cymbal(a, x, z) {
+    a.one('shear', { vol: 0.42, rate: 0.55, hold: 0.6, x, z, rank: 2 });
+    settle(a, 'thimble', 9, {
+      after: 0.35,
+      gap: 0.2,
+      quicker: 0.8,
+      vol: 0.26,
+      quieter: 0.86,
+      rate: 0.62,
+      hold: 0.09,
+      x,
+      z,
+    });
+  },
   // Its wings come down one after another.
   moth(a, x, z) {
     a.one('air', { vol: 0.32, rate: a.vary(0.1) * 1.4, x, z, rank: 2 });
@@ -129,6 +147,7 @@ const STRUCK = {
   bobbin: (a, o) => a.one('biteWood', o),
   fork: (a, o) => a.one('shear', { ...o, rate: 1.3, hold: 0.18 }),
   bell: (a, o) => a.one('thimble', { ...o, rate: 0.55 }),
+  cymbal: (a, o) => a.one('shear', { ...o, rate: 0.75, hold: 0.3 }),
   marble: (a, o) => a.one('glass', o),
   scissors: (a, o) => a.one('shear', { ...o, hold: 0.4 }),
   thimble: (a, o) => a.one('thimble', o),
@@ -158,6 +177,16 @@ export const WORLD_EVENTS = {
     else if (kind === 'bell') a.one('spit', { ...tell, vol: 0.7, rate: 0.65 });
     else a.one('spit', { vol: 0.64, rate: a.vary(), x, z, lane: 'tell' });
     a.mixer.clear(1300, 0.14, 9, 3);
+  },
+  /** Two plates meeting: the smack, the wash over it, and the floor. */
+  crash(a, { x, z }) {
+    const loud = { x, z, lane: 'tell', rank: 3 };
+    a.one('shear', { ...loud, vol: 0.75, rate: 0.5, hold: 0.9 });
+    a.one('shear', { ...loud, at: a.now + 0.02, vol: 0.45, rate: 0.78, hold: 0.6 });
+    a.one('glass', { ...loud, vol: 0.3, rate: 0.55 });
+    a.one('thump', { ...loud, vol: 0.5, rate: 0.9 });
+    a.mixer.clear(3000, 0.35, 8, 2);
+    a.score.stir(0.2);
   },
   snip(a, { x, z }) {
     a.one('snip', { vol: 0.6, rate: a.vary(0.04), x, z, lane: 'tell', rank: 2 });

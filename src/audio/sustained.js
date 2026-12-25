@@ -146,6 +146,7 @@ export class SustainedSounds {
       else if (f.kind === 'key') this.key(f, seen);
       else if (f.kind === 'bunny') this.bunny(f, was);
       else if (f.kind === 'moth') this.moth(f, was);
+      else if (f.kind === 'cymbal') this.cymbal(f, was);
       else if (f.kind === 'scissors') this.scissors(f, seen, was);
       else if (f.mode === 'aim' && was !== 'aim' && ['bobbin', 'fork', 'bell'].includes(f.kind)) this.windUp(f);
       else if (f.kind === 'marble' && !f.held && went < 1) {
@@ -207,6 +208,22 @@ export class SustainedSounds {
           lane: 'tell',
         });
     }
+  }
+  /** Opening: a hiss that climbs until the plates meet. */
+  cymbal({ mode, x, z }, was) {
+    if (mode === was || mode !== 'aim') return;
+    const { audio } = this;
+    audio.mixer.clear(2600, 0.5);
+    for (let i = 0; i < 5; i++)
+      audio.one('shear', {
+        at: audio.now + i * 0.17,
+        vol: 0.12 + i * 0.05,
+        rate: 0.7 + i * 0.13,
+        hold: 0.12,
+        x,
+        z,
+        lane: 'tell',
+      });
   }
   /** Wings, quickening when it draws back to dive. What it does to a string, the string says for itself. */
   moth({ mode, x, z }, was) {

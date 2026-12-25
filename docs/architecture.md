@@ -101,6 +101,9 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 - **Brass Shears** are champion scissors that go after a wire holding the Bell and scatter two gears along a successful cut.
 - **Scissors**: old steel shears that stalk upright on their points and cut strings.
 - **Pincushion**: a stuffed tomato in crimson velvet. Backs away from you, so it can be herded. Puffs out a ring of pins with a gap always facing you. Lead sticks in it and only shoves it; a trap bursts it, and its pins fly out as yours.
+- **Dust Bunny**: lint with ears. A shot makes two of it, twice over; a trap sweeps up the family. Only the biggest jumps at you. The rest run from you, then huddle.
+- **Moth**: flies over everything, untouchable. Settles on a string and chews it through; pluck that string and it falls on its back into the trap it was opening. With no string to eat it dives, and sits a while after.
+- **Cymbals**: two brass plates hinged like a clam. Shut, nothing gets in. They open, crash, and send out a ring of sound that hurts you unless a wire stands between or you dash through it. Gaping afterwards, they can be hurt; hit while opening, they never crash.
 - **Metronome** (boss): a walnut pyramid with a brass name plate, a winding key, and a long steel arm with a sliding brass weight that lies out flat over the floor and sweeps it, cutting strings, a tick at each end. In its second phase the winding key falls out and runs along the rim; the rod folds away until the key is trapped.
 
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
@@ -138,7 +141,7 @@ W.events  [] refilled every tick
 ```
 `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
 
-Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`, `dazed` (seconds it goes in circles before it knows you are there). marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'keyless'|'rundown'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`. cushion: `mode 'walk'|'squash'|'puff'|'reel'`, `squash 0..1`, `stuck` (lead in it). key: `mode 'run'|'rest'|'reel'`, `spin` (radians a second).
+Enemy extras. All: `enter` (seconds until it lands; untouchable till then). thimble: `mode 'walk'|'aim'|'spit'|'reel'`, `tilt 0..1`, `dazed` (seconds it goes in circles before it knows you are there). marble: `spin` (radians rolled), `twist` (radians a second about the upright), `held`. scissors: `mode 'stalk'|'open'|'snip'|'stuck'|'reel'`, `gape 0..1`, `prey` (string id). metronome: `mode 'enter'|'sweep'|'keyless'|'rundown'|'jammed'|'open'|'dying'`, `arm` (angle of the rod on the floor, same convention), `armV`, `reach` (rod length), `bob 0..1` (weight along the rod), `beat`, `phase 1..3`. cushion: `mode 'walk'|'squash'|'puff'|'reel'`, `squash 0..1`, `stuck` (lead in it). key: `mode 'run'|'rest'|'reel'`, `spin` (radians a second). bunny: `size 0..2`, `mode 'sit'|'wind'|'leap'`, `wind`, `leap`, `fear` 0..1, `pounce` (this hop is at you). moth: `mode 'fly'|'land'|'chew'|'wind'|'dive'|'sit'|'reel'`, `fly`, `chew`, `wind` 0..1. cymbal: `mode 'walk'|'aim'|'crash'|'reel'`, `gape 0..1`, `ring` (units its last crash has run from `ringX, ringZ`, or 0).
 
 ## Events
 ```
@@ -147,7 +150,7 @@ twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,are
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent,round,rounds,bunched} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
-key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z}
+key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z} crash{enemy,x,z} (cymbals)
 ```
 
 ## How the pieces meet

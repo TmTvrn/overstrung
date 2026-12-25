@@ -8,6 +8,7 @@ import { EVENT_EFFECTS } from './event-effects.js';
 import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
+import { Shocks } from './shock.js';
 
 const MOTES = 230,
   GLINT = new THREE.Color(1, 0.86, 0.66),
@@ -40,7 +41,8 @@ export class Effects extends Particles {
     // A broken brass hoop travels with the reel until it takes a hit.
     const hoop = new THREE.TorusGeometry(1.13, 0.065, 6, 20, Math.PI * 0.55).rotateX(-Math.PI / 2);
     this.guard = new Chunks(scene, hoop, solid, { each: 3 });
-    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard];
+    this.shocks = new Shocks(scene);
+    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard, this.shocks];
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();

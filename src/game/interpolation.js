@@ -6,7 +6,7 @@ import { DT } from '../sim/index.js';
 /** What moves in a straight line from tick to tick, and what turns. Everything else is simply copied. */
 const PLAYER = { slides: ['x', 'z', 'vx', 'vz', 'draw'], turns: ['aim'] };
 const ENEMY = {
-  slides: ['x', 'z', 'vx', 'vz', 'enter', 'modeT', 'tilt', 'gape', 'bob', 'spin', 'twist', 'leap', 'fly'],
+  slides: ['x', 'z', 'vx', 'vz', 'enter', 'modeT', 'tilt', 'gape', 'bob', 'spin', 'twist', 'leap', 'fly', 'ring'],
   turns: ['face', 'arm'],
 };
 const SHOT = { slides: ['x', 'z', 'spent'], turns: [], snaps: ['mine', 'held'] }; // a bat, a catch or a throw puts it somewhere new
