@@ -2,7 +2,7 @@
 
 *Working title.* You are trapped inside a grand piano, and your only weapon is stringing it.
 
-A vertical slice: four short waves and a boss, a little over two minutes. Runs in a browser, no build step. Serve this folder with anything and open it:
+Five stops inside one piano. Ten encounters end in a showdown with the Metronome. Runs in a browser, no build step. Serve this folder with anything and open it:
 
 ```bash
 npx http-server .
@@ -23,13 +23,29 @@ A gamepad works too: sticks to move and aim, right trigger to string, right bump
 
 One verb used four ways. The wire is a **shield** when it stands, a **paddle** at the last instant, a **slingshot** in your hands, and a **trap**. Shut something in a small space, be outside it yourself, and it rings like a chord and shakes it apart.
 
-Everything is something you could pick up. You are a brass reel of copper wire. What attacks you is what gets lost in a piano: a thimble on dressmaker's pins, a glass marble, a pincushion, a pair of scissors, and the metronome from the top of the lid.
+You play a little brass reel. Aim at the first thimble and tap to fence it in. **The wire runs across your aim.** Hatched chalk shows the side that will ring. If you're inside, step out. Dash through a glowing boundary for a second strike.
+
+| Stop | What changes |
+|---|---|
+| 1–1 Soundboard | Learn the narrow trap, then catch a charging glass marble and sling it like a cannonball. |
+| 1–2 Hammers | Steal a gear from a rolling Bobbin. It skips toward a nearby second target. Trap the Desk Bell and ring it again. |
+| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. Then take the floor in Split the Keys. |
+| 1–4 Pedals | Herd a Pincushion into a pocket to turn its pins against the room. Brass Shears can rescue the Bell and fire gears down the severed wire. |
+| 1–5 Concert | Claim ground under pressure, then jam the Metronome, haul its door open, and trap the escaping key. |
+
+**Win the floor** in Split the Keys and Curtain Call. Fence off 70% of the board with no enemy inside the claimed spaces, or defeat every enemy. The number after the arrow estimates your next cut at current positions. Wires can break. Take the territory route to earn a shield against one hit.
+
+**Trap streaks** pay 200 points each times your multiplier, up to ×5 until you take damage. Other ordinary finishes pay 100. Claiming ground pays ten points per percentage point on victory. Beating the Metronome adds 2,000. Each trap finish also charges Overdrive. The next loaded throw deals double damage and pierces. Empty releases keep the charge.
+
+From the second stop on, losing offers an area retry with fresh health and score. The Stages menu remembers each stop you reach. Full runs keep separate records. Win to unlock Encore on that menu, which keeps remixing the cast.
+
+[Private sound comparisons](docs/priority-one-review.md) require local files. Normal play needs no recordings.
 
 ## How it is made
 
 - **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics.
 - **Room** (`blender/room.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
-- **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`.
+- **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`. The Bobbin, Fork and Bell use procedural rigs in `src/view/characters/workbench-models.js`.
 - **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized. The wires you play are worked out live as steel under tension (`src/audio/physical`): where you hold one, how far you draw it and what hits it all change what you hear. String length sets pitch, all in D minor.
 
 No downloaded models, textures or samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.

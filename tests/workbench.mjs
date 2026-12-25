@@ -1,0 +1,117 @@
+// node tests/workbench.mjs
+import assert from 'node:assert/strict';
+import { createWorld, step } from '../src/sim/world.js';
+import { spawnEnemy } from '../src/sim/enemies/spawn.js';
+import { hitEnemy } from '../src/sim/combat.js';
+import { createString } from '../src/sim/strings/wire.js';
+
+function floor(level = 'true') {
+  const W = createWorld({ wave: 1, level });
+  W.script.wait = 999;
+  W.player.safe = 0;
+  return W;
+}
+
+function tick(W, input = {}) {
+  step(W, { mx: 0, mz: 0, aim: -Math.PI / 2, fire: false, dash: false, ...input });
+  return W.events;
+}
+
+function stand(W, x) {
+  const s = createString(W, x, 0, 0);
+  s.mode = 'set';
+  W.strings.push(s);
+  W.dirty = true;
+  return s;
+}
+
+for (const level of ['gentle', 'true', 'fierce']) {
+  for (const kind of ['fork', 'bobbin', 'bell']) {
+    const W = floor(level);
+    const f = spawnEnemy(W, kind, 0, -4);
+    const bursts = [];
+    const times = [];
+    const hp = W.player.hp;
+    for (let i = 0; i < 480 && bursts.length < 2; i++) {
+      for (const e of tick(W)) {
+        if (e.type !== 'spit') continue;
+        const volley = W.shots.filter(q => q.from === f.id && q.age < 0.02);
+        times.push(W.t);
+        bursts.push(volley.map(q => q.ammo || 'lead'));
+        if (kind === 'fork') {
+          const [a, b] = volley;
+          assert(a.x * b.x < 0 && a.vx === b.vx && a.vz === b.vz, 'two parallel lanes');
+        }
+      }
+    }
+    if (kind === 'fork') {
+      assert.deepEqual(bursts, [
+        ['bolt', 'bolt'],
+        ['bolt', 'bolt'],
+      ]);
+      assert.equal(W.player.hp, hp, 'standing between the tines is safe through the first volley');
+    } else if (kind === 'bobbin') {
+      assert.deepEqual(bursts, [['gear'], ['gear']]);
+      assert(Math.abs(times[1] - times[0] - 0.29) < 1 / 60, 'second tooth follows within a tick of its cue');
+    } else assert.deepEqual(bursts, [Array(5).fill('lead'), ['bolt']]);
+  }
+
+  for (const kind of ['bobbin', 'fork', 'bell']) {
+    const W = floor(level);
+    const f = spawnEnemy(W, kind, -10.2, 2);
+    f.ghost = false;
+    f.enter = 0;
+    W.player.x = -7;
+    if (kind === 'bell') assert.equal(hitEnemy(W, f, 6, Math.PI, 'shot'), false);
+    stand(W, -8.6);
+    assert(tick(W).some(e => e.type === 'chord' && e.cause === 'close'));
+    if (kind === 'bell') {
+      assert.equal(f.hp, 1);
+      for (let i = 0; i < 50; i++) tick(W);
+      assert(!f.dead, 'the Bell needs another ring');
+      const events = [];
+      for (let i = 0; i < 12; i++) events.push(...tick(W, { dash: i === 0, mx: -1 }));
+      assert(events.some(e => e.type === 'chord' && e.cause === 'dash'));
+    }
+    assert(f.dead, kind + ' fell to the trap');
+  }
+}
+
+// Bell & Blades teaches the ordinary cut before bringing on the pair.
+{
+  const W = createWorld({ wave: 7 });
+  for (let i = 0; i < 200 && !W.enemies.length; i++) tick(W);
+  assert.equal(W.enemies.length, 1);
+  assert.equal(W.enemies[0].kind, 'scissors');
+  assert(!W.enemies[0].champion);
+  W.enemies.length = 0;
+  for (let i = 0; i < 120 && !W.enemies.length; i++) tick(W);
+  assert(W.enemies.some(f => f.kind === 'scissors' && f.champion));
+  assert(W.enemies.some(f => f.kind === 'bell'));
+}
+
+// Both pairs see nearby bait and a trapped bell. Only the champion turns
+// its back on the player and shoots down the line it cuts.
+for (const champion of [true, false]) {
+  const W = floor();
+  const bell = spawnEnemy(W, 'bell', -10.3, 1);
+  const shears = spawnEnemy(W, 'scissors', -6.6, 1);
+  for (const f of [bell, shears]) Object.assign(f, { enter: 0, ghost: false });
+  Object.assign(shears, { champion, face: Math.PI });
+  Object.assign(W.player, { x: -4.3, z: 1 });
+  const s = stand(W, -8.6);
+  tick(W);
+  tick(W);
+  assert.equal(shears.forYou, !champion);
+  W.player.x = 1;
+  for (let i = 0; i < 210 && !s.cut; i++) tick(W);
+  assert(s.cut, 'wire severed');
+  const gears = W.shots.filter(q => q.ammo === 'gear');
+  assert.equal(gears.length, champion ? 2 : 0);
+  if (champion) {
+    assert(gears[0].vz * gears[1].vz < 0);
+    assert(gears.every(q => Math.abs(q.vx) < 1e-6 && q.from === shears.id));
+  }
+}
+
+console.log('Workbench foes, Bell trap and champion shears passed');

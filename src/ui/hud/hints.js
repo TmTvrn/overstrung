@@ -107,6 +107,7 @@ export class Hints {
   }
   /** `clear`: nothing else is written there. */
   update(F, dt, clear) {
+    if (F.review) return;
     for (let i = 0; i < LESSONS.length; i++) {
       const lesson = LESSONS[i];
       if (this.records.taught(lesson.name)) continue;

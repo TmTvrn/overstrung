@@ -10,6 +10,8 @@ import { Records } from './records.js';
 import { Card } from './menus/card.js';
 import { Menu } from './menus/menu.js';
 import { Title } from './menus/title.js';
+import { stopAt } from '../shared/tour.js';
+import { Stages } from './menus/stages.js';
 import { Pause } from './menus/pause.js';
 import { Options } from './menus/options.js';
 import { HowToPlay } from './menus/how-to-play.js';
@@ -27,7 +29,7 @@ const LEAST = 13; // px it may shrink to with the window
 const LARGEST = 1.4; // times the usual size, however small the window
 const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
 const HEADING = 'ov-heading';
-const CARDS = { pause: Pause, options: Options, how: HowToPlay };
+const CARDS = { stages: Stages, pause: Pause, options: Options, how: HowToPlay };
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
   constructor(root, { settings, act }) {
@@ -261,6 +263,7 @@ export class UserInterface {
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
       if (e.type === 'wave') {
+        if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;
@@ -303,7 +306,13 @@ export class UserInterface {
       : F.startWave
         ? `from${F.startWave}.${this.settings.level}`
         : `tour.${this.settings.level}`;
-    this.report = { won, run, encore: !!F.encore, wave: F.wave, ...this.records.add(level, won, run) };
+    this.report = {
+      won,
+      run,
+      encore: !!F.encore,
+      wave: F.wave,
+      ...(F.review ? { before: {}, fresh: [] } : this.records.add(level, won, run)),
+    };
   }
   after(dt) {
     const { word, card } = AFTER[this.ended];

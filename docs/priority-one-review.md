@@ -9,7 +9,7 @@ Keep the originals in a private Overstrung-P1 folder. Use the [brief](sound-effe
 From a checkout with the GitHub remote named origin, run the following once.
 
 ```sh
-git fetch origin sound/priority-one-review
+git fetch origin gameplay/piano-arcade
 git worktree add --detach ../overstrung-p1 FETCH_HEAD
 cd ../overstrung-p1
 python3 -m http.server 8080 --bind 127.0.0.1
@@ -37,6 +37,6 @@ npm test
 
 The page test requires Playwright and Chromium. The packer trims quiet edges, matches the first current reference at 48 kHz with peak limiting and refuses overwrites. Check printed loudness against targets. The total must be below 1,000,000 bytes. If it is too large, remove redundant takes or shorten dead tails and use a fresh destination. Never cut a useful warning to fit.
 
-Load the pack alone and choose Play pack for the combined run. On the default difficulty, expect scissors around 6 s, gears and clunk around 31–35 s, slab around 37 s and crack around 46 s. Recheck the packed choices blind because trimming can change the attack. Stop clears the overrides.
+Load the pack alone and choose Play pack for the combined run. On the default difficulty the first snip is around 6.5 s. Curtain Call starts around 32 s, the Metronome around 41 s, the first jam around 47 s and the first phase change around 50 s. Recheck the packed choices blind because trimming can change the attack. Stop clears the overrides.
 
 For future integration, decodePack in src/audio/priority-one.js validates the full OSP1 directory and returns a bank. Pass it to AudioEngine.installPriorityOne only after successful decoding. Clear with null on failure. Missing rows use the shared computed bank. Rotation resets per run without using game randomness. This branch adds no production fetch. Wait for owner review and private distribution approval before shipping recordings or changing the README's asset claims.

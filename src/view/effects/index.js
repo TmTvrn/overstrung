@@ -37,7 +37,10 @@ export class Effects extends Particles {
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
     this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
     this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 });
-    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts];
+    // A broken brass hoop travels with the reel until it takes a hit.
+    const hoop = new THREE.TorusGeometry(1.13, 0.065, 6, 20, Math.PI * 0.55).rotateX(-Math.PI / 2);
+    this.guard = new Chunks(scene, hoop, solid, { each: 3 });
+    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard];
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();

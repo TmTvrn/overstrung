@@ -57,6 +57,7 @@ export class AimGuide {
       }
     this.idle = damp(this.idle, p.mode === 'free' && W.mode === 'play' ? 1 : 0, 12, dt);
     this.markOut(W, dt, floor);
+    const survey = this.trap.forecast !== null;
     for (let k = -1; k < 2; k += 2) {
       const dx = -Math.sin(p.aim) * k,
         dz = Math.cos(p.aim) * k,
@@ -67,8 +68,8 @@ export class AimGuide {
         p.z + dz * 0.7,
         dx,
         dz,
-        Math.min(2.6, room),
-        this.idle * 0.3 * (1 - this.offer),
+        survey ? room : Math.min(2.6, room),
+        this.idle * (survey ? 0.64 : 0.3) * (1 - this.offer),
         DASHED,
       );
     }

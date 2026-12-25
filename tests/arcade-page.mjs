@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { openGame } from '../tools/browser.mjs';
+const g = await openGame();
+try {
+  const page = await g.open('?test&film&dpr=1', { width: 960, height: 540 });
+  const taught = async hold =>
+    page.evaluate(hold => {
+      film.start({ seed: 2 });
+      for (let n = 0; n < 40; n++) {
+        game.session.tick({ mx: 0, mz: 0, fire: hold || n === 0, aim: -Math.PI / 2, dash: false });
+        if (n % 2) film.pose(1 / 30);
+      }
+      return [game.W.player.mode, game.ui.records.taught('hold')];
+    }, hold);
+  assert.deepEqual(await taught(false), ['free', false]);
+  await page.reload();
+  await page.waitForFunction('window.ready');
+  assert.equal(await page.evaluate(() => game.ui.records.taught('hold')), false);
+  assert.deepEqual(await taught(true), ['hold', true]);
+  const result = await page.evaluate(() => {
+    film.start({ seed: 2, wave: 5 });
+    for (let n = 0; n < 240; n++) {
+      film.tick();
+      if (n % 3 === 2) film.pose(1 / 20);
+    }
+    const task = game.ui.arcade.task.textContent;
+    // Exercise the actual loss and menu path without waiting for a fatal hit.
+    game.W.player.hp = 1;
+    game.W.player.safe = 0;
+    return task;
+  });
+  assert.match(result, /Floor.*70%/);
+  await page.evaluate(async () => {
+    const { hurtPlayer } = await import('/src/sim/combat.js');
+    game.W.events.length = 0;
+    hurtPlayer(game.W, 0, 0);
+    game.session.interpolation.take(game.W);
+    for (let n = 0; n < 180; n++) {
+      film.tick();
+      if (n % 3 === 2) film.pose(1 / 20);
+    }
+    film.show();
+  });
+  assert.equal(await page.evaluate(() => game.ui.screen), 'results');
+  assert.equal(await page.evaluate(() => game.ui.menu.row.label.textContent), 'Retry Keys');
+  await page.evaluate(() => game.ui.input('pick'));
+  assert.deepEqual(await page.evaluate(() => [game.W.mode, game.W.startWave, game.W.area, game.W.tally.score]), [
+    'play',
+    4,
+    'keys',
+    0,
+  ]);
+  await page.reload();
+  await page.waitForFunction('window.ready');
+  const stageNames = await page.evaluate(() => {
+    game.ui.menu.named('Stages').pick();
+    return game.ui.menu.rows.map(r => r.label.textContent);
+  });
+  assert.deepEqual(stageNames, ['1–1   Soundboard', '1–2   Hammers', '1–3   Keys']);
+  await page.evaluate(() => game.ui.menu.rows[1].pick());
+  assert.equal(await page.evaluate(() => game.W.area), 'hammers');
+  assert.deepEqual(g.problems, []);
+  console.log('PASS tap, reload, hold, territory HUD and Keys checkpoint');
+} finally {
+  await g.close();
+}

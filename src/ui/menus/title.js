@@ -19,7 +19,7 @@ export class Title {
     layOnFloor(this.fade.element, LAST, 'foot');
     this.build();
   }
-  /** Built again each time it is shown: winning adds a line. */
+  /** Built again each time it is shown: reaching the Hammers adds a line. */
   build() {
     const { ui } = this;
     const list = this.fade.element;
@@ -27,11 +27,8 @@ export class Title {
     const { settings, records } = ui;
     // What you have managed is said beside what would better it, not beside the difficulty it was managed at.
     const best = createElement('span', 'ov-best');
-    const farthest = createElement('span', 'ov-best');
     const showBest = () => {
       const { time } = records.best(`tour.${settings.level}`);
-      const { wave } = records.best(`encore.${settings.level}`);
-      farthest.textContent = wave ? `${TEXT.results.farthest} ${wave}` : '';
       best.textContent = time ? `${TEXT.results.yours} ${clock(time)}` : '';
     };
     this.level = new Choice(list, TEXT.options.rows.level[0], Object.entries(TEXT.options.level), {
@@ -45,11 +42,7 @@ export class Title {
     const play = new Action(list, words.play, () => ui.act.start());
     play.element.append(best);
     const rows = [play];
-    if (records.wonAny) {
-      const encore = new Action(list, words.encore, () => ui.act.start({ encore: true }));
-      encore.element.append(farthest);
-      rows.push(encore);
-    }
+    if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));
     rows.push(this.level);
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));

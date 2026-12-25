@@ -5,9 +5,20 @@ export const TEXT = {
 
   title: {
     play: 'Play',
+    stages: 'Stages',
     encore: 'Encore',
     how: 'How to play',
     options: 'Options',
+  },
+  stages: {
+    head: 'Inside the piano',
+    under: 'Start with a full reel and a fresh score.',
+    soundboard: 'Fence in the thimbles. Catch the marble on a held wire.',
+    hammers: 'Steal a gear from a Bobbin. Ring the Desk Bell twice.',
+    keys: 'Dodge between the bolts, then fence off 70% of the floor.',
+    pedals: 'Herd the Pincushion. Keep the Shears away from the Bell.',
+    concert: 'Earn a shield for the final fight with the Metronome.',
+    encore: 'How many waves can you last?',
   },
   pause: {
     head: 'Rest',
@@ -107,8 +118,8 @@ export const TEXT = {
     parry: 'String at the last instant, and it bites back harder',
     trap: 'Tap {fire} to close the hatched trap',
     ring: 'Dash through the glowing wire with {dash} to ring the trap again',
-    bell: 'Shots only shove the bell. Trap it twice',
-    claim: 'Fence off empty floor to win 70%, or defeat them all',
+    bell: 'Trap the bell, then dash through its wire',
+    claim: 'Fence off 70% for a shield, or defeat them all',
     charged: 'Trap bonus! Catch a shot. Your next throw pierces',
     gear: 'Catch a gear. Throw it to skip between two targets',
     bolt: 'Catch a bolt. Throw it into a crowd to hit them all',
