@@ -107,8 +107,12 @@ if (filming) {
   const { createHarness } = await import('./dev/harness.js');
   window.film = createHarness({ session, stage, ui, fit });
 } else {
+  const review =
+    ask.has('reviewP1') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+      ? (await import('./dev/priority-one.js')).review(session)
+      : null;
   const loop = new GameLoop(
-    () => session.paused || session.tick(),
+    () => session.paused || session.tick(review?.()),
     (k, dt) => {
       input.poll(performance.now());
       session.draw(k, dt);
