@@ -96,7 +96,7 @@ const FRAGMENT = fires => /* glsl */ `
     if (boards > .5) {
       // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
       if (contest > 0.) { float mine = texture2D(won, vP.xz/span*.5 + .5).r, edge = mine*(1. - mine)*4., grey = dot(c, vec3(.3,.6,.1));
-        vec3 dull = mix(vec3(grey), c, .45)*vec3(.50,.53,.58), bright = mix(vec3(grey), c, 1.18)*(1.34 + .10*sin(vP.x*.55 + vP.z*.35 - clock*1.6));
+        vec3 dull = mix(vec3(grey), c, .72)*vec3(.54,.55,.58), bright = mix(vec3(grey), c, 1.18)*(1.34 + .10*sin(vP.x*.55 + vP.z*.35 - clock*1.6));
         c = mix(c, mix(dull, bright, mine) + c*edge*1.5, contest); polish = mix(gloss, mix(gloss*.2, gloss + 1.4, mine), contest); }
       // Lacquer over the wood: a mirror one part in twenty clear, more at a slant.
       if (polish > 0.) { float slant = 1. - max(normalize(cameraPosition - vP).y, 0.); vec2 s = gl_FragCoord.xy*pixel;
