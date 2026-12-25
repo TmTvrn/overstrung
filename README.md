@@ -39,7 +39,7 @@ You play a little brass reel. Aim at the first thimble and tap to fence it in. *
 
 From the second stop on, losing offers an area retry with fresh health and score. The Stages menu remembers each stop you reach. Full runs keep separate records. Win to unlock Encore on that menu, which keeps remixing the cast.
 
-[Private sound comparisons](docs/priority-one-review.md) require local files. Normal play needs no recordings.
+**[Listen to the CC0 audio](audio/README.md)**. Download the game effects, compare the wire models or [play the six-effect pack](docs/priority-one-review.md) in a seeded encounter.
 
 ## How it is made
 
@@ -48,7 +48,7 @@ From the second stop on, losing offers an area retry with fresh health and score
 - **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`. The Bobbin, Fork and Bell use procedural rigs in `src/view/characters/workbench-models.js`.
 - **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized. The wires you play are worked out live as steel under tension (`src/audio/physical`): where you hold one, how far you draw it and what hits it all change what you hear. String length sets pitch, all in D minor.
 
-No downloaded models, textures or samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.
+Normal play uses the bundled artwork and computes the sounds. The optional listening studies include CC0 instrument samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.
 
 ## Checks and tools
 

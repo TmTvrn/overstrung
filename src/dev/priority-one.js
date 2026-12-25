@@ -1,5 +1,5 @@
 import { BOSS_START, SCISSORS_START } from '../shared/tour.js';
-/** Local-only blind comparisons. Sources live in this tab and leave with it. */
+/** Blind comparisons. Files chosen from disk stay in the tab. */
 import { createBot } from './bot/index.js';
 import { decodePack, TAKE_LIMITS } from '../audio/priority-one.js';
 import { prepareTake, rate, targetFor } from './prepare-take.js';
@@ -60,8 +60,9 @@ export function review(session) {
  button,select,input{max-width:100%;padding:6px;margin:3px 1px;background:#322c23;border:1px solid #786449;color:inherit;font:inherit;border-radius:4px;cursor:pointer}
  button[aria-pressed=true]{background:#ffcf83;color:#221f17} button:disabled{opacity:.5}
  p{margin:8px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px monospace}
- </style><details open><summary>Overstrung · Private listening</summary>
- <p>Choose local priority 1 WAVs or a single .osp pack. Each row includes the current sound.</p>
+ </style><details open><summary>Overstrung · Sound check</summary>
+ <p>Compare the six CC0 exports with the live game, or choose WAVs or an .osp pack.</p>
+ <button id="examples">Load CC0 effects</button>
  <input id="files" type="file" multiple accept=".wav,.osp" aria-label="Local effects">
  <p role="status" id="status">Waiting for files</p>
  <div id="controls" hidden>
@@ -134,15 +135,23 @@ export function review(session) {
       items.append(button);
     }
   }
-  $('files').onchange = async () => {
+  $('examples').onclick = () => load(null);
+  $('files').onchange = () => {
     const files = [...$('files').files];
-    if (!files.length) return;
+    if (files.length) load(files);
+  };
+  async function load(files) {
     stop();
     $('controls').hidden = true;
     $('key').textContent = '';
-    $('files').disabled = true;
+    $('files').disabled = $('examples').disabled = true;
     $('status').textContent = 'Preparing…';
     try {
+      if (!files) {
+        const response = await fetch(new URL('../../audio/computed.osp', import.meta.url));
+        if (!response.ok) throw Error('CC0 pack unavailable. Choose a local file instead.');
+        files = [new File([await response.blob()], 'computed.osp')];
+      }
       groups = await groupsFor(files);
       packed = /\.osp$/i.test(files[0].name);
       $('pack').hidden = !packed;
@@ -153,10 +162,10 @@ export function review(session) {
     } catch (e) {
       $('status').textContent = e.message;
     } finally {
-      $('files').disabled = false;
+      $('files').disabled = $('examples').disabled = false;
       $('files').value = '';
     }
-  };
+  }
   $('row').onchange = row;
   $('play').onclick = () => start(false);
   $('pack').onclick = () => start(true);
