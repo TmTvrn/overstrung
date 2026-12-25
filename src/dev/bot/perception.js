@@ -49,6 +49,11 @@ export function perceive(W, M) {
       .sort((a, b) => a.t - b.t),
     charge: marbles.find(f => noticed(f) && charging(f)),
     roller: nextRoller(marbles, p, W.territory),
+    // up in the air, but coming down on me: the one thing overhead that matters
+    swoop: W.enemies.find(
+      f => f.kind === 'moth' && noticed(f) && (f.mode === 'dive' || (f.mode === 'wind' && f.modeT > react)),
+    ),
+    moth: W.enemies.find(f => f.kind === 'moth' && !f.enter && f.mode === 'fly' && f.modeT > react),
     blade: enemies.find(f => f.kind === 'scissors'),
     spitter: enemies
       .filter(

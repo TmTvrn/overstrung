@@ -30,14 +30,15 @@ const WAVES = [
   },
   { name: 'Silver Captain', groups: [['captain'], ['captain', 'thimble']] },
 
-  // Hammers. Learn to return gears, then pin a target that cannot be shot.
+  // Hammers. Learn to return gears, keep a moth off your wire, then pin a target that cannot be shot.
   { name: 'Bobbin', groups: [['bobbin'], ['bobbin', 'thimble']] },
   {
     name: 'Gear Train',
     rail: [-3, 0, 0.35],
     groups: [
       ['bobbin', 'bobbin'],
-      ['bobbin', 'marble'],
+      ['moth', 'thimble'],
+      ['moth', 'bobbin'],
     ],
   },
   { name: 'The Pincushion', groups: [['cushion'], ['cushion', 'bobbin']] },
@@ -56,34 +57,28 @@ const WAVES = [
   },
   { name: 'The Conductor', groups: [['conductor'], ['conductor', 'marble']] },
 
-  // Pedals. Blades can open the very pocket you just closed.
+  // Pedals. Chase a family into one corner. Then blades, which can open the very pocket you just closed.
   {
     name: 'Roundup',
     rail: [3, 0, -0.25],
-    groups: [
-      ['cushion', 'marble'],
-      ['cushion', 'marble', 'marble'],
-    ],
+    groups: [['bunny'], ['bunny', 'cushion'], ['cushion', 'marble', 'marble']],
   },
   { name: 'Scissors', groups: [['scissors'], ['scissors', 'thimble']] },
   {
     name: 'Loose Threads',
     groups: [
-      ['cushion', 'scissors'],
+      ['bunny', 'scissors'],
       ['scissors', 'bobbin', 'fork'],
     ],
   },
   { name: 'Bell & Blades', groups: [['scissors'], ['shears', 'bell']] },
 
-  // Concert. Three rounds of glass, two champions, one last chance to reload.
+  // Concert. Three rounds of glass, two champions, a crash to shelter from, one last chance to reload.
   { name: 'Curtain Call', territory: true, groups: marbles(3, 4, 5) },
   { name: 'Duet', groups: [['captain', 'conductor']] },
   {
     name: 'Last Stand',
-    groups: [
-      ['scissors', 'bobbin', 'fork'],
-      ['shears', 'cushion'],
-    ],
+    groups: [['cymbal'], ['cymbal', 'moth', 'bobbin'], ['shears', 'cushion']],
   },
   { name: 'The Metronome', groups: [['metronome']] },
 ];
@@ -99,7 +94,7 @@ const CALL = 0.9; // from the name of a wave to the first of it
 /** Encore: the same creatures for as long as you last. A purse is spent on each wave, and it grows. */
 const ENCORE = {
   names: ['Da Capo', 'Crescendo', 'Stretto', 'The Metronome'], // over and over: every fourth is the boss
-  cost: { thimble: 1, marble: 2, cushion: 2, bobbin: 2, fork: 2, scissors: 3, bell: 4 },
+  cost: { thimble: 1, marble: 2, cushion: 2, bobbin: 2, fork: 2, bunny: 2, moth: 2, cymbal: 3, scissors: 3, bell: 4 },
   purse: 4, // for the first of them
   richer: 1.1, // ...and this much more for each one after
   groups: 2,

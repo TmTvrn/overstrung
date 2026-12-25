@@ -20,6 +20,11 @@ export function decideRoaming(E, M, G) {
   let fire = ready && M.can('catch') && toCatch(E, M, wire, reach);
   if (ready && !fire && M.thinkT <= 0 && M.can('attack')) fire = toAttack(E, M);
   fire = boxing(E, M, G, fire);
+  // Nothing on the floor and a moth overhead: put a wire out for it, or it comes for you.
+  if (ready && !fire && !E.enemies.length && E.moth && !E.W.strings.some(s => s.mode === 'set' && !s.old)) {
+    fire = true;
+    M.plan = 'corner';
+  }
   dodge(E, M, G, fire);
   if (fire && M.rnd() < M.lapse) {
     fire = false;
@@ -36,7 +41,7 @@ function push(G, x, z, k) {
 }
 const byDistance = p => (a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z);
 
-function feet({ p, enemies, boss, mark, hot, roller }, M, G) {
+function feet({ p, enemies, boss, mark, hot, roller, swoop }, M, G) {
   const f = mark || enemies.slice().sort(byDistance(p))[0];
   if (f) {
     const d = hyp(f.x - p.x, f.z - p.z);
@@ -59,6 +64,13 @@ function feet({ p, enemies, boss, mark, hot, roller }, M, G) {
   if ((Math.abs(p.x) > 8 || Math.abs(p.z) > 5) && M.rnd() < 0.02) M.orbit *= -1;
   if (!M.tap || boss)
     for (const h of hot) if (h.t < 0.9 && h.t > 0.02) push(G, -h.mx || -h.q.vz, -h.mz || h.q.vx, (0.9 - h.t) * 1.6);
+  if (swoop) {
+    // Off its line, to the side I am on already, or the side with the more floor.
+    const nx = -Math.sin(swoop.face),
+      nz = Math.cos(swoop.face),
+      off = (p.x - swoop.x) * nx + (p.z - swoop.z) * nz;
+    push(G, nx, nz, (off * 3 - p.x * nx - p.z * nz > 0 ? 1 : -1) * 4);
+  }
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
 }
 

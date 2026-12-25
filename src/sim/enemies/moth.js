@@ -18,7 +18,7 @@ const NONE = Infinity;
 
 export const moth = {
   r: 0.95,
-  hp: 3,
+  hp: 2,
   weight: 0.6,
   /** Over everything: walls of wire mean nothing to it. */
   flies: f => f.ghost || f.mode === 'chew',
