@@ -17,8 +17,8 @@
  "over": 1.12,
  "photoFov": 28.995144008551023,
  "size": [
-  960,
-  540
+  2560,
+  1440
  ],
  "photo": {
   "file": "pedals.webp",
@@ -43,6 +43,9 @@
   "decode": "linear = pow(texel, gamma) * top; equirect in three's own orientation"
  },
  "key": {
+  "cone": 29,
+  "blend": 1.0,
+  "radius": 0.9,
   "at": [
    -19.5,
    14.0,
@@ -58,10 +61,7 @@
    0.95,
    0.86
   ],
-  "watts": 23000,
-  "cone": 29,
-  "blend": 1.0,
-  "radius": 0.9
+  "watts": 23000
  },
  "cold": {
   "at": [
