@@ -77,17 +77,18 @@ for (const level of ['gentle', 'true', 'fierce']) {
   }
 }
 
-// Bell & Blades teaches the ordinary cut before bringing on the pair.
+// Scissors come alone first, a wave before their champion does.
 {
-  const W = createWorld({ wave: 15 });
-  for (let i = 0; i < 200 && !W.enemies.length; i++) tick(W);
-  assert.equal(W.enemies.length, 1);
-  assert.equal(W.enemies[0].kind, 'scissors');
-  assert(!W.enemies[0].champion);
-  W.enemies.length = 0;
-  for (let i = 0; i < 120 && !W.enemies.length; i++) tick(W);
-  assert(W.enemies.some(f => f.kind === 'scissors' && f.champion));
-  assert(W.enemies.some(f => f.kind === 'bell'));
+  const first = createWorld({ wave: 13 });
+  for (let i = 0; i < 200 && !first.enemies.length; i++) tick(first);
+  assert.deepEqual(
+    first.enemies.map(f => [f.kind, !!f.champion]),
+    [['scissors', false]],
+  );
+  const pair = createWorld({ wave: 14 });
+  for (let i = 0; i < 200 && !pair.enemies.length; i++) tick(pair);
+  assert(pair.enemies.some(f => f.kind === 'scissors' && f.champion));
+  assert(pair.enemies.some(f => f.kind === 'bell'));
 }
 
 // Both pairs see nearby bait and a trapped bell. Only the champion turns

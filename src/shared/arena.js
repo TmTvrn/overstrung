@@ -124,6 +124,7 @@ export const SIZE = {
   bunny: 1,
   moth: 1,
   cymbal: 1,
+  mother: 1,
   key: 1,
   metronome: 1.2,
   shot: 1.35,

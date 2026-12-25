@@ -147,6 +147,7 @@ export class SustainedSounds {
       else if (f.kind === 'bunny') this.bunny(f, was);
       else if (f.kind === 'moth') this.moth(f, was);
       else if (f.kind === 'cymbal') this.cymbal(f, was);
+      else if (f.kind === 'mother') this.mother(f, was, dt);
       else if (f.kind === 'scissors') this.scissors(f, seen, was);
       else if (f.mode === 'aim' && was !== 'aim' && ['bobbin', 'fork', 'bell'].includes(f.kind)) this.windUp(f);
       else if (f.kind === 'marble' && !f.held && went < 1) {
@@ -242,6 +243,21 @@ export class SustainedSounds {
         });
     } else if (mode === 'chew') audio.one('biteWood', { vol: 0.24, rate: 1.7, x, z, rank: 2 });
     else if (mode === 'reel' || mode === 'sit') audio.one('thump', { vol: 0.26, rate: 1.7, x, z });
+  }
+  /** She fills up in three long gulps, each deeper. Then one breath after another, close enough together to be one. */
+  mother({ id, mode, draw, x, z }, was, dt) {
+    const { audio } = this;
+    if (mode === 'aim' && was !== 'aim') {
+      audio.mixer.clear(900, 0.6);
+      for (let i = 0; i < 3; i++)
+        audio.one('air', { at: audio.now + i * 0.28, vol: 0.2 + i * 0.1, rate: 1.1 - i * 0.15, x, z, lane: 'tell' });
+    }
+    if (mode !== 'breathe') return;
+    this.breath = (was === mode && this.breathing === id ? this.breath : 0) - dt;
+    this.breathing = id;
+    if (this.breath > 0) return;
+    this.breath = 0.16;
+    audio.one('air', { vol: 0.2 + 0.24 * draw, rate: audio.vary(0.08) * (0.62 + 0.3 * draw), x, z, lane: 'tell' });
   }
   /** Paws: barely there, but for the one gathering itself to jump at you. */
   bunny({ mode, pounce, size, x, z }, was) {

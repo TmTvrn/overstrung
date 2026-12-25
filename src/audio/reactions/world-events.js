@@ -19,6 +19,9 @@ function land(a, kind, x, z) {
     for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
   } else if (kind === 'bunny' || kind === 'moth') {
     hit('thump', 0, { vol: 0.22, rate: 1.9 });
+  } else if (kind === 'mother') {
+    hit('thump', 0, { vol: 0.75, rate: 0.62 });
+    hit('air', 0.03, { vol: 0.42, rate: 0.7 });
   } else if (kind === 'cymbal') {
     hit('shear', 0, { vol: 0.34, rate: 0.62, hold: 0.25 });
     hit('thump', 0, { vol: 0.35, rate: 1.2 });
@@ -109,6 +112,14 @@ const FALLS = {
     a.one('air', { vol: 0.32, rate: a.vary(0.1) * 1.4, x, z, rank: 2 });
     scatter(a, 'step', 4, { after: 0.35, long: 0.8, vol: 0.14, x, z });
   },
+  // All that dust, let go at once, and then what she had been keeping in it.
+  mother(a, x, z) {
+    a.one('thump', { vol: 0.7, rate: 0.7, x, z, rank: 3 });
+    a.one('air', { vol: 0.6, rate: 0.55, x, z, rank: 3 });
+    a.one('air', { at: a.now + 0.12, vol: 0.4, rate: 0.9, x, z, rank: 2 });
+    settle(a, 'biteWood', 5, { after: 0.4, gap: 0.16, quicker: 0.74, vol: 0.32, quieter: 0.76, rate: 1.5, x, z });
+    a.one('pin', { at: a.now + 0.62, vol: 0.4, rate: 0.7, x, z });
+  },
   // Lint goes with a puff and nothing more.
   bunny(a, x, z) {
     a.one('air', { vol: 0.3, rate: a.vary(0.12) * 1.8, x, z, rank: 2 });
@@ -148,6 +159,7 @@ const STRUCK = {
   fork: (a, o) => a.one('shear', { ...o, rate: 1.3, hold: 0.18 }),
   bell: (a, o) => a.one('thimble', { ...o, rate: 0.55 }),
   cymbal: (a, o) => a.one('shear', { ...o, rate: 0.75, hold: 0.3 }),
+  mother: (a, o) => a.one('thump', { ...o, vol: o.vol * 1.2, rate: 0.95 }),
   marble: (a, o) => a.one('glass', o),
   scissors: (a, o) => a.one('shear', { ...o, hold: 0.4 }),
   thimble: (a, o) => a.one('thimble', o),
@@ -158,6 +170,27 @@ const STRUCK = {
 };
 
 export const WORLD_EVENTS = {
+  /** Something in her throat: two coughs and a wheeze. */
+  choke(a, { x, z }) {
+    for (const [after, rate, vol] of [
+      [0, 1.15, 0.6],
+      [0.24, 1.35, 0.5],
+    ]) {
+      a.one('thump', { at: a.now + after, vol, rate, x, z, rank: 3 });
+      a.one('air', { at: a.now + after, vol: vol * 0.7, rate: rate * 1.5, x, z, rank: 2 });
+    }
+    a.one('air', { at: a.now + 0.55, vol: 0.3, rate: 0.8, x, z, rank: 2 });
+  },
+  vault(a, { x, z }) {
+    a.one('air', { vol: 0.5, rate: 0.75, x, z, rank: 3 });
+    a.one('thump', { vol: 0.4, rate: 0.8, x, z, rank: 2 });
+  },
+  /** Swallowed. */
+  eaten(a, { x, z }) {
+    a.one('thump', { vol: 0.5, rate: 1.5, x, z, rank: 3 });
+    a.one('thump', { at: a.now + 0.13, vol: 0.6, rate: 0.9, x, z, rank: 3 });
+    a.one('air', { vol: 0.35, rate: 1.7, x, z, rank: 2 });
+  },
   dash(a, { x, z, arrow }) {
     a.one('air', { vol: arrow ? 0.6 : 0.36, rate: (arrow ? 1 : 1.5) * a.vary(), x, z, rank: 2 });
     a.one('zip', { vol: 0.1, rate: 1.7, hold: 0.08, x, z });

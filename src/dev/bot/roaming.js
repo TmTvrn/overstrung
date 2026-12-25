@@ -5,6 +5,7 @@ import { nearestOnSegment, createSpot } from '../../sim/geometry.js';
 import { DT, TUNE } from '../../sim/tuning.js';
 import { nearestOnString, stringOf } from '../../sim/strings/wire.js';
 import { value } from './perception.js';
+import { soundRun } from '../../shared/shelter.js';
 import { clear, findBox, shuts } from './planning.js';
 
 /** Writes what it wants into G (gx, gz, look, fire, dash). */
@@ -42,7 +43,7 @@ function push(G, x, z, k) {
 }
 const byDistance = p => (a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z);
 
-function feet({ p, enemies, boss, mark, hot, roller, swoop }, M, G) {
+function feet({ p, enemies, boss, mark, hot, roller, swoop, mum }, M, G) {
   const f = mark || enemies.slice().sort(byDistance(p))[0];
   if (f) {
     const d = hyp(f.x - p.x, f.z - p.z);
@@ -73,16 +74,18 @@ function feet({ p, enemies, boss, mark, hot, roller, swoop }, M, G) {
       off = (p.x - swoop.x) * nx + (p.z - swoop.z) * nz;
     push(G, nx, nz, (off * 3 - p.x * nx - p.z * nz > 0 ? 1 : -1) * 4);
   }
+  if (mum) push(G, p.x - mum.x, p.z - mum.z, 6);
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
 }
 
 /** Face whatever is most urgent. */
-function regard({ p, hot, charge, roller, spitter, boss, arm }, otherwise) {
+function regard({ p, hot, charge, roller, spitter, boss, arm, mum }, otherwise) {
   const toward = o => Math.atan2(o.z - p.z, o.x - p.x);
   if (hot[0]) return Math.atan2(-hot[0].q.vz, -hot[0].q.vx);
   if (charge) return toward(charge);
   if (roller) return toward(roller.q);
   if (spitter) return toward(spitter);
+  if (mum) return toward(mum);
   return boss && arm < 1.6 ? toward(boss) : otherwise;
 }
 
@@ -101,7 +104,7 @@ function wireToHand({ W, p, hot, charge, spitter }) {
 }
 
 /** Is it time? Late for a parry, early for the lot. */
-function toCatch({ W, p, hot, charge, roller, spitter, boss, arm }, M, wire, reach) {
+function toCatch({ W, p, hot, charge, roller, spitter, boss, arm, mum }, M, wire, reach) {
   const { rnd } = M;
   const h = hot[0];
   if (h || spitter) {
@@ -114,6 +117,7 @@ function toCatch({ W, p, hot, charge, roller, spitter, boss, arm }, M, wire, rea
   if (wire && wire.d < 3.5) M.tap = false;
   const wall = wire && !reach; // it will do the work without me
   const open = clear(W, p.x, p.z, M.aim);
+  if (mum && (reach || (open && inDraught(W, p, mum)))) return true; // something to hold on to
   if (h && ((reach && !M.tap) || (h.t < M.lead && !wall && open))) {
     if (M.tap) M.plan = 'tap';
     return true;
@@ -127,6 +131,14 @@ function toCatch({ W, p, hot, charge, roller, spitter, boss, arm }, M, wire, rea
   if (boss?.mode === 'open' && boss.modeT > 0.3 && open) return true;
   if (spitter && reach) return true;
   return !!spitter && !wall && !M.tap && !M.box && spitter.modeT > 0.45 && open && rnd() < 0.12;
+}
+
+/** Is there nothing between her and me? */
+function inDraught(W, p, mum) {
+  const dx = p.x - mum.x,
+    dz = p.z - mum.z,
+    d = hyp(dx, dz) || 1;
+  return soundRun(W.strings, mum.x, mum.z, dx / d, dz / d, d) >= d;
 }
 
 /** Nothing to answer: string up and go through somebody. */
@@ -166,6 +178,7 @@ function boxing({ W, p, enemies, hot, charge }, M, G, fire) {
       enemies.some(
         f =>
           f.kind === 'bell' ||
+          f.kind === 'mother' ||
           f.kind === 'cushion' ||
           f.kind === 'key' ||
           (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
@@ -207,7 +220,7 @@ function dash(M, G, x = G.gx, z = G.gz) {
   G.gz = z;
 }
 /** Feet, when hands are no answer. */
-function dodge({ p, boss, arm, hot, roller, blade }, M, G, fire) {
+function dodge({ W, p, boss, arm, hot, roller, blade, mum }, M, G, fire) {
   const { rnd } = M;
   if (p.cool <= 0 && M.can('move')) {
     const close = (hot[0] && !M.tap && hot[0].miss < 0.7 && hot[0].t < 0.2) || (roller && roller.t < 0.22);
@@ -219,7 +232,8 @@ function dodge({ p, boss, arm, hot, roller, blade }, M, G, fire) {
       const { vx, vz } = (hot[0] || roller).q;
       const side = Math.sign(-vz * G.gx + vx * G.gz) || 1;
       dash(M, G, -vz * side, vx * side);
-    }
+    } else if (!fire && mum?.mode === 'breathe' && hyp(mum.x - p.x, mum.z - p.z) < 6 && inDraught(W, p, mum))
+      dash(M, G, p.x - mum.x, p.z - mum.z);
   }
   if (blade && blade.mode === 'open' && hyp(blade.x - p.x, blade.z - p.z) < 3.6) {
     push(G, p.x - blade.x, p.z - blade.z, 4);

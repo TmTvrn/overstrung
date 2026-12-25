@@ -17,6 +17,17 @@ const BREAKUPS = {
   cushion: { out: 5, up: 7, spill: [['chip', 6, 1.2]], from: 0.6, tall: 0.4 },
   bunny: { out: 3, up: 6, spill: [['chip', 1, 0.5]], from: 0.5, tall: 0 },
   moth: { out: 3, up: 7, spill: [['chip', 2, 0.6]], from: 1, tall: 0.3 },
+  mother: {
+    out: 6,
+    up: 10,
+    spill: [
+      ['chip', 7, 1.2],
+      ['screwbit', 2, 1.1],
+      ['spring', 1, 0.8],
+    ],
+    from: 0.8,
+    tall: 1.2,
+  },
   cymbal: { out: 6, up: 9, spill: [['screwbit', 2, 1.3]], from: 0.8, tall: 0.4 },
   key: { out: 0.6, up: 3, spill: [['chip', 2, 1]], from: 0.5, tall: 0 }, // falls where it was
   metronome: {
@@ -36,7 +47,7 @@ const ROUND = { cup: 'y', root: 'y' },
   HEAVY = { case: 0.09, works: 0.09, body: 0.05 }, // too big to be thrown: they drop where they stood
   LEAD_DULL = 0.8, // spilt lead must not be taken for shot in flight
   ROOM = 4.5, // units round the hero that nothing is thrown into
-  LIES = { scissors: 1.6, bobbin: 1.6, fork: 1.6, bell: 2.3, bunny: 0.7, moth: 0.9, cymbal: 2 }, // seconds a wreck is left lying, if it could be taken for the living
+  LIES = { scissors: 1.6, bobbin: 1.6, fork: 1.6, bell: 2.3, bunny: 0.7, moth: 0.9, cymbal: 2, mother: 3 }, // seconds a wreck is left lying, if it could be taken for the living
   AWAY = 0.45; // seconds an old wreck takes to shrink out of the way
 
 export class Debris {

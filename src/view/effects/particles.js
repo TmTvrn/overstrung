@@ -222,6 +222,14 @@ export class Particles {
       );
     }
   }
+  /** A wisp drawn along the boards, `far` units the way (ux, uz) points, thinning as it goes. */
+  drawn(x, z, ux, uz, far) {
+    const life = Math.min(0.75, 0.16 + far * 0.05),
+      v = far / life;
+    this.spark(x, 0.3 + this.rand() * 0.8, z, ux * v, 2.5, uz * v, 0.055, life, 0.8);
+    // Air stops dust, so it is thrown harder than it has to go.
+    this.puff(x, 0.3, z, ux * far * 3.2, 0.3, uz * far * 3.2, 0.6, life + 0.25, 0.3);
+  }
   /** Dust from something that goes on: `rate` puffs a second, however fast the pictures come. */
   wisp(key, dt, rate, x, z, power, y, size, glow) {
     let owed = (this.owed.get(key) || 0) + dt * rate;

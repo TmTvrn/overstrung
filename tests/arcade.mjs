@@ -117,7 +117,7 @@ assert.deepEqual(claims, [
   [17, 2, 3],
   [17, 3, 3],
 ]);
-assert.deepEqual(finales, ['Silver Captain', 'The Desk Bell', 'The Conductor', 'Bell & Blades', 'The Metronome']);
+assert.deepEqual(finales, ['Silver Captain', 'The Desk Bell', 'The Conductor', 'Dust Mother', 'The Metronome']);
 assert.equal(waves.at(-1), 'The Metronome');
 assert.equal(tour.mode, 'won');
 for (const key of ['charged', 'overdrive', 'catch', 'chord', 'won']) assert(seen.has(key), key);

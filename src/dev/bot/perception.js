@@ -55,6 +55,10 @@ export function perceive(W, M) {
     ),
     moth: W.enemies.find(f => f.kind === 'moth' && !f.enter && f.mode === 'fly' && f.modeT > react),
     blade: enemies.find(f => f.kind === 'scissors'),
+    // about to breathe me in, or at it
+    mum: enemies.find(
+      f => f.kind === 'mother' && noticed(f) && ((f.mode === 'aim' && f.modeT > react) || f.mode === 'breathe'),
+    ),
     spitter: enemies
       .filter(
         f => ((f.mode === 'aim' || f.mode === 'squash') && f.modeT > react) || (f.mode === 'spit' && f.modeT < 0.3),

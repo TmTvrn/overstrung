@@ -4,6 +4,7 @@
 //   metronome - all of it, on the beat       key      - its key, which has to be caught
 //   bunny    - two of it for every shot, and none for a trap    moth - eats the string you leave standing
 //   cymbal   - a crash that any string will stop
+//   mother   - eats her young to grow back, unless a string stands between them
 import { keepIn, keepOver } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
@@ -16,12 +17,27 @@ import { cushion } from './pincushion.js';
 import { bunny } from './bunny.js';
 import { moth } from './moth.js';
 import { cymbal } from './cymbal.js';
+import { mother } from './mother.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { bobbin, fork, bell } from './workbench.js';
 import { DT } from '../tuning.js';
 
-Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key, bobbin, fork, bell, bunny, moth, cymbal });
+Object.assign(ENEMIES, {
+  thimble,
+  marble,
+  cushion,
+  scissors,
+  metronome,
+  key,
+  bobbin,
+  fork,
+  bell,
+  bunny,
+  moth,
+  cymbal,
+  mother,
+});
 
 export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next

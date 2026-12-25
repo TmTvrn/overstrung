@@ -21,8 +21,8 @@ export function countEvents(W) {
   if (W.mode === 'play') T.time += DT;
   for (const e of W.events)
     if (e.type === 'chord') T.chords++;
-    else if (e.type === 'die' && e.by === 'chord') {
-      T.trapped++;
+    else if ((e.type === 'die' && e.by === 'chord') || e.type === 'vault') {
+      if (e.type === 'die') T.trapped++;
       T.streak = Math.min(5, T.streak + 1);
       T.score += 200 * T.streak;
       if (!W.overdrive) {

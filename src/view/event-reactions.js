@@ -57,6 +57,17 @@ export const STAGE_REACTIONS = {
     camera.shove(DOWN, 4);
     camera.rattle(0.5);
   },
+  choke({ camera }) {
+    camera.shove(DOWN, 3);
+    camera.rattle(0.3);
+  },
+  vault({ camera }) {
+    camera.breath.v += 0.7;
+    camera.shove(DOWN, 3);
+  },
+  eaten({ camera }) {
+    camera.shove(DOWN, 2.5);
+  },
   snip({ lights }, e) {
     lights.flash(e.x, 1, e.z, 1.6, 0.14, AMBER);
   },

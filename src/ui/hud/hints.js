@@ -63,6 +63,9 @@ const LESSONS = [
   { name: 'captain', due: champion('thimble'), done: defeated('thimble') },
   { name: 'conductor', due: champion('fork'), done: defeated('fork') },
   { name: 'bell', due: sees('bell'), done: breaks('bell') },
+  // What she wants with them matters more than how to beat her, so it is said first.
+  { name: 'starve', due: F => sees('mother')(F) && sees('bunny')(F), done: breaks('mother') },
+  { name: 'mother', due: sees('mother'), done: e => e.type === 'vault' },
   { name: 'moth', due: F => F.enemies.some(f => f.kind === 'moth' && f.mode === 'chew'), done: breaks('moth') },
   { name: 'crash', due: sees('cymbal'), done: breaks('cymbal') },
   { name: 'pins', always: true, due: stubborn, done: breaks('cushion') },

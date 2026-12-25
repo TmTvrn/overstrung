@@ -64,21 +64,15 @@ const WAVES = [
   },
   { name: 'The Conductor', groups: [['conductor'], ['conductor', 'marble']] },
 
-  // Pedals. Chase a family into one corner. Then blades, which can open the very pocket you just closed.
+  // Pedals. Chase a family into one corner. Blades, which can open the very pocket you just closed. Then the mother of them all.
   {
     name: 'Roundup',
     rail: [3, 0, -0.25],
     groups: [[ROOM], ['bunny', 'cushion'], ['cushion', 'marble', 'marble']],
   },
-  { name: 'Scissors', groups: [['scissors'], ['scissors', 'thimble']] },
-  {
-    name: 'Loose Threads',
-    groups: [
-      ['bunny', 'scissors'],
-      ['scissors', 'bobbin', 'fork'],
-    ],
-  },
-  { name: 'Bell & Blades', groups: [['scissors'], ['shears', 'bell']] },
+  { name: 'Scissors', groups: [['scissors'], ['scissors', 'bunny']] },
+  { name: 'Bell & Blades', groups: [['shears', 'bell']] },
+  { name: 'Dust Mother', groups: [['mother']] },
 
   // Concert. Three rounds of glass, two champions, a crash to shelter from, one last chance to reload.
   { name: 'Curtain Call', territory: true, groups: marbles(3, 4, 5) },
@@ -160,6 +154,7 @@ function announce(W, at) {
   W.rounds = W.territory ? wave.groups.length : 0;
   if (wave.rail) standOld(W, ...wave.rail);
   if (W.wave > 1) mend(W);
+  if (!W.encore && W.wave > 1 && W.area !== from) mend(W); // whoever kept the last stop has paid for another turn
   at.fresh = false;
   at.groups = wave.groups;
   at.group = 0;
