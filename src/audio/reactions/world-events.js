@@ -17,6 +17,8 @@ function land(a, kind, x, z) {
     hit('thimble', 0, { vol: 0.34, rate: 0.9, hold: 0.09 });
     hit('lead', 0, { vol: 0.34 });
     for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
+  } else if (kind === 'bunny' || kind === 'moth') {
+    hit('thump', 0, { vol: 0.22, rate: 1.9 });
   } else if (kind === 'bobbin') {
     hit('biteWood', 0, { vol: 0.45 });
     hit('biteWood', 0.09, { vol: 0.22 });
@@ -83,6 +85,16 @@ const FALLS = {
   marble(a, x, z) {
     a.one('glass', { vol: 0.7, rate: 0.8, x, z, rank: 2 });
     settle(a, 'glass', 7, { after: 0.16, gap: 0.2, quicker: 0.74, vol: 0.4, quieter: 0.72, rate: 0.95, x, z });
+  },
+  // Its wings come down one after another.
+  moth(a, x, z) {
+    a.one('air', { vol: 0.32, rate: a.vary(0.1) * 1.4, x, z, rank: 2 });
+    scatter(a, 'step', 4, { after: 0.35, long: 0.8, vol: 0.14, x, z });
+  },
+  // Lint goes with a puff and nothing more.
+  bunny(a, x, z) {
+    a.one('air', { vol: 0.3, rate: a.vary(0.12) * 1.8, x, z, rank: 2 });
+    a.one('thump', { vol: 0.2, rate: 2.2, x, z });
   },
   bobbin(a, x, z) {
     settle(a, 'biteWood', 4, { after: 0.12, gap: 0.13, quicker: 0.7, vol: 0.35, quieter: 0.76, rate: 1.2, x, z });

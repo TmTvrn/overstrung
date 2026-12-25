@@ -144,6 +144,8 @@ export class SustainedSounds {
       if (f.kind === 'thimble') this.thimble(f, seen, was);
       else if (f.kind === 'cushion') this.cushion(f, was);
       else if (f.kind === 'key') this.key(f, seen);
+      else if (f.kind === 'bunny') this.bunny(f, was);
+      else if (f.kind === 'moth') this.moth(f, was);
       else if (f.kind === 'scissors') this.scissors(f, seen, was);
       else if (f.mode === 'aim' && was !== 'aim' && ['bobbin', 'fork', 'bell'].includes(f.kind)) this.windUp(f);
       else if (f.kind === 'marble' && !f.held && went < 1) {
@@ -205,6 +207,35 @@ export class SustainedSounds {
           lane: 'tell',
         });
     }
+  }
+  /** Wings, quickening when it draws back to dive. What it does to a string, the string says for itself. */
+  moth({ mode, x, z }, was) {
+    if (mode === was) return;
+    const { audio } = this;
+    if (mode === 'wind') {
+      audio.mixer.clear(1500, 0.3);
+      for (let i = 0; i < 6; i++)
+        audio.one('air', {
+          at: audio.now + i * (0.12 - i * 0.008),
+          vol: 0.14 + i * 0.05,
+          rate: 2 + i * 0.12,
+          x,
+          z,
+          lane: 'tell',
+        });
+    } else if (mode === 'chew') audio.one('biteWood', { vol: 0.24, rate: 1.7, x, z, rank: 2 });
+    else if (mode === 'reel' || mode === 'sit') audio.one('thump', { vol: 0.26, rate: 1.7, x, z });
+  }
+  /** Paws: barely there, but for the one gathering itself to jump at you. */
+  bunny({ mode, pounce, size, x, z }, was) {
+    if (mode === was) return;
+    const { audio } = this;
+    if (mode === 'wind' && pounce) {
+      audio.mixer.clear(1300, 0.3);
+      for (let i = 0; i < 3; i++)
+        audio.one('thump', { at: audio.now + i * 0.13, vol: 0.3 + i * 0.08, rate: 1.5 + i * 0.25, x, z, lane: 'tell' });
+    } else if (mode === 'sit' && was === 'leap')
+      audio.one('step', { vol: 0.08 + 0.05 * size, rate: audio.vary(0.12) * (1.5 - 0.25 * size), x, z, rank: 0 });
   }
   /** Squashing down before it puffs: the thimble's warning, an octave lower. */
   cushion(f, was) {

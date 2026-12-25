@@ -50,7 +50,7 @@ export class Bunny extends Character {
     this.effects = effects;
     this.follow(f, dt);
     const size = f.r / RADIUS,
-      leap = clamp(f.leap || 0),
+      leap = f.stun > 0 ? 0 : clamp(f.leap || 0),
       wind = smooth(f.wind || 0),
       fear = smooth(f.fear || 0),
       silly = f.stun > 0 ? 1 : 0,

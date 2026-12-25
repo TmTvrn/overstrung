@@ -2,6 +2,7 @@
 //   thimble  - shot worth catching           marble    - a cannonball, if you are holding when it arrives
 //   cushion  - nothing but a trap will do    scissors  - the end of your best string
 //   metronome - all of it, on the beat       key      - its key, which has to be caught
+//   bunny    - two of it for every shot, and none for a trap    moth - eats the string you leave standing
 import { keepIn } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
@@ -11,12 +12,14 @@ import { marble, marbleMeetsString, runDownPlayer, carryMarble } from './marble.
 import { key } from './key.js';
 import { metronome } from './metronome.js';
 import { cushion } from './pincushion.js';
+import { bunny } from './bunny.js';
+import { moth } from './moth.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { bobbin, fork, bell } from './workbench.js';
 import { DT } from '../tuning.js';
 
-Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key, bobbin, fork, bell });
+Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key, bobbin, fork, bell, bunny, moth });
 
 export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next
@@ -52,7 +55,7 @@ function move(W, f, kind) {
   else kind.step(W, f);
   f.x += f.vx * DT;
   f.z += f.vz * DT;
-  if (!kind.rolls && f.mode !== 'snip') blocked(W, f);
+  if (!kind.rolls && f.mode !== 'snip' && !kind.flies?.(f)) blocked(W, f);
   const rim = keepIn(f);
   kind.after?.(W, f, rim);
 }
