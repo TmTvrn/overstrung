@@ -60,7 +60,16 @@ export class WonGround {
   join() {
     const { wanted, now, depth, seen } = this;
     for (let i = 0; i < wanted.length; i++) {
-      if (!wanted[i] || seen[i] >= 0 || depth[i] < 0) continue;
+      // A new claim writes depth before the shine reaches it. If the floor
+      // clears first, those dark pixels have no fade to finish in spread().
+      if (!wanted[i]) {
+        if (!now[i] && (seen[i] !== -SHORE || depth[i] !== -SHORE)) {
+          seen[i] = depth[i] = -SHORE;
+          this.write(i);
+        }
+        continue;
+      }
+      if (seen[i] >= 0 || depth[i] < 0) continue;
       now[i] *= Math.max(0, 1 - depth[i] / SHORE);
       seen[i] = depth[i];
       this.write(i);

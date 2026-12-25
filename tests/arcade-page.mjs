@@ -145,7 +145,7 @@ try {
     // Old panel depths would leave a stray gold line on the open floor.
     const bare = { claimed: [], territory: true, player: film.W.player };
     for (let i = 0; i < 60; i++) ground.pose(bare, 1 / 20);
-    const clean = !ground.now.some(Boolean) && !ground.seen.some(depth => depth > 0);
+    const clean = !ground.bytes.some(Boolean);
     return { wins, lesson, cleared, inlaid, clean, reused: texture === ground.texture };
   });
   assert.deepEqual(contest, {
