@@ -59,8 +59,10 @@ export function decode(renderer, texture, { top, gamma }, width, height, mipmaps
   return out;
 }
 
+const WAVE = 30; // units a second the applause travels
+
 const VERTEX = /* glsl */ `
-  uniform mat4 view; varying vec4 vOn; varying vec3 vP, vN;
+  uniform mat4 view; uniform vec4 applause; uniform float boards, hop; varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <shadowmap_pars_vertex>
   void main(){
@@ -71,11 +73,15 @@ const VERTEX = /* glsl */ `
     #include <worldpos_vertex>
     #include <shadowmap_vertex>
     vP = worldPosition.xyz; vN = mat3(modelMatrix)*normal; vOn = view*worldPosition;
+    // They hop as the applause reaches them, and take their paint along. What stands on the ground keeps its feet there.
+    if (boards < .5 && applause.w > 0.) { float since = applause.z - distance(vP.xz, applause.xy)/${WAVE}.;
+      if (since > 0.) { float out1 = smoothstep(.1, .7, max(abs(vP.x) - 13.3, abs(vP.z) - 8.5));
+        gl_Position = projectionMatrix*viewMatrix*vec4(vP + vec3(0., out1*clamp(vP.y - .1, 0., 1.4)*.55*hop*applause.w*abs(sin(since*8.))*exp(-since*2.6), 0.), 1.); } }
   }`;
 
 const FRAGMENT = fires => /* glsl */ `
-  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade, metal;
-  uniform vec2 pixel; uniform float boards, gloss, blaze, hush, lit, contest, clock; uniform vec2 span;
+  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, applause, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade, metal;
+  uniform vec2 pixel; uniform float boards, gloss, blaze, hush, lit, contest, clock, cheer; uniform vec2 span;
   varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <packing>
@@ -123,6 +129,9 @@ const FRAGMENT = fires => /* glsl */ `
       float hot = smoothstep(.18, .9, max(c.r, c.g));
       if (hot > 0.) { vec3 L = normalize(lamp - vP), eye = home + (cameraPosition - home)*${EXAGGERATE.toFixed(1)};
         c *= 1. + hot*clamp((shine(eye, L, N) - shine(home, L, N))*2.2, -.5, 1.6); }
+      // The house applauds: what already shines shines more, first beside you and then all the way to the back.
+      if (applause.w > 0.) { float since = applause.z - distance(vP.xz, applause.xy)/${WAVE}.;
+        if (since > 0.) c *= 1. + applause.w*min(since*8., 1.)*exp(-since*1.5)*(.6 + cheer*smoothstep(.04, .34, max(c.r, max(c.g, c.b)))); }
     }
     if (blaze > 0.) {
       vec3 lit = vec3(0.);
@@ -134,8 +143,8 @@ const FRAGMENT = fires => /* glsl */ `
   }`;
 
 export class Backdrop {
-  /** `mirror`: the texture that holds what the lacquer reflects. `ground`: which of the floor is won. */
-  constructor(scene, lights, mirror, ground) {
+  /** `mirror`: the texture that holds what the lacquer reflects. `ground`: which of the floor is won. `house`: how the room likes it. */
+  constructor(scene, lights, mirror, ground, house) {
     this.lights = lights;
     this.set = new THREE.Group();
     scene.add(this.set);
@@ -159,6 +168,9 @@ export class Backdrop {
       won: { value: ground.texture },
       span: { value: ground.half },
       contest: { value: 0 },
+      applause: { value: house.applause },
+      hop: { value: 1 }, // for anyone who would rather things kept still
+      cheer: { value: 1 }, // how much more what shines here can take
       clock: { value: 0 },
       lit: { value: 1 }, // the house lights, down between two places
       hush: { value: 0 }, // the room holding its breath while a trap goes off

@@ -31,6 +31,7 @@ src/
     event-reactions.js   what the lamp and the camera do about each event
     areas.js             the five places in the piano, and the lights down and up between them
     won-ground.js        the shine and the brass that run out over ground you win
+    house.js             the room's applause: light and a hop that run out from a good trap
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
     characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share

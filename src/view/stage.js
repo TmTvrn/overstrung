@@ -21,6 +21,7 @@ import { LooseBodies } from './physics/index.js';
 import { Characters } from './characters/index.js';
 import { Areas } from './areas.js';
 import { WonGround } from './won-ground.js';
+import { House } from './house.js';
 import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
@@ -50,8 +51,9 @@ export class Stage {
     this.reflections = new Reflections(this.postprocessing.blurChain);
     this.lights = new Lights(this.scene);
     this.ground = new WonGround();
+    this.house = new House();
     this.areas = new Areas(area => this.move(area));
-    this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture, this.ground);
+    this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture, this.ground, this.house);
     this.camera = new Camera(this.backdrop.view);
     this.dice = seededRandom(DICE);
     const rand = () => this.dice();
@@ -114,11 +116,13 @@ export class Stage {
   }
   /** What the photograph can't say for itself. */
   dress() {
-    const { gloss, shade, beam, metal } = this.areas.look(),
+    const { gloss, shade, beam, metal, cheer } = this.areas.look(),
       u = this.backdrop.uniforms;
     u.gloss.value = this.level.mirror ? GLOSS * gloss : 0;
     u.shade.value.set(...shade);
     u.metal.value.set(...metal);
+    u.cheer.value = cheer * this.settings.flashes;
+    u.hop.value = this.settings.shake;
     this.postprocessing.blurChain.up.uniforms.beam.value.set(...beam);
   }
   /** A photograph in twice the detail, for a screen that would show it. Asked for once, and the fight goes on meanwhile. */
@@ -232,6 +236,7 @@ export class Stage {
     this.backdrop.reset();
     this.areas.reset();
     this.ground.reset();
+    this.house.reset();
   }
 
   // ── One picture ───────────────────────────────────────────────────────────
@@ -260,6 +265,7 @@ export class Stage {
     bodies.step(slow);
     this.glass.pose();
     effects.pose(W, slow, camera.lens, lights.lamp.position);
+    this.house.pose(slow);
     lights.pose(slow);
     backdrop.pose(W.player, lights.level, dt);
     this.hush = Math.max(0, this.hush - dt * 1.5);
@@ -276,6 +282,7 @@ export class Stage {
     this.strings.on(e, W);
     this.characters.on(e, W, this.effects);
     this.effects.on(e, W);
+    this.house.on(e, W);
     if (e.type === 'hurt') this.sour = 1;
     STAGE_REACTIONS[e.type]?.(this, e, W);
   }
