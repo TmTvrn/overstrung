@@ -17,8 +17,8 @@
  "over": 1.12,
  "photoFov": 28.995144008551023,
  "size": [
-  960,
-  540
+  2560,
+  1440
  ],
  "photo": {
   "file": "concert.webp",
@@ -43,6 +43,9 @@
   "decode": "linear = pow(texel, gamma) * top; equirect in three's own orientation"
  },
  "key": {
+  "cone": 29,
+  "blend": 1.0,
+  "radius": 0.9,
   "at": [
    -12.5,
    23,
@@ -58,10 +61,7 @@
    0.86,
    0.66
   ],
-  "watts": 36000,
-  "cone": 29,
-  "blend": 1.0,
-  "radius": 0.9
+  "watts": 36000
  },
  "cold": {
   "at": [
