@@ -2,6 +2,7 @@
 import { clamp, lerp, turn } from '../../shared/math.js';
 import { nearestOnSegment } from '../geometry.js';
 import { DT } from '../tuning.js';
+import { stringOf } from '../strings/wire.js';
 
 /** Seconds a creature shows what it is about to do. The same every time, or it isn't a warning. */
 export const TELL = 0.7;
@@ -71,4 +72,16 @@ export function blocked(W, f) {
     f.vz += out.z * back;
     if (hard) W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
   }
+}
+
+const SLIP = 8; // units a second
+/** Caught in the thin end between a wire and a wall, with each pushing it at the other: it is squeezed along to where there is room. */
+export function squeezed(W, f, rim) {
+  const s = f.leans && rim && stringOf(W, f.leans);
+  if (!s || nearestOnSegment(f.x, f.z, s.a, s.b).d >= f.r * 0.6) return;
+  const tx = (s.b[0] - s.a[0]) / s.L;
+  const tz = (s.b[1] - s.a[1]) / s.L;
+  const way = tx * rim.nx + tz * rim.nz < 0 ? -SLIP : SLIP;
+  f.x += tx * way * DT;
+  f.z += tz * way * DT;
 }

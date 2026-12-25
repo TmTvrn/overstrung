@@ -3,6 +3,7 @@
 // so a view draws the enemy from first to last, and never a shot with `heavy`.
 import { killEnemy, hurtPlayer } from '../combat.js';
 import { keepIn } from '../../shared/arena.js';
+import { nearestOnRing } from '../../shared/polygon.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
 import { shoot } from '../shots.js';
@@ -114,34 +115,22 @@ function offRim(W, f, rim) {
 }
 
 // A settled fence can sink into the boards. Its edge is still the edge of
-// the marble's convex pocket. Restore it after glass and player collisions
+// the marble's pocket. Restore it after glass and player collisions
 // too, as either can push a marble across an otherwise solid boundary.
 export function confineMarble(W, f, poly) {
-  for (let pass = 0; pass < 3; pass++) {
-    let touched = false;
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i],
-        b = poly[(i + 1) % poly.length];
-      // Like the arena, each clipped polygon is clockwise on screen.
-      const dx = b[0] - a[0],
-        dz = b[1] - a[1];
-      const length = hyp(dx, dz);
-      if (length < 1e-6) continue;
-      const nx = dz / length,
-        nz = -dx / length;
-      const d = (f.x - a[0]) * nx + (f.z - a[1]) * nz;
-      if (d >= WIRE - 1e-6) continue;
-      f.x += nx * (WIRE - d);
-      f.z += nz * (WIRE - d);
-      touched = true;
-      if (f.vx * nx + f.vz * nz >= 0) continue;
+  for (let pass = 0; pass < 4; pass++) {
+    const { d, x, z, nx, nz } = nearestOnRing(f.x, f.z, poly, EDGE);
+    if (d >= WIRE - 1e-6) return;
+    f.x = x + nx * WIRE;
+    f.z = z + nz * WIRE;
+    if (f.vx * nx + f.vz * nz < 0) {
       W.events.push({ type: 'bump', x: f.x, z: f.z, speed: hyp(f.vx, f.vz), heavy: true });
       bounceMarble(f, nx, nz, GLASS.wire);
     }
-    if (!touched) break;
     keepIn(f);
   }
 }
+const EDGE = { d: 0.5, x: 0.5, z: 0.5, nx: 0.5, nz: 0.5, i: 0 };
 
 /** A string you hold catches it. One left standing turns it, and pays for it. */
 function offWire(W, f) {

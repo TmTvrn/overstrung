@@ -1,13 +1,11 @@
-import { ARENA } from '../shared/arena.js';
-import { polygonArea } from '../shared/polygon.js';
+import { FLOOR } from '../shared/arena.js';
 import { GOAL } from '../shared/tour.js';
 import { killEnemy } from './combat.js';
 
-const floor = polygonArea(ARENA);
 export function emptyShare(cells) {
   let area = 0;
   for (const c of cells) if (!c.enemies.length) area += c.area;
-  return Math.floor((100 * area) / floor);
+  return Math.floor((100 * area) / FLOOR.area);
 }
 
 // The occupied pockets are kept apart by their edges even when the copper

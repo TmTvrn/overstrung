@@ -2,7 +2,7 @@
 import { territory } from './territory.js';
 import { STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { seededRandom } from '../shared/random.js';
-import { keepIn } from '../shared/arena.js';
+import { keepIn, useFloor } from '../shared/arena.js';
 import { stepEnemies } from './enemies/index.js';
 import { createPlayer, bufferInput, stepPlayer } from './player.js';
 import { stepShots } from './shots.js';
@@ -55,6 +55,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     strikeAt: 0, // nobody may begin an attack before this
     script: { groups: [], group: 0, wait: 1, fresh: true }, // where waves.js has got to
   };
+  useFloor(W.area);
   if (!wave && !encore) openLane(W);
   W.cells = findSpaces(W);
   return W;
@@ -62,6 +63,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
 /** input: { mx, mz: -1..1, aim: radians, fire: held, dash: pressed this tick } */
 export function step(W, input) {
   W.events.length = 0;
+  useFloor(W.area);
   bufferInput(W, input);
   if (W.hitstop > 0) {
     W.hitstop -= DT;

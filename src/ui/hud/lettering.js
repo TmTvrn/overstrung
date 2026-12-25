@@ -2,6 +2,7 @@
     The glint that crosses it is a second, brighter copy seen through a narrow slot; slot and copy are only ever moved, never redrawn. */
 import { createElement, Fade } from '../dom.js';
 import { motion } from '../calm.js';
+import { FLOOR } from '../../shared/arena.js';
 import { down, LEAN } from './perspective.js';
 
 const SLOT = 1.1; // em, how wide the glint is
@@ -103,7 +104,7 @@ export class PlainLettering extends Fade {
   /** Stay put until a body reaches the words. No measuring the page in the middle of a fight. */
   makeRoom(player, enemies) {
     if (!this.want) return;
-    let busy = occupied(player);
+    let busy = occupied(player) | (FLOOR.print ? 0 : BACK) | (FLOOR.title < 4 ? FRONT : 0);
     for (const f of enemies) if (!f.dead) busy |= occupied(f);
     if (this.shown && this.slot && !(busy & this.slot)) return;
 

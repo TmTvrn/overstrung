@@ -12,7 +12,7 @@ import { ringSpaces, stepSpaces } from '../src/sim/strings/chords.js';
 import { territory } from '../src/sim/territory.js';
 import { TrapPlan } from '../src/view/effects/trap-plan.js';
 import { GOAL } from '../src/shared/tour.js';
-import { ARENA } from '../src/shared/arena.js';
+import { FLOOR } from '../src/shared/arena.js';
 import { polygonArea, insidePolygon } from '../src/shared/polygon.js';
 
 function floor() {
@@ -154,7 +154,6 @@ console.log('PASS hook flight, no re-grab and interrupted fences');
 console.log('PASS forecasts, pocket bonus, bounded wires and permanent edges');
 
 // Start at each real encounter. The only way through is one actual claim per round.
-const floorArea = polygonArea(ARENA);
 let repairs = 0;
 for (const [wave, groups] of [
   [10, [2, 3]],
@@ -187,7 +186,7 @@ for (const [wave, groups] of [
       assert.ok(W.percent >= banked && W.percent <= 100);
       banked = W.percent;
       assert.ok(W.strings.filter(s => s.mode === 'set').length <= 5);
-      assert.ok(Math.abs(W.cells.reduce((area, c) => area + c.area, 0) - floorArea) < 1e-5);
+      assert.ok(Math.abs(W.cells.reduce((area, c) => area + c.area, 0) - FLOOR.area) < 1e-5);
       if (W.enemies.length) {
         assert.equal(W.enemies.length, groups[round - 1]);
         for (const f of W.enemies) {

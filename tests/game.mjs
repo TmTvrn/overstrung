@@ -1,4 +1,5 @@
 import { TOUR_TICKS } from '../tools/tour-limit.mjs';
+import { FLOOR, depthInside } from '../src/shared/arena.js';
 import { BOSS_START } from '../src/shared/tour.js';
 /* Does it hold together? Rules first, in the dark; then a real page with a real mouse.
    node tests/game.mjs [rules] [guard] [balance] [page] [wires] [--quick]   Name parts to run them side by side. */
@@ -35,11 +36,10 @@ if (want('rules')) {
       }
       const p = W.player,
         tile = W.cells.reduce((s, c) => s + c.area, 0);
-      if (![p.x, p.z].every(Number.isFinite) || Math.abs(p.x) > 12.1 || Math.abs(p.z) > 7.1)
-        bad = `player out at seed ${seed}`;
+      if (![p.x, p.z].every(Number.isFinite) || depthInside(p.x, p.z) < 0.4) bad = `player out at seed ${seed}`;
       if (W.strings.filter(s => !s.old && (s.mode === 'set' || s.mode === 'hold')).length > TUNE.most)
         bad = 'too many strings';
-      if (Math.abs(tile - 320.6) > 8) bad = `spaces do not tile: ${tile}`;
+      if (Math.abs(tile - FLOOR.area) > 0.3) bad = `spaces do not tile: ${tile}`;
     }
   }
   ok('random hands never break the rules', !bad, bad || `${n} ticks`);

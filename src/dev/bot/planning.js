@@ -1,5 +1,5 @@
 // What the bot works out about the floor before it does anything: what is coming, and where a string would be worth laying.
-import { ARENA, toRim } from '../../shared/arena.js';
+import { onFloor, toRim } from '../../shared/arena.js';
 import { hyp, lerp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
@@ -41,8 +41,8 @@ export function shuts(W, x, z, aim, margin = 0.93) {
     if (f.ghost || f.kind === 'metronome') continue;
     const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
     if (!cell) continue;
-    const { poly, area } = cutBeyond(cell.poly, x, z, c, s, CUT);
-    if (poly.length > 2 && area < TUNE.tuned * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
+    const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT);
+    if (cut && area < TUNE.tuned * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
       n += f.kind === 'marble' ? 0.7 : 1;
   }
   return n;
@@ -57,7 +57,7 @@ export function findBox(W, facing) {
     const a = (i * Math.PI) / 4 + (i > 8 ? 0.39 : 0);
     const x = p.x + Math.cos(a) * R;
     const z = p.z + Math.sin(a) * R;
-    if (!insidePolygon(x, z, ARENA)) continue;
+    if (!onFloor(x, z)) continue;
     for (let k = 0; k < 20; k++) {
       const aim = (k * Math.PI) / 10;
       const n = shuts(W, x, z, aim, 0.85);

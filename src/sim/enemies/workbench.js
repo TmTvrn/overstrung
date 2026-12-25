@@ -1,5 +1,6 @@
 // A sideways roll, a lane to stand in, and a bell that needs ringing twice.
 import { hyp, turn } from '../../shared/math.js';
+import { sees, wayTo } from '../../shared/arena.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
@@ -91,13 +92,15 @@ function step(W, f) {
   const at = Math.atan2(dz, dx);
   if (f.mode === 'walk') {
     const d = hyp(dx, dz);
+    const seen = sees(f.x, f.z, W.player.x, W.player.z);
     face(f, at, boss ? 2.5 : 5);
-    if (boss) march(f, at, d);
+    if (!seen) go(f, wayTo(f.x, f.z, W.player.x, W.player.z), boss ? 1.65 : 3, 0.1);
+    else if (boss) march(f, at, d);
     else if (f.kind === 'fork') retreat(f, at, d);
     else orbit(f, at, d);
     f.wait -= DT;
     const gap = double ? 1.65 : boss ? 1.2 : 0.85;
-    if (f.wait <= 0 && d > f.r + 1.7 && Math.abs(turn(f.face, at)) < 0.25 && mayStrike(W, gap)) {
+    if (f.wait <= 0 && seen && d > f.r + 1.7 && Math.abs(turn(f.face, at)) < 0.25 && mayStrike(W, gap)) {
       if (double) f.pinch = 0;
       become(f, 'aim');
       f.second = false;

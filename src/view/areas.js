@@ -1,19 +1,27 @@
 /** The places in the piano. The rules say which one you are in; this has it ready, takes the lights down, changes the set and brings them
-    up again. All share one floor and one camera. How each is photographed is in blender/areas.py. */
+    up again. Each has a floor of its own shape (src/shared/arena.js) and all share one
+    camera. How each is photographed is in blender/areas.py. */
 import { loadArea } from './assets.js';
 
 const HOME = 'soundboard';
 /** What a photograph can't hold. `gloss`: how much of a mirror the floor is, against lacquer. `shade`: what is left of the picture where
     somebody's shadow falls, which is the colour of everything but the lamp. `beam`: the lamp's light hanging in the dust. `metal`: what is let into ground you win. `cheer`: how
-    much brighter what shines there gets for a good play. */
+    much brighter what shines there gets for a good play. `hop`: 0 where what stands about lies over the floor as well, and would bend. */
 const LOOK = {
   soundboard: { gloss: 1, shade: [0.17, 0.2, 0.27], beam: [1, 0.62, 0.3], metal: [1, 0.66, 0.28], cheer: 3.2 },
   hammers: { gloss: 0, shade: [0.24, 0.3, 0.27], beam: [0.9, 0.8, 0.5], metal: [1, 0.76, 0.36], cheer: 1.6 },
-  keys: { gloss: 1, shade: [0.24, 0.22, 0.25], beam: [0.34, 0.55, 1], metal: [1, 0.74, 0.38], cheer: 4.2 },
-  pedals: { gloss: 0.35, shade: [0.27, 0.27, 0.27], beam: [0.5, 0.85, 0.75], metal: [1, 0.62, 0.36], cheer: 3.4 },
+  keys: { gloss: 1, shade: [0.24, 0.22, 0.25], beam: [0.34, 0.55, 1], metal: [1, 0.74, 0.38], cheer: 4.2, hop: 0 },
+  pedals: {
+    gloss: 0.35,
+    shade: [0.27, 0.27, 0.27],
+    beam: [0.5, 0.85, 0.75],
+    metal: [1, 0.62, 0.36],
+    cheer: 3.4,
+    hop: 0,
+  },
   concert: { gloss: 1.8, shade: [0.32, 0.22, 0.22], beam: [1, 0.72, 0.45], metal: [1, 0.66, 0.24], cheer: 1.6 },
   // The same places by another light, for the last fight in them.
-  'keys-finale': { gloss: 1, shade: [0.2, 0.19, 0.26], beam: [0, 0, 0], metal: [1, 0.66, 0.26], cheer: 3.4 }, // the candle is on the other side
+  'keys-finale': { gloss: 1, shade: [0.2, 0.19, 0.26], beam: [0, 0, 0], metal: [1, 0.66, 0.26], cheer: 3.4, hop: 0 }, // the candle is on the other side
   'concert-finale': {
     gloss: 1.8,
     shade: [0.24, 0.24, 0.42],

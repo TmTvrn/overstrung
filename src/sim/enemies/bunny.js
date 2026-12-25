@@ -1,6 +1,7 @@
 // The Dust Bunny: lint. Hit it and it comes apart into smaller ones, each as lively as the last. Shut the whole family in and it is swept
 // up at one stroke. Only a whole one will jump at you. Its young just run, and when they are not running they
 // huddle, because lint clings: so chase them together, then draw the line.
+import { rimAt } from '../../shared/arena.js';
 import { hurtPlayer } from '../combat.js';
 import { hyp, turn } from '../../shared/math.js';
 import { DT } from '../tuning.js';
@@ -9,6 +10,7 @@ import { nearestOnSegment } from '../geometry.js';
 import { spawnEnemy } from './spawn.js';
 
 /* By size, smallest first. `far`: units a hop covers. `rest`: seconds between them. */
+const WALL = 2.4; // this near a wall it thinks of turning
 const SIZES = [
   { r: 0.65, far: 2.4, rest: [0.7, 1.3] },
   { r: 0.95, far: 2.4, rest: [0.8, 1.4] },
@@ -118,9 +120,9 @@ function gather(W, f) {
       ? at + Math.PI + W.rand(-0.7, 0.7)
       : (kin ? Math.atan2(kin.z - f.z, kin.x - f.x) : f.face) + W.rand(-1, 1) * (kin ? 0.4 : 1.3);
     // Rabbits don't jump at walls.
-    const in0 = Math.atan2(-f.z, -f.x),
-      out = hyp(f.x / 11, f.z / 6);
-    if (out > 0.72) f.goal += turn(f.goal, in0) * (near ? 0.55 : 0.85);
+    const { d, nx, nz } = rimAt(f.x, f.z),
+      in0 = Math.atan2(nz, nx);
+    if (d < WALL) f.goal += turn(f.goal, in0) * (near ? 0.55 : 0.85);
   }
   become(f, 'wind');
 }

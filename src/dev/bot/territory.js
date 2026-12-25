@@ -31,7 +31,8 @@ function gain(cells, x, z, angle) {
     if (left && right) split = true;
     else {
       const side = left ? 1 : -1;
-      area += cutBeyond(cell.poly, x, z, side * c, side * s, pocket).area;
+      cutBeyond(cell.poly, x, z, side * c, side * s, pocket);
+      if (pocket.cut) area += pocket.area;
     }
   }
   return split ? Math.max(5, area) : area;

@@ -1,4 +1,5 @@
 // The Thimble: keeps its distance and spits lead. Shot worth catching.
+import { sees, wayTo } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
@@ -86,11 +87,12 @@ function walk(W, f, at) {
       f.turn = off < 0 ? 1 : -1;
     }
   }
+  const seen = sees(f.x, f.z, p.x, p.z);
   const scuttling = f.shy > SHY - SCUTTLE;
   if (scuttling) go(f, at + (f.turn * Math.PI) / 2, 6, 0.25);
-  else go(f, heading(W, f, at, d), 2.7);
+  else go(f, seen ? heading(W, f, at, d) : wayTo(f.x, f.z, p.x, p.z), 2.7);
   f.wait -= DT;
-  if (f.wait <= 0 && d > 3 && !scuttling && mayStrike(W, f.champion ? 1.5 : TELL)) {
+  if (f.wait <= 0 && d > 3 && !scuttling && seen && mayStrike(W, f.champion ? 1.5 : TELL)) {
     if (f.champion) f.sweep = 0;
     become(f, 'aim');
   }

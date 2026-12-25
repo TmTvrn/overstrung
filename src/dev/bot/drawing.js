@@ -1,7 +1,6 @@
 // The bot with a string in its hands: where to walk, where to point it, and when to let go.
-import { ARENA } from '../../shared/arena.js';
+import { onFloor } from '../../shared/arena.js';
 import { hyp, lerp, turn } from '../../shared/math.js';
-import { insidePolygon } from '../../sim/geometry.js';
 import { DT, TUNE } from '../../sim/tuning.js';
 import { nearestOnString } from '../../sim/strings/wire.js';
 import { value } from './perception.js';
@@ -56,7 +55,7 @@ function bestStep({ p, S, enemies, hot, mark }, M, at, jam) {
     const a = (i / 12) * Math.PI * 2;
     const x = p.x + Math.cos(a) * 0.7;
     const z = p.z + Math.sin(a) * 0.7;
-    if (!insidePolygon(x, z, ARENA)) continue;
+    if (!onFloor(x, z)) continue;
     const miss = mark && !jam ? offSquare(S, x, z, at) : 0;
     let score =
       (drawn(x, z) - drawn(p.x, p.z)) * (jam || S.pull < M.want ? 2.2 : 0.2) -

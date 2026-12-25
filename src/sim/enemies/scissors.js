@@ -1,4 +1,5 @@
 // The Scissors: stalk upright on their points and cut strings. The end of your best one.
+import { wayTo } from '../../shared/arena.js';
 import { shoot } from '../shots.js';
 import { hurtPlayer } from '../combat.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
@@ -78,7 +79,7 @@ function stalk(W, f) {
     gx = n.x;
     gz = n.z;
   }
-  const a = Math.atan2(gz - f.z, gx - f.x);
+  const a = wayTo(f.x, f.z, gx, gz);
   const off = Math.abs(turn(f.face, a));
   face(f, a, WALK.turn * 1.5);
   f.stride += DT;

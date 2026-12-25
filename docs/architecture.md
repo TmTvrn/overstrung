@@ -109,7 +109,7 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
 
 ## Space
-`src/shared/arena.js` has the outline, the string height and the camera. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
+`src/shared/arena.js` has the five floors (`FLOORS`, one outline for each stop), the string height and the camera. `step` and `createWorld` call `useFloor(W.area)`, and `ARENA`, `EDGES`, `keepIn`, `toRim`, `rimAt`, `sees` and `wayTo` then speak of that floor: read them live, never keep a copy. Walls may jut in. A string runs from its middle to the first wall each way, so it can stop short of the far side, and `cutBeyond` in `pocket.js` cuts a space by the string itself and not by its line. Each nook a wall makes is smaller than a trap (`TUNE.tuned`), so one string shuts it. All five floors have about the same area. Wire does not carry over from one stop to the next. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
 
 Model at the size in the first two columns. The view then scales each by `SIZE` in `src/shared/arena.js`, because at true size they were too small to read. The rules use the last column.
 

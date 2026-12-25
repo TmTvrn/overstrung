@@ -34,7 +34,7 @@ What that asks of any new set:
 
 ## The other places in the piano
 
-`areas.py` builds Hammers, Keys, Pedals and Concert on the same floor, seen by the same camera, so only the picture, the shapes and
+`areas.py` builds Hammers, Keys, Pedals and Concert, each on its own floor from `src/shared/arena.js`, all seen by the same camera, so only the picture, the shapes and
 the light change. `AREA` says which:
 
 ```
@@ -44,7 +44,11 @@ npm run assets -- keys                                               # ../assets
 ```
 
 Each place is its own four files, fetched after the title is up. Anything called `inlay` lies in the floor and is left out of the
-shapes. Keep the floor's gloss low: a lamp mirrored in it burns a hole in the photograph just where the fight is.
+shapes. What juts into the floor is a wall in the rules, so it must fill its part of the outline and no more: the black keys are placed by
+`SHARPS`, and the pillar, the pedal's toe and the pennies sit inside a rail that follows the outline. Change an outline and that place
+must be photographed again.
+
+Keep the floor's gloss low: a lamp mirrored in it burns a hole in the photograph just where the fight is.
 
 ## Rebuild the assets from the masters
 

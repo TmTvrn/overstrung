@@ -1,4 +1,5 @@
 // The bot with nothing in its hands: keep room, keep off the wall, and decide when to string.
+import { EDGES, wayTo } from '../../shared/arena.js';
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../sim/geometry.js';
 import { DT, TUNE } from '../../sim/tuning.js';
@@ -47,7 +48,8 @@ function feet({ p, enemies, boss, mark, hot, roller, swoop }, M, G) {
     const d = hyp(f.x - p.x, f.z - p.z);
     const a = Math.atan2(f.z - p.z, f.x - p.x);
     const home = boss ? 2.4 : 0.6; // room behind you is what a draw is made of
-    push(G, Math.cos(a), Math.sin(a), clamp((d - (f.kind === 'metronome' ? 8 : 7)) * 0.35, -1, 1));
+    const way = wayTo(p.x, p.z, f.x, f.z);
+    push(G, Math.cos(way), Math.sin(way), clamp((d - (f.kind === 'metronome' ? 8 : 7)) * 0.35, -1, 1));
     push(G, -Math.sin(a) * M.orbit, Math.cos(a) * M.orbit, 0.75);
     push(G, -p.x, home - p.z, clamp(hyp(p.x * 0.6, p.z - home) * 0.3, 0, 1.2));
   } else push(G, -p.x, 2 - p.z, clamp(hyp(p.x, p.z - 2) * 0.2, 0, 0.7));
@@ -56,11 +58,11 @@ function feet({ p, enemies, boss, mark, hot, roller, swoop }, M, G) {
     const room = o.kind === 'scissors' ? 5 : o.kind === 'metronome' ? 4.5 : 3.4;
     if (d < room) push(G, p.x - o.x, p.z - o.z, (room - d) * 1.1);
   }
-  const wall = (nx, nz, d) => d < 4 && push(G, nx, nz, (4 - d) * 0.6);
-  wall(1, 0, p.x + 12);
-  wall(-1, 0, 12 - p.x);
-  wall(0, 1, p.z + 7);
-  wall(0, -1, 7 - p.z);
+  for (const { ax, az, nx, nz, ex, ez, length } of EDGES) {
+    const d = (p.x - ax) * nx + (p.z - az) * nz;
+    const t = ((p.x - ax) * ex + (p.z - az) * ez) / length ** 2;
+    if (d > 0 && d < 4 && t > 0 && t < 1) push(G, nx, nz, (4 - d) * 0.6);
+  }
   if ((Math.abs(p.x) > 8 || Math.abs(p.z) > 5) && M.rnd() < 0.02) M.orbit *= -1;
   if (!M.tap || boss)
     for (const h of hot) if (h.t < 0.9 && h.t > 0.02) push(G, -h.mx || -h.q.vz, -h.mz || h.q.vx, (0.9 - h.t) * 1.6);
@@ -172,7 +174,10 @@ function boxing({ W, p, enemies, hot, charge }, M, G, fire) {
   }
   if (M.box && !fire && !(M.tap && hot.length)) {
     const b = M.box;
-    if (hyp(b.x - p.x, b.z - p.z) > 0.25) push(G, b.x - p.x, b.z - p.z, 5);
+    if (hyp(b.x - p.x, b.z - p.z) > 0.25) {
+      const way = wayTo(p.x, p.z, b.x, b.z);
+      push(G, Math.cos(way), Math.sin(way), 5);
+    }
     G.look = b.aim;
     const free = !W.strings.some(s => s.mode === 'set' && nearestOnString(p.x, p.z, s).d < TUNE.grab);
     if (!M.fire && M.rest <= 0 && p.stagger <= 0 && free && shuts(W, p.x, p.z, M.aim) && clear(W, p.x, p.z, M.aim)) {

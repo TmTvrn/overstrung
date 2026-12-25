@@ -2,8 +2,8 @@
 // It rings once by itself, when it closes. After that only your own hand rings it again: a chord always means harm.
 import { ARENA } from '../../shared/arena.js';
 import { hitEnemy } from '../combat.js';
-import { lerp } from '../../shared/math.js';
-import { polygonArea, insidePolygon, nearestOnSegment, sideOf } from '../geometry.js';
+import { createPocket, cutBeyond } from '../../shared/pocket.js';
+import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
 import { stringOf, closesOff, dropString } from './wire.js';
@@ -17,7 +17,7 @@ const AGAIN = 1; // and what ringing it again is worth
 const LAST = 1.6; // seconds the old string outlives the first trap it is part of
 const ON = 0.6; // this close to a wire around it, you are on the line and not inside: where you stand when you string
 
-/** The floor, cut along every standing string. A convex floor cut by straight lines is only ever convex pieces. */
+/** The floor, cut along every standing string. */
 export function findSpaces(W) {
   let pieces = [{ poly: ARENA, strings: [] }];
   for (const s of W.strings) if (closesOff(s)) pieces = pieces.flatMap(c => halve(c, s));
@@ -36,27 +36,16 @@ export function findSpaces(W) {
 /** One piece cut along one string: two pieces, or the same one if the string only grazes it. */
 function halve(piece, s) {
   const { poly, strings } = piece;
-  const [ax, az] = s.a;
-  const side = poly.map(([x, z]) => (s.b[0] - ax) * (z - az) - (s.b[1] - az) * (x - ax));
-  const left = [];
-  const right = [];
-  for (let i = 0; i < poly.length; i++) {
-    const j = (i + 1) % poly.length;
-    const [v, w] = [poly[i], poly[j]];
-    const [here, there] = [side[i], side[j]];
-    if (here >= -1e-6) left.push(v);
-    if (here <= 1e-6) right.push(v);
-    if ((here > 1e-6 && there < -1e-6) || (here < -1e-6 && there > 1e-6)) {
-      const t = here / (here - there);
-      const m = [lerp(v[0], w[0], t), lerp(v[1], w[1], t)];
-      left.push(m);
-      right.push(m);
-    }
-  }
-  if (left.length < 3 || right.length < 3 || polygonArea(left) <= 0.05 || polygonArea(right) <= 0.05) return [piece];
+  const x = (s.a[0] + s.b[0]) / 2;
+  const z = (s.a[1] + s.b[1]) / 2;
+  const c = (s.a[1] - s.b[1]) / s.L;
+  const n = (s.b[0] - s.a[0]) / s.L;
+  const one = cutBeyond(poly, x, z, c, n, createPocket());
+  if (!one.cut) return [piece];
+  const other = cutBeyond(poly, x, z, -c, -n, createPocket());
   return [
-    { poly: left, strings: [...strings, s.id] },
-    { poly: right, strings: [...strings, s.id] },
+    { poly: one.poly, strings: [...strings, s.id] },
+    { poly: other.poly, strings: [...strings, s.id] },
   ];
 }
 /** Does this string run along an edge of it? */
@@ -126,7 +115,7 @@ function fence(W, s) {
     }
     for (const id of c.enemies) {
       const f = W.enemies.find(o => o.id === id);
-      const half = sideOf(f.x, f.z, s.a, s.b) > 0 ? left : right;
+      const half = insidePolygon(f.x, f.z, left.poly) ? left : right;
       half.enemies.push(id);
     }
     cells.push({ ...c, ...left }, { ...c, ...right });

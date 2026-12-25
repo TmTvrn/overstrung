@@ -41,6 +41,15 @@ def back_and_curve(gap, far, start=-15.5, reach=17.0):
         run += (b - a).length
         if run >= gap: out.append((b, n)); run = 0
     return out
+def around(gap, far, keep=lambda p, n: True, step=0.05):
+    """Places to stand something every `gap`, `far` outside the floor whatever its shape, wherever `keep` (the place, the way out) says. Only
+    where there is room: past a wall that juts in, the ways out cross, and nothing is stood twice."""
+    room = B.OUT.buffer(far - 0.08, quad_segs=24); W = B.walk(B.OUT.buffer(far, quad_segs=24).exterior.coords, step); out = []; run = gap
+    start = max(range(len(W)), key=lambda i: (W[(i + 1) % len(W)][0] - W[i][0]).length) if W else 0
+    for p, n in W[start:] + W[:start]:
+        run += step
+        if run >= gap and keep(p, n) and not room.contains(Point(p.x, p.y)): out.append((p, n)); run = 0
+    return out
 def cushion_rim(mat, seed=3):
     """A roll of cloth against the floor, where a body stops."""
     B.sweep('nap', [(0.0, -0.03), (-0.01, 0.10), (0.02, 0.22), (0.09, 0.31), (0.20, 0.35), (0.32, 0.34), (0.46, 0.28), (0.52, 0.0)], mat, 0.06, 0.09, seed)
@@ -90,12 +99,15 @@ def hammers():
     CR = B.felt('cream', (0.66, 0.57, 0.40), 0.4); HE = B.felt('headfelt', (0.88, 0.80, 0.64), 0.0); RED = B.felt('under', (0.36, 0.02, 0.02), 0.2); GR = B.felt('greenroll', (0.02, 0.12, 0.07), 0.6); BR = metal('brass', (0.80, 0.52, 0.19), 0.22, 0.12); BT = plain('bootfelt', (0.70, 0.64, 0.52), 0.95); ST = metal('steel', (0.50, 0.49, 0.47), 0.26, 0.15, 0.10); LA = B.lacquer()
     plain('mark', (0.20, 0.16, 0.11), 0.95)
     block('floor', (60, 40, 0.4), (0, 2, -0.2), 0, baize()); cushion_rim(CR); B.sweep('rail', SQUARE, MA, 0.10, 0.02, 4)
-    for i, (p, n) in enumerate(back_and_curve(1.34, 2.75)): # One is always about to fall.
-        hammer(p, n, MA, HE, RED, 1.1 if i in (9, 21) else rnd.uniform(-0.05, 0.10), i)
-    rest = B.OUT.buffer(3.9, quad_segs=20).difference(B.OUT.buffer(3.1, quad_segs=20)).intersection(box(-16, -8, 40, 40)); B.slab('rest', rest, -0.1, 0.55, GR, 0.2); B.slab('restwood', B.OUT.buffer(22, quad_segs=20).difference(B.OUT.buffer(1.2)).intersection(box(-30, -7.9, 40, 40)), -0.4, -0.02, DK, 0.03)
+    # Fanned round the two arches like rays round two suns. One is always about to fall.
+    for i, (p, n) in enumerate(around(1.36, 2.75, lambda p, n: p.y > 1.2 and abs(p.x) > 2.3)): hammer(p, n, MA, HE, RED, 1.1 if i in (7, 19) else rnd.uniform(-0.05, 0.10), i)
+    rest = B.OUT.buffer(3.9, quad_segs=20).difference(B.OUT.buffer(3.1, quad_segs=20)).intersection(box(-16, 1.4, 40, 40)); B.slab('rest', rest, -0.1, 0.55, GR, 0.2); B.slab('restwood', B.OUT.buffer(22, quad_segs=20).difference(B.OUT.buffer(1.2)).intersection(box(-30, -7.9, 40, 40)), -0.4, -0.02, DK, 0.03)
+    # Between them the pillar: the end of the hammer rail, with a brass cap screwed down over it.
+    lathe('cap', [(0, 1.15), (0.55, 1.12), (0.82, 1.0), (0.92, 0.80), (0.92, 0.3), (0, 0.3)], 60, BR).location = (0, 2.05, 0)
+    block('slot', (0.95, 0.12, 0.10), (0, 2.05, 1.13), 0.02, plain('slotdark', (0.02, 0.012, 0.006), 0.8)).rotation_euler[2] = 0.7
     # Dampers up the left: black blocks in white felt boots, each on its wire.
     for i in range(12):
-        y = -6.9 + i * 1.32; h = 0.35 + rnd.uniform(-0.05, 0.05); x = -15.2
+        side = -1 if i < 6 else 1; y = -6.9 + (i % 6) * 1.32; h = 0.35 + rnd.uniform(-0.05, 0.05); x = side * 15.6
         for k in (-1, 1): block('boot', (0.95, 0.42, 0.7), (x + k * 0.8, y, h + 0.12), 0.10, BT)
         block('damper', (3.0, 0.62, 0.85), (x, y, h + 0.82), 0.08, LA); tube('damperwire', [(x, y, h + 1.2), (x - 0.1, y, 14)], 0.05, 8, ST); lathe('grub', [(0, 0.08), (0.13, 0.06), (0.15, 0)], 16, BR).location = (x + 0.8, y, h + 1.25)
     # The balance rail along the near side: a brass pin a key, on its felt washers.
@@ -107,7 +119,7 @@ def hammers():
     dust(900, (0.42, 0.40, 0.30))
 
 # --- Down among the keys ------------------------------------------------------------------------
-KEY_W = 2.35
+KEY_W = B.KEY_W # as wide as five of them make a floor
 def ivory():
     """Old ivory, one slab a key, each yellowed in its own time and crazed with hairlines."""
     m = Nodes('ivory'); tone, gap, n = rowed(m, 0, KEY_W); s = m.math('MULTIPLY', n, 5.7); at = m.add('ShaderNodeCombineXYZ'); m.put(at.inputs[2], s); v = m.add('ShaderNodeVectorMath', operation='ADD'); m.put(v.inputs[0], m.obj); m.put(v.inputs[1], at.outputs[0]); v = v.outputs[0]
@@ -117,26 +129,26 @@ def ivory():
     nn = m.bump(m.math('SUBTRACT', 1.0, gap), 0.9, 0.06); nn = m.bump(grain, 0.10, 0.012, nn); nn = m.bump(m.math('SUBTRACT', 1.0, craze), 0.35, 0.01, nn); m.set(Base_Color=c, Roughness=r, Normal=nn, Coat_Weight=0.12, Coat_Roughness=0.35, Specular_IOR_Level=0.35); return m.mat
 def keys():
     rnd = random.Random(23); LA = B.lacquer(); IV = ivory(); EB = wood('ebony', (0.006, 0.005, 0.006), (0.028, 0.022, 0.022), 0.8, 0.24); RED = B.felt('nameboard', (0.30, 0.012, 0.02), 0.5); AU = B.gilt('dimgilt', 0.8); BR = metal('brass', (0.78, 0.50, 0.18), 0.2, 0.1); BA = wood('bass', (0.22, 0.12, 0.055), (0.45, 0.28, 0.13), 0.9, 0.7)
-    block('floor', (70, 40, 0.4), (0, 2, -0.2), 0, IV); cushion_rim(RED); B.sweep('rail', ROUND, LA, 0.10, 0.012, 2)
-    # Sharps, in twos and threes, standing over the back. One has lost its cap.
-    for k in range(-9, 10):
-        if (k % 7) in (2, 6): continue
-        x = (k + 1) * KEY_W + rnd.uniform(-0.04, 0.04); q = Vector((x, 9.6)); clear = B.OUT.buffer(1.5)
-        y0 = next(y / 10 for y in range(80, 200) if not clear.intersects(box(x - 0.7, y / 10, x + 0.7, y / 10 + 3)))
-        L = 11.0; bm = bmesh.new(); hi = 1.15 - (0.45 if k == 1 else 0)
-        V = [bm.verts.new(v) for v in ((-0.62, 0, 0), (0.62, 0, 0), (0.62, L, 0), (-0.62, L, 0), (-0.46, 0.75, hi), (0.46, 0.75, hi), (0.46, L, hi + 0.1), (-0.46, L, hi + 0.1))]
+    block('floor', (70, 40, 0.4), (KEY_W / 2, 2, -0.2), 0, IV) # so that a joint falls half a key from the middle
+    notched = B.OUT; B.OUT = notched.convex_hull; cushion_rim(RED); B.sweep('rail', ROUND, LA, 0.10, 0.012, 2); B.OUT = notched # the rail runs straight along the back, and the black keys lie over it
+    # Sharps, in twos and threes. The ones over the floor are its walls, so they stand exactly where the rules have them.
+    def sharp(x, y0, mat, hi=1.5, half=1.15):
+        L = 20.0; bm = bmesh.new(); t = half - 0.24
+        V = [bm.verts.new(v) for v in ((-half, 0, 0), (half, 0, 0), (half, L, 0), (-half, L, 0), (-t, 1.05, hi), (t, 1.05, hi), (t, L, hi + 0.12), (-t, L, hi + 0.12))]
         for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): bm.faces.new([V[j] for j in f])
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.14, segments=4, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = from_bm('sharp', bm, BA if k == -3 else EB); o.location = (x, y0, 0)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.20, segments=5, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = from_bm('sharp', bm, mat); o.location = (x, y0, 0)
+    for x in B.SHARPS: sharp(x, 2.7, EB)
+    for k, y0 in ((-4.5, 8.6), (-3.5, 8.6), (2.5, 8.6), (3.5, 8.6)): sharp(k * KEY_W, y0, BA if k == -3.5 else EB, 1.05 if k == -3.5 else 1.5) # One has lost its cap.
     # The fallboard behind, with its strip of cloth and its letters.
     o = block('fall', (60, 0.9, 12), (0, 18.2, 5.6), 0.2, LA); o.rotation_euler[0] = math.radians(-16); B.slab('cloth', box(-30, 16.6, 30, 17.4), 0.0, 1.7, RED, 0.12)
     # The front: the ends of the keys, the slip, and a line of brass let into it.
-    for k in range(-9, 9): block('front', (KEY_W - 0.09, 0.35, 0.5), ((k + 0.5) * KEY_W, -8.35, -0.12 - (0.25 if k == 3 else 0)), 0.07, plain('frontivory', (0.34, 0.30, 0.23), 0.4))
+    for k in range(-4, 5): block('front', (KEY_W - 0.09, 0.35, 0.5), (k * KEY_W, -8.35, -0.12 - (0.25 if k == 1 else 0)), 0.07, plain('frontivory', (0.34, 0.30, 0.23), 0.4))
     B.slab('dark', box(-30, -9.1, 30, -8.5), -1.2, -1.0, plain('gap', (0.004, 0.003, 0.004), 1)); B.slab('slip', box(-30, -17, 30, -9.05), -1.0, 0.55, LA, 0.16, 5); B.slab('line', box(-30, -9.62, 30, -9.54), 0.50, 0.575, BR, 0.01)
     B.text('OVERSTRUNG', 1.35, (0, -10.95, 0.55), 0, AU, 0.02, font())
     # Left: the cheek block and its turned brass knob. Right: a candle's saucer.
     lathe('knob', [(p.x, p.y) for p in catmull([(1.05, 0, 0), (1.05, 0.18, 0), (0.55, 0.4, 0), (0.45, 0.8, 0), (0.95, 1.3, 0), (1.05, 1.8, 0), (0.7, 2.25, 0), (0, 2.4, 0)], 6)], 64, BR).location = (-15.4, 5.2, 0)
     lathe('knob', [(p.x, p.y) for p in catmull([(1.05, 0, 0), (1.05, 0.18, 0), (0.55, 0.4, 0), (0.45, 0.8, 0), (0.95, 1.3, 0), (1.05, 1.8, 0), (0.7, 2.25, 0), (0, 2.4, 0)], 6)], 64, BR).location = (-15.4, -4.6, 0)
-    s = empty('candle', (16.2, 4.6, 0)); lathe('saucer', [(0, 0.1), (1.6, 0.1), (2.3, 0.35), (2.6, 0.75), (2.72, 0.78), (2.4, 0.2), (1.7, 0), (0, 0)], 90, BR, s); lathe('wax', [(0.82, 0.1), (0.84, 2.6), (0.7, 3.0), (0.35, 2.8), (0, 2.75)], 60, plain('wax', (0.75, 0.58, 0.36), 0.45), s, 0.07, 3); ball('flame', 0.2, (0, 0, 3.45), (0.8, 0.8, 2.2), plain('flame', (1.0, 0.55, 0.18), 1, 0, 60), s)
+    s = empty('candle', (17.0, 5.2, 0)); lathe('saucer', [(0, 0.1), (1.6, 0.1), (2.3, 0.35), (2.6, 0.75), (2.72, 0.78), (2.4, 0.2), (1.7, 0), (0, 0)], 90, BR, s); lathe('wax', [(0.82, 0.1), (0.84, 2.6), (0.7, 3.0), (0.35, 2.8), (0, 2.75)], 60, plain('wax', (0.75, 0.58, 0.36), 0.45), s, 0.07, 3); ball('flame', 0.2, (0, 0, 3.45), (0.8, 0.8, 2.2), plain('flame', (1.0, 0.55, 0.18), 1, 0, 60), s)
     dust(700, (0.40, 0.38, 0.36))
 
 # --- Under the piano, by the pedals -------------------------------------------------------------
@@ -153,27 +165,28 @@ def spring(at, to, r, turns, wr, mat):
 def pedals():
     rnd = random.Random(31); BR = metal('pedalbrass', (0.83, 0.53, 0.19), 0.17, 0.18); RU = metal('rust', (0.30, 0.28, 0.27), 0.42, 0.8, 0.95); IR = metal('iron', (0.17, 0.165, 0.165), 0.42, 0.7, 0.55); ST = metal('steel', (0.48, 0.48, 0.47), 0.28, 0.2, 0.25); LA = B.lacquer(); TE = B.felt('teal', (0.035, 0.115, 0.115), 1.0); OX = B.felt('ox', (0.27, 0.05, 0.025), 0.7); FL = B.felt('fluff', (0.27, 0.26, 0.24), 0.0)
     block('floor', (70, 44, 0.4), (0, 2, -0.2), 0, boards()); cushion_rim(TE); B.sweep('rail', RAIL, RU, 0.10, 0.03, 6)
-    # Three pedals, worn bright by a hundred years of the same shoe.
-    for x, down in ((-9.2, 0.0), (-3.7, 0.45), (1.8, 0.0)):
-        out = [(q.x, q.y) for q in catmull([(-0.75, 9.0, 0), (-0.80, 4.8, 0), (-1.75, 2.2, 0), (-1.55, 0.55, 0), (0, 0, 0), (1.55, 0.55, 0), (1.75, 2.2, 0), (0.80, 4.8, 0), (0.75, 9.0, 0)], 8)]; o = B.slab('pedal', Polygon(out), 0, 0.62, BR, 0.22, 6); o.location = (x, 9.0, 1.05 - down); o.rotation_euler[0] = 0.05
+    # Three pedals, worn bright by a hundred years of the same shoe. The middle one is down, and its toe is what pinches the floor.
+    for x, y0, down in ((-7.2, 9.0, 0.0), (0, 4.45, 0.12), (7.2, 9.0, 0.0)):
+        end = 17.5 - y0; out = [(q.x, q.y) for q in catmull([(-0.75, end, 0), (-0.80, 4.8, 0), (-1.75, 2.2, 0), (-1.55, 0.55, 0), (0, 0, 0), (1.55, 0.55, 0), (1.75, 2.2, 0), (0.80, 4.8, 0), (0.75, end, 0)], 8)]; o = B.slab('pedal', Polygon(out), 0, 0.62, BR, 0.22, 6); o.location = (x, y0, 1.05 - down); o.rotation_euler[0] = 0.05
         tube('rod', [(x, 15.5, 1.2), (x, 16.2, 22)], 0.20, 14, BR); spring((x + 0.1, 13.6, -0.1), (x + 0.1, 13.6, 1.3 - down), 0.55, 4, 0.09, ST)
-    B.slab('lyre', box(-13.4, 14.9, 5.8, 21), 0.0, 3.4, LA, 0.3, 5)
-    for x in (-9.2, -3.7, 1.8): B.slab('slot', box(x - 1.15, 14.8, x + 1.15, 15.2), 0.35, 2.3, OX, 0.08)
+    B.slab('lyre', box(-11.6, 14.9, 11.6, 21), 0.0, 3.4, LA, 0.3, 5)
+    for x in (-7.2, 0, 7.2): B.slab('slot', box(x - 1.15, 14.8, x + 1.15, 15.2), 0.35, 2.3, OX, 0.08)
     # Round the bentside: the leg, its brass caster, and the cup it stands in.
-    e = empty('caster', (13.9, 9.6, 0)); lathe('cup', [(0, 0.2), (3.0, 0.2), (3.3, 0.75), (3.9, 0.85), (4.1, 0.6), (4.0, 0.1), (3.7, -0.05), (0, -0.05)], 100, wood('cup', (0.03, 0.012, 0.007), (0.13, 0.05, 0.022), 0.8, 0.3), e); w = lathe('wheel', [(0, -0.75), (0.6, -0.8), (1.9, -0.72), (2.2, -0.5), (2.3, 0), (2.2, 0.5), (1.9, 0.72), (0.6, 0.8), (0, 0.75)], 80, BR, e); w.location = (0, 0, 2.35); w.rotation_euler = (math.pi / 2, 0, 0.6); block('fork', (1.0, 2.6, 3.4), (0.2, 0.2, 4.2), 0.2, BR, e).rotation_euler[2] = 0.6; block('leg', (5.2, 5.2, 14), (0.6, 0.6, 12.2), 0.5, LA, e).rotation_euler[2] = 0.6
+    e = empty('caster', (17.6, 11.0, 0)); lathe('cup', [(0, 0.2), (3.0, 0.2), (3.3, 0.75), (3.9, 0.85), (4.1, 0.6), (4.0, 0.1), (3.7, -0.05), (0, -0.05)], 100, wood('cup', (0.03, 0.012, 0.007), (0.13, 0.05, 0.022), 0.8, 0.3), e); w = lathe('wheel', [(0, -0.75), (0.6, -0.8), (1.9, -0.72), (2.2, -0.5), (2.3, 0), (2.2, 0.5), (1.9, 0.72), (0.6, 0.8), (0, 0.75)], 80, BR, e); w.location = (0, 0, 2.35); w.rotation_euler = (math.pi / 2, 0, 0.6); block('fork', (1.0, 2.6, 3.4), (0.2, 0.2, 4.2), 0.2, BR, e).rotation_euler[2] = 0.6; block('leg', (5.2, 5.2, 14), (0.6, 0.6, 12.2), 0.5, LA, e).rotation_euler[2] = 0.6
     # Rods and springs up the left, some of them out of a job.
     for i, x in enumerate((-13.9, -15.3, -16.8)): tube('trap', [(x, -14, 0.55 + 0.1 * i), (x - 0.7, 18, 0.55 + 0.1 * i)], 0.26 - 0.03 * i, 16, (RU, BR, IR)[i])
     spring((-14.6, -5.8, 1.3), (-14.9, -0.2, 1.35), 0.78, 9, 0.13, RU); spring((-14.9, 2.6, 1.25), (-15.1, 6.4, 1.25), 0.70, 8, 0.10, ST)
-    for x, y, a in ((13.9, -3.2, 0.5), (15.0, 0.6, -0.4)): c = spring((x, y, 0.55), (x + math.cos(a) * 2.6, y + math.sin(a) * 2.6, 0.55), 0.52, 7, 0.09, ST)
+    for x, y, a in ((14.6, -3.6, 0.5), (15.4, 1.2, -0.4)): c = spring((x, y, 0.55), (x + math.cos(a) * 2.6, y + math.sin(a) * 2.6, 0.55), 0.52, 7, 0.09, ST)
     # What rolled under here and was never looked for.
     def coin(at, r, mat, turn=0.0, tilt=0.0): o = lathe('coin', [(0, 0), (r, 0), (r + 0.03, 0.05), (r + 0.03, 0.13), (r, 0.18), (r * 0.88, 0.18), (r * 0.86, 0.14), (0, 0.14)], 60, mat); o.location = at; o.rotation_euler = (tilt, 0, turn); return o
     PE = metal('penny', (0.42, 0.17, 0.08), 0.40, 0.4); coin((-10.6, -9.7, 0.0), 1.25, PE); coin((-8.9, -10.2, 0.16), 1.0, metal('dime', (0.60, 0.59, 0.56), 0.3, 0.3), 0, 0.10)
-    t = B.slab('ticket', box(-2.9, -0.95, 2.9, 0.95).difference(Point(-2.9, 0).buffer(0.35)).difference(Point(2.9, 0).buffer(0.35)), 0, 0.05, B.paper(), 0.01); t.location = (2.2, -9.8, 0.02); t.rotation_euler[2] = -0.10
-    INK = plain('ink', (0.20, 0.03, 0.025), 0.8); o = B.text('ADMIT ONE', 0.92, (2.2, -10.08, 0.055), -0.10, INK, 0.001, font())
-    tube('hairpin', [(p.x, p.y, 0.09) for p in catmull([(8.0, -9.0, 0), (10.0, -9.05, 0), (11.6, -9.3, 0), (12.1, -9.75, 0), (11.6, -10.1, 0), (10.4, -9.9, 0), (9.4, -10.15, 0), (8.2, -10.0, 0)], 8)], 0.075, 10, IR)
+    for i, (dx, dy, R) in enumerate(((0, 0, 1.95), (0.10, -0.06, 1.95), (-0.12, 0.04, 1.9), (0.05, 0.08, 1.95), (0.42, -0.10, 1.5))): coin((dx, -6.75 + dy, 0.02 + 0.182 * i), R, PE if i < 4 else BR, i * 1.3) # A stack of pennies, opposite the pedal, and the floor goes round that too.
+    t = B.slab('ticket', box(-2.9, -0.95, 2.9, 0.95).difference(Point(-2.9, 0).buffer(0.35)).difference(Point(2.9, 0).buffer(0.35)), 0, 0.05, B.paper(), 0.01); t.location = (4.6, -9.9, 0.02); t.rotation_euler[2] = -0.10
+    INK = plain('ink', (0.20, 0.03, 0.025), 0.8); o = B.text('ADMIT ONE', 0.92, (4.6, -10.18, 0.055), -0.10, INK, 0.001, font())
+    tube('hairpin', [(p.x, p.y, 0.09) for p in catmull([(9.0, -9.0, 0), (11.0, -9.05, 0), (12.6, -9.3, 0), (13.1, -9.75, 0), (12.6, -10.1, 0), (11.4, -9.9, 0), (10.4, -10.15, 0), (9.2, -10.0, 0)], 8)], 0.075, 10, IR)
     if room_tools.LOD == 1:
         G = plain('web', (0.62, 0.64, 0.62), 0.9); C = plain('fluffhair', (0.42, 0.41, 0.38), 1.0)
-        for cx, cy, R in ((7.6, 10.4, 0.95), (-12.7, -9.4, 0.8), (14.9, -7.6, 1.1), (6.6, -9.1, 0.55), (-15.9, 8.9, 0.9)): # Dust bunnies.
+        for cx, cy, R in ((11.2, 10.4, 0.95), (-13.6, -9.4, 0.8), (15.4, -7.6, 1.1), (-3.3, -9.3, 0.55), (-15.9, 8.9, 0.9), (3.6, 9.6, 0.7)): # Dust bunnies.
             for _ in range(int(900 * R)):
                 a, b, k = rnd.uniform(0, math.tau), rnd.uniform(0, 1), R * rnd.uniform(0.2, 1) ** 0.5; p = Vector((cx + math.cos(a) * k, cy + math.sin(a) * k, 0.05 + b * R * 0.7 * (1 - (k / R) ** 2 * 0.8))); q = [p]; t = rnd.uniform(0, 6)
                 for _ in range(4): t += rnd.uniform(-1.3, 1.3); q.append(q[-1] + Vector((math.cos(t) * 0.12, math.sin(t) * 0.12, rnd.uniform(-0.05, 0.05))))
@@ -203,32 +216,32 @@ def concert():
         gem = lambda l, w: Polygon([(q.x + u * c - v * s, q.y + u * s + v * c) for u, v in ((l, 0), (0, w), (-l, 0), (0, -w))])
         B.slab('inlay', gem(0.30, 0.17).difference(gem(0.17, 0.095)), -0.02, 0.004, AUI, 0.001, 1); B.slab('inlay', gem(0.17, 0.095), -0.02, 0.003, HEART, 0.001, 1)
     # The curtain across the back, breaking on the boards in heavy folds.
-    bm = bmesh.new(); N, H = (520, 40) if room_tools.LOD == 1 else (200, 8); G = []
+    bm = bmesh.new(); N, H = (960, 40) if room_tools.LOD == 1 else (360, 8); G = []
     for i in range(N + 1):
-        u = i / N; x = -21 + 29 * u; col = []
+        u = i / N; x = -27 + 54 * u; col = []
         for k in range(H + 1):
-            z = 15 * (k / H) ** 1.3; f = 0.75 * math.sin(x * 2.35 + 0.8 * math.sin(x * 0.5)) + 0.28 * math.sin(x * 5.3 + 1.0) + 0.3 * noise.noise(Vector((x * 0.5, z * 0.12, 3))); foot = 0.55 * math.exp(-z * 1.6); col.append(bm.verts.new((x + 0.18 * math.cos(x * 2.35), 10.6 - f * (0.72 + foot) - foot * 0.7, z)))
+            z = 15 * (k / H) ** 1.3; f = 0.75 * math.sin(x * 2.35 + 0.8 * math.sin(x * 0.5)) + 0.28 * math.sin(x * 5.3 + 1.0) + 0.3 * noise.noise(Vector((x * 0.5, z * 0.12, 3))); foot = 0.55 * math.exp(-z * 1.6); col.append(bm.verts.new((x + 0.18 * math.cos(x * 2.35), 13.2 - f * (0.72 + foot) - foot * 0.7, z)))
         G.append(col)
     for a, b in zip(G, G[1:]):
         for k in range(H): bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
     from_bm('curtain', bm, VE)
-    # Round the bentside, the house: boxes in tiers, gilt and plush, every lamp lit.
-    keep = box(5.2, -7.8, 40, 40)
+    # Before it, right across the back of the stage, the piano itself: bright new basses.
+    CU = B.wound()
+    for i in range(3): B.wire('bass', (-27, 9.15 + i * 0.92, 0.95 + 0.1 * i), (27, 9.0 + i * 0.92, 0.95 + 0.1 * i), 0.21 + i * 0.03, CU)
+    # Down both sides of the part that juts out, the house: boxes in tiers, gilt and plush, every lamp lit.
+    seats = lambda x, y: abs(x) > 9.3 and y < 4.5
+    keep = box(9.3, -30, 40, 4.5).union(box(-40, -30, -9.3, 4.5))
     for t, (d, h) in enumerate(((2.3, 0.9), (4.7, 2.3), (7.1, 3.9))):
         B.slab('tier', B.OUT.buffer(d + 2.4, quad_segs=28).difference(B.OUT.buffer(d, quad_segs=28)).intersection(keep), -0.2, h, PL, 0.10); B.slab('front', B.OUT.buffer(d + 0.34, quad_segs=28).difference(B.OUT.buffer(d - 0.06, quad_segs=28)).intersection(keep), h - 0.75, h + 0.34, AU, 0.10, 4)
-        for i, (p, n) in enumerate(back_and_curve(1.02, d + 0.12)):
-            if p.x < 5.8: continue
+        for i, (p, n) in enumerate(around(1.02, d + 0.12, lambda p, n: seats(p.x, p.y))):
             q = p + n * 0.05
             if i % 2 == 0: ball('lamp', 0.135, (q.x, q.y, h + 0.52), (1, 1, 1.15), HB, sub=3); lathe('cup', [(0.05, 0), (0.09, 0.12), (0.17, 0.2), (0.19, 0.24)], 14, GO).location = (q.x, q.y, h + 0.26)
             else:
                 s = p + n * 1.15; e = empty('seat', (s.x, s.y, h)); e.rotation_euler[2] = math.atan2(n.y, n.x); block('back', (0.22, 0.74, 0.85), (0.32, 0, 0.42), 0.10, VE, e); block('pad', (0.6, 0.70, 0.26), (-0.05, 0, 0.2), 0.10, VE, e)
-    # Up the left, the piano itself: bright new basses.
-    CU = B.wound()
-    for i in range(6): x = -13.7 - i * 0.98; B.wire('bass', (x, -14, 0.95), (x - 1.0 - i * 0.18, 10.0, 0.95), 0.21 + i * 0.022, CU)
-    # Footlights along the front, each behind its shell.
-    B.slab('apron', box(-30, -16, 30, -8.12), -0.2, 0.30, LA, 0.06); B.slab('trim', box(-30, -8.62, 30, -8.44), 0.2, 0.42, GO, 0.04)
-    for i in range(13):
-        x = -13.2 + i * 2.2; e = empty('foot', (x, -9.75, 0.3)); bm = bmesh.new(); rows = []
+    # Footlights round the front, each behind its shell.
+    lip = box(-9.0, -30, 9.0, -2.6); B.slab('apron', B.OUT.buffer(4.0, quad_segs=28).difference(B.OUT.buffer(1.15, quad_segs=28)).intersection(lip), -0.2, 0.30, LA, 0.06); B.slab('trim', B.OUT.buffer(1.62, quad_segs=28).difference(B.OUT.buffer(1.42, quad_segs=28)).intersection(lip), 0.2, 0.42, GO, 0.04)
+    for p, n in around(2.05, 2.55, lambda p, n: p.y < -4.2 and abs(p.x) < 9.0):
+        e = empty('foot', (p.x, p.y, 0.3)); e.rotation_euler[2] = math.atan2(n.y, n.x) + math.pi / 2; bm = bmesh.new(); rows = []
         for k in range(9):
             r = 0.12 + 0.98 * k / 8; rows.append([bm.verts.new((math.cos(a) * r * (1 + 0.05 * math.cos(a * 11)), -0.05 - 0.55 * (1 - (k / 8) ** 2), math.sin(a) * r * (1 + 0.05 * math.cos(a * 11)))) for a in [math.pi * j / 44 for j in range(45)]])
         for a, b in zip(rows, rows[1:]):
@@ -244,4 +257,4 @@ def font():
 BUILD = {'hammers': hammers, 'keys': keys, 'pedals': pedals, 'concert': concert}
 def build(name, lod=1.0):
     global HOUSE
-    room_tools.LOD = lod; B.OUT = B.outline(); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()
+    room_tools.LOD = lod; B.OUT = B.outline(name.split('-')[0]); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()

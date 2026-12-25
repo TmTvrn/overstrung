@@ -1,7 +1,9 @@
 /* The promises the rules make to a player's hands, each tried on its own.   node tests/rules.mjs */
 import { createWorld, step, shoot, DT, TUNE } from '../src/sim/index.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
+import { nearestOnSegment } from '../src/sim/geometry.js';
 import { createBot } from '../src/dev/bot/index.js';
+import { depthInside } from '../src/shared/arena.js';
 import { TrapPlan } from '../src/view/effects/trap-plan.js';
 
 let failed = 0;
@@ -242,11 +244,11 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
             watch('enemies inside each other', `${at} ${o.id}`, deep > 0.15);
           }
         if (f.kind === 'metronome') continue;
-        watch('an enemy out of the rim', at, Math.abs(f.x) > 12.02 - f.r || Math.abs(f.z) > 7.02 - f.r);
+        watch('an enemy out of the rim', at, depthInside(f.x, f.z) < f.r - 0.03);
         // A moth at its meal has hold of the wire. Nothing else may be in one.
         for (const s of W.strings)
           if (s.mode === 'set' && f.mode !== 'snip' && f.mode !== 'chew')
-            watch('an enemy standing in a string', `${at} ${s.id}`, toLine(f.x, f.z, s) < f.r * 0.5);
+            watch('an enemy standing in a string', `${at} ${s.id}`, nearestOnSegment(f.x, f.z, s.a, s.b).d < f.r * 0.5);
         const h = rest.get(f.id);
         if (!h || dist(f, h) > 0.4 || h.mode !== f.mode || f.stun > 0) rest.set(f.id, { ...f, at: W.t });
         else if (W.t - h.at > 5) bad['an enemy going nowhere'] ??= at;

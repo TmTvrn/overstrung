@@ -2,7 +2,8 @@
     which of 'title', 'play' and 'pause' it is; 'options', 'how' and 'results' are opened from here. */
 import { createElement, Fade } from './dom.js';
 import { EYE } from './hud/perspective.js';
-import { layFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
+import { FLOOR } from '../shared/arena.js';
+import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
@@ -49,7 +50,7 @@ export class UserInterface {
     this.night = new Fade(createElement('div', 'ov-night', root), 0.5, 0.5);
     this.dusk = new Fade(createElement('div', 'ov-dusk', root), 0.25, 0.2);
     const floor = layFloor(root);
-    this.wave = new GoldLettering(floor, 'ov-wave', 4.9, {});
+    this.wave = new GoldLettering(floor, 'ov-wave', FLOOR.title, {});
     this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
@@ -264,6 +265,7 @@ export class UserInterface {
       const e = F.heard[i];
       if (e.type === 'wave') {
         if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
+        layOnFloor(this.wave.element, FLOOR.title);
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;

@@ -2,7 +2,7 @@
  *  until the iron takes it back. The only wire with a memory, so the only wire worked out here instead of on the card. */
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../shared/math.js';
-import { EDGES } from '../../shared/arena.js';
+import { rimAt } from '../../shared/arena.js';
 import { ENDS, POINTS, RADIUS } from './wire-geometry.js';
 
 const STEP = 1 / 120,
@@ -98,7 +98,7 @@ export class LooseEnds {
       p[o + 2] += vz;
     }
     curl(p, (w.side * (w.curl * smooth(age * 5) * seg)) / 0.35);
-    for (let n = age > 1.2 ? LYING : TIGHTEN; n--;) hold(p, seg);
+    for (let n = age > 1.2 ? LYING : TIGHTEN; n--; ) hold(p, seg);
     keep(p);
   }
   /** Between two steps, carry on the way it was going, so a fast screen sees no stutter. */
@@ -175,13 +175,10 @@ function hold(p, seg) {
 function keep(p) {
   for (let o = 3; o < POINTS * 3; o += 3) {
     if (p[o + 1] < RADIUS + 0.01) p[o + 1] = RADIUS + 0.01;
-    if (p[o] > -11 && p[o] < 7.7 && p[o + 2] > -4.5 && p[o + 2] < 6.8) continue; // nowhere near an edge
-    for (const e of EDGES) {
-      const d = (p[o] - e.ax) * e.nx + (p[o + 2] - e.az) * e.nz - 0.12;
-      if (d < 0) {
-        p[o] -= e.nx * d;
-        p[o + 2] -= e.nz * d;
-      }
+    const { d, nx, nz } = rimAt(p[o], p[o + 2]);
+    if (d < 0.12) {
+      p[o] += nx * (0.12 - d);
+      p[o + 2] += nz * (0.12 - d);
     }
   }
 }

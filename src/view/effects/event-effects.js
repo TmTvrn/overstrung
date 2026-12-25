@@ -1,6 +1,7 @@
 /** What each thing that happens looks like, in the order the eye takes it in: the flash of contact, what flies off, the dust, and what is left to settle.
  *  Small things stay small. Five moments are allowed to be big: a parry, a full throw, a chord, the metronome opening, and its end. */
 import { GLEAM, STREAK } from './sprites.js';
+import { depthInside, rimAt } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { BRASS, COPPER, GLASS } from './colours.js';
 
@@ -12,7 +13,8 @@ export const EVENT_EFFECTS = {
     effects.gust(e.x, e.z, e.aim - Math.PI / 2, 0.5, 2, 2.2, 0.3, 0.07);
   },
   bite(effects, e) {
-    const inward = Math.atan2(-Math.sign(e.z) * 0.4, -Math.sign(e.x) * 0.4);
+    const { nx, nz } = rimAt(e.x, e.z);
+    const inward = Math.atan2(nz, nx);
     effects.flash(e.x, 0.95, e.z, 0.7, 0.6, 0.07);
     effects.fan(e.x, 0.8, e.z, inward, 1.5, 10, 7);
     effects.smoke(e.x, e.z, 2, 0.8, 0.4, 0.3, 0.08);
@@ -157,7 +159,7 @@ export const EVENT_EFFECTS = {
   },
   bump(effects, e) {
     const n = clamp(e.speed / 14);
-    if (Math.abs(e.x) < 10.6 && Math.abs(e.z) < 5.6) {
+    if (depthInside(e.x, e.z) > 1.4) {
       // Something heavy came down, or two of them ran into each other. A nudge raises nothing.
       if (e.speed < 3) return;
       effects.smoke(e.x, e.z, 2 + n * (e.heavy ? 7 : 4), e.speed * 0.32, 0.08, 0.45, 0.1);

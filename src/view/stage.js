@@ -116,13 +116,13 @@ export class Stage {
   }
   /** What the photograph can't say for itself. */
   dress() {
-    const { gloss, shade, beam, metal, cheer } = this.areas.look(),
+    const { gloss, shade, beam, metal, cheer, hop = 1 } = this.areas.look(),
       u = this.backdrop.uniforms;
     u.gloss.value = this.level.mirror ? GLOSS * gloss : 0;
     u.shade.value.set(...shade);
     u.metal.value.set(...metal);
     u.cheer.value = cheer * this.settings.flashes;
-    u.hop.value = this.settings.shake;
+    u.hop.value = this.settings.shake * hop;
     this.postprocessing.blurChain.up.uniforms.beam.value.set(...beam);
   }
   /** A photograph in twice the detail, for a screen that would show it. Asked for once, and the fight goes on meanwhile. */

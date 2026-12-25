@@ -1,7 +1,6 @@
 /** The work lamp, the cold window, and the brief fires of a blow landing. */
 import * as THREE from 'three';
 import './shading.js';
-import { ARENA } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { decode } from './backdrop.js';
 
@@ -39,7 +38,7 @@ export class Lights {
   }
 
   /** Stand the lamp and the window where they stood for the photograph. */
-  place({ key, cold }) {
+  place({ key, cold, floor }) {
     const { lamp, window } = this;
     lamp.color.setRGB(...key.color);
     lamp.intensity = (key.watts / (4 * Math.PI)) * LIVELIER;
@@ -53,16 +52,17 @@ export class Lights {
     window.target.position.set(...cold.to);
     this.sky.copy(window.position).sub(window.target.position).normalize();
     this.full = [lamp.intensity, window.intensity];
-    this.fit();
+    this.fit(floor);
     if (this.wanted) this.configure(...this.wanted, true);
   }
 
   /** The lamp never moves, so its shadow camera is worked out once: turned and cropped to hold the fighting floor and nothing else.
       The same map then has twice the detail, or half of it will do. */
-  fit() {
+  fit(outline) {
     const { camera } = this.lamp.shadow,
       points = [];
-    for (const [x, z] of ARENA) for (const y of [-DEEPEST, 1.4]) points.push(new THREE.Vector3(x * 1.07, y, z * 1.09));
+    for (const [x, z] of outline)
+      for (const y of [-DEEPEST, 1.4]) points.push(new THREE.Vector3(x * 1.07, y, z * 1.09));
     for (const x of [-2.6, 2.6]) for (const z of [-7.2, -2]) points.push(new THREE.Vector3(x, TALL, z));
     const middle = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(points.length),
       p = new THREE.Vector3();

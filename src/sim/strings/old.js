@@ -1,9 +1,8 @@
 // Strings that were here before you: not yours, not to be taken hold of, and nothing wears them. One makes the lane the night begins in.
 // Another comes down when something only a trap can beat has been loose too long: it leaves it in a lane, and the next string is yours.
-import { ARENA } from '../../shared/arena.js';
+import { ARENA, onFloor } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
-import { insidePolygon } from '../../shared/polygon.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
 import { closesOff, createString, dropString } from './wire.js';
@@ -59,7 +58,7 @@ function spaceOf(W, f) {
   for (const s of W.strings) {
     if (!closesOff(s) || s.old) continue;
     const aim = Math.atan2(s.a[0] - s.b[0], s.b[1] - s.a[1]);
-    poly = around(poly, f, s.a[0], s.a[1], aim).poly.map(v => [v[0], v[1]]);
+    poly = around(poly, f, (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, aim).poly.map(v => [v[0], v[1]]);
   }
   return poly;
 }
@@ -75,6 +74,7 @@ function findLane(W, f) {
     for (let off = -9; off <= 9; off += 0.75) {
       const x = f.x + Math.cos(aim) * off;
       const z = f.z + Math.sin(aim) * off;
+      if (!onFloor(x, z)) continue;
       const near = o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR;
       if (near(p) || others.some(near)) continue;
       let lane = null;
@@ -89,8 +89,8 @@ function findLane(W, f) {
       for (let k = 0; k < 8; k++) {
         const c = Math.cos(k * 0.785);
         const n = Math.sin(k * 0.785);
-        if (insidePolygon(p.x + c * 2, p.z + n * 2, ARENA)) score += STEP * ways(lane, f, p.x + c * 2, p.z + n * 2);
-        if (insidePolygon(f.x + c * 6, f.z + n * 6, ARENA)) score += ways(lane, f, f.x + c * 6, f.z + n * 6);
+        if (onFloor(p.x + c * 2, p.z + n * 2)) score += STEP * ways(lane, f, p.x + c * 2, p.z + n * 2);
+        if (onFloor(f.x + c * 6, f.z + n * 6)) score += ways(lane, f, f.x + c * 6, f.z + n * 6);
       }
       if (W.enemies.some(near)) score *= 0.7; // behind the Metronome it can't be seen whole
       if (!best || score > best.score) best = { x, z, aim, score };

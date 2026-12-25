@@ -2,13 +2,12 @@
     `silent: a.wires.active` marks what a wire says for itself when it is worked out as you touch it (physical/controller.js). Everything
     round about it, the wood, the air, the lead, is said here either way. Every other note on the wire in this lane is played as a recording by
     the one engine and sung by the other (index.js), and `sung` is what the singing does differently. */
-import { EDGES, nearestEdge } from '../../shared/arena.js';
+import { nearestEdge } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { SHOT_PLUCK } from '../../sim/tuning.js';
 import { above, LOWEST, HIGHEST } from '../scale.js';
 
 const TIGHTEN = 5; // semitones a string climbs when drawn all the way back
-const IRON = { from: 2, to: 7 }; // these edges of the floor are cast iron; the others are wood
 const lane = 'wire';
 /** Time constants for letting a ring go: a hand laid on it, a string taken down, and a chord making way for the next. */
 const HAND = 0.08;
@@ -40,8 +39,7 @@ export const STRING_EVENTS = {
     a.reel = a.one('zip', { vol: 0.34, rate: 1.05 * a.vary(0.04), x, z, lane });
   },
   bite(a, { string, x, z }) {
-    const edge = EDGES.indexOf(nearestEdge(x, z));
-    const iron = edge >= IRON.from && edge <= IRON.to;
+    const { iron } = nearestEdge(x, z);
     a.one(iron ? 'biteIron' : 'biteWood', { vol: 0.42, rate: a.vary(), x, z, lane });
     const silent = a.wires.active;
     if (a.apart('taut', 0.02)) a.note('wire', a.pitch(string), { vol: 0.1, lp: 1800, hold: 0.25, x, z, lane, silent });

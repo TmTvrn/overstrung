@@ -1,6 +1,6 @@
 /** How one hard thing falls, knocks, rolls and comes to rest. Contact points against the boards, a soft band of felt at the rim, and round-about
  *  bumps between things. All plain numbers: nothing here makes rubbish. */
-import { EDGES } from '../../shared/arena.js';
+import { rimAt } from '../../shared/arena.js';
 
 export const STEP = 1 / 120;
 const G = 38,
@@ -100,24 +100,23 @@ export function stepBody(b) {
   v.y -= G * STEP;
   turned(q);
   hardestHit[0] = 0;
-  let edge = 1e9,
-    deep = 0,
+  let deep = 0,
     touching = 0;
-  for (const e of EDGES) {
-    const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz - b.r * 0.7;
-    if (d < edge) edge = d;
-    if (d >= 0) continue;
+  const e = rimAt(p.x, p.z);
+  const d = e.d - b.r * 0.7;
+  if (d < 0) {
     p.x -= e.nx * d;
     p.z -= e.nz * d;
     const vn = v.x * e.nx + v.z * e.nz;
-    if (vn >= 0) continue;
-    // Felt gives, and takes most of the blow.
-    v.x -= 1.22 * vn * e.nx;
-    v.z -= 1.22 * vn * e.nz;
-    w.y *= 0.8;
-    hardestHit[0] = Math.max(hardestHit[0], -vn * 0.4);
+    if (vn < 0) {
+      // Felt gives, and takes most of the blow.
+      v.x -= 1.22 * vn * e.nx;
+      v.z -= 1.22 * vn * e.nz;
+      w.y *= 0.8;
+      hardestHit[0] = Math.max(hardestHit[0], -vn * 0.4);
+    }
   }
-  const felt = edge < FELT;
+  const felt = d < FELT;
   skin[0] = b.stuff.bounce * (felt ? 0.4 : 1);
   skin[1] = b.stuff.grip * (felt ? 1.8 : 1);
   if (b.ball) {

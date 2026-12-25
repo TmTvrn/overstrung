@@ -7,14 +7,20 @@ from shapely.geometry import Polygon, Point, LineString, box
 from shapely import affinity
 
 HERE = os.path.dirname(os.path.abspath(__file__)); FONTS = os.path.join(HERE, '..', '..', 'assets')
-src = open(os.path.join(HERE, '..', 'src', 'shared', 'arena.js')).read()
+import json, subprocess
+ARENA_JS = os.path.join(HERE, '..', 'src', 'shared', 'arena.js'); src = open(ARENA_JS).read()
 nums = lambda s: [float(x) for x in re.findall(r'-?\d+\.?\d*', s)]
-_a = nums(re.search(r'ARENA = \[(.*?)\];', src, re.S)[1]); ARENA = list(zip(_a[::2], _a[1::2]))
+_all = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const a = await import(process.argv[1]); console.log(JSON.stringify({ floors: Object.fromEntries(Object.entries(a.FLOORS).map(([k, f]) => [k, f.outline])), sharps: a.SHARPS, key: a.KEY }))', 'file://' + os.path.abspath(ARENA_JS)], capture_output=True, text=True, check=True).stdout)
+FLOORS = {k: [tuple(p) for p in v] for k, v in _all['floors'].items()}; SHARPS, KEY_W = _all['sharps'], _all['key']
+ARENA = FLOORS['soundboard']
 CAM = {k: nums(re.search(k + r': \[(.*?)\]', src)[1]) for k in ('at', 'to')}; FOV = float(re.search(r'fov: ([\d.]+)', src)[1])
 G = lambda x, y, z: Vector((x, -z, y))          # game space -> Blender
 
-def outline():
+def outline(area='soundboard'):
     """The sim's outline, with the bentside's five facets eased into the curve they stand for (never inside them)."""
+    global ARENA
+    ARENA = FLOORS[area]
+    if area != 'soundboard': return Polygon([(x, -z) for x, z in ARENA])
     i = ARENA.index((12, 1.4)); j = ARENA.index((2.2, -7)); mid = [(p.x, p.y) for p in catmull([(x, z, 0) for x, z in ARENA[i:j + 1]], 10 * (1 / LODF()))]
     pts = [*ARENA[:i], *mid, *ARENA[j + 1:]]
     return Polygon([(x, -z) for x, z in pts])

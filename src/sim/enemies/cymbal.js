@@ -3,6 +3,7 @@
 // gaping and seeing stars, and that is when they can be hurt. Something thrown into the open mouth stops the crash before it comes.
 import { hurtPlayer } from '../combat.js';
 import { clamp, hyp } from '../../shared/math.js';
+import { sees, wayTo } from '../../shared/arena.js';
 import { soundRun } from '../../shared/shelter.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
@@ -53,7 +54,10 @@ export const cymbal = {
       f.gape = Math.max(0, f.gape - DT * 5);
       face(f, at, 3);
       const hop = Math.max(0, Math.sin((f.modeT / SHUFFLE.beat) * Math.PI * 2));
-      go(f, at + f.turn * (d > 8 ? 0.5 : d < 5 ? 2.4 : 1.5), SHUFFLE.speed * hop, 0.2);
+      const way = sees(f.x, f.z, p.x, p.z)
+        ? at + f.turn * (d > 8 ? 0.5 : d < 5 ? 2.4 : 1.5)
+        : wayTo(f.x, f.z, p.x, p.z);
+      go(f, way, SHUFFLE.speed * hop, 0.2);
       f.wait -= DT;
       if (f.wait <= 0 && !f.ring && mayStrike(W, 1.3)) become(f, 'aim');
     } else if (f.mode === 'aim') {

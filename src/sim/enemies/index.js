@@ -4,10 +4,10 @@
 //   metronome - all of it, on the beat       key      - its key, which has to be caught
 //   bunny    - two of it for every shot, and none for a trap    moth - eats the string you leave standing
 //   cymbal   - a crash that any string will stop
-import { keepIn } from '../../shared/arena.js';
+import { keepIn, keepOver } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
-import { become, blocked } from './behaviour.js';
+import { become, blocked, squeezed } from './behaviour.js';
 import { separateEnemies } from './collisions.js';
 import { marble, marbleMeetsString, runDownPlayer, carryMarble } from './marble.js';
 import { key } from './key.js';
@@ -58,7 +58,9 @@ function move(W, f, kind) {
   f.x += f.vx * DT;
   f.z += f.vz * DT;
   if (!kind.rolls && f.mode !== 'snip' && !kind.flies?.(f)) blocked(W, f);
-  const rim = keepIn(f);
+  // what is up in the air passes over a wall as it does over a wire
+  const rim = f.ghost && kind.flies?.(f) ? keepOver(f) : keepIn(f);
+  squeezed(W, f, rim);
   kind.after?.(W, f, rim);
 }
 

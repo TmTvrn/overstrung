@@ -1,12 +1,15 @@
 // Before a string is fired: what would it shut in? Asked every frame, so answers are written into a pocket you keep.
+import { FLOOR, toRim } from './arena.js';
 import { lerp } from './math.js';
 import { insidePolygon, polygonArea } from './polygon.js';
 
 const CLEAR = 0.05; // past the line by less than this, you are standing on it and not inside
 
+const SLIVER = 0.05; // a cut leaving less than this on one side isn't one
+
 /** poly: the outline. area. inside: ids of who it would hold. player: whether it would hold you, and so never ring. */
 export function createPocket() {
-  return { poly: [], area: 0, inside: [], player: false, pool: [] };
+  return { poly: [], area: 0, inside: [], player: false, cut: true, pool: [] };
 }
 
 function corner(pocket, n, x, z) {
@@ -16,22 +19,70 @@ function corner(pocket, n, x, z) {
   pocket.poly[n] = p;
 }
 
-/** What is left of `poly` beyond the line through (x,z), on the side (c,s) points to. Writes pocket.poly and pocket.area. */
-export function cutBeyond(poly, x, z, c, s, pocket) {
+const CROSSINGS = [];
+/** Where the line through (x,z) square to (c,s) goes in and out of `poly`, and which of those stretches a string laid there would be:
+    walls that jut in can stop it short. False if it never gets here. Leaves the two edges it crosses in IN and OUT. */
+const IN = { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true };
+const OUT = { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true };
+function crossed(poly, x, z, c, s) {
   let n = 0;
   for (let i = 0; i < poly.length; i++) {
     const v = poly[i];
-    const w = poly[(i + 1) % poly.length];
+    const w = poly[i + 1 === poly.length ? 0 : i + 1];
     const here = (v[0] - x) * c + (v[1] - z) * s;
     const there = (w[0] - x) * c + (w[1] - z) * s;
-    if (here > 0) corner(pocket, n++, v[0], v[1]);
-    if (here > 0 !== there > 0) {
-      const t = here / (here - there);
-      corner(pocket, n++, lerp(v[0], w[0], t), lerp(v[1], w[1], t));
-    }
+    if (here > 0 === there > 0) continue;
+    const t = here / (here - there);
+    const o = (CROSSINGS[n++] ||= { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true });
+    o.i = i;
+    o.x = lerp(v[0], w[0], t);
+    o.z = lerp(v[1], w[1], t);
+    o.u = (o.z - z) * c - (o.x - x) * s;
+    o.up = there > 0;
   }
-  pocket.poly.length = n;
-  pocket.area = polygonArea(pocket.poly);
+  if (!n) return false;
+  // along the line, in order; there are hardly ever more than two
+  for (let i = 1; i < n; i++)
+    for (let j = i; j > 0 && CROSSINGS[j].u < CROSSINGS[j - 1].u; j--)
+      [CROSSINGS[j], CROSSINGS[j - 1]] = [CROSSINGS[j - 1], CROSSINGS[j]];
+  const back = FLOOR.convex ? Infinity : toRim(x, z, s, -c);
+  const on = FLOOR.convex ? Infinity : toRim(x, z, -s, c);
+  let wide = -1;
+  for (let k = 0; k + 1 < n; k += 2) {
+    const middle = (CROSSINGS[k].u + CROSSINGS[k + 1].u) / 2;
+    const long = CROSSINGS[k + 1].u - CROSSINGS[k].u;
+    if (middle < -back || middle > on || long <= wide) continue;
+    wide = long;
+    Object.assign(IN, CROSSINGS[k]);
+    Object.assign(OUT, CROSSINGS[k + 1]);
+  }
+  return wide >= 0;
+}
+
+/** What is left of `poly` beyond a string laid through (x,z), rim to rim, on the side (c,s) points to. (x,z) is somewhere on the floor. Writes
+    pocket.poly and pocket.area, and pocket.cut: whether the string gets here at all. If it doesn't, all of `poly` is left. */
+export function cutBeyond(poly, x, z, c, s, pocket) {
+  const whole = polygonArea(poly);
+  pocket.cut = crossed(poly, x, z, c, s);
+  if (pocket.cut) {
+    const from = IN.up ? IN : OUT;
+    const to = IN.up ? OUT : IN;
+    let n = 0;
+    corner(pocket, n++, from.x, from.z);
+    for (let i = from.i; i !== to.i; ) {
+      i = i + 1 === poly.length ? 0 : i + 1;
+      corner(pocket, n++, poly[i][0], poly[i][1]);
+    }
+    corner(pocket, n++, to.x, to.z);
+    pocket.poly.length = n;
+    pocket.area = polygonArea(pocket.poly);
+    // along an edge it already has, a string cuts off nothing
+    if (pocket.area > SLIVER && whole - pocket.area > SLIVER) return pocket;
+    pocket.cut = false;
+  }
+  for (let i = 0; i < poly.length; i++) corner(pocket, i, poly[i][0], poly[i][1]);
+  pocket.poly.length = poly.length;
+  pocket.area = whole;
   return pocket;
 }
 
@@ -46,14 +97,9 @@ export function wouldShut(cells, enemies, player, x, z, aim, most, lead, out, sp
   let least = 0;
   for (let i = 0; i < cells.length; i++) {
     const cell = cells[i].poly;
-    let ahead = false;
-    let behind = false;
-    for (let j = 0; j < cell.length; j++)
-      if ((cell[j][0] - x) * c + (cell[j][1] - z) * s > 0) ahead = true;
-      else behind = true;
-    if (!ahead || !behind) continue; // the line misses it
     for (let side = 1; side >= -1; side -= 2) {
       cutBeyond(cell, x, z, c * side, s * side, spare);
+      if (!spare.cut) break; // the string misses it
       if (spare.poly.length < 3 || spare.area >= most) continue;
       let count = 0;
       for (let k = 0; k < enemies.length; k++) {
@@ -74,7 +120,8 @@ export function wouldShut(cells, enemies, player, x, z, aim, most, lead, out, sp
           out.inside[held++] = f.id;
       }
       out.inside.length = held;
-      out.player = ((player.x - x) * c + (player.z - z) * s) * side > CLEAR && insidePolygon(player.x, player.z, cell);
+      out.player =
+        ((player.x - x) * c + (player.z - z) * s) * side > CLEAR && insidePolygon(player.x, player.z, out.poly);
     }
   }
   return found ? out : null;

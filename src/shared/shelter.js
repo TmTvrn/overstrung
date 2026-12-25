@@ -1,6 +1,9 @@
-/** How far sound gets from (x, z) along the unit vector (ux, uz), up to `far`, before a wire stops it. The rules ask it of you, and the
+import { FLOOR, toRim } from './arena.js';
+
+/** How far sound gets from (x, z) along the unit vector (ux, uz), up to `far`, before a wire stops it, or a wall. The rules ask it of you, and the
     picture asks it of every part of the ring, so what you see break is what broke. */
 export function soundRun(strings, x, z, ux, uz, far) {
+  if (!FLOOR.convex) far = Math.min(far, toRim(x, z, ux, uz));
   for (let i = 0; i < strings.length; i++) {
     const s = strings[i];
     if (s.mode === 'set') far = until(x, z, ux, uz, far, s.a, s.b);

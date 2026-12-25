@@ -1,5 +1,6 @@
 /** What the lamp's flashes and the camera do about each thing that happens. Sparks, dust and splinters are the effects' business. */
 import * as THREE from 'three';
+import { depthInside } from '../shared/arena.js';
 
 const AMBER = new THREE.Color('#ff9440'),
   GOLD = new THREE.Color('#ffb060'),
@@ -61,7 +62,7 @@ export const STAGE_REACTIONS = {
   },
   bump({ camera }, e) {
     // On the boards it lands; at the rim it hits.
-    if (Math.abs(e.x) < 10.6 && Math.abs(e.z) < 5.6) camera.shove(DOWN, e.heavy ? 1.6 : 0.7);
+    if (depthInside(e.x, e.z) > 1.4) camera.shove(DOWN, e.heavy ? 1.6 : 0.7);
     else if (e.heavy) camera.shove(0, Math.min(1, e.speed / 14) * 1.4);
   },
   hit({ lights, camera }, e) {

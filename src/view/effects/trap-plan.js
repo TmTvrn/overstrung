@@ -1,14 +1,12 @@
 /** The trap you could close this instant: by firing the string you are aiming, or by letting go of the one you have drawn. */
-import { ARENA, toRim } from '../../shared/arena.js';
+import { ARENA, FLOOR, toRim } from '../../shared/arena.js';
 import { createPocket, cutBeyond, wouldShut } from '../../shared/pocket.js';
-import { insidePolygon, polygonArea } from '../../shared/polygon.js';
+import { insidePolygon } from '../../shared/polygon.js';
 import { stringMeant } from '../../shared/reach.js';
 import { TUNE } from '../../sim/tuning.js';
 
-const FLOOR = polygonArea(ARENA);
 const DRAWN = 0.3, // how far a string must be drawn for letting it go to count as closing
   ON = 1e-3,
-  SLIVER = 0.05, // a cut leaving less than this on one side isn't one, as in the rules
   KEPT = 8; // strings the recut floor is remembered by: more than ever stand
 
 export class TrapPlan {
@@ -80,10 +78,10 @@ export class TrapPlan {
       }
       for (let side = -1; side <= 1; side += 2) {
         const cut = cutBeyond(cell.poly, x, z, dx * side, dz * side, this.spare);
-        if (cut.area > SLIVER && !this.bodies.some(f => insidePolygon(f.x, f.z, cut.poly))) area += cut.area;
+        if (cut.cut && !this.bodies.some(f => insidePolygon(f.x, f.z, cut.poly))) area += cut.area;
       }
     }
-    return Math.floor((100 * area) / FLOOR);
+    return Math.floor((100 * area) / FLOOR.area);
   }
   /** Who counts, and which spaces will still be there: a fourth string lets go of your oldest. False if a body would cut the wire. */
   sort(W, x, z, aim, fresh) {
@@ -133,15 +131,15 @@ export class TrapPlan {
     const { key } = this;
     let cells = [{ poly: ARENA }];
     for (let i = 0; i < n * 5; i += 5) {
-      const x = key[i + 1],
-        z = key[i + 2],
-        c = z - key[i + 4],
-        s = key[i + 3] - x,
+      const x = (key[i + 1] + key[i + 3]) / 2,
+        z = (key[i + 2] + key[i + 4]) / 2,
+        c = key[i + 2] - key[i + 4],
+        s = key[i + 3] - key[i + 1],
         long = Math.sqrt(c * c + s * s);
       cells = cells.flatMap(cell => {
         const one = cutBeyond(cell.poly, x, z, c / long, s / long, createPocket()),
           other = cutBeyond(cell.poly, x, z, -c / long, -s / long, createPocket());
-        return one.area > SLIVER && other.area > SLIVER ? [one, other] : [cell];
+        return one.cut ? [one, other] : [cell];
       });
     }
     this.floor = cells;

@@ -4,6 +4,7 @@ import { STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
 import { spawnEnemy } from './enemies/spawn.js';
+import { depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { findSpaces, inSmallSpace } from './strings/chords.js';
 import { dropOld, standOld } from './strings/old.js';
@@ -13,6 +14,12 @@ import { DT } from './tuning.js';
     to spit. Aimed anywhere near it, the first string you ever fire shuts it in. */
 const LANE = { x: -9.2, z: 3, wire: -6.5 };
 const FIRST = { kind: 'thimble', x: -9, z: -3.5, dazed: 8 }; // seconds before it will spit
+
+/** Whoever comes first to a new floor stands where its walls would hold it, so the first thing you see there is a door to string. */
+const BAY = { kind: 'bobbin', x: -6.9, z: -4.6 };
+const PEN = { kind: 'fork', x: 2.6, z: -4.7 };
+const ROOM = { kind: 'bunny', x: -9.5, z: -3.5 };
+const WING = { kind: 'cymbal', x: 10.6, z: -3 };
 
 const CHAMPIONS = { captain: 'thimble', conductor: 'fork', shears: 'scissors' };
 const marbles = (...counts) => counts.map(n => Array(n).fill('marble'));
@@ -31,7 +38,7 @@ const WAVES = [
   { name: 'Silver Captain', groups: [['captain'], ['captain', 'thimble']] },
 
   // Hammers. Learn to return gears, keep a moth off your wire, then pin a target that cannot be shot.
-  { name: 'Bobbin', groups: [['bobbin'], ['bobbin', 'thimble']] },
+  { name: 'Bobbin', groups: [[BAY], ['bobbin', 'thimble']] },
   {
     name: 'Gear Train',
     rail: [-3, 0, 0.35],
@@ -45,7 +52,7 @@ const WAVES = [
   { name: 'The Desk Bell', groups: [['bell']] },
 
   // Keys. The split clears your old strings, so plan the opening cut.
-  { name: 'Tuning Fork', groups: [['fork'], ['fork', 'bobbin']] },
+  { name: 'Tuning Fork', groups: [[PEN], ['fork', 'bobbin']] },
   { name: 'Split the Keys', territory: true, groups: marbles(2, 3) },
   {
     name: 'Crossfire',
@@ -61,7 +68,7 @@ const WAVES = [
   {
     name: 'Roundup',
     rail: [3, 0, -0.25],
-    groups: [['bunny'], ['bunny', 'cushion'], ['cushion', 'marble', 'marble']],
+    groups: [[ROOM], ['bunny', 'cushion'], ['cushion', 'marble', 'marble']],
   },
   { name: 'Scissors', groups: [['scissors'], ['scissors', 'thimble']] },
   {
@@ -78,7 +85,7 @@ const WAVES = [
   { name: 'Duet', groups: [['captain', 'conductor']] },
   {
     name: 'Last Stand',
-    groups: [['cymbal'], ['cymbal', 'moth', 'bobbin'], ['shears', 'cushion']],
+    groups: [[WING], ['cymbal', 'moth', 'bobbin'], ['shears', 'cushion']],
   },
   { name: 'The Metronome', groups: [['metronome']] },
 ];
@@ -139,9 +146,15 @@ function announce(W, at) {
   if (!wave) return;
   W.wave++;
   W.finale = !W.encore && W.wave % STOP_LENGTH === 0;
+  const from = W.area;
   W.area = TOUR[W.encore ? (W.wave - 1) % TOUR.length : stopAt(W.wave)].id;
   // A territory challenge starts with a clean floor. Only your cuts count.
-  if (wave.territory || W.territory) clearFloor(W);
+  // Wire hooked to one rim can't cross another: a new place starts with a clean floor too.
+  if (wave.territory || W.territory || W.area !== from) {
+    useFloor(W.area);
+    clearFloor(W);
+    keepIn(W.player);
+  }
   W.territory = !!wave.territory;
   W.round = W.territory ? 1 : 0;
   W.rounds = W.territory ? wave.groups.length : 0;
@@ -205,7 +218,11 @@ function place(W, kinds) {
       const x = W.rand(-9, 8);
       const z = W.rand(-5, 1.5);
       const apart = Math.min(4, ...taken.map(t => hyp(x - t.x, z - t.z)));
-      const score = Math.min(7, hyp(x - p.x, z - p.z)) + apart - (inSmallSpace(W, x, z) ? 20 : 0);
+      const score =
+        Math.min(7, hyp(x - p.x, z - p.z)) +
+        apart -
+        (inSmallSpace(W, x, z) ? 20 : 0) -
+        (depthInside(x, z) < 1.7 ? 40 : 0);
       if (!best || score > best.score) best = { x, z, score };
     }
     taken.push(best);
