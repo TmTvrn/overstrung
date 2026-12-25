@@ -105,6 +105,7 @@ document.addEventListener('visibilitychange', () => document.hidden && session.p
 
 if (filming) {
   const { createHarness } = await import('./dev/harness.js');
+  await stage.areas.fetchAll(); // a film can't be kept waiting for one
   window.film = createHarness({ session, stage, ui, fit });
 } else {
   const review =
@@ -120,6 +121,7 @@ if (filming) {
   );
   loop.start();
   prepare(48000); // tune the piano before the first key, not on it
+  stage.areas.fetchAll(); // the rest of the piano, while the title is up
 }
 if (ask.has('test'))
   window.game = {

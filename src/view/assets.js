@@ -174,6 +174,17 @@ async function build(parts, material) {
   return whole;
 }
 
+/** Another place in the piano: as much of `loadAssets` as belongs to one, and nothing of the cast. */
+export async function loadArea(id) {
+  const [{ info, set }, photo, paint, env] = await Promise.all([
+    twice(async again => (await get(`${id}.json`, again)).json()),
+    picture(`${id}.webp`, { mips: true }),
+    picture(`${id}-paint.webp`, { srgb: true }),
+    picture(`${id}-env.webp`),
+  ]);
+  return { info, photo, paint, env, set: await build(set) };
+}
+
 /**
  * Everything at once. `progress` is told how much is in, 0 to 1, a step for each file fetched and decoded.
  * @returns {Promise<{ info, photo, paint, env, set: THREE.Group, characters: Object<string, THREE.Group> }>}

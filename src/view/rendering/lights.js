@@ -8,6 +8,7 @@ import { decode } from './backdrop.js';
 export const MAX_FLASHES = 4; // flashes at once
 const LIVELIER = 1.3, // the living get a touch more lamp than the photograph did, so they stand out from the furniture
   WINDOW = 0.35,
+  ROOM = 1.05,
   SOFT = 0.046, // the edge of a shadow, in floor units
   SOFTEST = 2.6, // but never fewer texels than this, or the edge shows its steps
   TALL = 7.6, // the metronome's top
@@ -16,7 +17,7 @@ const LIVELIER = 1.3, // the living get a touch more lamp than the photograph di
 export class Lights {
   constructor(scene) {
     this.scene = scene;
-    scene.environmentIntensity = 1.05;
+    scene.environmentIntensity = ROOM;
     const lamp = (this.lamp = new THREE.SpotLight('#fff', 0, 0, 0.5, 1, 2));
     lamp.castShadow = true;
     lamp.shadow.bias = -0.0006;
@@ -31,6 +32,8 @@ export class Lights {
     this.level = 0; // all of them together
     this.next = 0;
     this.strength = 1;
+    this.full = [0, 0]; // the lamp and the window with the house lights up
+    this.maker = null;
     scene.add(lamp, lamp.target, this.window, this.window.target, ...this.points);
   }
 
@@ -48,7 +51,9 @@ export class Lights {
     window.position.set(...cold.at);
     window.target.position.set(...cold.to);
     this.sky.copy(window.position).sub(window.target.position).normalize();
+    this.full = [lamp.intensity, window.intensity];
     this.fit();
+    if (this.wanted) this.configure(...this.wanted, true);
   }
 
   /** The lamp never moves, so its shadow camera is worked out once: turned and cropped to hold the fighting floor and nothing else.
@@ -93,13 +98,19 @@ export class Lights {
     this.shape = (best.t - best.b) / (best.r - best.l);
   }
 
-  configure({ shadow, contact }, { flashes }) {
+  configure(level, settings, moved = false) {
+    this.wanted = [level, settings];
+    const { shadow, contact } = level,
+      { flashes } = settings;
     this.strength = flashes;
     const s = this.lamp.shadow,
       down = Math.ceil((shadow * this.shape) / 4) * 4,
       soft = Math.max(SOFTEST, (SOFT * shadow) / this.across);
     s.radius = contact ? -soft : soft; // shading.js reads a negative radius as "sharpen where things touch"
-    if (s.map?.width === shadow && s.map.height === down) return;
+    if (s.map?.width === shadow && s.map.height === down) {
+      if (moved) s._updateMatrix(s.camera, s.matrix, s._frustum);
+      return;
+    }
     s.map?.depthTexture.dispose();
     s.map?.dispose();
     s.mapSize.set(shadow, down);
@@ -121,15 +132,20 @@ export class Lights {
   /** The room as the metal sees it. */
   room(renderer, texture, info) {
     const wide = decode(renderer, texture, info, 1024, 512),
-      maker = new THREE.PMREMGenerator(renderer);
+      maker = (this.maker ||= new THREE.PMREMGenerator(renderer));
     wide.texture.mapping = THREE.EquirectangularReflectionMapping;
     this.scene.environment?.dispose();
     this.scene.environment = maker.fromEquirectangular(wide.texture).texture;
-    maker.dispose();
     wide.dispose();
     texture.dispose(); // from the graphics card; the picture itself is kept, in case the card is lost
   }
 
+  /** The house lights, 0 to 1. */
+  dim(k) {
+    this.lamp.intensity = this.full[0] * k;
+    this.window.intensity = this.full[1] * k;
+    this.scene.environmentIntensity = ROOM * k;
+  }
   /** A brief fire. The oldest gives way if there are too many. */
   flash(x, y, z, power, life, color) {
     const i = this.next;

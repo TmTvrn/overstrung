@@ -19,6 +19,7 @@ import { Effects } from './effects/index.js';
 import { Glass } from './effects/glass.js';
 import { LooseBodies } from './physics/index.js';
 import { Characters } from './characters/index.js';
+import { Areas, Ground } from './areas.js';
 import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
@@ -47,12 +48,17 @@ export class Stage {
     this.postprocessing = new PostProcessing();
     this.reflections = new Reflections(this.postprocessing.blurChain);
     this.lights = new Lights(this.scene);
-    this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture);
+    this.ground = new Ground();
+    this.areas = new Areas(area => this.move(area));
+    this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture, this.ground);
     this.camera = new Camera(this.backdrop.view);
     this.dice = seededRandom(DICE);
     const rand = () => this.dice();
     this.bodies = new LooseBodies(this.scene);
-    this.effects = new Effects(this.scene, rand, { paint: this.backdrop.uniforms.paint, view: this.backdrop.uniforms.view });
+    this.effects = new Effects(this.scene, rand, {
+      paint: this.backdrop.uniforms.paint,
+      view: this.backdrop.uniforms.view,
+    });
     this.strings = new Strings(this.scene, rand);
     this.effects.wire = s => this.strings.drawn(s);
     this.carried = new Carried();
@@ -79,7 +85,8 @@ export class Stage {
   async load(progress = () => {}) {
     const { info, photo, paint, env: room, set, characters } = await loadAssets(progress);
     this.characters.models = characters;
-    this.photos = { photo, paint, room, info };
+    this.photos = { photo, paint, env: room, info, set };
+    this.areas.add(this.areas.shown, this.photos);
     this.backdrop.setGeometry(set, info);
     this.lights.place(info);
     this.strings.setLights(this.lights);
@@ -91,14 +98,36 @@ export class Stage {
   develop() {
     const { photos: n, renderer } = this;
     this.backdrop.setPhotos(renderer, n);
-    this.lights.room(renderer, n.room, n.info.env);
+    this.lights.room(renderer, n.env, n.info.env);
+  }
+  /** Another place in the piano, put up while the lights are down. */
+  move(area) {
+    this.photos = area;
+    this.backdrop.setGeometry(area.set, area.info);
+    this.lights.place(area.info);
+    this.characters.setLights(this.lights);
+    this.develop();
+    this.dress();
+    this.sharpened = false;
+    this.display.stale = true;
+  }
+  /** What the photograph can't say for itself. */
+  dress() {
+    const { gloss, shade, beam } = this.areas.look(),
+      u = this.backdrop.uniforms;
+    u.gloss.value = this.level.mirror ? GLOSS * gloss : 0;
+    u.shade.value.set(...shade);
+    this.postprocessing.blurChain.up.uniforms.beam.value.set(...beam);
   }
   /** A photograph in twice the detail, for a screen that would show it. Asked for once, and the fight goes on meanwhile. */
   async sharpen() {
     this.sharpened = true;
+    const { photos } = this;
+    if (this.areas.shown !== 'soundboard' || photos.large) return; // only the first has one
     try {
-      this.photos.photo = await largePhoto();
-      this.backdrop.setPhotos(this.renderer, this.photos);
+      photos.photo = await largePhoto();
+      photos.large = true;
+      if (photos === this.photos) this.backdrop.setPhotos(this.renderer, photos);
     } catch {
       /* the usual one will do */
     }
@@ -155,7 +184,7 @@ export class Stage {
       level = (this.level = LEVELS[name]);
     this.postprocessing.configure(level);
     this.lights.configure(level, this.settings);
-    this.backdrop.uniforms.gloss.value = level.mirror ? GLOSS : 0;
+    this.dress();
     const chosen = { flashes: this.settings.flashes, detail: level.detail };
     for (const part of [this.effects, this.strings, this.glass]) part.configure(chosen);
     this.overlay.now.quality = this.settings.quality === 'auto' ? `auto: ${name}` : name;
@@ -199,6 +228,8 @@ export class Stage {
     this.lights.reset();
     this.camera.reset();
     this.backdrop.reset();
+    this.areas.reset();
+    this.ground.reset();
   }
 
   // ── One picture ───────────────────────────────────────────────────────────
@@ -207,6 +238,12 @@ export class Stage {
     this.still = dt === 0;
     const { lights, camera, effects, characters, strings, bodies, backdrop } = this,
       slow = W.hitstop > 0 ? dt * SLOWED : dt;
+    const up = this.areas.pose(W.area, dt);
+    this.lights.dim(up);
+    this.postprocessing.lit = backdrop.uniforms.lit.value = up;
+    this.ground.pose(W, dt);
+    backdrop.uniforms.contest.value = this.ground.contest;
+    backdrop.uniforms.clock.value = W.t || 0;
     camera.pose(W, dt);
     effects.begin();
     const heard = W.heard || W.events;

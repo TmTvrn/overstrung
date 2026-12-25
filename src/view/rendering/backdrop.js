@@ -36,6 +36,7 @@ function nearestFirst(geometry, eye) {
 
 const EXAGGERATE = 3.5; // the camera hardly moves; its effect on a glint is made this much larger
 
+let developer = null; // kept, so that a change of scene compiles nothing
 /** Turns a picture stored in a curve into plain light, once, so no pixel ever has to again. */
 export function decode(renderer, texture, { top, gamma }, width, height, mipmaps = false) {
   const out = new THREE.WebGLRenderTarget(width, height, {
@@ -45,13 +46,15 @@ export function decode(renderer, texture, { top, gamma }, width, height, mipmaps
     minFilter: mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
     wrapT: THREE.MirroredRepeatWrapping,
   });
-  const m = screenMaterial(
-    { from: { value: texture }, curve: { value: new THREE.Vector2(top, gamma) } },
+  developer ||= screenMaterial(
+    { from: { value: null }, curve: { value: new THREE.Vector2() } },
     'uniform sampler2D from; uniform vec2 curve; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(from, vUv).rgb, vec3(curve.y))*curve.x, 1.); }',
   );
-  drawFullScreen(renderer, m, out);
+  developer.uniforms.from.value = texture;
+  developer.uniforms.curve.value.set(top, gamma);
+  drawFullScreen(renderer, developer, out);
   renderer.setRenderTarget(null);
-  m.dispose();
+  developer.uniforms.from.value = null;
   return out;
 }
 
@@ -70,8 +73,8 @@ const VERTEX = /* glsl */ `
   }`;
 
 const FRAGMENT = fires => /* glsl */ `
-  uniform sampler2D photo, paint, mirror; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home;
-  uniform vec2 pixel; uniform float boards, gloss, blaze, hush;
+  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade;
+  uniform vec2 pixel; uniform float boards, gloss, blaze, hush, lit, contest, clock; uniform vec2 span;
   varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <packing>
@@ -86,13 +89,18 @@ const FRAGMENT = fires => /* glsl */ `
     vec3 c = texture2D(photo, uv, -.6).rgb, N = normalize(vN);
     // What the lamp doesn't reach, the window and the room still do. Nothing here throws a shadow past the rim.
     if (abs(vP.x) < 13.4 && abs(vP.z) < 8.6) { SpotLightShadow S = spotLightShadows[0];
-      c *= mix(vec3(.17,.20,.27), vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }
+      c *= mix(shade, vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }
     // The work lamp follows you a little.
     vec2 o = (vP.xz - pool.xy)*vec2(.85,1.); c *= mix(1., mix(.74, 1.62, exp(-dot(o,o)*.11)), pool.w);
+    float polish = gloss;
     if (boards > .5) {
+      // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
+      if (contest > 0.) { float mine = texture2D(won, vP.xz/span*.5 + .5).r, edge = mine*(1. - mine)*4., grey = dot(c, vec3(.3,.6,.1));
+        vec3 dull = mix(vec3(grey), c, .45)*vec3(.50,.53,.58), bright = mix(vec3(grey), c, 1.18)*(1.34 + .10*sin(vP.x*.55 + vP.z*.35 - clock*1.6));
+        c = mix(c, mix(dull, bright, mine) + c*edge*1.5, contest); polish = mix(gloss, mix(gloss*.2, gloss + 1.4, mine), contest); }
       // Lacquer over the wood: a mirror one part in twenty clear, more at a slant.
-      if (gloss > 0.) { float slant = 1. - max(normalize(cameraPosition - vP).y, 0.); vec2 s = gl_FragCoord.xy*pixel;
-        c += texture2D(mirror, vec2(1. - s.x, s.y)).rgb*gloss*(.05 + .95*slant*slant*slant*slant*slant); }
+      if (polish > 0.) { float slant = 1. - max(normalize(cameraPosition - vP).y, 0.); vec2 s = gl_FragCoord.xy*pixel;
+        c += texture2D(mirror, vec2(1. - s.x, s.y)).rgb*polish*(.05 + .95*slant*slant*slant*slant*slant); }
     } else {
       // The photograph holds the glints as one eye saw them. Slide them along the metal to where yours sees them.
       float hot = smoothstep(.18, .9, max(c.r, c.g));
@@ -105,12 +113,12 @@ const FRAGMENT = fires => /* glsl */ `
       c += lit*textureLod(paint, uv, 0.).rgb;
     }
     c *= mix(vec3(1.), vec3(.26,.28,.36), hush);
-    gl_FragColor = vec4(squash(c*inside), 1.);
+    gl_FragColor = vec4(squash(c*inside*lit), 1.);
   }`;
 
 export class Backdrop {
-  /** `mirror`: the texture that holds what the lacquer reflects. */
-  constructor(scene, lights, mirror) {
+  /** `mirror`: the texture that holds what the lacquer reflects. `ground`: which of the floor is won. */
+  constructor(scene, lights, mirror, ground) {
     this.lights = lights;
     this.set = new THREE.Group();
     scene.add(this.set);
@@ -129,6 +137,12 @@ export class Backdrop {
       home: { value: new THREE.Vector3(...CAMERA.at) },
       pixel: { value: new THREE.Vector2(1, 1) },
       gloss: { value: 0 },
+      shade: { value: new THREE.Vector3() },
+      won: { value: ground.texture },
+      span: { value: ground.half },
+      contest: { value: 0 },
+      clock: { value: 0 },
+      lit: { value: 1 }, // the house lights, down between two places
       hush: { value: 0 }, // the room holding its breath while a trap goes off
       blaze: { value: 0 }, // how much is burning; mostly nothing
     };
@@ -142,9 +156,18 @@ export class Backdrop {
     this.iron = wear(0);
     this.wood = wear(1);
     this.negative = null;
+    this.built = new Map();
+    this.under = null;
   }
-  /** `geometry`: the set's scene, whose floor is named so. `camera` and `fov`: where the photograph was taken. */
+  /** `geometry`: the set's scene, whose floor is named so. `camera` and `fov`: where the photograph was taken. A place once put up is
+      only hidden when another takes over. */
   setGeometry(geometry, { camera, photoFov }) {
+    for (const o of this.set.children) o.visible = o === this.under;
+    if (this.built.has(geometry)) {
+      for (const o of this.built.get(geometry)) o.visible = true;
+      return;
+    }
+    const first = this.set.children.length;
     const e = new THREE.PerspectiveCamera(photoFov, camera.aspect, 1, 200);
     e.position.set(...camera.at);
     e.lookAt(...camera.to);
@@ -156,8 +179,9 @@ export class Backdrop {
       const floor = o.name.startsWith('floor');
       this.put(nearestFirst(o.geometry.applyMatrix4(o.matrixWorld), camera.at), floor ? this.wood : this.iron);
     });
+    this.built.set(geometry, this.set.children.slice(first));
     // Whatever the geometry leaves open shows the photograph all the same.
-    this.put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2).translate(0, -4, 0), this.iron);
+    this.under ||= this.put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2).translate(0, -4, 0), this.iron);
   }
   put(geometry, material) {
     const m = new THREE.Mesh(geometry, material);
@@ -165,6 +189,7 @@ export class Backdrop {
     m.frustumCulled = false;
     m.renderOrder = 10; // after everything solid, so nothing hidden behind that is ever shaded
     this.set.add(m);
+    return m;
   }
   /** Expose the photograph. Again after a lost context: what was drawn into a texture is gone, the pictures aren't. */
   setPhotos(renderer, { photo, paint, info }) {

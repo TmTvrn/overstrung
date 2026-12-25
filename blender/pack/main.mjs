@@ -107,8 +107,8 @@ async function character(who, how) {
   return shapes;
 }
 
-function room(info) {
-  const parts = readGlb(path.join(MASTERS, 'set.glb'));
+function room(name, info) {
+  const parts = readGlb(path.join(MASTERS, `${name}.glb`));
   return parts.map(p => {
     const before = triangles(p.mesh),
       floor = p.name.startsWith('floor'),
@@ -125,7 +125,14 @@ const only = process.argv.slice(2),
   models = { info, characters: {}, set: null };
 for (const [who, how] of Object.entries(CAST))
   models.characters[who] = only.length && !only.includes(who) && old.characters?.[who] ? old.characters[who] : await character(who, how);
-models.set = only.length && !only.includes('set') && old.set ? old.set : room(info);
+models.set = only.length && !only.includes('set') && old.set ? old.set : room('set', info);
 fs.writeFileSync(file, JSON.stringify(models));
+for (const area of ['hammers', 'keys', 'pedals', 'concert']) {
+  if (only.length && !only.includes(area)) continue;
+  const info = JSON.parse(fs.readFileSync(path.join(MASTERS, `${area}.json`)));
+  const to = path.join(ASSETS, `${area}.json`);
+  fs.writeFileSync(to, JSON.stringify({ info, set: room(area, info) }));
+  console.log(`${area}.json ${kb(fs.statSync(to).size)}`);
+}
 const all = fs.readdirSync(ASSETS).map(f => fs.statSync(path.join(ASSETS, f)).size);
 console.log(`models.json ${kb(fs.statSync(file).size)}; all the assets ${kb(all.reduce((a, b) => a + b, 0))}`);

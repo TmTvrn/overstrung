@@ -49,16 +49,17 @@ export class BlurChain {
         texel: { value: new THREE.Vector2() },
         shares: { value: new THREE.Vector2() },
         shaft: { value: 0 },
+        beam: { value: new THREE.Vector3(1, 0.62, 0.3) },
         time: { value: 0 },
       },
-      /* glsl */ `uniform sampler2D from, own; uniform vec2 texel, shares; uniform float shaft, time; varying vec2 vUv;
+      /* glsl */ `uniform sampler2D from, own; uniform vec2 texel, shares; uniform vec3 beam; uniform float shaft, time; varying vec2 vUv;
       vec3 at(float x, float y){ return texture2D(from, vUv + vec2(x,y)*texel).rgb; }
       void main(){ vec3 c = (at(-.5,-.5) + at(.5,-.5) + at(-.5,.5) + at(.5,.5))/6. + (at(-1.,0.) + at(1.,0.) + at(0.,-1.) + at(0.,1.))/12.;
         c *= shares.x; if (shares.y > 0.) c += texture2D(own, vUv).rgb*shares.y;
         // The lamp's own light, hanging in a century of dust. Too soft to need more pixels than this.
         if (shaft > 0.) { vec2 d = (vUv - vec2(${LAMP}))*vec2(1.7778, 1.); float far = length(d); d /= far;
           float along = dot(d, vec2(.816, -.578)), side = dot(d, vec2(.578, .816)), streaks = .7 + .3*sin(side*31. + time*.05)*sin(side*53. - time*.083);
-          c += vec3(1., .62, .30)*shaft*smoothstep(.945, 1., along)*streaks*exp(-far*1.3); }
+          c += beam*shaft*smoothstep(.945, 1., along)*streaks*exp(-far*1.3); }
         gl_FragColor = vec4(c, 1.); }`,
     );
   }
@@ -139,6 +140,7 @@ export class PostProcessing {
   constructor() {
     this.shot = createTarget({ samples: 4, depthBuffer: true, resolveDepthBuffer: false });
     this.blurChain = new BlurChain();
+    this.lit = 1; // the house lights
     this.small = createTarget(); // half size, for the soft border
     this.bright = createTarget();
     this.down = GLOW.map(() => createTarget());
@@ -202,7 +204,7 @@ export class PostProcessing {
     for (let i = 0; i <= last; i++) this.blurChain.halve(r, i ? this.down[i - 1] : this.bright, this.down[i]);
     this.blurChain.double(r, this.down[last], this.up[last], GLOW[last]);
     for (let i = last - 1; i >= 0; i--) {
-      if (!i) this.blurChain.up.uniforms.shaft.value = SHAFT;
+      if (!i) this.blurChain.up.uniforms.shaft.value = SHAFT * this.lit;
       this.blurChain.double(r, this.up[i + 1], this.up[i], 1, this.down[i], GLOW[i]);
     }
     this.blurChain.up.uniforms.shaft.value = 0;

@@ -1,0 +1,162 @@
+{
+ "about": "Game space, y up. set.webp was taken by the game camera with its frustum widened: tan(fov/2) * over, both ways. Project with a camera at/to and fov=photoFov, or take normal screen uv and use (uv - 0.5) / over + 0.5.",
+ "camera": {
+  "at": [
+   0.0,
+   29.04,
+   24.13
+  ],
+  "to": [
+   0.0,
+   0.7,
+   0.35
+  ],
+  "fov": 26.0,
+  "aspect": 1.7777777777777777
+ },
+ "over": 1.12,
+ "photoFov": 28.995144008551023,
+ "size": [
+  960,
+  540
+ ],
+ "photo": {
+  "file": "concert.webp",
+  "top": 4.0,
+  "gamma": 2.6,
+  "decode": "linear = pow(texel, gamma) * top; load as NoColorSpace"
+ },
+ "paint": {
+  "file": "concert-paint.webp",
+  "gamma": 2.2,
+  "decode": "linear = pow(texel, 2.2); or load as sRGB"
+ },
+ "env": {
+  "file": "concert-env.webp",
+  "top": 60.0,
+  "gamma": 4.0,
+  "at": [
+   0,
+   0.8,
+   0
+  ],
+  "decode": "linear = pow(texel, gamma) * top; equirect in three's own orientation"
+ },
+ "key": {
+  "at": [
+   -12.5,
+   23,
+   -9.5
+  ],
+  "to": [
+   0.0,
+   0,
+   0.2
+  ],
+  "color": [
+   1.0,
+   0.86,
+   0.66
+  ],
+  "watts": 36000,
+  "cone": 29,
+  "blend": 1.0,
+  "radius": 0.9
+ },
+ "cold": {
+  "at": [
+   27,
+   14,
+   -20
+  ],
+  "to": [
+   4,
+   0,
+   -2
+  ],
+  "color": [
+   1.0,
+   0.16,
+   0.2
+  ],
+  "watts": 5200,
+  "size": 6.0
+ },
+ "fill": {
+  "at": [
+   4,
+   26,
+   22
+  ],
+  "color": [
+   1.0,
+   0.7,
+   0.6
+  ],
+  "watts": 1500,
+  "size": 16.0
+ },
+ "floor": [
+  [
+   -11.2,
+   7.0
+  ],
+  [
+   11.2,
+   7.0
+  ],
+  [
+   12.0,
+   6.2
+  ],
+  [
+   12.0,
+   1.4
+  ],
+  [
+   11.5,
+   -0.9
+  ],
+  [
+   10.2,
+   -3.0
+  ],
+  [
+   8.0,
+   -4.9
+  ],
+  [
+   5.2,
+   -6.3
+  ],
+  [
+   2.2,
+   -7.0
+  ],
+  [
+   -11.2,
+   -7.0
+  ],
+  [
+   -12.0,
+   -6.2
+  ],
+  [
+   -12.0,
+   6.2
+  ]
+ ],
+ "rim": {
+  "felt": [
+   0,
+   0.4,
+   0.35
+  ],
+  "iron": [
+   0.34,
+   1.26,
+   0.85
+  ],
+  "about": "[starts, ends (outside the floor outline), height]"
+ }
+}

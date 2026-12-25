@@ -11,7 +11,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 # The key is the lamp the game stands up too, so it throws the shadows. `size`: how soft. `world`: the dark between.
 LIGHT = {
     'hammers': dict(key=dict(at=(-15.5, 21, -8.5), to=(0.2, 0, -0.5), color=(1.0, 0.84, 0.60), watts=25000), cold=dict(at=(28, 16, -22), to=(5, 0, -1), color=(0.45, 0.78, 0.95), watts=3000, size=9.0),
-                    fill=dict(at=(4, 26, 22), color=(1.0, 0.92, 0.78), watts=900, size=16.0), world=(0.020, 0.022, 0.017)),
+                    fill=dict(at=(4, 26, 22), color=(1.0, 0.92, 0.78), watts=2600, size=16.0), world=(0.020, 0.022, 0.017)),
     'keys': dict(key=dict(at=(-13.5, 20, -14.5), to=(0.4, 0, -0.4), color=(0.44, 0.63, 1.0), watts=25000), cold=dict(at=(25, 6, 6), to=(9, 0, 1), color=(1.0, 0.48, 0.17), watts=1500, size=3.0),
                  fill=dict(at=(4, 26, 22), color=(0.50, 0.66, 1.0), watts=1300, size=16.0), world=(0.010, 0.014, 0.026)),
     'pedals': dict(key=dict(at=(-19.5, 14.0, -9.5), to=(0.8, 0, -0.2), color=(0.72, 0.95, 0.86), watts=23000), cold=dict(at=(22, 9, -20), to=(4, 0, -4), color=(1.0, 0.46, 0.16), watts=4200, size=5.0),
@@ -81,7 +81,7 @@ def hammer(p, n, wood_, white, under, lift, seed):
     return e
 def hammers():
     rnd = random.Random(11); MA = wood('maple', (0.26, 0.13, 0.055), (0.55, 0.34, 0.155), 0.8, 0.45); DK = wood('oldmaple', (0.10, 0.045, 0.020), (0.27, 0.14, 0.060), 0.7, 0.5)
-    CR = B.felt('cream', (0.66, 0.57, 0.40), 0.4); HE = B.felt('headfelt', (0.74, 0.66, 0.50), 0.0); RED = B.felt('under', (0.36, 0.02, 0.02), 0.2); GR = B.felt('greenroll', (0.02, 0.12, 0.07), 0.6); BR = metal('brass', (0.80, 0.52, 0.19), 0.22, 0.12); BT = plain('bootfelt', (0.70, 0.64, 0.52), 0.95); ST = metal('steel', (0.50, 0.49, 0.47), 0.26, 0.15, 0.10); LA = B.lacquer()
+    CR = B.felt('cream', (0.66, 0.57, 0.40), 0.4); HE = B.felt('headfelt', (0.88, 0.80, 0.64), 0.0); RED = B.felt('under', (0.36, 0.02, 0.02), 0.2); GR = B.felt('greenroll', (0.02, 0.12, 0.07), 0.6); BR = metal('brass', (0.80, 0.52, 0.19), 0.22, 0.12); BT = plain('bootfelt', (0.70, 0.64, 0.52), 0.95); ST = metal('steel', (0.50, 0.49, 0.47), 0.26, 0.15, 0.10); LA = B.lacquer()
     plain('mark', (0.20, 0.16, 0.11), 0.95)
     block('floor', (60, 40, 0.4), (0, 2, -0.2), 0, baize()); cushion_rim(CR); B.sweep('rail', SQUARE, MA, 0.10, 0.02, 4)
     for i, (p, n) in enumerate(back_and_curve(1.34, 2.75)): # One is always about to fall.
