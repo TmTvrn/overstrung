@@ -4,6 +4,7 @@ const PLACE = 'overstrung.records';
 /** Which way is better, and whether only a win counts. An encore is never won, and there longer is better. */
 const BETTER = {
   wave: {},
+  score: {},
   time: { less: true, won: true },
   hurts: { less: true, won: true },
   trapped: {},

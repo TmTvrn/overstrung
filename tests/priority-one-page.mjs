@@ -24,7 +24,9 @@ try {
   assert.match(await el('now').textContent(), /Pack/);
   await el('stop').click();
   await el('files').setInputFiles({ name: 'bad.osp', mimeType: 'application/octet-stream', buffer: Buffer.alloc(2) });
-  await el('status').getByText(/Invalid OSP1/).waitFor();
+  await el('status')
+    .getByText(/Invalid OSP1/)
+    .waitFor();
   assert.equal(await el('controls').isVisible(), false);
   assert.deepEqual(g.problems, []);
   console.log('PASS private review');

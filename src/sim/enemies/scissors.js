@@ -1,4 +1,5 @@
 // The Scissors: stalk upright on their points and cut strings. The end of your best one.
+import { shoot } from '../shots.js';
 import { hurtPlayer } from '../combat.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../geometry.js';
@@ -62,13 +63,15 @@ function stalk(W, f) {
   f.gape = Math.max(0.06, f.gape - DT * 3);
   let s = stringOf(W, f.prey);
   const inTheWay = stringOf(W, f.leans);
+  const rescue = f.champion && bellWire(W, f);
   if (inTheWay) s = inTheWay;
+  else if (rescue) s = rescue;
   else if (!isTaut(s) || f.wait < -4) s = choose(W, f);
   f.prey = s ? s.id : 0;
   let gx = p.x;
   let gz = p.z;
   let gap = hyp(p.x - f.x, p.z - f.z);
-  f.forYou = !s || (!inTheWay && gap <= NEAR_YOU);
+  f.forYou = !s || (!inTheWay && !rescue && gap <= NEAR_YOU);
   if (!f.forYou) {
     const n = nearestOnString(f.x, f.z, s);
     gap = n.d;
@@ -87,6 +90,26 @@ function stalk(W, f) {
     f.stung = 0;
   }
 }
+/** The brass shears cut the nearest side of the Bell's trap, even when baited. */
+function bellWire(W, f) {
+  const bell = W.enemies.find(o => o.kind === 'bell' && !o.dead);
+  if (!bell) return;
+  const trap = W.cells.find(c => c.tuned && c.enemies.includes(bell.id));
+  if (!trap) return;
+  let best;
+  let near = Infinity;
+  for (const id of trap.strings) {
+    const s = stringOf(W, id);
+    if (!isTaut(s)) continue;
+    const gap = nearestOnString(f.x, f.z, s).d;
+    if (gap < near) {
+      best = s;
+      near = gap;
+    }
+  }
+  return best;
+}
+
 /** The one in your hands first, then the one doing the most: closing off a space, or near you. */
 function choose(W, f) {
   const p = W.player;
@@ -154,6 +177,14 @@ function bite(W, f, s) {
   if (n.d >= SNIP.bite) return;
   const { x, z } = n;
   closed(W, f, s.id, x, z);
+  // Each severed end carries a tooth away from the cut. Step off the
+  // line or lay a crossing wire to steal them. A missed snip fires nothing.
+  if (f.champion) {
+    const a = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]);
+    for (const dir of [a, a + Math.PI]) {
+      shoot(W, x, z, dir, 7 * W.rules.shot, { from: f.id, ammo: 'gear' });
+    }
+  }
   dropString(W, s, x, z);
 }
 function closed(W, f, string, x, z) {

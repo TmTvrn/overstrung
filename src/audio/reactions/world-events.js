@@ -17,6 +17,12 @@ function land(a, kind, x, z) {
     hit('thimble', 0, { vol: 0.34, rate: 0.9, hold: 0.09 });
     hit('lead', 0, { vol: 0.34 });
     for (let i = 0; i < 4; i++) hit('pin', 0.02 + i * 0.023, { vol: 0.2, rate: a.vary(0.2) });
+  } else if (kind === 'bobbin') {
+    hit('biteWood', 0, { vol: 0.45 });
+    hit('biteWood', 0.09, { vol: 0.22 });
+  } else if (kind === 'fork' || kind === 'bell') {
+    hit('thump', 0, { vol: kind === 'bell' ? 0.55 : 0.3 });
+    STRUCK[kind](a, { vol: 0.42, x, z });
   } else if (kind === 'marble') {
     hit('glass', 0, { vol: 0.55, rate: 0.72 });
     hit('thump', 0, { vol: 0.62 });
@@ -78,6 +84,16 @@ const FALLS = {
     a.one('glass', { vol: 0.7, rate: 0.8, x, z, rank: 2 });
     settle(a, 'glass', 7, { after: 0.16, gap: 0.2, quicker: 0.74, vol: 0.4, quieter: 0.72, rate: 0.95, x, z });
   },
+  bobbin(a, x, z) {
+    settle(a, 'biteWood', 4, { after: 0.12, gap: 0.13, quicker: 0.7, vol: 0.35, quieter: 0.76, rate: 1.2, x, z });
+  },
+  fork(a, x, z) {
+    a.one('shear', { at: a.now + 0.14, vol: 0.44, rate: 1.3, fall: 4, x, z });
+  },
+  bell(a, x, z) {
+    a.one('thimble', { at: a.now + 0.15, vol: 0.55, rate: 0.48, x, z, rank: 2 });
+    a.one('lead', { at: a.now + 0.4, vol: 0.3, x, z });
+  },
   scissors(a, x, z) {
     const at = a.now;
     a.one('snip', { vol: 0.5, rate: 0.8, x, z, rank: 2 });
@@ -98,6 +114,9 @@ const FALLS = {
 };
 /** Being struck, and shrugging off lead. */
 const STRUCK = {
+  bobbin: (a, o) => a.one('biteWood', o),
+  fork: (a, o) => a.one('shear', { ...o, rate: 1.3, hold: 0.18 }),
+  bell: (a, o) => a.one('thimble', { ...o, rate: 0.55 }),
   marble: (a, o) => a.one('glass', o),
   scissors: (a, o) => a.one('shear', { ...o, hold: 0.4 }),
   thimble: (a, o) => a.one('thimble', o),
@@ -120,8 +139,12 @@ export const WORLD_EVENTS = {
     a.mixer.dip(0.3, 0.9);
     a.mixer.clear(900, 0.2, 10, 4);
   },
-  spit(a, { x, z }) {
-    a.one('spit', { vol: 0.64, rate: a.vary(), x, z, lane: 'tell' });
+  spit(a, { x, z, ammo, kind }) {
+    const tell = { x, z, lane: 'tell', rank: 2 };
+    if (ammo === 'gear') a.one('biteIron', { ...tell, vol: 0.53, rate: 1.35, hold: 0.09 });
+    else if (ammo === 'bolt') a.one('spang', { ...tell, vol: 0.46, rate: 1.8, hold: 0.11 });
+    else if (kind === 'bell') a.one('spit', { ...tell, vol: 0.7, rate: 0.65 });
+    else a.one('spit', { vol: 0.64, rate: a.vary(), x, z, lane: 'tell' });
     a.mixer.clear(1300, 0.14, 9, 3);
   },
   snip(a, { x, z }) {
@@ -140,6 +163,8 @@ export const WORLD_EVENTS = {
     if (by === 'scissors') {
       a.one('shear', { vol: 0.34, rate: 0.9, hold: 0.25, x, z });
       a.one('lead', { vol: 0.3, x, z });
+    } else if (by === 'bell') {
+      a.one('thimble', { vol: 0.35, rate: 0.55, hold: 0.05, x, z });
     } else if (by === 'metronome') {
       a.one('knock', { vol: 0.4, x, z });
       a.one('tick', { vol: 0.3, rate: 0.8, x, z });

@@ -1,0 +1,40 @@
+import { createElement } from '../dom.js';
+import { GOAL, TOUR, stopAt } from '../../shared/tour.js';
+
+function write(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+// Set into the dark apron above the action. Reserve the centre for a
+// changing objective and leave the chalk and string visible underneath.
+export class Arcade {
+  constructor(root) {
+    const strip = (this.strip = createElement('div', 'ov-arcade', root));
+    strip.hidden = true;
+    this.place = createElement('span', 'ov-place', strip);
+    this.task = createElement('span', 'ov-task', strip);
+    this.score = createElement('span', 'ov-points', strip);
+    this.load = createElement('span', 'ov-load', strip);
+  }
+  update(F) {
+    const visible = F.mode === 'play' && F.wave > F.startWave;
+    if (this.strip.hidden === visible) this.strip.hidden = !visible;
+    if (!visible) return;
+    const i = stopAt(F.wave);
+    const { score, streak } = F.tally;
+    const stage = F.encore ? 'Encore · ' + F.wave : '1–' + (i + 1) + '   ' + TOUR[i].name;
+    write(this.place, stage + (F.shield ? '   ·   Shield' : ''));
+    write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
+    const bell = F.enemies.find(f => f.kind === 'bell');
+    let task = '';
+    if (F.territory) task = F.secured ? '' : 'Floor  ' + F.percent + '% / ' + GOAL + '%';
+    else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
+    write(this.task, task);
+    const held = F.shots.filter(q => q.held);
+    const types = new Set(
+      held.map(q => (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead')),
+    );
+    const ammo = held.length ? [...types].join(' + ') + (held.length > 1 ? ' ×' + held.length : '') : '';
+    write(this.load, [F.overdrive ? 'Overdrive' : '', ammo].filter(Boolean).join('  ·  '));
+  }
+}

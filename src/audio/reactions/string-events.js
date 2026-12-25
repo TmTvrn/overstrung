@@ -46,7 +46,7 @@ export const STRING_EVENTS = {
     const silent = a.wires.active;
     if (a.apart('taut', 0.02)) a.note('wire', a.pitch(string), { vol: 0.1, lp: 1800, hold: 0.25, x, z, lane, silent });
   },
-  catch(a, { string, x, z, count = 1, heavy }) {
+  catch(a, { string, x, z, count = 1, heavy, ammo }) {
     if (heavy) {
       a.one('glass', { vol: 0.5, rate: 0.55, lp: 4500, x, z, lane, rank: 2 });
       a.one('thump', { vol: 0.6, x, z, lane, rank: 2 });
@@ -54,9 +54,30 @@ export const STRING_EVENTS = {
       a.note('wire', a.deep(string), { vol: 0.34, lp: 900, hold: 0.3, fall: 2, tau: 0.08, x, z, lane, silent });
       a.apart('catch', 0);
     } else if (a.apart('catch', 0.03)) {
+      if (ammo === 'gear') a.one('biteIron', { vol: 0.28, hold: 0.06, x, z, lane });
+      if (ammo === 'bolt') a.one('zip', { vol: 0.22, rate: 2, hold: 0.07, x, z, lane });
       const up = Math.min(7, count - 1); // each one it holds stretches it a little tighter
       a.one('thup', { vol: 0.5, rate: 2 ** ((a.deep(string) + up - 41) / 12), x, z, lane, rank: 2 });
     }
+  },
+  // Leave the first instant to the trap and the things it broke.
+  charged(a, { x, z }) {
+    a.one('zip', { at: a.now + 0.24, vol: 0.26, rate: 1.5, hold: 0.13, x, z });
+  },
+  shield(a, { x, z }) {
+    a.one('biteIron', { vol: 0.65, rate: 0.72, x, z, rank: 2 });
+  },
+  claimed(a, { x, z }) {
+    a.one('stamp', { at: a.now + 0.32, vol: 0.42, x, z, rank: 2 });
+  },
+  overdrive(a, { x, z }) {
+    a.one('whip', { vol: 0.52, rate: 1.45, x, z, lane, rank: 2 });
+  },
+  ricochet(a, { x, z }) {
+    if (a.apart('ricochet', 0.055)) a.one('biteIron', { vol: 0.46, rate: 1.6, fall: 6, x, z, rank: 2 });
+  },
+  discharge(a, { x, z }) {
+    if (a.apart('discharge', 0.08)) a.one('spang', { vol: 0.48, rate: 2, hold: 0.15, x, z, rank: 2 });
   },
   loose(a, { string, x, z, power = 0.5, count = 0 }) {
     const n = a.pitch(string);

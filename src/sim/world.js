@@ -1,4 +1,6 @@
 // The whole state of a game, and one tick of it. The shape of W is in docs/architecture.md.
+import { territory } from './territory.js';
+import { TOUR, stopAt } from '../shared/tour.js';
 import { seededRandom } from '../shared/random.js';
 import { keepIn } from '../shared/arena.js';
 import { stepEnemies } from './enemies/index.js';
@@ -21,6 +23,14 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     tick: 0,
     mode: 'play',
     wave,
+    startWave: wave,
+    area: TOUR[stopAt(wave + 1)].id,
+    claimed: [],
+    percent: 0,
+    territory: false,
+    secured: false,
+    overdrive: false,
+    shield: false,
     level,
     encore,
     hitstop: 0,
@@ -69,6 +79,7 @@ export function step(W, input) {
   stepShots(W);
   lendHand(W);
   stepSpaces(W);
+  territory(W);
   sweepUp(W);
   countEvents(W);
   return W;

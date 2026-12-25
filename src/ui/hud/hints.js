@@ -45,18 +45,29 @@ const breaks = kind => e => e.type === 'die' && e.kind === kind;
 const LESSONS = [
   { name: 'key', always: true, due: sees('key'), done: breaks('key') },
   { name: 'out', due: heldIn, done: closes },
+  {
+    name: 'ring',
+    due: F => F.cells.some(c => c.tuned && c.sprung && c.enemies.length),
+    done: e => e.type === 'chord' && e.cause === 'dash',
+  },
+  { name: 'claim', due: F => F.territory && !F.secured, done: e => e.type === 'claimed' },
+  { name: 'bell', due: sees('bell'), done: breaks('bell') },
   { name: 'pins', always: true, due: stubborn, done: breaks('cushion') },
   { name: 'trap', due: F => F.offered > 0.5 && !holding(F), done: closes },
   { name: 'haul', due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
   { name: 'open', due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
   { name: 'loose', due: F => holding(F) && inHand(F)?.loads > 0, done: e => e.type === 'loose' && e.count > 0 },
+  { name: 'gear', due: sees('bobbin'), done: e => e.type === 'ricochet' },
+  { name: 'bolt', due: sees('fork'), done: e => e.type === 'discharge' },
+  { name: 'charged', due: F => F.overdrive && !holding(F), done: e => e.type === 'overdrive' },
   { name: 'draw', due: F => holding(F) && F.player.draw < 0.4, done: e => e.type === 'loose' && e.power > 0.4 },
   {
     name: 'move',
+    state: true,
     due: F => F.t > 3, // after the first name has gone
-    done: (e, F) => F.player.vx ** 2 + F.player.vz ** 2 > 9,
+    done: F => F.player.vx ** 2 + F.player.vz ** 2 > 9,
   },
-  { name: 'string', due: F => F.enemies.length > 0 && !holding(F), done: e => e.type === 'bite' },
+  { name: 'hold', due: F => F.enemies.length > 0 && !holding(F), done: holding, state: true },
   { name: 'catch', after: 'draw', due: danger, done: e => e.type === 'catch' },
   { name: 'jam', due: F => boss(F)?.mode === 'sweep', done: e => e.type === 'jam' },
   { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 2, done: e => e.type === 'dash' },
@@ -99,8 +110,13 @@ export class Hints {
     for (let i = 0; i < LESSONS.length; i++) {
       const lesson = LESSONS[i];
       if (this.records.taught(lesson.name)) continue;
-      let done = lesson.name === 'move' && lesson.done(null, F);
-      for (let k = 0; k < F.heard.length && !done; k++) done = lesson.name !== 'move' && lesson.done(F.heard[k], F);
+      let done = lesson.state && lesson.done(F);
+      if (!lesson.state)
+        for (const e of F.heard)
+          if (lesson.done(e, F)) {
+            done = true;
+            break;
+          }
       if (!done) continue;
       this.records.teach(lesson.name);
       if (this.now === lesson) this.learnt = true;

@@ -1,7 +1,10 @@
+import { SCISSORS_START } from '../src/shared/tour.js';
 // Exercise the optional effects without needing a recording or a network connection.
 import assert from 'node:assert/strict';
 import { createSoundCard } from './sound-card.mjs';
 import { AudioEngine } from '../src/audio/index.js';
+import { previewTake } from '../src/dev/priority-one.js';
+import { prepareTake, targetFor, rate } from '../src/dev/prepare-take.js';
 import { decodePack } from '../src/audio/priority-one.js';
 import { createWorld, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
@@ -9,6 +12,34 @@ import { createBot } from '../src/dev/bot/index.js';
 const limits = { crack: 2, gears: 2, slab: 1, clunk: 1, snip: 3, blades: 2 };
 const names = Object.keys(limits);
 const card = createSoundCard();
+
+// A sharp peak followed by a quiet tail used to cap the whole preview's
+// gain. Sixty milliseconds of leading silence also survived on the page.
+const reference = targetFor('snip');
+const delay = 0.06 * rate;
+const delayed = new Float32Array(reference.length + 2 * delay);
+delayed.set(
+  reference.map(v => v * 0.1),
+  delay,
+);
+delayed[delay] = 1;
+const context = {
+  createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate }),
+};
+const input = context.createBuffer(1, delayed.length, rate);
+input.copyToChannel(delayed, 0);
+const preview = previewTake(context, 'snip', input);
+const { samples, actual, target } = prepareTake(delayed, 'snip');
+assert.deepEqual(preview.getChannelData(0), samples);
+assert.equal(
+  samples.findIndex(v => v !== 0),
+  144,
+);
+assert.ok(samples.length < reference.length);
+assert.ok(Math.abs(actual - target) < 0.2);
+assert.ok(samples.every(v => Math.abs(v) <= 0.98002 && Number.isInteger(v * 32768)));
+assert.throws(() => prepareTake(new Float32Array(rate), 'snip'), /Silent/);
+console.log('PASS P1 preview and pack trim, transient limiting, loudness and PCM precision');
 
 function pack(entries, samples = []) {
   const json = new TextEncoder().encode(JSON.stringify(entries));
@@ -22,9 +53,7 @@ function pack(entries, samples = []) {
 }
 
 const partial = pack([{ name: 'snip', frames: 4 }], [-32768, -1, 0, 32767]);
-const subset = decodePack(partial, {
-  createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate }),
-});
+const subset = decodePack(partial, context);
 const [snip] = subset.snip;
 assert.equal(snip.numberOfChannels, 1);
 assert.equal(snip.sampleRate, 48000);
@@ -53,7 +82,13 @@ bad(large.buffer);
 console.log('PASS OSP1 signed PCM, partial directory, size and take limits');
 
 const entries = names.flatMap(name => Array(limits[name]).fill({ name, frames: 1 }));
-const bank = decodePack(pack(entries, entries.map((_, i) => i + 1)), card);
+const bank = decodePack(
+  pack(
+    entries,
+    entries.map((_, i) => i + 1),
+  ),
+  card,
+);
 const probe = new AudioEngine(card);
 probe.voices.play = buffer => buffer;
 probe.installPriorityOne(subset);
@@ -92,7 +127,7 @@ const calls = players.map(engine => {
   };
   return log;
 });
-const world = createWorld({ seed: 2, wave: 3 });
+const world = createWorld({ seed: 2, wave: SCISSORS_START });
 const bot = createBot({ seed: 2, skill: 0.85 });
 for (let i = 1; i <= 9000 && world.mode === 'play'; i++) {
   step(world, bot(world));
@@ -116,4 +151,4 @@ for (const name of names) assert.ok(counts[name] > 0, 'missing effect: ' + name)
 const next = absent.dice();
 assert.equal(installed.dice(), next);
 assert.equal(cleared.dice(), next);
-console.log('PASS seed 2, wave 3, identical playback choices and dice', counts);
+console.log('PASS seed 2, Bell & Blades, identical playback choices and dice', counts);

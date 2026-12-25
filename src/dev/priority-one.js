@@ -1,29 +1,19 @@
+import { BOSS_START, SCISSORS_START } from '../shared/tour.js';
 /** Local-only blind comparisons. Sources live in this tab and leave with it. */
 import { createBot } from './bot/index.js';
 import { decodePack, TAKE_LIMITS } from '../audio/priority-one.js';
-import { MANIFEST } from '../audio/synthesis/manifest.js';
-import { measure } from '../audio/physical/lab/level.js';
+import { prepareTake, rate, targetFor } from './prepare-take.js';
 
-const rate = 48000;
 const letter = i => String.fromCharCode(65 + i);
-const target = name => MANIFEST.find(x => x.group === name).make(rate)[0];
-function meter(samples) {
-  const padded = new Float32Array(Math.max(rate, samples.length));
-  padded.set(samples);
-  return measure([padded, padded]);
-}
-function match(ctx, name, buffer) {
-  if (buffer.duration > 6 || buffer.sampleRate !== rate) throw Error('Expected short WAV files decoded at 48 kHz.');
-  const out = ctx.createBuffer(1, buffer.length, rate);
-  const dst = out.getChannelData(0);
+export function previewTake(ctx, name, buffer) {
+  const dst = new Float32Array(buffer.length);
   for (let c = 0; c < buffer.numberOfChannels; c++) {
     const src = buffer.getChannelData(c);
     for (let i = 0; i < src.length; i++) dst[i] += src[i] / buffer.numberOfChannels;
   }
-  const level = meter(dst);
-  if (!(level.peak > 0.0001) || !Number.isFinite(level.lufs)) throw Error('Silent or invalid take.');
-  const gain = Math.min(0.95 / level.peak, 10 ** ((meter(target(name)).lufs - level.lufs) / 20));
-  for (let i = 0; i < dst.length; i++) dst[i] *= gain;
+  const { samples } = prepareTake(dst, name);
+  const out = ctx.createBuffer(1, samples.length, rate);
+  out.copyToChannel(samples, 0);
   return out;
 }
 async function groupsFor(files) {
@@ -38,16 +28,16 @@ async function groupsFor(files) {
     if (!files.length || files.length > 96) throw Error('Choose up to 96 takes or one pack.');
     for (const file of files) {
       const name = /^([a-z]+)-[12]-[1-9]\d*\.wav$/i.exec(file.name)?.[1].toLowerCase();
-      if (!Object.hasOwn(TAKE_LIMITS, name) || file.size > 4e6)
+      if (!Object.hasOwn(TAKE_LIMITS, name) || file.size > 8e6)
         throw Error('Use priority 1 WAV names such as crack-1-1.wav.');
       const decoded = await ctx.decodeAudioData(await file.arrayBuffer());
       const takes = (groups[name] ??= []);
       if (takes.length >= 25) throw Error('Compare at most 25 takes per effect.');
-      takes.push({ buffer: match(ctx, name, decoded), label: file.name });
+      takes.push({ buffer: previewTake(ctx, name, decoded), label: file.name });
     }
   }
   for (const [name, items] of Object.entries(groups)) {
-    const x = target(name),
+    const x = targetFor(name),
       buffer = ctx.createBuffer(1, x.length, rate);
     buffer.copyToChannel(x, 0);
     items.push({ label: 'Current game', buffer });
@@ -110,11 +100,11 @@ export function review(session) {
     } else bank[name] = [groups[name][choice].buffer];
     session.sound.installPriorityOne(bank);
     const seed = 2,
-      wave = all || ['snip', 'blades'].includes(name) ? 3 : 4;
+      wave = all || ['snip', 'blades'].includes(name) ? SCISSORS_START : BOSS_START;
     session.start({ seed, wave });
     run = { world: session.W, bot: createBot({ seed, skill: 0.85 }) };
     $('now').textContent =
-      (all ? 'Pack' : name + ' · ' + letter(choice)) + ' · ' + (wave === 3 ? 'Scissors' : 'Metronome');
+      (all ? 'Pack' : name + ' · ' + letter(choice)) + ' · ' + (wave === SCISSORS_START ? 'Scissors' : 'Metronome');
   }
   function row() {
     stop();

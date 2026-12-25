@@ -150,7 +150,11 @@ function boxing({ W, p, enemies, hot, charge }, M, G, fire) {
       W.strings.some(s => s.old && !s.last) ||
       !can('catch') ||
       enemies.some(
-        f => f.kind === 'cushion' || f.kind === 'key' || (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
+        f =>
+          f.kind === 'bell' ||
+          f.kind === 'cushion' ||
+          f.kind === 'key' ||
+          (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
       );
     M.box = ripe && !charge && !(hot[0]?.t < 0.7) ? findBox(W, M.aim) : null;
   }

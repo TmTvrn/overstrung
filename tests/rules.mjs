@@ -424,7 +424,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
 {
   const warned = {};
   for (let seed = 1; seed <= 12; seed++) {
-    const W = createWorld({ seed, wave: seed % 4 });
+    const W = createWorld({ seed, wave: seed % 10 });
     const began = new Map();
     run(W, 2400, () => {
       W.player.hp = 5;
@@ -442,7 +442,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
   const least = Math.min(...Object.values(warned).flat());
   ok(
     'every attack warns you, for the same time every time',
-    spread.length === 4 && Math.max(...spread) < 3 * DT && least > 0.6,
+    spread.length === 7 && Math.max(...spread) < 3 * DT && least > 0.6,
     Object.entries(warned)
       .map(([kind, a]) => `${kind} ${a[0].toFixed(2)} s`)
       .join(', '),

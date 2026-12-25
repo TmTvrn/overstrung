@@ -1,4 +1,4 @@
-// Shot: lead, and marbles while a string has them. Theirs until a string turns it round, and then yours.
+// Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
 import { hitEnemy, hurtPlayer } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
@@ -9,6 +9,8 @@ import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/
 
 const LIFE = 6; // seconds before a shot that has hit nothing gives up
 const HARD = 22; // thrown faster than this, it does double
+const SKIP = 7; // range for a thrown gear to pick another target
+const BURST = 3.4; // a bolt arcs to bodies within this radius
 const WIRE = 0.16; // half as thick as a string is to a shot
 const THROUGH = 0.85; // what a thrown marble keeps of its speed after knocking something flying,
 const OFF = 0.6; // and after meeting the Metronome
@@ -30,7 +32,7 @@ export function shoot(W, x, z, dir, speed, o) {
     age: 0,
     bounced: 0,
     volley: null, // what it was thrown with: { hits }
-    struck: null, // enemies a heavy one has already gone through
+    struck: null, // enemies already struck by a piercing or skipping shot
     past: false, // it went by you while nothing could touch you, and so it always will have
     spent: 0, // seconds since it hit something: harmless, and on its way out
     dead: false,
@@ -120,7 +122,7 @@ function meetWire(W, q) {
     q.held = first.id;
     first.loads++;
     first.amp = Math.max(first.amp, 0.22);
-    W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads });
+    W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads, ammo: q.ammo });
   } else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
   return true;
 }
@@ -195,9 +197,13 @@ function meetEnemy(W, q) {
   }
   if (!first) return false;
   const hard = q.fierce || hyp(q.vx, q.vz) > HARD;
-  const harm = hitEnemy(W, first, (q.heavy ? 4 : 1) * (hard ? 2 : 1), Math.atan2(q.vz, q.vx), 'shot');
-  if (harm && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
-  if (q.heavy) plough(q, first);
+  const dir = Math.atan2(q.vz, q.vx);
+  const damage = (q.heavy ? 4 : 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
+  strike(W, q, first, damage, dir);
+  if (q.ammo === 'bolt') discharge(W, q, first, dir);
+  if (q.ammo === 'gear' && !q.struck && !ENEMIES[first.kind].fixed && skip(W, q, first)) return true;
+  if (q.heavy || q.charged) plough(q, first);
+  else if (q.ammo) q.dead = true;
   else if (ENEMIES[first.kind].soaks) {
     q.dead = true;
     first.stuck++;
@@ -205,6 +211,44 @@ function meetEnemy(W, q) {
   } else glance(W, q, first);
   return true;
 }
+function strike(W, q, f, damage, dir) {
+  if (hitEnemy(W, f, damage, dir, 'shot') && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
+}
+
+/** The teeth catch once and kick the wheel towards the nearest other body. It still has to get there. */
+function skip(W, q, first) {
+  let next = null;
+  let distance = SKIP;
+  for (const f of W.enemies) {
+    if (f === first || f.dead || f.ghost) continue;
+    const d = hyp(f.x - q.x, f.z - q.z);
+    if (d >= distance) continue;
+    distance = d;
+    next = f;
+  }
+  if (!next) return false;
+  const dir = Math.atan2(next.z - q.z, next.x - q.x);
+  const speed = Math.max(20, hyp(q.vx, q.vz));
+  q.struck = [first.id];
+  q.vx = Math.cos(dir) * speed;
+  q.vz = Math.sin(dir) * speed;
+  W.events.push({ type: 'ricochet', x: q.x, z: q.z, dir });
+  return true;
+}
+
+/** Even a piercing bolt can only shock each body once. A trap-only enemy still gets its usual shove. */
+function discharge(W, q, first, dir) {
+  const { x, z } = first;
+  const arcs = [];
+  for (const f of W.enemies) {
+    if (f === first || f.dead || f.ghost || q.struck?.includes(f.id) || hyp(f.x - x, f.z - z) > BURST) continue;
+    strike(W, q, f, q.charged ? 2 : 1, Math.atan2(f.z - z, f.x - x));
+    arcs.push([f.x, f.z]);
+    if (q.charged) (q.struck ||= []).push(f.id);
+  }
+  W.events.push({ type: 'discharge', x, z, dir, arcs });
+}
+
 /** Once each, and it costs it a little. But nothing goes through the Metronome. */
 function plough(q, f) {
   (q.struck ||= []).push(f.id);

@@ -157,3 +157,45 @@
   width: 7.5em;
   height: 5.5em;
 }
+
+/* Brass numerals on the upper rim, clear of the lower rim's health wire. */
+.ov-arcade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font:
+    var(--size-small) / 1.18 'Overstrung Display',
+    Georgia,
+    serif;
+  letter-spacing: 0.035em;
+  color: #ffdf9b;
+  white-space: pre;
+  text-shadow:
+    0 0.06em 0.05em #130805,
+    0 0 0.25em #130805,
+    0 0 0.35em #130805;
+}
+.is-carded .ov-arcade {
+  visibility: hidden;
+}
+.ov-arcade span {
+  position: absolute;
+  top: calc(1.25 * var(--u));
+}
+.ov-place {
+  left: var(--space-300);
+}
+.ov-points,
+.ov-load {
+  right: var(--space-300);
+}
+.ov-task {
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff2d0;
+}
+.ov-arcade .ov-load {
+  top: calc(3.1 * var(--u));
+  font-family: 'Overstrung Text', Georgia, serif;
+  color: #ffffcb;
+}

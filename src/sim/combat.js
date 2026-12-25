@@ -7,6 +7,12 @@ import { dropString, stringOf } from './strings/wire.js';
 export function hurtPlayer(W, x, z) {
   const p = W.player;
   if (p.safe > 0 || W.mode !== 'play') return false;
+  if (W.shield) {
+    W.shield = false;
+    p.safe = W.rules.mercy;
+    W.events.push({ type: 'shield', x: p.x, z: p.z });
+    return true;
+  }
   p.hp -= 1;
   p.safe = W.rules.mercy;
   W.hitstop = 0.12;

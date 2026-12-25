@@ -5,7 +5,7 @@ import { AimGuide } from './aim-guide.js';
 import { DustFigures } from './dust-figures.js';
 import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
-import { poseProjectiles } from './projectiles.js';
+import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
 
@@ -35,7 +35,9 @@ export class Effects extends Particles {
     this.flashes = 1;
     this.floor = new Sprites(scene, look, 2, { each: 80 });
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
-    this.families = [this.floor, this.air, this.lead, this.chips];
+    this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
+    this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 });
+    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts];
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();

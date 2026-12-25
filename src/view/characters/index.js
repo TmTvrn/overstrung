@@ -4,6 +4,8 @@ import { RigTemplate, Rig } from './rig.js';
 import { Debris } from './debris.js';
 import { onLens, readIris } from './eye.js';
 import { Player } from './player.js';
+import { Bobbin, Fork, Bell } from './workbench.js';
+import { spool, tuningFork, handbell } from './workbench-models.js';
 import { Thimble } from './thimble.js';
 import { Marble, onFront } from './marble.js';
 import { Scissors } from './scissors.js';
@@ -17,6 +19,9 @@ export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'cushion', 'met
 /* `ready`: how many to have made before the curtain, enough that none is ever made in play. */
 const ROLES = {
   tuner: { Act: Player, look: { edge: 1, bright: 1.18 }, eye: onLens, ready: 1 },
+  bobbin: { Act: Bobbin, ready: 3, build: spool, look: { edge: 0.54 } },
+  fork: { Act: Fork, ready: 3, build: tuningFork, look: { edge: 0.42 } },
+  bell: { Act: Bell, ready: 1, build: handbell, look: { edge: 0.48 } },
   thimble: { Act: Thimble, ready: 6 },
   marble: { Act: Marble, look: { glass: true }, eye: onFront, ready: 3 },
   scissors: { Act: Scissors, ready: 2 },
@@ -49,10 +54,10 @@ export class Characters {
     RIM_LIGHT.sky.value.copy(sky);
   }
   ready() {
-    for (const [who, { look, eye, ready, off }] of Object.entries(ROLES)) {
+    for (const [who, { look, eye, ready, off, build }] of Object.entries(ROLES)) {
       this.plans[who] = off
         ? RigTemplate.heap(this.models[off], [[who, 1, 1]])
-        : new RigTemplate(this.models[who], look, eye);
+        : new RigTemplate(build ? build() : this.models[who], look, eye);
       this.idle[who] = Array.from({ length: ready }, () => this.make(who));
     }
     this.wrecks = new Debris(this.scene, this.bodies, this.glass, this.dice, this.models);
@@ -137,7 +142,7 @@ export class Characters {
       p.caught = damp(p.caught, shutIn(W.cells, f.id) ? 1 : 0, 8, dt);
       if (p.caught > 0.01) p.root.position.x += Math.sin(W.t * 74 + f.id) * 0.035 * p.caught;
     }
-    for (let i = this.enemies.length; i--; ) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
+    for (let i = this.enemies.length; i--;) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
     this.wrecks.pose(dt);
   }
 

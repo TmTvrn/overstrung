@@ -13,16 +13,16 @@ const FILE = fs.existsSync(runtime) ? runtime : new URL('./replay.txt', import.m
 const print = createHash('sha256');
 let ticks = 0;
 for (let seed = 1; seed <= 30; seed++) {
-  const W = createWorld({ seed, wave: seed % 4 });
+  const W = createWorld({ seed, wave: seed % 10 });
   const bot = createBot({ skill: [0.85, 0.5, 0.15][seed % 3], seed });
-  for (let i = 1; i < 60 * 150 && (W.mode === 'play' || i % 600); i++) {
+  for (let i = 1; i < 60 * 480 && (W.mode === 'play' || i % 600); i++) {
     step(W, bot(W));
     ticks++;
     if (i % 6 && !W.events.length) continue;
     const { x, z, hp } = W.player;
     print.update(
       JSON.stringify([
-        [W.t, W.mode, x, z, hp],
+        [W.t, W.mode, x, z, hp, W.area, W.percent, W.overdrive, W.shield, W.tally.score],
         W.strings.map(s => [s.id, s.mode, s.bend, s.amp]),
         W.shots.map(q => [q.id, q.x, q.z]),
         W.enemies.map(f => [f.id, f.x, f.z, f.hp, f.mode]),
