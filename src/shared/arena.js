@@ -28,6 +28,7 @@ export const SIZE = {
   scissors: 1.3,
   cushion: 1.2,
   bunny: 1,
+  moth: 1,
   key: 1,
   metronome: 1.2,
   shot: 1.35,

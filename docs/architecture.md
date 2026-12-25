@@ -34,7 +34,7 @@ src/
     house.js             the room's applause: light and a hop that run out from a good trap
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
-    characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share
+    characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share. soft.js makes fur and felt for the ones built in code
     strings/             wire on the graphics chip, and how caught things sit on it and leave
     effects/             sparks, dust, chips; event-effects.js says what each event throws
       trap-plan.js         the trap you could close this instant: aim-guide.js chalks it, dust-figures.js lights it

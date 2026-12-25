@@ -11,6 +11,8 @@ import { Marble, onFront } from './marble.js';
 import { Scissors } from './scissors.js';
 import { Cushion } from './cushion.js';
 import { Bunny } from './bunny.js';
+import { Moth } from './moth.js';
+import { moth } from './moth-model.js';
 import { dustBunny } from './bunny-model.js';
 import { Key } from './key.js';
 import { Metronome } from './metronome.js';
@@ -29,6 +31,7 @@ const ROLES = {
   scissors: { Act: Scissors, ready: 2 },
   cushion: { Act: Cushion, ready: 2 },
   bunny: { Act: Bunny, ready: 6, build: dustBunny, look: { edge: 0.22 } },
+  moth: { Act: Moth, ready: 3, build: moth, look: { edge: 0.3 } },
   key: { Act: Key, ready: 1, off: 'metronome' }, // no model of its own: the one in the case
   metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
 };
