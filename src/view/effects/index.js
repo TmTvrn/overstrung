@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { lerp } from '../../shared/math.js';
 import { AimGuide } from './aim-guide.js';
-import { Inlay } from './inlay.js';
 import { DustFigures } from './dust-figures.js';
 import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
@@ -44,7 +43,6 @@ export class Effects extends Particles {
     this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard];
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
-    this.inlay = new Inlay(scene);
     this.motes();
   }
   configure({ flashes, detail }) {
@@ -101,7 +99,6 @@ export class Effects extends Particles {
     this.u.lamp.value.copy(lamp);
     this.clock.value += dt;
     this.chalk.pose(W, dt, this.floor);
-    this.inlay.pose(W);
     poseProjectiles(W, this);
     this.figures.mark(this.chalk.trap.pocket, this.chalk.offer);
     this.figures.pose(W, dt, this.air, this.clock.value, this.detail);

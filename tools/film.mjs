@@ -1,5 +1,6 @@
 /* Films a bot's run at a steady 60 pictures a second, whatever this machine can manage, and scores it.
    node tools/film.mjs <out.mp4> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--from s] [--to s] [--size 1280x720] [--workers 4] [--fps 60] [--stills 3.2,8,...] */
+import { TOUR_TICKS } from './tour-limit.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -27,7 +28,10 @@ const W = createWorld({ seed, wave }),
   bot = createBot({ skill, seed });
 let n = 0,
   tail = 0;
-while (tail < 60 * num('tail', 6.5) && n < 60 * 300) {
+const tailTicks = Math.round(60 * num('tail', 6.5));
+if (!Number.isSafeInteger(tailTicks) || tailTicks < 0) throw Error('Expected nonnegative --tail seconds');
+while (W.mode === 'play' || tail < tailTicks) {
+  if (W.mode === 'play' && n >= TOUR_TICKS) throw Error(`Bot stalled at wave ${W.wave}, seed ${seed}`);
   step(W, bot(W));
   n++;
   if (W.mode !== 'play') tail++;

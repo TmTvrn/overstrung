@@ -26,6 +26,7 @@ const perch = tip =>
 export class Thimble extends Character {
   constructor(rig, dice) {
     super('thimble', rig, dice);
+    this.silver = rig.material.color.clone();
     this.tilt = this.spring(170, 17);
     this.kick = this.spring(240, 12);
     this.rattle = this.spring(420, 13); // the cup sits loose on its cork
@@ -39,6 +40,7 @@ export class Thimble extends Character {
   }
   begin(x, z, face) {
     super.begin(x, z, face);
+    this.rig.material.color.copy(this.silver);
     this.tripod = 0; // which three are in the air
     this.air = -1;
     this.wasSpitting = this.wasDown = false;
@@ -51,6 +53,10 @@ export class Thimble extends Character {
       this.kick.x -= 0.5;
       this.kick.v -= 9;
       this.rattle.v += 2;
+      if (e.topple) {
+        this.fallX = -Math.cos(this.face);
+        this.fallZ = -Math.sin(this.face);
+      }
     }
   }
   struck(dir, dmg) {
@@ -65,7 +71,8 @@ export class Thimble extends Character {
       down = f.mode === 'reel' || f.stun > 0,
       go = clamp(this.trail.pace / 2.2),
       falling = clamp(this.up / 5);
-    this.tilt.to = f.mode === 'aim' || f.mode === 'spit' ? f.tilt : 0;
+    const armed = f.mode === 'aim' || f.mode === 'spit';
+    this.tilt.to = armed ? f.tilt : 0;
     this.sway.to = clamp((this.trail.vx * Math.sin(f.face) - this.trail.vz * Math.cos(f.face)) / 7, -1, 1);
     this.topple(f, down);
     this.stepSprings(dt);
@@ -75,11 +82,21 @@ export class Thimble extends Character {
       sway = this.sway.x,
       tip = Math.max(-0.2, this.tip.x);
     // The last tenth of a second before it spits it holds its breath: no sway, right up on its toes.
-    const ready = f.mode === 'aim' ? smooth((f.modeT - TELL * warningScale(W) + 0.18) / 0.12) : 0,
-      breath = Math.sin(W.t * 3 + f.id) * (1 - ready),
+    const sweep = f.champion && armed ? f.sweep : 0;
+    let ready = 0;
+    if (f.champion && armed) ready = smooth((f.tilt - 0.48) / 0.45);
+    else if (f.mode === 'aim') ready = smooth((f.modeT - TELL * warningScale(W) + 0.18) / 0.12);
+    const breath = Math.sin(W.t * 3 + f.id) * (1 - ready),
       bob = this.step(f, down ? 1 : 0, go, dt) * 0.05,
       back = tilt * 1.12 + kick * 0.1 + ready * 0.05,
       crouch = this.sunk * 0.3;
+    if (f.champion) {
+      this.rig.material.color.setRGB(0.74, 1.48, 2.1);
+      part.cup.scale.set(1.16, 1.32, 1.16);
+      part.leg0.scale.set(1.4, 1, 1.42);
+      part.leg5.scale.copy(part.leg0.scale);
+      this.dials.flash.value += 0.18 * ready;
+    }
     this.lie(tip);
     model.position.y += bob * (1 - Math.min(1, tip)) + crouch + tilt * 0.24;
     part.root.set(
@@ -89,7 +106,7 @@ export class Thimble extends Character {
     );
     part.cup.set(
       -back * 0.65 + rattle * 0.06 + this.bz * 0.2,
-      down ? Math.sin(W.t * 17) * 0.12 : rattle * 0.05,
+      down ? Math.sin(W.t * 17) * 0.12 : rattle * 0.05 - sweep,
       -this.bx * 0.2 - sway * 0.14 + Math.sin(this.trail.walked * 9) * 0.03 * go,
       0,
       breath * 0.012 + tilt * 0.08 + Math.abs(rattle) * 0.03 + falling * 0.12 + (this.high ? 0 : -this.sunk * 0.1),
@@ -99,8 +116,9 @@ export class Thimble extends Character {
     this.root.position.y = this.up;
     if (ready > 0.02) {
       // what it is about to spit, seen in its mouth
-      GLINT.set(f.x + Math.cos(f.face) * 0.75, 1.15, f.z + Math.sin(f.face) * 0.75);
-      effects.gleam(GLINT, 0.17, ready * 0.4);
+      const reach = f.champion ? 1.14 : 0.75;
+      GLINT.set(f.x + Math.cos(f.face + sweep) * reach, 1.15, f.z + Math.sin(f.face + sweep) * reach);
+      effects.gleam(GLINT, f.champion ? 0.29 : 0.17, ready * 0.4);
     }
     this.shade(effects, f.x, f.z, this.high ? 0.35 + 0.5 * (1 - this.up / 16) : 1.15);
     if (down && this.trail.pace > 2.5) this.dust(effects, 'skid', dt, 40, f.x, f.z, 0.1);
@@ -202,13 +220,15 @@ export class Thimble extends Character {
         slide = clamp(Math.sqrt(x * x + z * z) - FOOT, -0.2, 0.22) * (1 - loose),
         lift = this.air >= 0 && i % 2 === this.tripod ? Math.sin(this.air * Math.PI) : 0,
         front = i === 0 || i === LEGS - 1 ? 1 : 0,
+        // The pin at the leading edge rises first. The other follows the cup.
+        claw = f.champion && !down && tilt > 0 ? 0.45 * (i === 0 ? -1 : 1) * (f.sweep || 0) : 0,
         // on its side they run in the air; rearing, the front pair comes up like claws
         // and up against a string they scrabble
         kick =
           loose * (Math.sin(W.t * 21 + i * 1.9) * 0.45 - 0.25) -
           this.pressed * Math.max(0, Math.sin(W.t * 24 + i * 1.9)) * 0.3;
       l.joint.set(
-        -lift * 0.42 - front * tilt * 1.15 - falling * 0.65 + kick + this.sunk * 0.8,
+        -lift * 0.42 - front * tilt * (1.15 + claw) - falling * 0.65 + kick + this.sunk * 0.8,
         yaw + loose * Math.sin(W.t * 13 + i * 2.6) * 0.3,
         0,
         Math.sin(l.out + yaw) * slide,

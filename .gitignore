@@ -7,6 +7,7 @@ __pycache__/
 /kits/agent-kit/
 /kits/design-kit/
 
-# Private sound review
+# Keep scratch packs out of commits. The CC0 comparison pack belongs in audio/.
 *.osp
+!audio/computed.osp
 Overstrung-P1/

@@ -1,6 +1,10 @@
 /** What you have managed before, by difficulty, and what you have already been taught. Kept in the browser; if it won't keep things,
     they are remembered until the page closes. */
+import { BOSS_START } from '../shared/tour.js';
 const PLACE = 'overstrung.records';
+// Earlier records predate multi-round territory and its scoring bonuses.
+// Keep their old scores and unlocks without racing against their times.
+export const tourRecord = (level, start = 0) => `tour${BOSS_START + 1}.rounds.from${start}.${level}`;
 /** Which way is better, and whether only a win counts. An encore is never won, and there longer is better. */
 const BETTER = {
   wave: {},

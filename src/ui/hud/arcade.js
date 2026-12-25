@@ -1,5 +1,5 @@
 import { createElement } from '../dom.js';
-import { GOAL, TOUR, stopAt } from '../../shared/tour.js';
+import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
 function write(node, text) {
   if (node.textContent !== text) node.textContent = text;
@@ -23,15 +23,23 @@ export class Arcade {
     const i = stopAt(F.wave);
     const { score, streak } = F.tally;
     const stage = F.encore ? 'Encore · ' + F.wave : '1–' + (i + 1) + '   ' + TOUR[i].name;
-    write(this.place, stage + (F.shield ? '   ·   Shield' : ''));
+    const round = F.encore ? '' : '   ' + (((F.wave - 1) % STOP_LENGTH) + 1) + '/' + STOP_LENGTH;
+    write(this.place, stage + round + (F.shield ? '   ·   Shield' : ''));
     write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
     const bell = F.enemies.find(f => f.kind === 'bell');
     let task = '';
     if (F.territory && !F.secured) {
       const preview = F.forecast == null || F.percent === F.forecast ? '' : ' → ' + F.forecast + '%';
-      task = 'Floor  ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
+      task = 'Floor ' + F.round + '/' + F.rounds + '   ·   ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
+    } else if (F.territory) {
+      const prize = F.round < F.rounds ? 'Next round' : 'Shield won';
+      task = F.percent + '%   ·   ' + prize + (F.floorBonus ? '   ·   +' + F.floorBonus + ' bonus' : '');
     } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
     write(this.task, task);
+    if (F.territory) {
+      write(this.load, '');
+      return;
+    }
     if (!F.player.string) {
       write(this.load, F.overdrive ? 'Overdrive' : '');
       return;

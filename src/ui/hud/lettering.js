@@ -68,13 +68,54 @@ export class GoldLettering extends Fade {
   }
 }
 
-/** A line or two of plain words on the floor, for hints. Its foot is at depth z, so a second line goes above and not over the rim. */
+// The broad lines sit above each rim. When both are occupied, fold the
+// words into a narrower patch to one side of the reel on the near edge.
+const FRONT = 1,
+  BACK = 2,
+  LEFT = 4,
+  RIGHT = 8;
+const preferLeft = [FRONT, BACK, LEFT, RIGHT];
+const preferRight = [FRONT, BACK, RIGHT, LEFT];
+function occupied({ x, z, r = 1 }) {
+  const pad = Math.max(1.4, r);
+  let mask = 0;
+  if (Math.abs(x) < 8.4 + pad) {
+    if (z + pad > 4.4) mask |= FRONT;
+    if (z - pad < -4.5) mask |= BACK;
+  }
+  if (z + pad > 2.7) {
+    if (x - pad < -2) mask |= LEFT;
+    if (x + pad > 2) mask |= RIGHT;
+  }
+  return mask;
+}
+
+/** Plain words on the floor, with their foot at depth z so a second line goes above the first. */
 export class PlainLettering extends Fade {
   constructor(floor, style, z) {
     super(createElement('div', 'ov-line', floor), 0.4, 0.3);
     layOnFloor(this.element, z, 'foot');
+    this.near = z;
+    this.slot = FRONT;
     this.span = createElement('div', style, this.element);
     this.words = '';
+  }
+  /** Stay put until a body reaches the words. No measuring the page in the middle of a fight. */
+  makeRoom(player, enemies) {
+    if (!this.want) return;
+    let busy = occupied(player);
+    for (const f of enemies) if (!f.dead) busy |= occupied(f);
+    if (this.shown && this.slot && !(busy & this.slot)) return;
+
+    const places = player.x >= 0 ? preferLeft : preferRight;
+    const slot = places.find(place => !(busy & place));
+    if (slot === this.slot) return;
+    this.slot = slot;
+    this.span.hidden = !slot;
+    if (!slot) return; // Give a crowded board back to the players until a patch clears.
+    this.span.style.maxWidth = slot === LEFT || slot === RIGHT ? 'calc(20 * var(--u))' : '';
+    this.element.style.left = slot === LEFT ? '-16.5em' : slot === RIGHT ? '16.5em' : '';
+    layOnFloor(this.element, slot === BACK ? -5.6 : this.near, 'foot');
   }
   write(words) {
     if (words !== this.words) this.span.textContent = this.words = words;

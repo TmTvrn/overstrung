@@ -18,8 +18,8 @@ try {
   assert.equal(await page.evaluate(() => game.ui.records.taught('hold')), false);
   assert.deepEqual(await taught(true), ['hold', true]);
   const result = await page.evaluate(() => {
-    film.start({ seed: 2, wave: 5 });
-    for (let n = 0; n < 240; n++) {
+    film.start({ seed: 2, wave: 9 });
+    for (let n = 0; n < 165; n++) {
       film.tick();
       if (n % 3 === 2) film.pose(1 / 20);
     }
@@ -29,7 +29,7 @@ try {
     game.W.player.safe = 0;
     return task;
   });
-  assert.match(result, /Floor.*70%/);
+  assert.match(result, /Floor 1\/2.*70%/);
   await page.evaluate(async () => {
     const { hurtPlayer } = await import('/src/sim/combat.js');
     game.W.events.length = 0;
@@ -46,7 +46,7 @@ try {
   await page.evaluate(() => game.ui.input('pick'));
   assert.deepEqual(await page.evaluate(() => [game.W.mode, game.W.startWave, game.W.area, game.W.tally.score]), [
     'play',
-    4,
+    8,
     'keys',
     0,
   ]);
@@ -59,8 +59,139 @@ try {
   assert.deepEqual(stageNames, ['1–1   Soundboard', '1–2   Hammers', '1–3   Keys']);
   await page.evaluate(() => game.ui.menu.rows[1].pick());
   assert.equal(await page.evaluate(() => game.W.area), 'hammers');
+  await page.evaluate(() => film.stage.areas.fetchAll());
+  const hints = await page.evaluate(() => {
+    game.ui.records.forget();
+    film.start({ seed: 7, skill: 0.15, wave: 16 });
+    // Keep the first round live until the coaching line arrives.
+    for (let n = 0; n < 252; n++) {
+      game.session.tick({ mx: 0, mz: 0, fire: false, dash: false, aim: 0 });
+      if (n % 3 === 2) film.pose(1 / 20);
+    }
+    const { hint } = game.ui;
+    const y = () => hint.element.getBoundingClientRect().top / innerHeight;
+    const reel = { x: 0, z: 5 };
+    const corners = [
+      { x: -6, z: 4 },
+      { x: 6, z: 4 },
+    ];
+    hint.makeRoom(reel, corners);
+    const atFoot = y();
+    hint.makeRoom({ x: 0, z: 0 }, []);
+    const inMiddle = y();
+    hint.makeRoom(reel, [...corners, { x: 0, z: -4 }]);
+    const crowded = !hint.span.getBoundingClientRect().width;
+    hint.makeRoom({ x: 0, z: -4 }, []);
+    const returned = y() > 0.5 && hint.span.getBoundingClientRect().width > 0;
+    return { words: hint.words, atFoot, inMiddle, crowded, returned };
+  });
+  assert.match(hints.words, /divide the floor/);
+  assert(hints.atFoot < 0.5 && hints.atFoot === hints.inMiddle, 'hint stays clear of the reel without hopping back');
+  assert(hints.crowded && hints.returned, 'hint yields to a crowd, then returns when clear');
+  // Both rims in use. Check the actual lettering against the actors it used to cover.
+  for (const [wave, seed, ticks] of [
+    [11, 1, 270],
+    [17, 1, 360],
+    [17, 3, 300],
+  ]) {
+    const coaching = await page.evaluate(
+      async ([wave, seed, ticks]) => {
+        const { seenAtRest, TALL } = await import('/src/ui/hud/perspective.js');
+        game.ui.records.forget();
+        film.start({ wave, seed, skill: 0.85 });
+        const { hint } = game.ui;
+        let titleAlone = false;
+        for (let n = 0; n < ticks; n++) {
+          film.tick();
+          if (n % 3 === 2) film.pose(1 / 20);
+          if (n === 107) titleAlone = !!game.ui.wave.shown && !hint.shown;
+        }
+        film.pose(1 / 60);
+        const box = hint.span.getBoundingClientRect();
+        const clear = [film.W.player, ...film.W.enemies].every(f => {
+          const [x, y] = seenAtRest(f.x, 0.7, f.z);
+          const px = (x * innerHeight) / TALL + innerWidth / 2;
+          const py = (y * innerHeight) / TALL + innerHeight / 2;
+          const pad = innerHeight * 0.06;
+          return px < box.left - pad || px > box.right + pad || py < box.top - pad || py > box.bottom + pad;
+        });
+        return { titleAlone, visible: !!hint.shown && box.width > 0, clear };
+      },
+      [wave, seed, ticks],
+    );
+    assert.deepEqual(coaching, { titleAlone: true, visible: true, clear: true }, `wave ${wave + 1} seed ${seed}`);
+  }
+  // Play a complete challenge. See the next lesson, empty floor and
+  // fresh inlay without changing rooms or loading another ground texture.
+  const contest = await page.evaluate(() => {
+    game.ui.records.forget();
+    film.start({ seed: 3, wave: 16, skill: 0.85 });
+    const { ground } = film.stage;
+    const texture = ground.texture;
+    const wins = [];
+    let lesson = false,
+      cleared = false,
+      inlaid = false;
+    for (let i = 0; i < 1800 && wins.length < 3; i++) {
+      for (let j = 0; j < 3; j++) film.tick();
+      film.pose(1 / 20);
+      const w = film.W;
+      if (w.round > 1 && game.ui.hint.shown && /marbles together/.test(game.ui.hint.words)) lesson = true;
+      if (w.round > 1 && !w.percent && !ground.wanted.some(Boolean)) cleared = true;
+      if (w.percent > 0 && ground.now.some(v => v > 0.8)) inlaid = true;
+      if (w.secured && wins.length < w.round) wins.push([game.ui.wave.gold.textContent, w.shield]);
+    }
+    return { wins, lesson, cleared, inlaid, reused: texture === ground.texture };
+  });
+  assert.deepEqual(contest, {
+    wins: [
+      ['Round won', false],
+      ['Round won', false],
+      ['Floor won', true],
+    ],
+    lesson: true,
+    cleared: true,
+    inlaid: true,
+    reused: true,
+  });
+  // Both finales relight the current set. Test the actual wave transition,
+  // then retry the same room and make sure its normal lighting returns.
+  for (const [wave, room] of [
+    [10, 'keys'],
+    [18, 'concert'],
+  ]) {
+    const lighting = await page.evaluate(wave => {
+      const { stage } = film;
+      const tick = () => {
+        for (let n = 0; n < 3; n++) film.tick();
+        film.pose(1 / 20);
+      };
+      const start = () => {
+        film.start({ seed: 2, wave });
+        for (let i = 0; i < 60; i++) tick();
+        return stage.areas.shown;
+      };
+      const first = start();
+      const before = stage.photos;
+      for (let i = 0; i < 2400 && film.W.wave < wave + 2; i++) tick();
+      for (let i = 0; i < 32; i++) tick();
+      film.show();
+      const after = stage.photos;
+      return [
+        first,
+        stage.areas.shown,
+        stage.areas.lit,
+        before.set === after.set,
+        before.photo !== after.photo,
+        start(),
+      ];
+    }, wave);
+    assert.deepEqual(lighting, [room, room + '-finale', 1, true, true, room]);
+  }
   assert.deepEqual(g.problems, []);
-  console.log('PASS tap, reload, hold, territory HUD and Keys checkpoint');
+  console.log(
+    'PASS tap, reload, hold, territory HUD, coaching clearance, Keys checkpoint and both finale lighting changes',
+  );
 } finally {
   await g.close();
 }

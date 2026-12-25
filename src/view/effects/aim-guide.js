@@ -77,6 +77,10 @@ export class AimGuide {
   markOut(W, dt, floor) {
     const { trap } = this;
     trap.look(W);
+    if (W.territory) {
+      this.offer = 0;
+      return;
+    }
     // Chalk stays until the wire has run over it.
     if (W.player.mode !== 'fire') this.offer = damp(this.offer, trap.on, trap.on ? 16 : 22, dt);
     if (this.offer < 0.02) return;

@@ -6,7 +6,7 @@ import { layFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lett
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
-import { Records } from './records.js';
+import { Records, tourRecord } from './records.js';
 import { Card } from './menus/card.js';
 import { Menu } from './menus/menu.js';
 import { Title } from './menus/title.js';
@@ -268,7 +268,7 @@ export class UserInterface {
         this.wave.want = 1;
         this.named = NAMED;
       } else if (e.type === 'claimed') {
-        this.wave.write('Floor won');
+        this.wave.write(e.round < e.rounds ? 'Round won' : 'Floor won');
         this.wave.want = 1;
         this.named = TOLD;
       } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
@@ -286,6 +286,7 @@ export class UserInterface {
     if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
+    this.hint.makeRoom(F.player, F.enemies);
     this.hint.step(dt);
     if (this.over) this.after(dt);
     this.end.move(dt);
@@ -301,11 +302,7 @@ export class UserInterface {
     const won = how === 'won';
     const run = runOf(F);
     // Checkpoint attempts have their own times and scores.
-    const level = F.encore
-      ? `encore.${this.settings.level}`
-      : F.startWave
-        ? `from${F.startWave}.${this.settings.level}`
-        : `tour.${this.settings.level}`;
+    const level = F.encore ? `encore.${this.settings.level}` : tourRecord(this.settings.level, F.startWave);
     this.report = {
       won,
       run,

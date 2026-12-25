@@ -1,4 +1,5 @@
 // How it went, for the end of the night.
+import { GOAL } from '../shared/tour.js';
 import { DT } from './tuning.js';
 
 export const createTally = () => ({
@@ -29,8 +30,11 @@ export function countEvents(W) {
         W.events.push({ type: 'charged', x: e.x, z: e.z });
       }
     } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += 100;
-    else if (e.type === 'claimed') T.score += e.percent * 10;
-    else if (e.type === 'won') T.score += 2000;
+    else if (e.type === 'claimed') {
+      // Pay for overshooting the target and keeping a group in one pocket.
+      W.floorBonus = 25 * Math.max(0, e.percent - GOAL) + 250 * Math.max(0, (e.bunched || 1) - 1);
+      T.score += GOAL * 10 + W.floorBonus;
+    } else if (e.type === 'won') T.score += 2000;
     else if (e.type === 'twang') T.parries += e.parry ? 1 : 0;
     else if (e.type === 'catch') T.catches++;
     else if (e.type === 'loose') T.loosed += e.count;

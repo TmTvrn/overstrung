@@ -1,11 +1,11 @@
 // Five stops inside the piano. Each brings one new thing in alone, lets you learn it, then mixes it with what you know.
 // What they teach together is the trap: the thimbles show it, the marble tries it, the pincushion needs it, the scissors cut it.
-import { TOUR, stopAt } from '../shared/tour.js';
+import { STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { hyp } from '../shared/math.js';
-import { inSmallSpace } from './strings/chords.js';
+import { findSpaces, inSmallSpace } from './strings/chords.js';
 import { dropOld, standOld } from './strings/old.js';
 import { DT } from './tuning.js';
 
@@ -14,21 +14,83 @@ import { DT } from './tuning.js';
 const LANE = { x: -9.2, z: 3, wire: -6.5 };
 const FIRST = { kind: 'thimble', x: -9, z: -3.5, dazed: 8 }; // seconds before it will spit
 
+const CHAMPIONS = { captain: 'thimble', conductor: 'fork', shears: 'scissors' };
+const marbles = (...counts) => counts.map(n => Array(n).fill('marble'));
 const WAVES = [
+  // Soundboard. The first straight lane gives way to a diagonal bank.
   { name: 'Thimbles', groups: [[FIRST], ['thimble'], ['thimble', 'thimble']] },
   { name: 'The Marble', groups: [['marble'], ['marble', 'thimble']] },
+  {
+    name: 'Pinball Alley',
+    rail: [2, 0, -0.45],
+    groups: [
+      ['marble', 'marble'],
+      ['marble', 'thimble'],
+    ],
+  },
+  { name: 'Silver Captain', groups: [['captain'], ['captain', 'thimble']] },
+
+  // Hammers. Learn to return gears, then pin a target that cannot be shot.
   { name: 'Bobbin', groups: [['bobbin'], ['bobbin', 'thimble']] },
+  {
+    name: 'Gear Train',
+    rail: [-3, 0, 0.35],
+    groups: [
+      ['bobbin', 'bobbin'],
+      ['bobbin', 'marble'],
+    ],
+  },
+  { name: 'The Pincushion', groups: [['cushion'], ['cushion', 'bobbin']] },
   { name: 'The Desk Bell', groups: [['bell']] },
+
+  // Keys. The split clears your old strings, so plan the opening cut.
   { name: 'Tuning Fork', groups: [['fork'], ['fork', 'bobbin']] },
-  { name: 'Split the Keys', territory: true, groups: [['thimble', 'fork']] },
-  { name: 'The Pincushion', groups: [['cushion'], ['cushion', 'marble']] },
+  { name: 'Split the Keys', territory: true, groups: marbles(2, 3) },
+  {
+    name: 'Crossfire',
+    rail: [0, 0, 0.6],
+    groups: [
+      ['fork', 'fork'],
+      ['bobbin', 'fork', 'thimble'],
+    ],
+  },
+  { name: 'The Conductor', groups: [['conductor'], ['conductor', 'marble']] },
+
+  // Pedals. Blades can open the very pocket you just closed.
+  {
+    name: 'Roundup',
+    rail: [3, 0, -0.25],
+    groups: [
+      ['cushion', 'marble'],
+      ['cushion', 'marble', 'marble'],
+    ],
+  },
+  { name: 'Scissors', groups: [['scissors'], ['scissors', 'thimble']] },
+  {
+    name: 'Loose Threads',
+    groups: [
+      ['cushion', 'scissors'],
+      ['scissors', 'bobbin', 'fork'],
+    ],
+  },
   { name: 'Bell & Blades', groups: [['scissors'], ['shears', 'bell']] },
-  { name: 'Curtain Call', territory: true, groups: [['scissors', 'bobbin', 'fork']] },
+
+  // Concert. Three rounds of glass, two champions, one last chance to reload.
+  { name: 'Curtain Call', territory: true, groups: marbles(3, 4, 5) },
+  { name: 'Duet', groups: [['captain', 'conductor']] },
+  {
+    name: 'Last Stand',
+    groups: [
+      ['scissors', 'bobbin', 'fork'],
+      ['shears', 'cushion'],
+    ],
+  },
   { name: 'The Metronome', groups: [['metronome']] },
 ];
 // seconds
 const BREATH = 2.2; // between waves
 const BEAT = 0.8; // between groups
+const RECLAIM = 1.8; // leave the final cut and the points on screen between floors
 const CALL = 0.9; // from the name of a wave to the first of it
 
 /** Encore: the same creatures for as long as you last. A purse is spent on each wave, and it grows. */
@@ -45,16 +107,32 @@ const ENCORE = {
   shot: { by: 1.015, to: 1.35 },
 };
 
-/** createWorld({ wave: n }) begins after the nth wave, so 9 goes straight to the boss. */
+/** createWorld({ wave: n }) begins after the nth wave, so BOSS_START goes straight to the boss. */
 export function stepWaves(W) {
   if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
   at.wait -= DT;
   if (at.wait > 0) return;
   if (at.fresh) return announce(W, at);
+  if (W.territory && at.group > 0) {
+    clearFloor(W);
+    W.round = at.group + 1;
+    mend(W); // the next floor adds a marble, and gives back one turn of wire
+  }
   place(W, at.groups[at.group]);
   at.fresh = ++at.group >= at.groups.length;
-  at.wait = at.fresh ? BREATH : BEAT;
+  at.wait = at.fresh ? BREATH : W.territory ? RECLAIM : BEAT;
+}
+
+// Reset only the dividing floor. Health, score and the loaded power-ups
+// carry through every round. Rebuild cells before choosing spawn positions.
+function clearFloor(W) {
+  for (const s of W.strings) dropString(W, s);
+  W.cells = findSpaces(W);
+  W.claimed = [];
+  W.percent = 0;
+  W.secured = false;
+  W.floorBonus = 0;
 }
 
 function announce(W, at) {
@@ -62,15 +140,14 @@ function announce(W, at) {
   const wave = W.encore ? compose(W, W.wave) : WAVES[W.wave];
   if (!wave) return;
   W.wave++;
+  W.finale = !W.encore && W.wave % STOP_LENGTH === 0;
   W.area = TOUR[W.encore ? (W.wave - 1) % TOUR.length : stopAt(W.wave)].id;
   // A territory challenge starts with a clean floor. Only your cuts count.
-  if (wave.territory || W.territory) {
-    for (const s of W.strings) dropString(W, s);
-    W.claimed = [];
-    W.percent = 0;
-    W.secured = false;
-  }
+  if (wave.territory || W.territory) clearFloor(W);
   W.territory = !!wave.territory;
+  W.round = W.territory ? 1 : 0;
+  W.rounds = W.territory ? wave.groups.length : 0;
+  if (wave.rail) standOld(W, ...wave.rail);
   if (W.wave > 1) mend(W);
   at.fresh = false;
   at.groups = wave.groups;
@@ -134,7 +211,8 @@ function place(W, kinds) {
       if (!best || score > best.score) best = { x, z, score };
     }
     taken.push(best);
-    if (kind === 'shears') spawnEnemy(W, 'scissors', best.x, best.z).champion = true;
-    else spawnEnemy(W, kind, best.x, best.z);
+    const champion = CHAMPIONS[kind];
+    const foe = spawnEnemy(W, champion || kind, best.x, best.z);
+    if (champion) foe.champion = true;
   }
 }

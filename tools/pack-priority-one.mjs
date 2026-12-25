@@ -1,17 +1,9 @@
-// node tools/pack-priority-one.mjs /private/game.osp /private/crack-1-3.wav ...
+// node tools/pack-priority-one.mjs audio/computed.osp audio/computed/*.wav
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { prepareTake, rate } from '../src/dev/prepare-take.js';
 import { TAKE_LIMITS } from '../src/audio/priority-one.js';
-
-const root = realpathSync(new URL('../', import.meta.url));
-
-function outside(path) {
-  const rel = relative(root, resolve(path));
-  if (rel !== '..' && !rel.startsWith('..' + sep)) throw Error('Keep takes and packs outside the repository');
-  return path;
-}
 
 function decode(path) {
   const stat = statSync(path);
@@ -30,7 +22,7 @@ function decode(path) {
 function pack(output, ...files) {
   if (!files.length || !output.endsWith('.osp'))
     throw Error('Usage: node tools/pack-priority-one.mjs output.osp name-round-take.wav ...');
-  const destination = outside(join(realpathSync(dirname(outside(output))), basename(output)));
+  const destination = join(realpathSync(dirname(output)), basename(output));
   const entries = [];
   const seen = new Set();
   const chunks = files.map(file => {
@@ -38,7 +30,7 @@ function pack(output, ...files) {
     const name = /^([a-z]+)-[12]-[1-9]\d*\.wav$/.exec(filename)?.[1];
     if (!Object.hasOwn(TAKE_LIMITS, name) || entries.filter(e => e.name === name).length >= TAKE_LIMITS[name])
       throw Error(`Invalid or excess P1 take: ${filename}`);
-    const path = outside(realpathSync(outside(file)));
+    const path = realpathSync(file);
     if (seen.has(filename) || seen.has(path)) throw Error(`Duplicate take: ${filename}`);
     seen.add(filename);
     seen.add(path);

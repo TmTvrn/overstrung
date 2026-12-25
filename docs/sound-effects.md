@@ -20,7 +20,7 @@ Start with these four or five. The browser is the bottleneck, so more agents wou
 ## Rules
 
 1. **A paid plan.** ElevenLabs' free plan is for non-commercial use only. The owner has confirmed a paid plan (25 December 2026); check that the tab is signed in to that account. The generator never accepts terms, upgrades or buys credits, and stops at any sign-in, quota or billing screen.
-2. **No loose files in public.** The terms forbid offering the output as isolated audio files or as a library. Untouched takes stay on the owner's machine, outside the repository. Only what the game uses is packed into it, and only once the owner has made the GitHub repository private: it is public now, and a packed file can be unpacked. Until then the engineer works locally and pushes no audio.
+2. **Public project audio.** Publish Overstrung's own effects and redistributable CC0 recordings under [audio/](../audio/README.md). The owner authorized public GitHub distribution. [ElevenCreative terms, Exhibit 4 §2](https://elevenlabs.io/creative-terms) allow sound effects combined with other material in a game or video and restrict isolated outputs and sample collections. Share a mixed gameplay clip for those takes. Keep standalone ElevenLabs files and packs containing them out of the CC0 library.
 3. **Work at a person's pace.** One generation at a time, one tab. The use policy limits automated access to the site. The official API is the clean way if this grows past one batch.
 4. **Two rounds a row at most**, then the director decides. A sound that doesn't clearly beat the present one is dropped: the present one stays.
 5. **Small.** All of it together under 1 MB, mono, packed.

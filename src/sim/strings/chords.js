@@ -3,11 +3,14 @@
 import { ARENA } from '../../shared/arena.js';
 import { hitEnemy } from '../combat.js';
 import { lerp } from '../../shared/math.js';
-import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
+import { polygonArea, insidePolygon, nearestOnSegment, sideOf } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
-import { stringOf, closesOff } from './wire.js';
+import { stringOf, closesOff, dropString } from './wire.js';
+import { confineMarble } from '../enemies/marble.js';
+import { emptyShare } from '../territory.js';
 
+const FENCES = 5; // up to four wires separating five marbles, plus a fresh cut
 const RING = 0.9; // seconds a chord leaves whatever it shook reeling
 const CLOSING = 2; // a trap closing: what breaks a thimble or a marble outright,
 const AGAIN = 1; // and what ringing it again is worth
@@ -100,7 +103,68 @@ export const inSmallSpace = (W, x, z) => {
   return !!c && c.area < TUNE.tuned;
 };
 
+// Only occupied cells can be divided again. Every accepted fence adds at
+// least one percentage point or separates marbles. A five-marble round
+// therefore takes at most 70 scoring cuts and four additional partitions.
+function fence(W, s) {
+  let splits = false;
+  const cells = [];
+  for (const c of W.cells) {
+    const halves = c.enemies.length ? halve(c, s) : [c];
+    if (halves.length === 1) {
+      cells.push(c);
+      continue;
+    }
+    const [left, right] = halves;
+    for (const h of halves) {
+      h.area = polygonArea(h.poly);
+      h.enemies = [];
+      h.strings = h.strings.filter(id => {
+        const edge = stringOf(W, id);
+        return edge && closesOff(edge) && borders(h.poly, edge);
+      });
+    }
+    for (const id of c.enemies) {
+      const f = W.enemies.find(o => o.id === id);
+      const half = sideOf(f.x, f.z, s.a, s.b) > 0 ? left : right;
+      half.enemies.push(id);
+    }
+    cells.push({ ...c, ...left }, { ...c, ...right });
+    if (left.enemies.length && right.enemies.length) splits = true;
+  }
+  const percent = emptyShare(cells);
+  if (!splits && percent <= W.percent) return dropString(W, s);
+  W.cells = cells;
+  W.percent = percent;
+  W.claimed = cells.filter(c => !c.enemies.length).map(c => c.poly);
+  s.old = true; // pressing here again always starts a fresh fence
+  s.splits = splits;
+  // Keep visible barriers between occupied pockets, plus the most recent
+  // scoring wires. Leave room for new hooks and fading voices.
+  const seated = W.strings.filter(w => w.mode === 'set' && w.old);
+  if (seated.length > FENCES) dropString(W, seated.find(w => !w.splits) || seated[0]);
+}
+
+function stepFences(W) {
+  W.dirty = false;
+  if (!W.enemies.length || W.enemies.some(f => f.ghost || f.enter > 0 || f.dead)) return;
+  if (W.cells.length === 1) {
+    const room = W.cells[0];
+    if (!room.enemies.length) room.enemies = W.enemies.map(f => f.id);
+  } else {
+    for (const c of W.cells)
+      for (const id of c.enemies)
+        confineMarble(
+          W,
+          W.enemies.find(f => f.id === id),
+          c.poly,
+        );
+  }
+  for (const s of W.strings) if (s.mode === 'set' && !s.old && !s.drawn) fence(W, s);
+}
+
 export function stepSpaces(W) {
+  if (W.territory) return stepFences(W);
   if (W.dirty) recut(W);
   for (const c of W.cells) c.enemies.length = 0;
   for (const f of W.enemies) if (!f.ghost && !f.dead && !ENEMIES[f.kind].fixed) cellAt(W, f.x, f.z)?.enemies.push(f.id);

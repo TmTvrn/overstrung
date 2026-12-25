@@ -6,6 +6,8 @@ import { stringOf } from '../strings/wire.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 
 const SPIT = { count: 3, gap: 0.12, speed: 8, rest: [1.5, 2.4] };
+const SWEEP = { count: 5, gap: 0.16, angle: 0.24, wind: 0.98, kick: 8 };
+const EDGE = (SWEEP.count - 1) / 2; // steps from the middle to either end of the arc
 const REEL = 1.7;
 const SCUTTLE = 0.5; // seconds
 const SHY = 1.7; // seconds before it will scuttle again, counting that
@@ -44,15 +46,18 @@ export const thimble = {
     if (f.mode === 'walk') walk(W, f, at);
     else if (f.mode === 'aim') {
       go(f, 0, 0, 0.2);
-      const wind = TELL * W.rules.tell;
+      const wind = (f.champion ? SWEEP.wind : TELL) * W.rules.tell;
       f.tilt = Math.min(1, f.modeT / (wind - 0.1));
-      if (f.modeT < wind - 0.2) face(f, at, 5);
+      if (f.modeT < wind - (f.champion ? 0.38 : 0.2)) face(f, at, 5);
+      if (f.champion) f.sweep = -EDGE * SWEEP.angle * f.turn * f.tilt;
       if (f.modeT >= wind) {
         become(f, 'spit');
-        f.left = SPIT.count;
+        f.left = f.champion ? SWEEP.count : SPIT.count;
       }
-    } else if (f.mode === 'spit') spit(W, f);
-    else {
+    } else if (f.mode === 'spit') {
+      if (f.champion) sweep(W, f);
+      else spit(W, f);
+    } else {
       go(f, 0, 0, 0.045);
       if (f.modeT > REEL) {
         become(f, 'walk');
@@ -85,7 +90,10 @@ function walk(W, f, at) {
   if (scuttling) go(f, at + (f.turn * Math.PI) / 2, 6, 0.25);
   else go(f, heading(W, f, at, d), 2.7);
   f.wait -= DT;
-  if (f.wait <= 0 && d > 3 && !scuttling && mayStrike(W)) become(f, 'aim');
+  if (f.wait <= 0 && d > 3 && !scuttling && mayStrike(W, f.champion ? 1.5 : TELL)) {
+    if (f.champion) f.sweep = 0;
+    become(f, 'aim');
+  }
 }
 /** Round you at middling range, and never two in one place. */
 function heading(W, f, at, d) {
@@ -112,5 +120,30 @@ function spit(W, f) {
     become(f, 'walk');
     f.wait = W.rand(SPIT.rest[0], SPIT.rest[1]) * W.rules.rest;
     if (W.rand() < 0.5) f.turn *= -1;
+  }
+}
+
+// The big cup commits to a broad arc. Its last kick bowls it towards the rim,
+// leaving a whole get-up animation to close a trap.
+function sweep(W, f) {
+  go(f, 0, 0, 0.22);
+  const gap = SWEEP.gap * W.rules.tell;
+  const k = SWEEP.count - f.left;
+  f.sweep = (Math.min(SWEEP.count - 1, f.modeT / gap) - EDGE) * SWEEP.angle * f.turn;
+  if (f.modeT < k * gap) return;
+  const dir = f.face + (k - EDGE) * SWEEP.angle * f.turn;
+  const x = f.x + Math.cos(dir) * 1.1;
+  const z = f.z + Math.sin(dir) * 1.1;
+  shoot(W, x, z, dir, SPIT.speed * W.rules.shot, { from: f.id });
+  const last = --f.left === 0;
+  W.events.push({ type: 'spit', enemy: f.id, x, z, dir, topple: last });
+  const kick = last ? SWEEP.kick : 1.5;
+  f.vx -= Math.cos(f.face) * kick;
+  f.vz -= Math.sin(f.face) * kick;
+  if (last) {
+    f.turn *= -1;
+    f.tilt = 0;
+    f.wait = 0.95 * W.rules.rest;
+    become(f, 'reel');
   }
 }

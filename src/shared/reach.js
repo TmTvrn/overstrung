@@ -10,7 +10,7 @@ export function stringMeant(p, strings, grab) {
   for (let i = 0; i < strings.length; i++) {
     const s = strings[i];
     if (s.id !== p.by) continue;
-    if (s.mode !== 'set') return null;
+    if (s.mode !== 'set' || s.old) return null;
     const ex = s.b[0] - s.a[0];
     const ez = s.b[1] - s.a[1];
     const t = clamp(((p.x - s.a[0]) * ex + (p.z - s.a[1]) * ez) / (ex * ex + ez * ez || 1e-9), 0, 1);

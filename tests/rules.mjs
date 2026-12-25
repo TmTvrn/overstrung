@@ -229,6 +229,9 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
       }
       W.player.hp = 5;
       step(W, I);
+      // A caught marble may return to the same spot after a long flight.
+      // Only consecutive ticks on the floor can be a jam.
+      for (const f of W.enemies) if (f.ghost) rest.delete(f.id);
       const enemies = W.enemies.filter(f => !f.ghost);
       for (const f of enemies) {
         const at = `${f.kind} ${f.id}, seed ${seed}`;
@@ -423,8 +426,10 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
 }
 {
   const warned = {};
-  for (let seed = 1; seed <= 12; seed++) {
-    const W = createWorld({ seed, wave: seed % 10 });
+  // Compare ordinary attacks. Champions have their own longer tells.
+  const solo = [0, 1, 4, 6, 7, 8, 13];
+  for (let seed = 1; seed <= solo.length * 2; seed++) {
+    const W = createWorld({ seed, wave: solo[seed % solo.length] });
     const began = new Map();
     run(W, 2400, () => {
       W.player.hp = 5;

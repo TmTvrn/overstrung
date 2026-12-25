@@ -12,7 +12,10 @@ const LEAST = 0.25; // nearer the straight line than this it is not drawn at all
 
 export function fireString(W) {
   const p = W.player;
-  makeRoom(W);
+  // No cutting an empty floor before the next group has landed.
+  if (W.territory) {
+    if (W.secured || !W.enemies.length || W.enemies.some(f => f.ghost || f.enter > 0)) return;
+  } else makeRoom(W);
   const s = createString(W, p.x, p.z, p.aim);
   W.strings.push(s);
   p.mode = 'fire';
@@ -50,8 +53,9 @@ function fly(W, s) {
   const p = W.player;
   const a = s.la;
   const b = s.lb;
-  s.la = Math.min(1, a + (TUNE.wire * DT) / s.A);
-  s.lb = Math.min(1, b + (TUNE.wire * DT) / s.B);
+  const reach = (W.territory ? TUNE.fence : TUNE.wire) * DT;
+  s.la = Math.min(1, a + reach / s.A);
+  s.lb = Math.min(1, b + reach / s.B);
   if (s.la === 1 && a < 1) W.events.push({ type: 'bite', string: s.id, end: 'a', x: s.a[0], z: s.a[1] });
   if (s.lb === 1 && b < 1) W.events.push({ type: 'bite', string: s.id, end: 'b', x: s.b[0], z: s.b[1] });
   // a body in the way cuts it; shot does not, so stringing at the last instant is a parry
@@ -68,7 +72,7 @@ function fly(W, s) {
   s.mode = 'set';
   W.dirty = true;
   if (p.string !== s.id) return;
-  if (W.pressing) s.mode = p.mode = 'hold';
+  if (W.pressing && !W.territory) s.mode = p.mode = 'hold';
   else {
     p.mode = 'free';
     p.string = 0;

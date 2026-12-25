@@ -1,9 +1,10 @@
-/* What a frame costs. Each part takes well under a minute; run them one at a time, or name several.
+/* What a frame costs. Run one part at a time, or name several.
    node tools/benchmark.mjs cpu     milliseconds of script a frame, over a whole fight
    node tools/benchmark.mjs heap    rubbish made a frame, and who makes it
    node tools/benchmark.mjs gpu     draw calls, triangles, programs, and software-rendered milliseconds (compare, don't quote)
    node tools/benchmark.mjs warm    shaders compiled after loading has finished: each one is a hitch, so there should be none
    Options: --quality low|medium|high|ultra   --size 1280x720 */
+import { TOUR_TICKS } from './tour-limit.mjs';
 import { openGame } from './browser.mjs';
 
 const args = process.argv.slice(2);
@@ -22,14 +23,14 @@ async function open() {
 
 const run = {
   async cpu(page) {
-    const rows = await page.evaluate(() => {
+    const rows = await page.evaluate(limit => {
       const time = { rules: [], view: [], lettering: [] };
       const timed = (list, f) => {
         const t = performance.now();
         f();
         list.push(performance.now() - t);
       };
-      for (let i = 0; i < 7200; i++) {
+      for (let i = 0; i < limit && film.W.mode === 'play'; i++) {
         timed(time.rules, () => film.tick());
         const F = film.see();
         timed(time.view, () => film.stage.pose(F, 1 / 60));
@@ -40,7 +41,7 @@ const run = {
         const s = a.slice().sort((x, y) => x - y);
         return [who, a.reduce((x, y) => x + y, 0) / a.length, s[(s.length * 0.99) | 0], s[(s.length * 0.999) | 0]];
       });
-    });
+    }, TOUR_TICKS);
     console.log('cpu, ms a frame        mean    p99   p99.9');
     for (const [who, ...ms] of rows)
       console.log(`  ${who.padEnd(18)}${ms.map(v => v.toFixed(3).padStart(7)).join('')}`);
@@ -82,14 +83,14 @@ const run = {
   },
 
   async gpu(page) {
-    const rows = await page.evaluate(() => {
+    const rows = await page.evaluate(limit => {
       const r = film.stage.renderer,
         gl = r.getContext(),
         px = new Uint8Array(4),
         rows = [];
       const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       r.info.autoReset = false;
-      for (let i = 0; i < 6600; i++) {
+      for (let i = 0; i < limit && film.W.mode === 'play'; i++) {
         film.tick();
         film.pose(1 / 60);
         if (i % 1100 !== 700) continue;
@@ -106,7 +107,7 @@ const run = {
         rows.push([(i / 60).toFixed(0), r.info.render.calls, r.info.render.triangles, Math.round(best)]);
       }
       return { rows, programs: r.info.programs.length, ...r.info.memory };
-    });
+    }, TOUR_TICKS);
     console.log(
       `gpu at ${width}x${height}, ${quality}: ${rows.programs} programs, ${rows.geometries} geometries, ${rows.textures} textures`,
     );
@@ -116,12 +117,12 @@ const run = {
   },
 
   async warm(page) {
-    const late = await page.evaluate(() => {
+    const late = await page.evaluate(limit => {
       const r = film.stage.renderer,
         seen = new Set(r.info.programs.map(p => p.cacheKey)),
         late = [];
       const at = r.info.programs.length;
-      for (let i = 0; i < 7500; i++) {
+      for (let i = 0; i < limit && film.W.mode === 'play'; i++) {
         film.tick();
         film.pose(1 / 60);
         const news = film.W.events.length && i % 3 === 0;
@@ -135,7 +136,7 @@ const run = {
           }
       }
       return { at, late };
-    });
+    }, TOUR_TICKS);
     console.log(`warm: ${late.at} programs after loading, ${late.late.length} compiled in play`);
     for (const l of late.late) console.log(`  ${l}`);
   },

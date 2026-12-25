@@ -51,7 +51,9 @@ function fire(W, f) {
   const x = f.x + c * f.r;
   const z = f.z + s * f.r;
   const speed = W.rules.shot;
-  if (f.kind === 'fork') {
+  if (f.kind === 'fork' && f.second) {
+    shoot(W, x, z, f.face, 10 * speed, { from: f.id, ammo: 'bolt' });
+  } else if (f.kind === 'fork') {
     for (const side of [-1, 1]) {
       shoot(W, x - s * side * 1.13, z + c * side * 1.13, f.face, 10 * speed, { from: f.id, ammo: 'bolt' });
     }
@@ -74,6 +76,7 @@ function fire(W, f) {
 
 function step(W, f) {
   const boss = f.kind === 'bell';
+  const double = f.kind === 'fork' && f.champion;
   if (f.mode === 'reel') {
     f.wind = 0;
     go(f, 0, 0, 0.055);
@@ -93,7 +96,9 @@ function step(W, f) {
     else if (f.kind === 'fork') retreat(f, at, d);
     else orbit(f, at, d);
     f.wait -= DT;
-    if (f.wait <= 0 && d > f.r + 1.7 && Math.abs(turn(f.face, at)) < 0.25 && mayStrike(W, boss ? 1.2 : 0.85)) {
+    const gap = double ? 1.65 : boss ? 1.2 : 0.85;
+    if (f.wait <= 0 && d > f.r + 1.7 && Math.abs(turn(f.face, at)) < 0.25 && mayStrike(W, gap)) {
+      if (double) f.pinch = 0;
       become(f, 'aim');
       f.second = false;
     }
@@ -113,7 +118,17 @@ function step(W, f) {
       f.second = true;
       fire(W, f);
     }
-    if (f.modeT > 0.62) {
+    // The fork closes on the gap. No further tracking once the first pair
+    // leaves, so a sidestep into either spent lane beats the delayed bolt.
+    const delay = double ? 0.86 * W.rules.tell : 0;
+    if (double) {
+      if (!f.second && f.modeT >= delay) {
+        f.second = true;
+        fire(W, f);
+      }
+      f.pinch = f.second ? Math.max(0, 1 - (f.modeT - delay) * 4) : Math.min(1, f.modeT / (delay - 0.14));
+    }
+    if (f.modeT > delay + 0.62) {
       become(f, 'walk');
       f.turn *= -1;
       if (boss) f.clapper = !f.clapper;

@@ -35,7 +35,7 @@ game state ─ port.js ─ what happened, once a tick ─> processor.js (audio t
 
 ## Where it came from
 
-A study, in three rounds, on the branch `sound/physical-strings`, where every file of it still is. The third laid a recording of a real upright piano under the model. **No recordings: that is settled.** The upright was good to measure against, but the game stays light, and there won't be a recording to be had of everything we string. An instrument here is a set of numbers (`REFINED` in [wire.js](wire.js), the pitches, the plate in [board.js](board.js)), and the next one should be too.
+A study, in three rounds, on the branch `sound/physical-strings`, where every file of it still is. The third laid a recording of a real upright piano under the model. [The listening studies and upright excerpt](../../../audio/README.md) are public under CC0. The upright was good to measure against, but the game stays light, and there won't be a recording to be had of everything we string. An instrument here is a set of numbers (`REFINED` in [wire.js](wire.js), the pitches, the plate in [board.js](board.js)), and the next one should be too.
 
 - [lab/](lab/): the old engine and this one, one gesture at a time, level matched. `python3 -m http.server`, then `/src/audio/physical/lab/`. The game's `?strings=first` is the second round, kept to compare with.
 - [HANDOFF.md](HANDOFF.md): the physics, and what was simplified. [midimancy/](midimancy/README.md): techniques from another synthesizer. The game uses none of that code.

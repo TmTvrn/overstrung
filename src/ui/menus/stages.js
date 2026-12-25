@@ -1,4 +1,4 @@
-import { TOUR } from '../../shared/tour.js';
+import { STOP_LENGTH, TOUR } from '../../shared/tour.js';
 import { createElement } from '../dom.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
@@ -15,7 +15,9 @@ export class Stages {
     createElement('p', 'ov-under', paper, words.under);
     const box = createElement('div', 'ov-rows ov-narrow', paper);
     const rows = TOUR.slice(0, records.farthest + 1).map((stop, index) => {
-      const row = new Action(box, '1–' + (index + 1) + '   ' + stop.name, () => ui.act.start({ wave: index * 2 }));
+      const row = new Action(box, '1–' + (index + 1) + '   ' + stop.name, () =>
+        ui.act.start({ wave: index * STOP_LENGTH }),
+      );
       row.note = words[stop.id];
       return row;
     });

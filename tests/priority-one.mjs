@@ -151,4 +151,4 @@ for (const name of names) assert.ok(counts[name] > 0, 'missing effect: ' + name)
 const next = absent.dice();
 assert.equal(installed.dice(), next);
 assert.equal(cleared.dice(), next);
-console.log('PASS seed 2, Bell & Blades, identical playback choices and dice', counts);
+console.log('PASS seed 2, Last Stand, identical playback choices and dice', counts);
