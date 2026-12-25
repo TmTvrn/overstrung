@@ -19,7 +19,8 @@ import { Effects } from './effects/index.js';
 import { Glass } from './effects/glass.js';
 import { LooseBodies } from './physics/index.js';
 import { Characters } from './characters/index.js';
-import { Areas, Ground } from './areas.js';
+import { Areas } from './areas.js';
+import { WonGround } from './won-ground.js';
 import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
@@ -48,7 +49,7 @@ export class Stage {
     this.postprocessing = new PostProcessing();
     this.reflections = new Reflections(this.postprocessing.blurChain);
     this.lights = new Lights(this.scene);
-    this.ground = new Ground();
+    this.ground = new WonGround();
     this.areas = new Areas(area => this.move(area));
     this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture, this.ground);
     this.camera = new Camera(this.backdrop.view);
@@ -113,10 +114,11 @@ export class Stage {
   }
   /** What the photograph can't say for itself. */
   dress() {
-    const { gloss, shade, beam } = this.areas.look(),
+    const { gloss, shade, beam, metal } = this.areas.look(),
       u = this.backdrop.uniforms;
     u.gloss.value = this.level.mirror ? GLOSS * gloss : 0;
     u.shade.value.set(...shade);
+    u.metal.value.set(...metal);
     this.postprocessing.blurChain.up.uniforms.beam.value.set(...beam);
   }
   /** A photograph in twice the detail, for a screen that would show it. Asked for once, and the fight goes on meanwhile. */
