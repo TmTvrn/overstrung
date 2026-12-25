@@ -174,8 +174,17 @@ async function build(parts, material) {
   return whole;
 }
 
-/** Another place in the piano: as much of `loadAssets` as belongs to one, and nothing of the cast. */
-export async function loadArea(id) {
+/** Another place in the piano: as much of `loadAssets` as belongs to one, and nothing of the cast. `same`: the place this is, when only
+    its light is different. */
+export async function loadArea(id, same) {
+  if (same) {
+    const [{ info }, photo, env] = await Promise.all([
+      twice(async again => (await get(`${id}.json`, again)).json()),
+      picture(`${id}.webp`, { mips: true }),
+      picture(`${id}-env.webp`),
+    ]);
+    return { ...same, info, photo, env };
+  }
   const [{ info, set }, photo, paint, env] = await Promise.all([
     twice(async again => (await get(`${id}.json`, again)).json()),
     picture(`${id}.webp`, { mips: true }),

@@ -127,11 +127,12 @@ for (const [who, how] of Object.entries(CAST))
   models.characters[who] = only.length && !only.includes(who) && old.characters?.[who] ? old.characters[who] : await character(who, how);
 models.set = only.length && !only.includes('set') && old.set ? old.set : room('set', info);
 fs.writeFileSync(file, JSON.stringify(models));
-for (const area of ['hammers', 'keys', 'pedals', 'concert']) {
+// The last fight of a stop is in the same place by another light: its shapes are packed already.
+for (const area of ['hammers', 'keys', 'pedals', 'concert', 'keys-finale', 'concert-finale']) {
   if (only.length && !only.includes(area)) continue;
   const info = JSON.parse(fs.readFileSync(path.join(MASTERS, `${area}.json`)));
   const to = path.join(ASSETS, `${area}.json`);
-  fs.writeFileSync(to, JSON.stringify({ info, set: room(area, info) }));
+  fs.writeFileSync(to, JSON.stringify(area.endsWith('-finale') ? { info } : { info, set: room(area, info) }));
   console.log(`${area}.json ${kb(fs.statSync(to).size)}`);
 }
 const all = fs.readdirSync(ASSETS).map(f => fs.statSync(path.join(ASSETS, f)).size);

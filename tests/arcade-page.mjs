@@ -76,8 +76,43 @@ try {
   });
   assert.match(hints[0], /divide the floor/);
   assert(hints[1] < 0.5 && hints[1] === hints[2] && hints[3] > 0.5, 'hint stays clear of the reel');
+  // Both finales relight the current set. Test the actual wave transition,
+  // then retry the same room and make sure its normal lighting returns.
+  await page.evaluate(() => film.stage.areas.fetchAll());
+  for (const [wave, room] of [
+    [10, 'keys'],
+    [18, 'concert'],
+  ]) {
+    const lighting = await page.evaluate(wave => {
+      const { stage } = film;
+      const tick = () => {
+        for (let n = 0; n < 3; n++) film.tick();
+        film.pose(1 / 20);
+      };
+      const start = () => {
+        film.start({ seed: 2, wave });
+        for (let i = 0; i < 60; i++) tick();
+        return stage.areas.shown;
+      };
+      const first = start();
+      const before = stage.photos;
+      for (let i = 0; i < 2400 && film.W.wave < wave + 2; i++) tick();
+      for (let i = 0; i < 32; i++) tick();
+      film.show();
+      const after = stage.photos;
+      return [
+        first,
+        stage.areas.shown,
+        stage.areas.lit,
+        before.set === after.set,
+        before.photo !== after.photo,
+        start(),
+      ];
+    }, wave);
+    assert.deepEqual(lighting, [room, room + '-finale', 1, true, true, room]);
+  }
   assert.deepEqual(g.problems, []);
-  console.log('PASS tap, reload, hold, territory HUD and Keys checkpoint');
+  console.log('PASS tap, reload, hold, territory HUD, Keys checkpoint and both finale lighting changes');
 } finally {
   await g.close();
 }

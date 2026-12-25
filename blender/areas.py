@@ -18,7 +18,13 @@ LIGHT = {
                    fill=dict(at=(4, 26, 22), color=(0.60, 0.86, 0.90), watts=1000, size=16.0), world=(0.010, 0.017, 0.018)),
     'concert': dict(key=dict(at=(-12.5, 23, -9.5), to=(0.0, 0, 0.2), color=(1.0, 0.86, 0.66), watts=36000), cold=dict(at=(27, 14, -20), to=(4, 0, -2), color=(1.0, 0.16, 0.20), watts=5200, size=6.0),
                     fill=dict(at=(4, 26, 22), color=(1.0, 0.70, 0.60), watts=1500, size=16.0), world=(0.018, 0.008, 0.010)),
+    # The last fight of a stop, in the same place by another light. Only the picture and the reflections are taken again.
+    'keys-finale': dict(key=dict(at=(22, 15, -9), to=(-1.0, 0, 0.0), color=(1.0, 0.50, 0.17), watts=34000), cold=dict(at=(-28, 14, -20), to=(-5, 0, -1), color=(0.22, 0.36, 1.0), watts=1500, size=7.0),
+                        fill=dict(at=(4, 26, 22), color=(1.0, 0.58, 0.32), watts=700, size=16.0), world=(0.012, 0.008, 0.010)),
+    'concert-finale': dict(key=dict(at=(-12.5, 23, -9.5), to=(0.0, 0, 0.2), color=(1.0, 0.95, 0.84), watts=60000, cone=20.5, blend=0.55), cold=dict(at=(27, 14, -20), to=(4, 0, -2), color=(0.10, 0.20, 1.0), watts=11000, size=6.0),
+                           fill=dict(at=(4, 26, 22), color=(0.34, 0.38, 1.0), watts=8000, size=16.0), world=(0.006, 0.010, 0.034), house=0.03),
 }
+HOUSE = 1.0 # how far up the house lights are
 
 # --- Shared joinery -----------------------------------------------------------------------------
 def curve():
@@ -186,10 +192,16 @@ def stage_floor():
     c = m.mix(m.ramp(grain, 0.35, 0.70), (0.080, 0.023, 0.017), (0.031, 0.010, 0.009)); c = m.mix(m.ramp(big, 0.4, 0.75, 0, 0.5), c, (0.085, 0.024, 0.015)); c = m.mix(m.math('MULTIPLY', scr, 0.35), c, (0.24, 0.12, 0.07)); r = m.math('ADD', m.ramp(mid, 0.3, 0.7, 0.50, 0.66), m.math('MULTIPLY', scr, 0.2)); c, r, f = B.dusty(m, c, r, 0.07, (0.16, 0.11, 0.09)); c = m.mix(m.ramp(m.crease(1.5), 0.45, 0.97, 0.6, 0), c, (0.006, 0.003, 0.003))
     m.set(Base_Color=c, Roughness=r, Coat_Weight=0.06, Coat_Roughness=0.4, Specular_IOR_Level=0.3, Normal=m.bump(grain, 0.06, 0.01)); return m.mat
 def concert():
-    rnd = random.Random(41); AU = B.gilt('stagegilt'); GO = metal('goldleaf', (0.95, 0.62, 0.22), 0.24, 0.25); IN = metal('inlay', (0.30, 0.17, 0.065), 0.62, 0.3); VE = B.felt('velvet', (0.40, 0.010, 0.022), 0.0); PL = B.felt('plush', (0.26, 0.010, 0.020), 0.0); LA = B.lacquer(); BU = plain('bulb', (1.0, 0.62, 0.26), 1, 0, 26)
+    rnd = random.Random(41); AU = B.gilt('stagegilt'); GO = metal('goldleaf', (0.95, 0.62, 0.22), 0.24, 0.25); IN = metal('inlay', (0.30, 0.17, 0.065), 0.62, 0.3); AUI = metal('inlaybright', (0.62, 0.38, 0.14), 0.5, 0.25); VE = B.felt('velvet', (0.40, 0.010, 0.022), 0.0); PL = B.felt('plush', (0.26, 0.010, 0.020), 0.0); LA = B.lacquer(); BU = plain('footbulb', (1.0, 0.62, 0.26), 1, 0, 26 if HOUSE == 1 else 1.2); HB = plain('housebulb', (1.0, 0.62 if HOUSE == 1 else 0.36, 0.26 if HOUSE == 1 else 0.08), 1, 0, 26 * HOUSE)
     block('floor', (60, 40, 0.4), (0, 2, -0.2), 0, stage_floor()); cushion_rim(VE); B.sweep('rail', RAIL, GO, 0.10, 0.02, 9)
     # Brass let into the boards, dull with feet, so nobody takes it for wire: a star under the middle of the fight.
     P = [((3.4 if i % 4 == 0 else 2.2 if i % 2 == 0 else 0.62) * math.cos(i * math.pi / 8 + 0.0), (3.4 if i % 4 == 0 else 2.2 if i % 2 == 0 else 0.62) * math.sin(i * math.pi / 8)) for i in range(16)]; star = Polygon(P); B.slab('inlay', star.difference(star.buffer(-0.10)), -0.02, 0.004, IN, 0.001, 1); B.slab('inlay', Point(0, 0).buffer(4.0, quad_segs=32).difference(Point(0, 0).buffer(3.92, quad_segs=32)), -0.02, 0.004, IN, 0.001, 1)
+    # Diamonds round the edge, brass with a red heart.
+    HEART = plain('inlayheart', (0.30, 0.012, 0.02), 0.55); W = B.walk(B.OUT.exterior.coords, 0.02); each = round(1.5 / 0.02)
+    for p, k in W[each // 2::each]:
+        a = math.atan2(k.x, -k.y); c, s = math.cos(a), math.sin(a); q = p - k * 0.66
+        gem = lambda l, w: Polygon([(q.x + u * c - v * s, q.y + u * s + v * c) for u, v in ((l, 0), (0, w), (-l, 0), (0, -w))])
+        B.slab('inlay', gem(0.30, 0.17).difference(gem(0.17, 0.095)), -0.02, 0.004, AUI, 0.001, 1); B.slab('inlay', gem(0.17, 0.095), -0.02, 0.003, HEART, 0.001, 1)
     # The curtain across the back, breaking on the boards in heavy folds.
     bm = bmesh.new(); N, H = (520, 40) if room_tools.LOD == 1 else (200, 8); G = []
     for i in range(N + 1):
@@ -207,7 +219,7 @@ def concert():
         for i, (p, n) in enumerate(back_and_curve(1.02, d + 0.12)):
             if p.x < 5.8: continue
             q = p + n * 0.05
-            if i % 2 == 0: ball('lamp', 0.135, (q.x, q.y, h + 0.52), (1, 1, 1.15), BU, sub=3); lathe('cup', [(0.05, 0), (0.09, 0.12), (0.17, 0.2), (0.19, 0.24)], 14, GO).location = (q.x, q.y, h + 0.26)
+            if i % 2 == 0: ball('lamp', 0.135, (q.x, q.y, h + 0.52), (1, 1, 1.15), HB, sub=3); lathe('cup', [(0.05, 0), (0.09, 0.12), (0.17, 0.2), (0.19, 0.24)], 14, GO).location = (q.x, q.y, h + 0.26)
             else:
                 s = p + n * 1.15; e = empty('seat', (s.x, s.y, h)); e.rotation_euler[2] = math.atan2(n.y, n.x); block('back', (0.22, 0.74, 0.85), (0.32, 0, 0.42), 0.10, VE, e); block('pad', (0.6, 0.70, 0.26), (-0.05, 0, 0.2), 0.10, VE, e)
     # Up the left, the piano itself: bright new basses.
@@ -231,4 +243,5 @@ def font():
 
 BUILD = {'hammers': hammers, 'keys': keys, 'pedals': pedals, 'concert': concert}
 def build(name, lod=1.0):
-    room_tools.LOD = lod; B.OUT = B.outline(); BUILD[name]()
+    global HOUSE
+    room_tools.LOD = lod; B.OUT = B.outline(); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()
