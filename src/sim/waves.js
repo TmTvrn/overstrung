@@ -5,7 +5,7 @@ import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { hyp } from '../shared/math.js';
-import { inSmallSpace } from './strings/chords.js';
+import { findSpaces, inSmallSpace } from './strings/chords.js';
 import { dropOld, standOld } from './strings/old.js';
 import { DT } from './tuning.js';
 
@@ -15,6 +15,7 @@ const LANE = { x: -9.2, z: 3, wire: -6.5 };
 const FIRST = { kind: 'thimble', x: -9, z: -3.5, dazed: 8 }; // seconds before it will spit
 
 const CHAMPIONS = { captain: 'thimble', conductor: 'fork', shears: 'scissors' };
+const marbles = (...counts) => counts.map(n => Array(n).fill('marble'));
 const WAVES = [
   // Soundboard. The first straight lane gives way to a diagonal bank.
   { name: 'Thimbles', groups: [[FIRST], ['thimble'], ['thimble', 'thimble']] },
@@ -44,7 +45,7 @@ const WAVES = [
 
   // Keys. The split clears your old strings, so plan the opening cut.
   { name: 'Tuning Fork', groups: [['fork'], ['fork', 'bobbin']] },
-  { name: 'Split the Keys', territory: true, groups: [['marble']] },
+  { name: 'Split the Keys', territory: true, groups: marbles(2, 3) },
   {
     name: 'Crossfire',
     rail: [0, 0, 0.6],
@@ -74,8 +75,8 @@ const WAVES = [
   },
   { name: 'Bell & Blades', groups: [['scissors'], ['shears', 'bell']] },
 
-  // Concert. Two marbles, two champions, one last chance to reload.
-  { name: 'Curtain Call', territory: true, groups: [['marble', 'marble']] },
+  // Concert. Three rounds of glass, two champions, one last chance to reload.
+  { name: 'Curtain Call', territory: true, groups: marbles(3, 4, 5) },
   { name: 'Duet', groups: [['captain', 'conductor']] },
   {
     name: 'Last Stand',
@@ -89,6 +90,7 @@ const WAVES = [
 // seconds
 const BREATH = 2.2; // between waves
 const BEAT = 0.8; // between groups
+const RECLAIM = 1.8; // leave the final cut and the points on screen between floors
 const CALL = 0.9; // from the name of a wave to the first of it
 
 /** Encore: the same creatures for as long as you last. A purse is spent on each wave, and it grows. */
@@ -112,9 +114,25 @@ export function stepWaves(W) {
   at.wait -= DT;
   if (at.wait > 0) return;
   if (at.fresh) return announce(W, at);
+  if (W.territory && at.group > 0) {
+    clearFloor(W);
+    W.round = at.group + 1;
+    mend(W); // the next floor adds a marble, and gives back one turn of wire
+  }
   place(W, at.groups[at.group]);
   at.fresh = ++at.group >= at.groups.length;
-  at.wait = at.fresh ? BREATH : BEAT;
+  at.wait = at.fresh ? BREATH : W.territory ? RECLAIM : BEAT;
+}
+
+// Reset only the dividing floor. Health, score and the loaded power-ups
+// carry through every round. Rebuild cells before choosing spawn positions.
+function clearFloor(W) {
+  for (const s of W.strings) dropString(W, s);
+  W.cells = findSpaces(W);
+  W.claimed = [];
+  W.percent = 0;
+  W.secured = false;
+  W.floorBonus = 0;
 }
 
 function announce(W, at) {
@@ -125,13 +143,10 @@ function announce(W, at) {
   W.finale = !W.encore && W.wave % STOP_LENGTH === 0;
   W.area = TOUR[W.encore ? (W.wave - 1) % TOUR.length : stopAt(W.wave)].id;
   // A territory challenge starts with a clean floor. Only your cuts count.
-  if (wave.territory || W.territory) {
-    for (const s of W.strings) dropString(W, s);
-    W.claimed = [];
-    W.percent = 0;
-    W.secured = false;
-  }
+  if (wave.territory || W.territory) clearFloor(W);
   W.territory = !!wave.territory;
+  W.round = W.territory ? 1 : 0;
+  W.rounds = W.territory ? wave.groups.length : 0;
   if (wave.rail) standOld(W, ...wave.rail);
   if (W.wave > 1) mend(W);
   at.fresh = false;

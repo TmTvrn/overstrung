@@ -34,7 +34,7 @@ export class AimGuide {
       const s = W.strings[i];
       if (s.id === p.string && s.mode === 'hold') held = s;
     }
-    this.shown = damp(this.shown, held && !W.territory ? smooth((held.pull - 0.08) * 5) : 0, held ? 14 : 22, dt);
+    this.shown = damp(this.shown, held ? smooth((held.pull - 0.08) * 5) : 0, held ? 14 : 22, dt);
     if (held) {
       l.dx = held.dir[0];
       l.dz = held.dir[1];
@@ -58,16 +58,6 @@ export class AimGuide {
     this.idle = damp(this.idle, p.mode === 'free' && W.mode === 'play' ? 1 : 0, 12, dt);
     this.markOut(W, dt, floor);
     const survey = this.trap.forecast !== null;
-    if (W.territory && held) {
-      // Show the wall a release restores, not a shot direction. A held
-      // wire in this room reflects the marble and never carries a load.
-      if (survey) {
-        const dx = (held.b[0] - held.a[0]) / held.L;
-        const dz = (held.b[1] - held.a[1]) / held.L;
-        draw(floor, held.a[0], held.a[1], dx, dz, held.L, 0.64, DASHED);
-      }
-      return;
-    }
     for (let k = -1; k < 2; k += 2) {
       const dx = -Math.sin(p.aim) * k,
         dz = Math.cos(p.aim) * k,

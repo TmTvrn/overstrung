@@ -29,13 +29,15 @@ You play a little brass reel. Aim at the first thimble and tap to fence it in. *
 |---|---|
 | 1–1 Soundboard | Learn the narrow trap, then catch a charging glass marble and sling it like a cannonball. Let the Silver Captain fire five shots, then box it in while it tumbles. |
 | 1–2 Hammers | Steal a gear from a rolling Bobbin. It skips toward a nearby second target. Trap the Desk Bell and ring it again. |
-| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. Fence off the floor in Split the Keys. The Conductor sends a third bolt down the middle. |
+| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. In Split the Keys, fence in two marbles, then three. The Conductor sends a third bolt down the middle. |
 | 1–4 Pedals | Herd a Pincushion into a pocket to turn its pins against the room. Brass Shears can rescue the Bell and fire gears down the severed wire. |
-| 1–5 Concert | Fence in two marbles. Face both champions in Duet, then jam the Metronome, haul its door open, and trap the escaping key. |
+| 1–5 Concert | Curtain Call starts with three marbles, then four, then five. Face both champions in Duet, then jam the Metronome, haul its door open, and trap the escaping key. |
 
-**Win the floor** in Split the Keys and Curtain Call. Tap to divide the floor. In these two rounds marbles keep rolling and even a held wire sends them bouncing back. Each empty patch behind wire counts toward 70%. The arrow forecasts your next cut. Drawing a wire opens the fence, and placing a fourth removes the oldest. Reach 70% to win a shield against one hit.
+**Win the floor** in Split the Keys and Curtain Call. Tap to send a wire across the room. A rolling marble can break it before both ends land. Time the cut just after the marbles pass. The arrow estimates how much ground you’ll have if the wire holds. Empty ground turns to brass and stays yours for the round, even when an old wire disappears. You can stand there and fire back into the live side.
 
-**Trap streaks** pay 200 points each times your multiplier, up to ×5 until you take damage. Other ordinary finishes pay 100. Claiming ground pays ten points per percentage point on victory. Beating the Metronome adds 2,000. Each trap finish also charges Overdrive. The next loaded throw deals double damage and pierces. Empty releases keep the charge.
+Reach **70%** each round. The next round gives you a clean floor, one more marble and one point of health back, up to full. Win the last round to bank a shield against one hit. Each round pays 700 points, plus 25 per whole percentage point above 70. Keep the marbles together for an extra 250 per marble after the first in your most crowded pocket. Three together at 74% pays 1,300.
+
+**Trap streaks** pay 200 points each times your multiplier, up to ×5 until you take damage. Other ordinary finishes pay 100. Beating the Metronome adds 2,000. Each trap finish also charges Overdrive. The next loaded throw deals double damage and pierces. Empty releases keep the charge.
 
 From the second stop on, losing offers an area retry with fresh health and score. The Stages menu remembers each stop you reach. Full runs keep separate records. Win to unlock Encore on that menu, which keeps remixing the cast.
 
@@ -65,6 +67,8 @@ node tools/check-tour.mjs 12 0.85
 ```
 
 Compare each encounter from a fresh start with the full tour on Gentle, Firm and Fierce. Add `--details` for individual seeds. Timings include pauses on impact.
+
+Run `node tools/check-tour.mjs 30 0.85 --territory` to time just the two floor challenges from their announcements through the last successful cut. Try skill `0.35` for a less accurate bot.
 
 ```bash
 npm run benchmark -- cpu

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import './shading.js';
 import { CAMERA } from '../../shared/arena.js';
+import { FATHOM, SHORE } from '../won-ground.js';
 import { damp } from '../../shared/math.js';
 import { PACKED, drawFullScreen, screenMaterial } from './postprocessing.js';
 
@@ -73,7 +74,7 @@ const VERTEX = /* glsl */ `
   }`;
 
 const FRAGMENT = fires => /* glsl */ `
-  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade;
+  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade, metal;
   uniform vec2 pixel; uniform float boards, gloss, blaze, hush, lit, contest, clock; uniform vec2 span;
   varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
@@ -81,6 +82,20 @@ const FRAGMENT = fires => /* glsl */ `
   #include <bsdfs>
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
+  // Marquetry for ground that is won, drawn in the lamplight that falls on it. deep: units in from the edge of its own piece.
+  // Two lines of brass with ebony between them, and inside those a lattice with a stud at every crossing.
+  vec3 inlaid(vec3 c, float grey, float deep, float laid, float fresh){
+    float aa = fwidth(deep) + .004, in1 = abs(deep - .36), in2 = abs(deep - .62);
+    float brass = max(max(1. - smoothstep(.030, .030 + aa, in1), 1. - smoothstep(.016, .016 + aa, in2)), 1. - smoothstep(.045, .045 + aa, deep));
+    float ebony = smoothstep(.36, .36 + aa, deep)*(1. - smoothstep(.62 - aa, .62, deep));
+    vec2 q = vec2(vP.x*.6 + vP.z, vP.x*.6 - vP.z)/1.3, w = fwidth(q) + .002, off = abs(q - floor(q + .5));
+    float field = smoothstep(.84, .90, deep), stud = 1. - smoothstep(.075, .075 + w.x, max(off.x, off.y));
+    float lace = max(1. - smoothstep(.007, .007 + w.x, off.x), 1. - smoothstep(.007, .007 + w.y, off.y));
+    c *= mix(1., mix(.90, 1.10, mod(floor(q.x) + floor(q.y), 2.)), field*laid);
+    c *= 1. - .72*ebony*laid;
+    brass = max(brass, field*max(stud*.85, lace*.5));
+    return mix(c, metal*(grey*2.1 + .02), brass*laid*.82) + metal*brass*fresh*1.6;
+  }
   float shine(vec3 eye, vec3 L, vec3 N){ float h = max(dot(N, normalize(L + normalize(eye - vP))), 0.); h *= h; h *= h; h *= h; h *= h; h *= h; return h*h; }
   void main(){
     vec2 uv = vOn.xy/vOn.w*.5 + .5;
@@ -95,8 +110,9 @@ const FRAGMENT = fires => /* glsl */ `
     float polish = gloss;
     if (boards > .5) {
       // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
-      if (contest > 0.) { float mine = texture2D(won, vP.xz/span*.5 + .5).r, edge = mine*(1. - mine)*4., grey = dot(c, vec3(.3,.6,.1));
+      if (contest > 0.) { vec2 w = texture2D(won, vP.xz/span*.5 + .5).rg; float deep = w.g*${(FATHOM + SHORE).toFixed(2)} - ${SHORE.toFixed(2)}, rim = fwidth(deep)*.7 + .002, mine = w.r*smoothstep(-rim, rim, deep), edge = w.r*(1. - w.r)*4.*step(0., deep), grey = dot(c, vec3(.3,.6,.1));
         vec3 dull = mix(vec3(grey), c, .72)*vec3(.54,.55,.58), bright = mix(vec3(grey), c, 1.18)*(1.34 + .10*sin(vP.x*.55 + vP.z*.35 - clock*1.6));
+        bright = inlaid(bright, grey, deep, smoothstep(.5, .95, w.r), edge);
         c = mix(c, mix(dull, bright, mine) + c*edge*1.5, contest); polish = mix(gloss, mix(gloss*.2, gloss + 1.4, mine), contest); }
       // Lacquer over the wood: a mirror one part in twenty clear, more at a slant.
       if (polish > 0.) { float slant = 1. - max(normalize(cameraPosition - vP).y, 0.); vec2 s = gl_FragCoord.xy*pixel;
@@ -138,6 +154,7 @@ export class Backdrop {
       pixel: { value: new THREE.Vector2(1, 1) },
       gloss: { value: 0 },
       shade: { value: new THREE.Vector3() },
+      metal: { value: new THREE.Vector3() },
       won: { value: ground.texture },
       span: { value: ground.half },
       contest: { value: 0 },

@@ -1,6 +1,7 @@
 /** Compare a fresh start at every encounter with uninterrupted runs of the whole tour.
- * node tools/check-tour.mjs [seeds=12] [skill=.85] [firstSeed=1] [level=true] [--details]
+ * node tools/check-tour.mjs [seeds=12] [skill=.85] [firstSeed=1] [level=true] [--details] [--territory]
  * Level selects the fresh starts. Continuous tours try every difficulty on the same seeds.
+ * --territory measures only floor challenges, from the announcement through the last claim.
  * These are bot runs, not estimates of how many people will finish. */
 import { createBot } from '../src/dev/bot/index.js';
 import { TOUR, BOSS_START, STOP_LENGTH } from '../src/shared/tour.js';
@@ -9,8 +10,9 @@ import { LEVELS } from '../src/sim/tuning.js';
 
 const args = process.argv.slice(2);
 const details = args.includes('--details');
+const floorsOnly = args.includes('--territory');
 const [count = 12, skill = 0.85, first = 1, level = 'true', extra] = args
-  .filter(a => a !== '--details')
+  .filter(a => a !== '--details' && a !== '--territory')
   .map((a, i) => (i < 3 ? Number(a) : a));
 if (
   !Number.isSafeInteger(count) ||
@@ -22,7 +24,9 @@ if (
   !Object.hasOwn(LEVELS, level) ||
   extra !== undefined
 )
-  throw Error('Usage: node tools/check-tour.mjs [seeds] [skill 0..1] [firstSeed] [gentle|true|fierce] [--details]');
+  throw Error(
+    'Usage: node tools/check-tour.mjs [seeds] [skill 0..1] [firstSeed] [gentle|true|fierce] [--details] [--territory]',
+  );
 
 const seeds = Array.from({ length: count }, (_, i) => first + i);
 const last = BOSS_START + 1;
@@ -39,6 +43,8 @@ function play(seed, difficulty, start) {
     name = '',
     territory = false,
     claims = 0,
+    bites = 0,
+    cuts = 0,
     shotKills = 0;
   let wave = start ?? 0;
   let result;
@@ -49,8 +55,10 @@ function play(seed, difficulty, start) {
       if (e.type === 'wave') {
         if (e.n !== wave + 1 || e.n > last || W.area !== TOUR[Math.floor((e.n - 1) / STOP_LENGTH)].id)
           throw Error(`Unexpected wave ${e.n} in ${W.area} after ${wave}, seed ${seed}`);
+        if (floorsOnly && !name && !W.territory) return null;
         // The next announcement confirms the last group and the break both finished.
         if (fresh && name) {
+          if (floorsOnly) throw Error(`Advanced past wave ${wave} without its final claim, seed ${seed}`);
           result = 'won';
           break;
         }
@@ -59,7 +67,12 @@ function play(seed, difficulty, start) {
         since = frames;
         territory = W.territory;
       }
-      if (e.type === 'claimed') claims++;
+      if (e.type === 'bite') bites++;
+      if (e.type === 'cut') cuts++;
+      if (e.type === 'claimed') {
+        claims++;
+        if (floorsOnly && claims === W.rounds) result = 'won';
+      }
       if (e.type === 'die' && e.by === 'shot') shotKills++;
     }
     if (result) break;
@@ -80,6 +93,8 @@ function play(seed, difficulty, start) {
     seconds,
     hurts,
     claims,
+    bites,
+    cuts,
     trapped,
     loosed,
     shotKills,
@@ -114,9 +129,7 @@ function report(label, runs) {
     p90,
     mean('hurts'),
     claims,
-    mean('trapped'),
-    mean('loosed'),
-    mean('shotKills'),
+    ...(floorsOnly ? [mean('bites'), mean('cuts')] : [mean('trapped'), mean('loosed'), mean('shotKills')]),
   ];
   console.log(label.padEnd(26), values.map(v => String(v).padStart(6)).join(' '));
   if (!runs[0].fresh && losses.length) {
@@ -126,21 +139,30 @@ function report(label, runs) {
   }
 }
 
+console.log(`Seeds ${first}–${first + count - 1}, skill ${skill}, fresh starts on ${level}.`);
 console.log(
-  `Seeds ${first}–${first + count - 1}, skill ${skill}, fresh starts on ${level}. Times in seconds for wins including hitstop and breaks.`,
+  floorsOnly
+    ? 'Seconds to the final claim on wins. Bites and cuts count wire ends landed and wires snapped per attempt.'
+    : 'Seconds for wins include hitstop and breaks. Traps, returned shots and shot kills are means across all attempts.',
 );
+console.log('Claims count individual rounds won. Hurt is the mean number of hits per attempt.');
 console.log(
-  'Claims count territory wins. Hurt, trap kills, returned shots and shot kills are means across all attempts.',
+  'Encounter'.padEnd(26),
+  '   won   lost  timed median    p90   hurt claims',
+  floorsOnly ? ' bites   cuts' : ' traps  shots shotKO',
 );
-console.log('Encounter'.padEnd(26), '   won   lost  timed median    p90   hurt claims  traps  shots shotKO');
 for (let start = 0; start < last; start++) {
-  if (start % STOP_LENGTH === 0) console.log(TOUR[start / STOP_LENGTH].name);
-  const runs = seeds.map(seed => play(seed, level, start));
+  if (!floorsOnly && start % STOP_LENGTH === 0) console.log(TOUR[start / STOP_LENGTH].name);
+  const firstRun = play(seeds[0], level, start);
+  if (!firstRun) continue;
+  const runs = [firstRun, ...seeds.slice(1).map(seed => play(seed, level, start))];
   report(`  ${start + 1}. ${runs[0].name}`, runs);
 }
-console.log('Continuous tours');
-for (const difficulty of Object.keys(LEVELS))
-  report(
-    '  ' + difficulty,
-    seeds.map(seed => play(seed, difficulty)),
-  );
+if (!floorsOnly) {
+  console.log('Continuous tours');
+  for (const difficulty of Object.keys(LEVELS))
+    report(
+      '  ' + difficulty,
+      seeds.map(seed => play(seed, difficulty)),
+    );
+}

@@ -26,7 +26,9 @@ The **Desk Bell** teaches a second ring. An ordinary hit can shove it. Closing a
 
 The **Silver Captain** sweeps five shots across the room. Its recoil sends it tumbling. Catch the sweep or fence it in while it recovers. The **Conductor** puts a third bolt through the gap the Tuning Fork taught you to trust. In Duet you face both at once.
 
-**Split the Keys** and **Curtain Call** ask how much empty ground you can keep behind taut wire. One marble becomes two. Both bounce off any wire that has reached the rim. Shoot through a moving marble and it cuts the wire before the ends land. Win at 70% for a shield. Show the actual percentage first, then an estimate if the cut looks clear. Extend the dashed chalk line to the rim. Save hatching and trap hints for fights where a trap can hurt something.
+**Split the Keys** starts with two marbles, then three. **Curtain Call** goes from three to four to five. Claim 70% of a fresh floor each round. A growing wire is vulnerable until both ends land. A marble that hits it early breaks it. Once the wire lands, marbles bounce back and every empty patch stays yours for the round. Show won ground as polished brass and leave the live side dull. The player can stand on either side. Extend the dashed chalk line to the rim and show the actual percentage before the estimate for a clear cut.
+
+The first lesson teaches the cut. The next teaches the gamble. Separate the marbles for an easier shot, or keep several in one pocket for a bigger payout. Give one turn of wire back when the next round starts and a single shield for clearing the last. Keep coaching clear of the reel and the enemies. Hide it when both rows are busy. Save hatching and trap hints for fights where a trap can hurt something.
 
 The **pincushion** can only be beaten by a trap. It backs away from you, so you herd it. Lead sticks in it and shoves it. It puffs a ring of pins with a gap facing you. A trap bursts it, and its pins fly out as yours.
 

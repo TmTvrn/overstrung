@@ -113,6 +113,36 @@ function offRim(W, f, rim) {
   bounceMarble(f, rim.nx, rim.nz, GLASS.rim);
 }
 
+// A settled fence can sink into the boards. Its edge is still the edge of
+// the marble's convex pocket. Restore it after glass and player collisions
+// too, as either can push a marble across an otherwise solid boundary.
+export function confineMarble(W, f, poly) {
+  for (let pass = 0; pass < 3; pass++) {
+    let touched = false;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i],
+        b = poly[(i + 1) % poly.length];
+      // Like the arena, each clipped polygon is clockwise on screen.
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1];
+      const length = hyp(dx, dz);
+      if (length < 1e-6) continue;
+      const nx = dz / length,
+        nz = -dx / length;
+      const d = (f.x - a[0]) * nx + (f.z - a[1]) * nz;
+      if (d >= WIRE - 1e-6) continue;
+      f.x += nx * (WIRE - d);
+      f.z += nz * (WIRE - d);
+      touched = true;
+      if (f.vx * nx + f.vz * nz >= 0) continue;
+      W.events.push({ type: 'bump', x: f.x, z: f.z, speed: hyp(f.vx, f.vz), heavy: true });
+      bounceMarble(f, nx, nz, GLASS.wire);
+    }
+    if (!touched) break;
+    keepIn(f);
+  }
+}
+
 /** A string you hold catches it. One left standing turns it, and pays for it. */
 function offWire(W, f) {
   const ox = f.x - f.vx * DT;

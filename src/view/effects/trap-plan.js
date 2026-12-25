@@ -36,7 +36,7 @@ export class TrapPlan {
       firm = 1;
     if (p.mode === 'hold') {
       const s = inHand(W);
-      if (!s || (W.territory ? !s.drawn : s.pull < DRAWN)) return;
+      if (W.territory || !s || s.pull < DRAWN) return;
       aim = Math.atan2(s.a[0] - s.b[0], s.b[1] - s.a[1]);
       x = (s.a[0] + s.b[0]) / 2;
       z = (s.a[1] + s.b[1]) / 2;
@@ -48,7 +48,7 @@ export class TrapPlan {
     // offers no trap kill, even if it would have rung in an ordinary wave.
     if (W.territory) {
       if (W.secured || W.enemies.some(f => f.ghost || f.enter > 0)) return;
-      if (p.mode === 'free' && this.crossing(x, z, aim)) return;
+      if (this.crossing(x, z, aim)) return;
       this.forecast = this.emptyShare(x, z, aim);
       return;
     }
@@ -61,7 +61,7 @@ export class TrapPlan {
   crossing(x, z, aim) {
     const c = Math.cos(aim);
     const s = Math.sin(aim);
-    const flight = Math.max(toRim(x, z, -s, c), toRim(x, z, s, -c)) / TUNE.wire;
+    const flight = Math.max(toRim(x, z, -s, c), toRim(x, z, s, -c)) / TUNE.fence;
     for (const f of this.bodies) {
       const signed = (f.x - x) * c + (f.z - z) * s;
       const closing = -Math.sign(signed) * (f.vx * c + f.vz * s);
@@ -74,6 +74,10 @@ export class TrapPlan {
     const dx = Math.cos(aim);
     const dz = Math.sin(aim);
     for (const cell of this.cells) {
+      if (!cell.enemies.length && this.cells.length > 1) {
+        area += cell.area;
+        continue;
+      }
       for (let side = -1; side <= 1; side += 2) {
         const cut = cutBeyond(cell.poly, x, z, dx * side, dz * side, this.spare);
         if (cut.area > SLIVER && !this.bodies.some(f => insidePolygon(f.x, f.z, cut.poly))) area += cut.area;
@@ -100,7 +104,7 @@ export class TrapPlan {
       if (fresh && Math.abs((f.x - x) * Math.cos(aim) + (f.z - z) * Math.sin(aim)) < f.r * 0.6) return false;
       if (f.kind !== 'metronome') bodies.push(f);
     }
-    this.cells = oldest ? this.without(W.strings, oldest) : W.cells;
+    this.cells = oldest && !W.territory ? this.without(W.strings, oldest) : W.cells;
     return bodies.length > 0;
   }
   /** The floor cut by every string that will still close it off. Recut only when those change: asked every frame. */

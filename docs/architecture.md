@@ -29,7 +29,8 @@ src/
   view/                three.js
     stage.js             who goes when
     event-reactions.js   what the lamp and the camera do about each event
-    areas.js             the five places in the piano, the lights down and up between them, and the shine on won ground
+    areas.js             the five places in the piano, and the lights down and up between them
+    won-ground.js        the shine and the brass that run out over ground you win
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
     characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share
@@ -76,12 +77,14 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 5. **Trap.** Shut something in a *small* space of strings and rim, with you outside it, and it rings: a thimble or a marble breaks, scissors need two. It closes when the last string lands or snaps straight, or when you step out, whichever is later. One standing empty stays armed: walkers can't get in, but a marble thrown in or somebody landing in it is caught. A string you have drawn (past 0.3) is open: it is no side of anything until you let go. Dashing through a wire around a trap rings it again, more softly. Nothing else does, and the Metronome doesn't count as somebody: a chord always means harm. What only a trap can beat (pincushion, bell, key) is given a lane if it stays loose 35 s: an old string comes down beside it, too far off to ring, and another every 9 s, where it will help you most (`strings/old.js`).
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
 
-7. **Territory.** After `stepSpaces`, `territory.js` totals disjoint empty cells on two challenge boards. Wire loss or a deep draw returns that land. On waves 10 and 17 the marbles keep moving and bounce even off held wires. Trap chords, damage and catches are disabled for them. At 70% the remaining marbles break and one shield is banked. `TrapPlan` estimates the next cut, including the oldest string that a fourth wire would remove.
+7. **Territory.** Waves 10 and 17 use two and three groups of marbles. Each group gets a fresh floor. A growing wire can break on contact. Once both ends land, `stepFences` in `strings/chords.js` divides occupied polygons only. A cut must add a whole percentage point or separate two occupied pockets. Keep at most five seated wires visible, retaining those between occupied pockets. Marble confinement uses the polygon edges, so retiring an older wire cannot surrender land. Combat still uses its usual three player wires. In territory mode `TrapPlan` works from the stored cells and withholds a forecast if a marble is likely to cross the growing wire.
+
+   At 70%, `territory.js` sends one `claimed` event with the round, round count, percentage and largest group size. Award 700 points, 25 per point above 70% and 250 for each extra marble in that group. The last round grants a shield. Between groups `waves.js` clears the wires, cells, claims, percentage and bonus before spawning and restores one health up to the cap. The renderer watches the identity of `W.claimed`, so always replace the array when a cut lands or the floor resets.
 8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
 
 ## Touring the piano
 
-Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced encounters, so a checkpoint passes the number completed to `createWorld`. The initial area and finale flag are ready before the first announcement. In the tour `W.finale` is true on waves 4, 8, 12, 16 and 20. Encore cycles one room per wave and keeps the flag false. Room unlocks survive changes in tour length. Times and scores use separate keys for each length, checkpoint and difficulty.
+Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced encounters, so a checkpoint passes the number completed to `createWorld`. The initial area and finale flag are ready before the first announcement. In the tour `W.finale` is true on waves 4, 8, 12, 16 and 20. Encore cycles one room per wave and keeps the flag false. Room unlocks survive changes in tour length. Times and scores use separate keys for each tour format, checkpoint and difficulty. Multi-round records leave earlier scores and room unlocks intact.
 
 `src/sim/waves.js` defines the groups and any diagonal bank for each encounter. An old wire can help complete a trap and falls away after the first closure. Clean the previous territory board before placing the next bank. The Captain, Conductor and Shears use the Thimble, Fork and Scissors with `champion` set. The same flag on a death event lets the HUD distinguish them from ordinary enemies. Both new champions can be interrupted or beaten with one clean trap.
 
@@ -126,7 +129,8 @@ W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'fre
 W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null, drawn (open: no side of any space), old (there before you: not one of your three, can't be worn, cut or taken) }]
 W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, pin: bool, age }]
 W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
-W.area, W.finale, W.startWave, W.territory, W.claimed (empty polygons), W.percent, W.secured, W.shield, W.overdrive
+W.area, W.finale, W.startWave, W.shield, W.overdrive
+W.territory, W.round (one-based during fencing), W.rounds, W.claimed (empty polygons), W.percent, W.secured, W.floorBonus
 W.tally.score, W.tally.streak (trap finishes since last damage, capped at five)
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
 W.events  [] refilled every tick
@@ -141,7 +145,7 @@ fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z
 twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,area,cause: 'close'|'dash'} dash{x,z,dir,arrow} step{x,z}
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
-charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
+charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent,round,rounds,bunched} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z}
 ```
 

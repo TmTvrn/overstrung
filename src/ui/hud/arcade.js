@@ -30,10 +30,16 @@ export class Arcade {
     let task = '';
     if (F.territory && !F.secured) {
       const preview = F.forecast == null || F.percent === F.forecast ? '' : ' → ' + F.forecast + '%';
-      task = 'Floor  ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
-    } else if (F.territory) task = 'Floor won   ·   ' + F.percent + '%';
-    else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
+      task = 'Floor ' + F.round + '/' + F.rounds + '   ·   ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
+    } else if (F.territory) {
+      const prize = F.round < F.rounds ? 'Next round' : 'Shield won';
+      task = F.percent + '%   ·   ' + prize + (F.floorBonus ? '   ·   +' + F.floorBonus + ' bonus' : '');
+    } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
     write(this.task, task);
+    if (F.territory) {
+      write(this.load, '');
+      return;
+    }
     if (!F.player.string) {
       write(this.load, F.overdrive ? 'Overdrive' : '');
       return;

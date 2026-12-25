@@ -29,6 +29,9 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     claimed: [],
     percent: 0,
     territory: false,
+    round: 0, // one-based on territory boards
+    rounds: 0,
+    floorBonus: 0,
     secured: false,
     overdrive: false,
     shield: false,

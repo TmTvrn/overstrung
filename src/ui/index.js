@@ -268,7 +268,7 @@ export class UserInterface {
         this.wave.want = 1;
         this.named = NAMED;
       } else if (e.type === 'claimed') {
-        this.wave.write('Floor won');
+        this.wave.write(e.round < e.rounds ? 'Round won' : 'Floor won');
         this.wave.want = 1;
         this.named = TOLD;
       } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
@@ -286,7 +286,7 @@ export class UserInterface {
     if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
-    this.hint.makeRoom(F.player);
+    this.hint.makeRoom(F.player, F.enemies);
     this.hint.step(dt);
     if (this.over) this.after(dt);
     this.end.move(dt);

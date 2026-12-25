@@ -52,7 +52,14 @@ const LESSONS = [
     due: F => F.cells.some(c => c.tuned && c.sprung && c.enemies.length),
     done: e => e.type === 'chord' && e.cause === 'dash',
   },
-  { name: 'claim', always: true, due: F => F.territory && !F.secured, done: e => e.type === 'claimed' },
+  { name: 'claim', floor: true, always: true, due: F => !F.secured, done: e => e.type === 'claimed' },
+  {
+    name: 'bunch',
+    floor: true,
+    after: 'claim',
+    due: F => F.round > 1 && !F.secured && F.enemies.length > 1,
+    done: e => e.type === 'claimed' && e.round > 1 && e.bunched > 1,
+  },
   { name: 'captain', due: champion('thimble'), done: defeated('thimble') },
   { name: 'conductor', due: champion('fork'), done: defeated('fork') },
   { name: 'bell', due: sees('bell'), done: breaks('bell') },
@@ -112,12 +119,12 @@ export class Hints {
   /** `clear`: nothing else is written there. */
   update(F, dt, clear) {
     if (F.review) return;
-    // In a floor challenge, marbles bounce off even a held wire.
-    // Don’t teach catches, trap kills or dashing to ring an empty fence.
-    if (F.territory && this.now && this.now.name !== 'claim') this.drop();
+    // A fence locks in place. Save catches and trap lessons for combat.
+    const floor = !!F.territory;
+    if (this.now && !!this.now.floor !== floor) this.drop();
     for (let i = 0; i < LESSONS.length; i++) {
       const lesson = LESSONS[i];
-      if (F.territory && lesson.name !== 'claim') continue;
+      if (!!lesson.floor !== floor) continue;
       if (this.records.taught(lesson.name)) continue;
       let done = lesson.state && lesson.done(F);
       if (!lesson.state)
@@ -144,7 +151,7 @@ export class Hints {
     for (let i = 0; i < LESSONS.length; i++) {
       const lesson = LESSONS[i];
       const { name, after } = lesson;
-      if (F.territory && name !== 'claim') continue;
+      if (!!lesson.floor !== floor) continue;
       if ((!lesson.always && (this.told[name] || 0) >= TELLS) || this.records.taught(name)) continue;
       if ((after && !this.records.taught(after)) || !lesson.due(F)) continue;
       this.told[name] = (this.told[name] || 0) + 1;

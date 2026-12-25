@@ -23,6 +23,7 @@ export const TUNE = {
   accel: 60,
   r: 0.72,
   wire: 46, // how fast each end flies
+  fence: 25, // give marbles time to break a growing fence on the dividing floor
   most: 3, // strings you may have standing
   grab: 1.15, // reach for taking hold of a standing string
   depth: [1.4, 5.2], // least and most you can draw one back; longer strings bend deeper

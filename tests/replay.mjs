@@ -24,7 +24,22 @@ for (let seed = 1; seed <= 30; seed++) {
     const { x, z, hp } = W.player;
     print.update(
       JSON.stringify([
-        [W.t, W.mode, x, z, hp, W.area, W.finale, W.percent, W.overdrive, W.shield, W.tally.score],
+        [
+          W.t,
+          W.mode,
+          x,
+          z,
+          hp,
+          W.area,
+          W.finale,
+          W.round,
+          W.rounds,
+          W.percent,
+          W.floorBonus,
+          W.overdrive,
+          W.shield,
+          W.tally.score,
+        ],
         W.strings.map(s => [s.id, s.mode, s.bend, s.amp]),
         W.shots.map(q => [q.id, q.x, q.z]),
         W.enemies.map(f => [f.id, f.x, f.z, f.hp, f.mode]),

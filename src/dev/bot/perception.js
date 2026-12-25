@@ -6,6 +6,19 @@ import { coming } from './planning.js';
 
 const present = x => x !== null;
 
+// On crowded floors dodge the marble that will get here first.
+function nextRoller(marbles, p, territory) {
+  let first;
+  for (const f of marbles) {
+    if (f.mode !== 'roll') continue;
+    const pass = coming(p, f, 0.35);
+    if (!pass) continue;
+    if (!territory) return pass;
+    if (!first || pass.t < first.t) first = pass;
+  }
+  return first;
+}
+
 export function perceive(W, M) {
   const { rnd, lapse, react } = M;
   const p = W.player;
@@ -35,10 +48,7 @@ export function perceive(W, M) {
       .filter(present)
       .sort((a, b) => a.t - b.t),
     charge: marbles.find(f => noticed(f) && charging(f)),
-    roller: marbles
-      .filter(f => f.mode === 'roll')
-      .map(f => coming(p, f, 0.35))
-      .filter(present)[0],
+    roller: nextRoller(marbles, p, W.territory),
     blade: enemies.find(f => f.kind === 'scissors'),
     spitter: enemies
       .filter(
