@@ -18,6 +18,7 @@ const SHAPE = {
   master: share(0.9),
   music: share(0.8),
   effects: share(1),
+  strings: one('live', 'classic', 'hybrid', 'first'), // the last two only from the address bar: audio/physical/controller.js
   rumble: flag(true),
   hints: flag(true),
   stats: flag(false),

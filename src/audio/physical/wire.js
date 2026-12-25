@@ -24,6 +24,9 @@ export const GRAND = {
 };
 // Match the Piano III audition while leaving the original comparison repeatable.
 export const REFINED = { ...GRAND, refined: true, body: 0.55 };
+/** How fast a wire that has come down loses its ring, per second: of itself, and under a hand. */
+const LOOSE = 4;
+const HUSHED = 26;
 const position = u => clamp(Number.isFinite(u) ? u : 0.5, 0.025, 0.975);
 const strength = value => (Number.isFinite(value) ? clamp(value) : 0);
 
@@ -56,6 +59,7 @@ export class Wire {
     this.active = true;
     this.changed = false;
     this.held = this.broken = this.retired = this.parts = false;
+    this.damp = LOOSE;
     this.age = this.draw = this.stress = this.wood = this.along = 0;
     this.axial.tune(this.f, this.B, this.piano.prestrain, note < 45);
     this.hand.reset(seed, note);
@@ -170,6 +174,13 @@ export class Wire {
     this.age = 0;
   }
 
+  /** Nobody's any more, and on its way out. */
+  leave() {
+    this.id = 0;
+    this.damp = HUSHED;
+    if (!this.retired) this.retire();
+  }
+
   prepare(dt) {
     this.axial.quiet();
     const stretch = this.piano.stretch / this.piano.prestrain;
@@ -177,7 +188,7 @@ export class Wire {
     this.ratio = 1 + stretch * (this.held ? this.draw ** 2 : swing);
     this.stress = this.stress > 1e-12 ? this.stress * Math.exp(-dt / (this.piano.refined ? 0.088 : 0.14)) : 0;
     this.flux = 0;
-    this.main.prepare(this.ratio, this.broken ? 210 : this.retired ? 4 : 0, !this.broken && !this.retired);
+    this.main.prepare(this.ratio, this.broken ? 210 : this.retired ? this.damp : 0, !this.broken && !this.retired);
     this.flux = this.main.flux;
     if (this.parts) {
       const a = this.left,

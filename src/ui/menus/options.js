@@ -77,6 +77,8 @@ export class Options {
   }
   sound() {
     for (const id of ['master', 'music', 'effects']) this.slide(id, 0);
+    this.choose('strings', list(words.strings));
+    this.rows.at(-1).element.classList.add('is-apart');
   }
   hands() {
     this.keyRows = {};

@@ -95,7 +95,8 @@ export class Voices {
     return free;
   }
   /** Play a recording. at: when, x and z: where on the floor, lp: lowpass in Hz, hold: seconds before it is let fade,
-      fall: semitones it begins away from true, reaching it with time constant tau, grit: overtones, rank: who gives way to whom. */
+      fall: semitones it begins away from true, reaching it with time constant tau, grit: overtones, rank: who gives way to whom.
+      silent: everything is decided as if it were played, so that what follows is the same either way, but something else is saying it. */
   play(
     buffer,
     {
@@ -111,9 +112,10 @@ export class Voices {
       lane = 'foley',
       grit = 0,
       rank = 1,
+      silent = false,
     },
   ) {
-    if (!buffer) return null;
+    if (!buffer || silent) return null;
     const strip = this.strip(lane, rank);
     if (!strip) return null;
     const { ctx } = this;

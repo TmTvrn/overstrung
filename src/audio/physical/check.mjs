@@ -99,6 +99,7 @@ assert.ok(sympathetic > other * 2);
 console.log('Receiver RMS', sympathetic.toFixed(6), 'other length', other.toFixed(6));
 
 const W = {
+  player: { string: 1 },
   strings: [{ id: 1, mode: 'hold', at: 0.4, pull: 0.5, note: 50, a: [0, 0], b: [10, 0], bend: [4, 4] }],
   events: [{ type: 'catch', string: 1, x: 7, z: 2 }],
 };

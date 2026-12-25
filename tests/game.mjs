@@ -1,5 +1,5 @@
 /* Does it hold together? Rules first, in the dark; then a real page with a real mouse.
-   node tests/game.mjs [rules] [guard] [balance] [page] [--quick]   Name parts to run them side by side. */
+   node tests/game.mjs [rules] [guard] [balance] [page] [wires] [--quick]   Name parts to run them side by side. */
 import { createWorld, step, shoot, TUNE } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
 import { openGame } from '../tools/browser.mjs';
@@ -180,6 +180,64 @@ if (want('page')) {
   await until('game.ui.over > 2.4');
   await p.keyboard.press('Enter');
   ok('a choice on the report does', await until('game.W !== window.fight && game.W.mode === "play"'));
+  ok('nothing went wrong on the page', !L.problems.length, L.problems[0]);
+  await L.close();
+}
+
+// 5. The wires, on a real audio thread.
+if (want('wires')) {
+  const L = await openGame(),
+    p = await L.open('?test&dpr=1&quality=low', { width: 480, height: 270 }),
+    until = (f, ms = 30000) =>
+      p.waitForFunction(f, null, { timeout: ms, polling: 20 }).then(
+        () => true,
+        () => false,
+      );
+  await p.mouse.move(240, 60);
+  await p.keyboard.press('Enter');
+  ok(
+    'they rehearse and take over',
+    await until('game.session.sound?.wires.active'),
+    `${await p.evaluate('game.W.t.toFixed(1)')} s in`,
+  );
+  // An ear on what they alone are saying.
+  await p.evaluate(() => {
+    const { sound } = game.session;
+    const { out } = sound.wires.route;
+    const ear = new AnalyserNode(sound.ctx, { fftSize: 2048 });
+    const x = new Float32Array(2048);
+    out.connect(ear);
+    window.loud = () => {
+      ear.getFloatTimeDomainData(x);
+      return Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+    };
+    setInterval(() => {
+      game.W.player.hp = 5;
+      game.W.enemies.length = 0;
+    }, 20);
+  });
+  await until('loud() < 1e-4');
+  await p.mouse.down();
+  await until('game.W.player.mode === "hold"');
+  await p.keyboard.down('s');
+  ok('drawing one is heard', (await until('game.W.player.draw > 0.3')) && (await until('loud() > 2e-4')));
+  await p.keyboard.up('s');
+  await until('game.W.player.draw === 1 || Math.abs(game.W.player.vz) < 0.01');
+  await p.mouse.up();
+  ok('letting it go is louder', await until('loud() > 0.02'));
+  await p.evaluate(() => game.session.restart());
+  ok('a new game lets the old wires go', await until('loud() < 1e-3', 2500));
+  // A real failure, on the audio thread.
+  await p.evaluate(() => {
+    const { sound } = game.session;
+    sound.wires.route.node.port.postMessage([null]);
+    sound.wires.route.node.port.postMessage([{ type: 'loose', id: 99, note: 50, u: 0.5, power: 1 }]);
+  });
+  ok('a bad message does not stop them', await until('loud() > 0.02'));
+  await p.evaluate(() => game.settings.set('strings', 'classic'));
+  ok('turned off, the other speaks', await p.evaluate('!game.session.sound.wires.active'));
+  await p.evaluate(() => game.settings.set('strings', 'live'));
+  ok('and back on, they do', await until('game.session.sound.wires.active'));
   ok('nothing went wrong on the page', !L.problems.length, L.problems[0]);
   await L.close();
 }

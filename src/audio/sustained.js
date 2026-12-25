@@ -95,9 +95,10 @@ export class SustainedSounds {
     for (let i = 0; i < W.shots.length; i++) if (!W.shots[i].held) live++;
     this.lead.volume(live ? Math.min(0.09, 0.035 + live * 0.007) : 0, now, 0.05);
   }
-  /** Friction hum, climbing with the tension, and the bridge complaining. */
+  /** Friction hum, climbing with the tension, and the bridge complaining. A wire that speaks for itself says all this as you pull it. */
   drawing(p, now, dt) {
     const { audio, strain } = this;
+    const silent = audio.wires.active;
     const draw = p.mode === 'hold' ? p.draw || 0 : 0;
     const moved = Math.abs(draw - this.drawn);
     this.drawn = draw;
@@ -106,7 +107,8 @@ export class SustainedSounds {
       strain.tone.to(260 + 1500 * draw * draw, now);
       strain.pan.to(p.x / 20, now);
     }
-    strain.volume(draw > 0.01 ? 0.05 * draw + Math.min(0.13, moved * 4) : 0, now, draw > 0.01 ? 0.05 : 0.012);
+    const heard = draw > 0.01 && !silent;
+    strain.volume(heard ? 0.05 * draw + Math.min(0.13, moved * 4) : 0, now, heard ? 0.05 : 0.012);
     this.creak += moved * 26 + (draw > 0.85 ? dt * 3 * audio.dice() : 0);
     if (this.creak > 1 && draw) {
       this.creak = -audio.dice() * 0.8;
@@ -116,6 +118,7 @@ export class SustainedSounds {
         x: p.x,
         z: p.z,
         lane: 'wire',
+        silent,
       });
     }
   }

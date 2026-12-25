@@ -37,6 +37,7 @@ export const TEXT = {
       master: ['Everything', 'Music and sounds together.'],
       music: ['Music', 'The piano playing itself.'],
       effects: ['Sounds', 'You, your strings, and what is after you.'],
+      strings: ['Wire', 'Live wire answers every touch. Classic is easier on the computer.'],
       rumble: ['Rumble', 'If your gamepad has it.'],
       defaults: ['Put the keys back', 'As they came out of the box.'],
       undo: ['Undo that', 'The keys you had before.'],
@@ -45,6 +46,7 @@ export const TEXT = {
       keys: ['', '{pick}, then press the key you want.'],
     },
     quality: { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' },
+    strings: { live: 'Live', classic: 'Classic' },
     text: { 1: 'Normal', 1.2: 'Large', 1.4: 'Larger' },
     level: { gentle: 'Gentle', true: 'Firm', fierce: 'Fierce' },
     levels: {

@@ -13,10 +13,9 @@ const ask = new URLSearchParams(location.search);
 const filming = ask.has('film');
 const $ = id => document.getElementById(id);
 const box = $('stage');
-const settings = new Settings(
-  ask.has('quality') ? { quality: ask.get('quality') } : filming ? { quality: 'high' } : {},
-  motion.calm ? { shake: 0.3 } : {},
-);
+const fixed = filming ? { quality: 'high' } : {};
+for (const key of ['quality', 'strings']) if (ask.has(key)) fixed[key] = ask.get(key);
+const settings = new Settings(fixed, motion.calm ? { shake: 0.3 } : {});
 
 /** It can't go on: say so in words, not with a line that never fills. */
 function sorry(words, e) {

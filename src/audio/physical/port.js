@@ -1,5 +1,4 @@
-/** Optional connection for the integrator. The game does not import this module.
- * Wait until this succeeds before suppressing any original voices. */
+/** The way to the wires on the audio thread: one node, and what the game's state means to them. controller.js looks after both. */
 import { clamp } from '../../shared/math.js';
 
 export async function connectStrings(ctx, wireInput, options = {}) {
@@ -16,8 +15,10 @@ export async function connectStrings(ctx, wireInput, options = {}) {
         timeline: options.timeline,
         study: options.study,
         zones: options.study ? options.zones : undefined,
+        live: options.live,
       },
     });
+    node.port.onmessage = ({ data }) => options.onWord?.(data);
     node.onprocessorerror = () => {
       node.disconnect();
       options.onFailure?.();
@@ -64,7 +65,10 @@ export function commands(W, out) {
     }
     for (const e of W.events) {
       if (e.string !== s.id || !actions.has(e.type)) continue;
-      out.push({ ...e, id: s.id, note: s.note, pan, u: contact(s, e) });
+      const c = { ...e, id: s.id, note: s.note, pan, u: contact(s, e) };
+      // A parry has its own reward, and a hand closing on a wire strikes nothing: neither wants a hammer.
+      if (e.parry || (e.type === 'pluck' && s.mode === 'hold' && W.player.string === s.id)) c.dry = true;
+      out.push(c);
     }
   }
   return out;

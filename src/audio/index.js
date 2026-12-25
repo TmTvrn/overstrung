@@ -6,6 +6,7 @@ import { Mixer } from './mixer.js';
 import { Voices } from './voices.js';
 import { SustainedSounds, SoundLoop } from './sustained.js';
 import { Music } from './music.js';
+import { Wires } from './physical/controller.js';
 import { STRING_EVENTS } from './reactions/string-events.js';
 import { WORLD_EVENTS } from './reactions/world-events.js';
 import { MENU_EVENTS } from './reactions/menu-events.js';
@@ -27,6 +28,7 @@ export class AudioEngine {
     this.mixer = new Mixer(ctx, dest);
     this.bank.when('box', buffer => (this.mixer.box.buffer = buffer));
     this.bank.when('hum', buffer => (this.mixer.hum.buffer = buffer));
+    this.wires = new Wires(this);
     this.voices = new Voices(ctx, this.mixer, this.bank, () => this.dice());
     this.pitches = new Map(); // what note each string is
     this.enemies = new Map(); // where each creature was last tick, and what it was doing
@@ -47,9 +49,11 @@ export class AudioEngine {
     this.lasting.reset();
     this.score.reset();
     this.mixer.reset();
+    this.wires.reset();
   }
   configure(settings) {
     this.mixer.set(settings);
+    this.wires.choose(settings);
   }
   /** Paused, the piano is still there with its lid down: what rings goes on ringing, softly. */
   pause(on) {
@@ -72,6 +76,7 @@ export class AudioEngine {
     if (W.tick < this.tick) this.reset();
     this.tick = W.tick;
     for (let i = 0; i < W.strings.length; i++) this.pitches.set(W.strings[i].id, W.strings[i].note);
+    this.wires.tick(W);
     for (let i = 0; i < W.enemies.length; i++) if (!this.enemies.has(W.enemies[i].id)) this.meet(W.enemies[i]);
     if (this.reel && W.player.mode !== 'fire') {
       this.stop(this.reel, 0.012);

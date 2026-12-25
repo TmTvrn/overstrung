@@ -19,13 +19,24 @@ export class Frame {
     this.bridge = clamp(piano.bridge, 0, 4);
     this.wires = Array.from({ length: 8 }, () => new Wire(sr, quality === 'low', piano));
     this.sounding = new Array(this.wires.length);
-    this.stolen = 0;
+    this.stolen = 0; // tails cut short to make room,
+    this.refused = 0; // and wires there was no room for
+    this.fault = false; // something came out that isn't a number
   }
 
   reset() {
     this.board.reset();
     for (let i = 0; i < this.wires.length; i++) this.wires[i].active = false;
-    this.stolen = 0;
+    this.stolen = this.refused = 0;
+    this.fault = false;
+  }
+
+  /** The game they belonged to is over. They ring out under a hand while the next one's begin beside them. */
+  leave() {
+    for (let i = 0; i < this.wires.length; i++) {
+      const w = this.wires[i];
+      if (w.active) w.leave();
+    }
   }
 
   get(id) {
@@ -45,7 +56,10 @@ export class Frame {
       }
       if ((w.broken || w.retired) && (!victim || w.age > victim.age)) victim = w;
     }
-    if (!victim) return;
+    if (!victim) {
+      this.refused++;
+      return;
+    }
     if (victim.active) this.stolen++;
     victim.start(id, clamp(note, 38, 81), this.seed ^ Math.imul(id, 7919), pan);
     return victim;
@@ -53,6 +67,7 @@ export class Frame {
 
   send(e) {
     if (e.type === 'reset') return this.reset();
+    if (e.type === 'leave') return this.leave();
     let w = this.get(e.id);
     if (!w && Number.isFinite(e.note)) w = this.open(e.id, e.note, e.pan);
     if (!w) return;
@@ -124,8 +139,12 @@ export class Frame {
         l += wet * (this.board.left - l);
         r += wet * (this.board.right - r);
       }
-      left[i] = Number.isFinite(l) ? ceiling * Math.tanh(l / ceiling) : 0;
-      right[i] = Number.isFinite(r) ? ceiling * Math.tanh(r / ceiling) : 0;
+      if (!Number.isFinite(l + r)) {
+        this.fault = true;
+        l = r = 0;
+      }
+      left[i] = ceiling * Math.tanh(l / ceiling);
+      right[i] = ceiling * Math.tanh(r / ceiling);
     }
   }
 }

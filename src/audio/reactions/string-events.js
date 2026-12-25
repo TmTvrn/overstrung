@@ -1,4 +1,6 @@
-/** What your own strings say. Each function answers one event from the rules; `a` is the Audio it speaks through. */
+/** What your own strings say. Each function answers one event from the rules; `a` is the Audio it speaks through.
+    `silent: a.wires.active` marks what a wire says for itself when it is worked out as you touch it (physical/controller.js). Everything
+    round about it, the wood, the air, the lead, the rewards, is said here either way. */
 import { EDGES, nearestEdge } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { SHOT_PLUCK } from '../../sim/tuning.js';
@@ -40,13 +42,15 @@ export const STRING_EVENTS = {
     const edge = EDGES.indexOf(nearestEdge(x, z));
     const iron = edge >= IRON.from && edge <= IRON.to;
     a.one(iron ? 'biteIron' : 'biteWood', { vol: 0.42, rate: a.vary(), x, z, lane });
-    if (a.apart('taut', 0.02)) a.note('wire', a.pitch(string), { vol: 0.1, lp: 1800, hold: 0.25, x, z, lane });
+    const silent = a.wires.active;
+    if (a.apart('taut', 0.02)) a.note('wire', a.pitch(string), { vol: 0.1, lp: 1800, hold: 0.25, x, z, lane, silent });
   },
   catch(a, { string, x, z, count = 1, heavy }) {
     if (heavy) {
       a.one('glass', { vol: 0.5, rate: 0.55, lp: 4500, x, z, lane, rank: 2 });
       a.one('thump', { vol: 0.6, x, z, lane, rank: 2 });
-      a.note('wire', a.deep(string), { vol: 0.34, lp: 900, hold: 0.3, fall: 2, tau: 0.08, x, z, lane });
+      const silent = a.wires.active;
+      a.note('wire', a.deep(string), { vol: 0.34, lp: 900, hold: 0.3, fall: 2, tau: 0.08, x, z, lane, silent });
       a.apart('catch', 0);
     } else if (a.apart('catch', 0.03)) {
       const up = Math.min(7, count - 1); // each one it holds stretches it a little tighter
@@ -58,7 +62,8 @@ export const STRING_EVENTS = {
     const deep = a.deep(string);
     const p = clamp(power);
     const hold = 0.5 + p * 1.1;
-    const from = { x, z, lane, rank: 3, fall: TIGHTEN * Math.max(p, 0.15), tau: 0.05 + p * 0.07 };
+    const silent = a.wires.active;
+    const from = { x, z, lane, rank: 3, fall: TIGHTEN * Math.max(p, 0.15), tau: 0.05 + p * 0.07, silent };
     a.speak(
       string,
       a.note('wire', deep, { ...from, vol: 0.42 + p * 0.36, lp: 700 + p * 6500, hold, grit: 0.25 + p * 0.75 }),
@@ -94,7 +99,8 @@ export const STRING_EVENTS = {
       return;
     }
     const k = clamp(speed / 16, 0.35, 1);
-    a.note('wire', n, { vol: 0.42 * k + 0.12, lp: 9000, hold: 0.13, fall: 0.7, tau: 0.02, x, z, lane });
+    const silent = a.wires.active;
+    a.note('wire', n, { vol: 0.42 * k + 0.12, lp: 9000, hold: 0.13, fall: 0.7, tau: 0.02, x, z, lane, silent });
     a.one('pin', { vol: 0.2 * k, x, z, lane, rank: 0 });
     a.mixer.dip(0.75, 0.2);
   },
@@ -104,16 +110,17 @@ export const STRING_EVENTS = {
     const k = clamp(amp);
     // Taking hold of a string quiets it; anything else only adds to what it is saying.
     if (W.player.mode === 'hold' && W.player.string === string) a.letGo(string, HAND);
+    const silent = a.wires.active;
     a.brush(
       string,
-      a.note('wire', a.pitch(string), { vol: 0.05 + 0.45 * k, lp: 900 + 2200 * k, hold: 0.8, x, z, lane }),
+      a.note('wire', a.pitch(string), { vol: 0.05 + 0.45 * k, lp: 900 + 2200 * k, hold: 0.8, x, z, lane, silent }),
     );
   },
   cut(a, { string, x, z }) {
     a.hush(string);
     a.stop(a.reel);
     if (!a.apart('cut', 0.05)) return;
-    a.one('spang', { vol: 0.8, rate: a.vary(0.08), x, z, lane, rank: 3 });
+    a.one('spang', { vol: 0.8, rate: a.vary(0.08), x, z, lane, rank: 3, silent: a.wires.active });
     a.mixer.dip(0.35, 0.5);
   },
   gone(a, { string }, W) {

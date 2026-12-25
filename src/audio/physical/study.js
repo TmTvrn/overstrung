@@ -52,8 +52,13 @@ export class StudyFrame extends Frame {
     super.reset();
     this.pool.reset();
   }
+  leave() {
+    super.leave();
+    for (const v of this.pool.voices) if (!v.dead) v.stop(0.1);
+  }
   send(e) {
     if (e.type === 'reset') return this.reset();
+    if (e.type === 'leave') return this.leave();
     const takingHold = e.type === 'hold' && !this.get(e.id)?.held;
     super.send(e);
     const w = this.get(e.id);
@@ -65,7 +70,7 @@ export class StudyFrame extends Frame {
         if (!v.dead && v.wireId === e.id && v.stage !== 5) v.stop(e.type === 'cut' ? 0.012 : 0.035);
       }
     }
-    if (!w || w.retired || w.broken) return;
+    if (e.dry || !w || w.retired || w.broken) return;
     let strength, gain;
     switch (e.type) {
       case 'loose':
