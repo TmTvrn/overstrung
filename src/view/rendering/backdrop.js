@@ -83,10 +83,11 @@ const FRAGMENT = fires => /* glsl */ `
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
   // Marquetry for ground that is won, drawn in the lamplight that falls on it. deep: units in from the edge of its own piece.
-  // Two lines of brass with ebony between them, and inside those a lattice with a stud at every crossing.
+  // The edge itself is brass, laid just outside, so that two pieces side by side share a plain seam: less than a texel can't be drawn.
+  // Then two lines of brass with ebony between them, and inside those a lattice with a stud at every crossing.
   vec3 inlaid(vec3 c, float grey, float deep, float laid, float fresh){
     float aa = fwidth(deep) + .004, in1 = abs(deep - .36), in2 = abs(deep - .62);
-    float brass = max(max(1. - smoothstep(.030, .030 + aa, in1), 1. - smoothstep(.016, .016 + aa, in2)), 1. - smoothstep(.045, .045 + aa, deep));
+    float brass = max(max(1. - smoothstep(.030, .030 + aa, in1), 1. - smoothstep(.016, .016 + aa, in2)), 1. - smoothstep(-aa, 0., deep));
     float ebony = smoothstep(.36, .36 + aa, deep)*(1. - smoothstep(.62 - aa, .62, deep));
     vec2 q = vec2(vP.x*.6 + vP.z, vP.x*.6 - vP.z)/1.3, w = fwidth(q) + .002, off = abs(q - floor(q + .5));
     float field = smoothstep(.84, .90, deep), stud = 1. - smoothstep(.075, .075 + w.x, max(off.x, off.y));
@@ -110,7 +111,7 @@ const FRAGMENT = fires => /* glsl */ `
     float polish = gloss;
     if (boards > .5) {
       // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
-      if (contest > 0.) { vec2 w = texture2D(won, vP.xz/span*.5 + .5).rg; float deep = w.g*${(FATHOM + SHORE).toFixed(2)} - ${SHORE.toFixed(2)}, rim = fwidth(deep)*.7 + .002, mine = w.r*smoothstep(-rim, rim, deep), edge = w.r*(1. - w.r)*4.*step(0., deep), grey = dot(c, vec3(.3,.6,.1));
+      if (contest > 0.) { vec2 w = texture2D(won, vP.xz/span*.5 + .5).rg; float deep = w.g*${(FATHOM + SHORE).toFixed(2)} - ${SHORE.toFixed(2)}, rim = fwidth(deep)*.7 + .002, mine = w.r*smoothstep(-.08 - rim, -.08 + rim, deep), edge = w.r*(1. - w.r)*4.*step(0., deep), grey = dot(c, vec3(.3,.6,.1));
         vec3 dull = mix(vec3(grey), c, .72)*vec3(.54,.55,.58), bright = mix(vec3(grey), c, 1.18)*(1.34 + .10*sin(vP.x*.55 + vP.z*.35 - clock*1.6));
         bright = inlaid(bright, grey, deep, smoothstep(.5, .95, w.r), edge);
         c = mix(c, mix(dull, bright, mine) + c*edge*1.5, contest); polish = mix(gloss, mix(gloss*.2, gloss + 1.4, mine), contest); }

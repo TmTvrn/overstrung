@@ -32,8 +32,8 @@ const HEADING = 'ov-heading';
 const CARDS = { stages: Stages, pause: Pause, options: Options, how: HowToPlay };
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
-  constructor(root, { settings, act }) {
-    Object.assign(this, { root, settings, act });
+  constructor(root, { settings, act, practice = null }) {
+    Object.assign(this, { root, settings, act, practice });
     this.project = null; // the stage's camera, set by the app
     this.sound = null; // the Audio, once the player has touched something
     this.device = 'keys';
@@ -45,7 +45,7 @@ export class UserInterface {
     root.style.setProperty('--wear', WEAR);
     root.style.setProperty('--paper', PAPER);
 
-    this.records = new Records();
+    this.records = new Records({ persistent: !practice });
     this.night = new Fade(createElement('div', 'ov-night', root), 0.5, 0.5);
     this.dusk = new Fade(createElement('div', 'ov-dusk', root), 0.25, 0.2);
     const floor = layFloor(root);

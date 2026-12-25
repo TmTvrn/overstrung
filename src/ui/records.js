@@ -17,8 +17,10 @@ const BETTER = {
 };
 
 export class Records {
-  constructor() {
+  constructor({ persistent = true } = {}) {
     this.all = { best: {}, won: {}, taught: [] };
+    this.persistent = persistent;
+    if (!persistent) return;
     try {
       const kept = JSON.parse(localStorage.getItem(PLACE));
       if (kept?.best && kept.won && Array.isArray(kept.taught)) this.all = kept;
@@ -27,6 +29,7 @@ export class Records {
     }
   }
   keep() {
+    if (!this.persistent) return;
     try {
       localStorage.setItem(PLACE, JSON.stringify(this.all));
     } catch {

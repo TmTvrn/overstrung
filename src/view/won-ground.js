@@ -53,6 +53,22 @@ export class WonGround {
     this.from[1] = z;
     this.wanted.fill(0);
     for (const poly of list) this.piece(poly);
+    this.join();
+  }
+  /** The shore of one piece can become part of the next. It starts as bright as the old one where they meet and fades to nothing, all of
+      it at once: a step between two neighbouring texels would show along the whole seam. */
+  join() {
+    const { wanted, now, depth, seen } = this;
+    for (let i = 0; i < wanted.length; i++) {
+      if (!wanted[i] || seen[i] >= 0 || depth[i] < 0) continue;
+      now[i] *= Math.max(0, 1 - depth[i] / SHORE);
+      seen[i] = depth[i];
+      this.write(i);
+    }
+  }
+  write(i) {
+    this.bytes[i * 2] = this.now[i] * 255;
+    this.bytes[i * 2 + 1] = ((this.seen[i] + SHORE) / (FATHOM + SHORE)) * 255;
   }
   /** One piece of ground, measured from its edges. */
   piece(poly) {
@@ -96,7 +112,7 @@ export class WonGround {
   }
   spread(dt) {
     this.reach += SPREAD * dt;
-    const { now, wanted, seen, depth, bytes, from, reach } = this;
+    const { now, wanted, seen, depth, from, reach } = this;
     const k = Math.min(1, FADE * dt);
     let left = reach < 30 + FRONT;
     for (let j = 0, i = 0; j < DEEP; j++) {
@@ -108,7 +124,6 @@ export class WonGround {
         const dx = (n + 0.5) * TEXEL - HALF[0] - from[0];
         const near = (reach - Math.sqrt(dx * dx + dz * dz)) / FRONT;
         if (near <= 0) continue;
-        if (seen[i] < 0 && depth[i] >= 0) now[i] = 0; // the shore of one piece, now part of another: it is won from the beginning
         const step = k * Math.min(1, near);
         // Ground cut in two is framed afresh, as smoothly as it was won. On bare boards there is no old frame to move.
         seen[i] = now[i] < 0.02 || Math.abs(sink) < 0.01 ? depth[i] : seen[i] + sink * step;
@@ -117,9 +132,10 @@ export class WonGround {
           now[i] += gap * step;
           left = true;
         }
+        // Ground that has gone back to bare boards forgets how deep it lay, or the next piece beside it is drawn a stray edge.
+        if (!now[i] && !wanted[i]) seen[i] = depth[i] = -SHORE;
         if (seen[i] !== depth[i]) left = true;
-        bytes[i * 2] = now[i] * 255;
-        bytes[i * 2 + 1] = ((seen[i] + SHORE) / (FATHOM + SHORE)) * 255;
+        this.write(i);
       }
     }
     this.moving = left;

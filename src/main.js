@@ -8,9 +8,12 @@ import { Input } from './game/input.js';
 import { Rumble } from './game/rumble.js';
 import { GameLoop } from './game/loop.js';
 import { Session } from './game/session.js';
+import { floorStarts } from './sim/index.js';
 
 const ask = new URLSearchParams(location.search);
 const filming = ask.has('film');
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const practice = local && ask.has('practice') && !ask.has('reviewP1') ? floorStarts : null;
 const $ = id => document.getElementById(id);
 const box = $('stage');
 const fixed = filming ? { quality: 'high' } : {};
@@ -55,7 +58,7 @@ const act = {
   fullscreen: () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
 };
-const ui = new UserInterface($('lettering'), { settings: settings.now, act });
+const ui = new UserInterface($('lettering'), { settings: settings.now, act, practice });
 ui.project = (x, y, z, out) => stage.project(x, y, z, out);
 const input = new Input(box, {
   onWord: word => session?.onWord(word) ?? true,
@@ -108,10 +111,7 @@ if (filming) {
   await stage.areas.fetchAll(); // a film can't be kept waiting for one
   window.film = createHarness({ session, stage, ui, fit });
 } else {
-  const review =
-    ask.has('reviewP1') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-      ? (await import('./dev/priority-one.js')).review(session)
-      : null;
+  const review = ask.has('reviewP1') && local ? (await import('./dev/priority-one.js')).review(session) : null;
   const loop = new GameLoop(
     () => session.paused || session.tick(review?.()),
     (k, dt) => {
