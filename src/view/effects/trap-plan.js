@@ -1,9 +1,11 @@
 /** The trap you could close this instant: by firing the string you are aiming, or by letting go of the one you have drawn. */
 import { ARENA, toRim } from '../../shared/arena.js';
 import { createPocket, cutBeyond, wouldShut } from '../../shared/pocket.js';
+import { insidePolygon, polygonArea } from '../../shared/polygon.js';
 import { stringMeant } from '../../shared/reach.js';
 import { TUNE } from '../../sim/tuning.js';
 
+const FLOOR = polygonArea(ARENA);
 const DRAWN = 0.3, // how far a string must be drawn for letting it go to count as closing
   ON = 1e-3,
   SLIVER = 0.05, // a cut leaving less than this on one side isn't one, as in the rules
@@ -26,6 +28,7 @@ export class TrapPlan {
     this.ax = this.az = this.long = this.inX = this.inZ = 0;
   }
   look(W) {
+    this.forecast = null;
     this.on = 0;
     const p = W.player;
     if (W.mode !== 'play') return;
@@ -41,9 +44,24 @@ export class TrapPlan {
     } else if (p.mode !== 'free' || stringMeant(p, W.strings, TUNE.grab)) return; // a press would take hold of it, and fire nothing
     const { pocket } = this;
     if (!this.sort(W, x, z, aim, p.mode === 'free')) return;
+    // The chalk estimates ground at today's positions. Moving targets can
+    // still cross the cut before the wire lands. Leave the real tally alone.
+    if (W.territory && !W.secured && !W.enemies.some(f => f.ghost)) this.forecast = this.emptyShare(x, z, aim);
     if (!wouldShut(this.cells, this.bodies, p, x, z, aim, TUNE.tuned, 0, pocket, this.spare) || pocket.player) return;
     this.on = firm;
     this.measure(x, z, aim);
+  }
+  emptyShare(x, z, aim) {
+    let area = 0;
+    const dx = Math.cos(aim);
+    const dz = Math.sin(aim);
+    for (const cell of this.cells) {
+      for (let side = -1; side <= 1; side += 2) {
+        const cut = cutBeyond(cell.poly, x, z, dx * side, dz * side, this.spare);
+        if (cut.area > SLIVER && !this.bodies.some(f => insidePolygon(f.x, f.z, cut.poly))) area += cut.area;
+      }
+    }
+    return Math.floor((100 * area) / FLOOR);
   }
   /** Who counts, and which spaces will still be there: a fourth string lets go of your oldest. False if a body would cut the wire. */
   sort(W, x, z, aim, fresh) {

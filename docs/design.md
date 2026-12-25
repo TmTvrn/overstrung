@@ -22,6 +22,10 @@ A **trap** is a small space shut by strings and rim, with somebody in it and you
 ### Who teaches it
 The first string of a game shuts in a dazed thimble, against an old string that was there before you.
 
+The **Desk Bell** teaches a second ring. An ordinary hit can shove it. Closing a trap leaves it wobbling with one point left. Dash through its boundary to finish it. Later, the brass Shears race to free it.
+
+Two territory boards reverse the question. How much empty ground can you keep behind taut wire? Show the real percentage first and an estimate at the current aim second. Extend the dashed chalk line all the way to the rim. A trap still gets hatching. Keep the score, area and loaded ammunition on the upper rim, away from the throw.
+
 The **pincushion** can only be beaten by a trap. It backs away from you, so you herd it. Lead sticks in it and shoves it. It puffs a ring of pins with a gap facing you. A trap bursts it, and its pins fly out as yours.
 
 The **Metronome** has three phases:
@@ -89,7 +93,7 @@ Measured where the background is *worst*, not on average.
 - The keys, the stick and the mouse share **one** focus. It starts on the likeliest line, wraps round, and is where you left it when you come back.
 - The same button does the same job everywhere, and the foot of every card says what it is: back on the left, then turning the page.
 - The mouse pointer goes away when a gamepad is picked up.
-- What ends your game comes last, a little apart, and its note says so. It isn't red and it doesn't ask twice: a game is two minutes.
+- What ends your game comes last, a little apart, and its note says so. It isn't red and it doesn't ask twice. After a loss, offer to retry the current stop.
 
 ## Words
 - Say what a thing is. The voice may be playful in a heading ("Rest"), never in a setting.
@@ -124,7 +128,7 @@ Nothing you must read comes within 2.25 units of the top or bottom of the pictur
 - A limit on trap size above 55 (the floor is about 320): traps already do most of the breaking.
 - Simulating how caught balls sit and slide, or aiming from the crook: the picture handles the first, and the second misses the cursor.
 - Letting enough lead beat the pincushion: it would teach that trapping is optional. Eight only slow its puffing by half.
-- More kinds, more waves, another boss phase: the run stays near two minutes.
+- Extra boss phases. The longer tour builds toward the original three.
 
 ## Where it comes from
 | | What we took |

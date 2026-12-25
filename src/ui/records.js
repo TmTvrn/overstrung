@@ -32,6 +32,14 @@ export class Records {
   best(level) {
     return this.all.best[level] || {};
   }
+  get farthest() {
+    return this.all.farthest || 0;
+  }
+  reach(stop) {
+    if (stop <= this.farthest) return;
+    this.all.farthest = stop;
+    this.keep();
+  }
   won(level) {
     return !!this.all.won[level];
   }

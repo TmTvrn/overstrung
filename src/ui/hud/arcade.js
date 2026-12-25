@@ -27,9 +27,15 @@ export class Arcade {
     write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
     const bell = F.enemies.find(f => f.kind === 'bell');
     let task = '';
-    if (F.territory) task = F.secured ? '' : 'Floor  ' + F.percent + '% / ' + GOAL + '%';
-    else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
+    if (F.territory && !F.secured) {
+      const preview = F.forecast == null || F.percent === F.forecast ? '' : ' → ' + F.forecast + '%';
+      task = 'Floor  ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
+    } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
     write(this.task, task);
+    if (!F.player.string) {
+      write(this.load, F.overdrive ? 'Overdrive' : '');
+      return;
+    }
     const held = F.shots.filter(q => q.held);
     const types = new Set(
       held.map(q => (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead')),

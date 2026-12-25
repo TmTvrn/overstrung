@@ -34,7 +34,7 @@ const CALL = 0.9; // from the name of a wave to the first of it
 /** Encore: the same creatures for as long as you last. A purse is spent on each wave, and it grows. */
 const ENCORE = {
   names: ['Da Capo', 'Crescendo', 'Stretto', 'The Metronome'], // over and over: every fourth is the boss
-  cost: { thimble: 1, marble: 2, cushion: 2, scissors: 3 },
+  cost: { thimble: 1, marble: 2, cushion: 2, bobbin: 2, fork: 2, scissors: 3, bell: 4 },
   purse: 4, // for the first of them
   richer: 1.1, // ...and this much more for each one after
   groups: 2,
@@ -97,7 +97,9 @@ function hire(W, purse) {
   const kinds = Object.keys(ENCORE.cost);
   while (group.length < ENCORE.crowd) {
     const able = kinds.filter(
-      k => ENCORE.cost[k] <= purse && (k === 'thimble' || group.filter(g => g === k).length < ENCORE.pair),
+      k =>
+        ENCORE.cost[k] <= purse &&
+        (k === 'thimble' || group.filter(g => g === k).length < (k === 'bell' ? 1 : ENCORE.pair)),
     );
     if (!able.length) break;
     const kind = able[Math.floor(W.rand(0, able.length))];

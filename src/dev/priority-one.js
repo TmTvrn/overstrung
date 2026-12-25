@@ -102,6 +102,7 @@ export function review(session) {
     const seed = 2,
       wave = all || ['snip', 'blades'].includes(name) ? SCISSORS_START : BOSS_START;
     session.start({ seed, wave });
+    session.W.review = true;
     run = { world: session.W, bot: createBot({ seed, skill: 0.85 }) };
     $('now').textContent =
       (all ? 'Pack' : name + ' · ' + letter(choice)) + ' · ' + (wave === SCISSORS_START ? 'Scissors' : 'Metronome');

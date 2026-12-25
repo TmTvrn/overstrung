@@ -75,6 +75,12 @@ function special(q, x, z, fresh, effects) {
 }
 
 export function poseProjectiles(W, effects) {
+  if (W.shield && W.mode === 'play') {
+    for (let i = 0; i < 3; i++) {
+      turn.setFromEuler(euler.set(0, W.t * 0.85 + (i * Math.PI * 2) / 3, 0));
+      effects.guard.put(W.player.x, 0.32, W.player.z, 1, 1, 1, turn, BRASS, 0.68, 0.2);
+    }
+  }
   for (const q of W.shots) {
     // The marble itself is one of the cast, so nothing of a heavy one is drawn here but its streak.
     const speed = Math.sqrt(q.vx * q.vx + q.vz * q.vz),

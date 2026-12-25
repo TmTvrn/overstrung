@@ -72,8 +72,11 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 2. **Catch.** Keep holding and you still have the middle of that string in your hands. Walk, and it bends into a V behind you. Enemy shots that hit it sink in and slide to the crook.
 3. **Loose.** Let go: the string snaps straight and throws everything back. **How far you drew it sets how hard; where you aim sets where**, within about 40 degrees of square. It's a bow. The string stays standing.
 4. **Wall.** A standing string bats back about three shots before it snaps, stops walkers, and can be grabbed again. You own three; a fourth lets go of the oldest.
-5. **Trap.** Shut something in a *small* space of strings and rim, with you outside it, and it rings: a thimble or a marble breaks, scissors need two. It closes when the last string lands or snaps straight, or when you step out, whichever is later. One standing empty stays armed: walkers can't get in, but a marble thrown in or somebody landing in it is caught. A string you have drawn (past 0.3) is open: it is no side of anything until you let go. Dashing through a wire around a trap rings it again, more softly. Nothing else does, and the Metronome doesn't count as somebody: a chord always means harm. What only a trap can beat (pincushion, key) is given a lane if it stays loose 35 s: an old string comes down beside it, too far off to ring, and another every 9 s, where it will help you most (`strings/old.js`).
+5. **Trap.** Shut something in a *small* space of strings and rim, with you outside it, and it rings: a thimble or a marble breaks, scissors need two. It closes when the last string lands or snaps straight, or when you step out, whichever is later. One standing empty stays armed: walkers can't get in, but a marble thrown in or somebody landing in it is caught. A string you have drawn (past 0.3) is open: it is no side of anything until you let go. Dashing through a wire around a trap rings it again, more softly. Nothing else does, and the Metronome doesn't count as somebody: a chord always means harm. What only a trap can beat (pincushion, bell, key) is given a lane if it stays loose 35 s: an old string comes down beside it, too far off to ring, and another every 9 s, where it will help you most (`strings/old.js`).
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
+
+7. **Territory.** After `stepSpaces`, `territory.js` totals disjoint empty cells on two challenge boards. Wire loss or a deep draw returns that land. At 70% the remaining enemies break and one shield is banked. `TrapPlan` estimates the next cut, including the oldest string that a fourth wire would remove.
+8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
 
 ## The world
 An old concert grand, lid up, half restrung, at night in a restorer's workshop. One warm work lamp from the upper left, cold window light from behind right. Seen from a thumb's height scaled up: gilded cast iron, amber spruce with real grain, moth-eaten crimson felt, copper-wound bass strings, blued steel pins, brass, black lacquer, a century of dust.
@@ -83,6 +86,8 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 - **Tuner** (you): a brass reel wound with copper wire on a steel tuning-pin foot, two short arms held out sideways with a nozzle on each (the paddle silhouette), and one round lens for a face.
 - **Thimble**: a dented silver thimble tipped forward on six bent dressmaker's pins, like a crab. Spits lead shot.
 - **Marble**: a heavy glass cat's-eye. Rolls, ricochets, ignores nothing. Can be caught and thrown like a cannonball; rebounds off the Metronome.
+- **Bobbin** flanks before tossing two staggered gears. **Tuning Fork** retreats to fire two parallel bolts with a safe middle. **Desk Bell** alternates a fan with a bolt. One trap takes two of its three hit points. Dash through the wire to ring it again.
+- **Brass Shears** are champion scissors that go after a wire holding the Bell and scatter two gears along a successful cut.
 - **Scissors**: old steel shears that stalk upright on their points and cut strings.
 - **Pincushion**: a stuffed tomato in crimson velvet. Backs away from you, so it can be herded. Puffs out a ring of pins with a gap always facing you. Lead sticks in it and only shoves it; a trap bursts it, and its pins fly out as yours.
 - **Metronome** (boss): a walnut pyramid with a brass name plate, a winding key, and a long steel arm with a sliding brass weight that lies out flat over the floor and sweeps it, cutting strings, a tick at each end. In its second phase the winding key falls out and runs along the rim; the rod folds away until the key is trapped.
@@ -114,6 +119,8 @@ W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'fre
 W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null, drawn (open: no side of any space), old (there before you: not one of your three, can't be worn, cut or taken) }]
 W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, pin: bool, age }]
 W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
+W.area, W.startWave, W.territory, W.claimed (empty polygons), W.percent, W.secured, W.shield, W.overdrive
+W.tally.score, W.tally.streak (trap finishes since last damage, capped at five)
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
 W.events  [] refilled every tick
 ```
@@ -127,6 +134,7 @@ fire{x,z,aim} bite{string,end,x,z} cut{string,x,z} gone{string} catch{string,x,z
 twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,area,cause: 'close'|'dash'} dash{x,z,dir,arrow} step{x,z}
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
+charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z}
 ```
 
