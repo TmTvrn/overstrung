@@ -8,10 +8,10 @@ Read `AGENTS.md` and `kits/agent-kit/START.md` first. This file is the queue: on
 
 | Role | How many | Does | Owns |
 |---|---|---|---|
-| Director | 1, Claude, in the cloud | Assigns rows, settles close calls, reports to the owner. Cannot hear | This file |
+| Director | 1, the cloud ChatGPT, on [issue 1](https://github.com/TmTvrn/overstrung/issues/1) | Assigns rows, settles close calls, reports to the owner | This file |
 | Generator | 1, the local ChatGPT, in the owner's Chrome | Runs the prompts, downloads, names and logs the takes | The browser tab. Nobody else touches it |
-| Listener | 1 or 2, Astra, on the owner's machine; not the generator if there is a choice | Hears every take blind, against the game's present sound, and picks | The verdicts |
-| Engineer | 1, Claude for the code; a local agent runs it on the takes, which stay on that machine | Trims, levels, packs, puts them in, runs `npm test` | `src/audio/`, the packed files |
+| Listener | 1 or 2, Astra, chosen by the director; not the generator if there is a choice | Hears every take blind, against the game's present sound, and picks | The verdicts |
+| Engineer | 1, chosen by the director. Claude wrote the sound engine and answers questions about it | Trims, levels, packs, puts them in, runs `npm test` | `src/audio/`, the packed files |
 
 Start with these four or five. The browser is the bottleneck, so more agents would only wait for it.
 
