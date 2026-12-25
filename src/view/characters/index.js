@@ -10,6 +10,8 @@ import { Thimble } from './thimble.js';
 import { Marble, onFront } from './marble.js';
 import { Scissors } from './scissors.js';
 import { Cushion } from './cushion.js';
+import { Bunny } from './bunny.js';
+import { dustBunny } from './bunny-model.js';
 import { Key } from './key.js';
 import { Metronome } from './metronome.js';
 import { RIM_LIGHT } from './materials.js';
@@ -26,6 +28,7 @@ const ROLES = {
   marble: { Act: Marble, look: { glass: true }, eye: onFront, ready: 3 },
   scissors: { Act: Scissors, ready: 2 },
   cushion: { Act: Cushion, ready: 2 },
+  bunny: { Act: Bunny, ready: 6, build: dustBunny, look: { edge: 0.22 } },
   key: { Act: Key, ready: 1, off: 'metronome' }, // no model of its own: the one in the case
   metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
 };
@@ -104,7 +107,7 @@ export class Characters {
     p.on(e);
     if (e.type === 'hit') {
       p.struck(e.dir, e.dmg);
-      if (p.who === 'metronome') for (let n = p.lose(e.dmg); n--;) this.wrecks.dropGear(p.x, p.z + 2.4);
+      if (p.who === 'metronome') for (let n = p.lose(e.dmg); n--; ) this.wrecks.dropGear(p.x, p.z + 2.4);
     }
     if (e.type !== 'die') return;
     this.enemies.splice(this.enemies.indexOf(p), 1);
@@ -142,7 +145,7 @@ export class Characters {
       p.caught = damp(p.caught, shutIn(W.cells, f.id) ? 1 : 0, 8, dt);
       if (p.caught > 0.01) p.root.position.x += Math.sin(W.t * 74 + f.id) * 0.035 * p.caught;
     }
-    for (let i = this.enemies.length; i--;) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
+    for (let i = this.enemies.length; i--; ) if (this.enemies[i].seen !== now) this.leave(this.enemies.splice(i, 1)[0]);
     this.wrecks.pose(dt);
   }
 
