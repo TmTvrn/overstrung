@@ -1,0 +1,71 @@
+/** Optional connection for the integrator. The game does not import this module.
+ * Wait until this succeeds before suppressing any original voices. */
+import { clamp } from '../../shared/math.js';
+
+export async function connectStrings(ctx, wireInput, options = {}) {
+  if (!ctx.audioWorklet || !globalThis.AudioWorkletNode) return null;
+  try {
+    await ctx.audioWorklet.addModule(new URL('./processor.js', import.meta.url));
+    const node = new AudioWorkletNode(ctx, 'physical-strings', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      processorOptions: {
+        quality: options.quality,
+        seed: options.seed,
+        timeline: options.timeline,
+        study: options.study,
+        zones: options.study ? options.zones : undefined,
+      },
+    });
+    node.onprocessorerror = () => {
+      node.disconnect();
+      options.onFailure?.();
+    };
+    node.connect(wireInput);
+    return node;
+  } catch {
+    return null;
+  }
+}
+
+// Project onto the straight span. For a loaded segment project onto its own leg of the V.
+function contact(s, e) {
+  if (e.type === 'bite') return e.end === 'a' ? 0.025 : 0.975;
+  if (e.type === 'loose') return s.at;
+  let best = Infinity;
+  let at = s.at;
+  const bent = s.mode === 'hold' || (s.cut && s.pull > 0);
+  for (let leg = 0; leg < (bent ? 2 : 1); leg++) {
+    const a = leg ? s.bend : s.a;
+    const b = leg || !bent ? s.b : s.bend;
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1];
+    const x = e.x - a[0],
+      z = e.z - a[1];
+    const u = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1));
+    const d = (x - dx * u) ** 2 + (z - dz * u) ** 2;
+    if (d >= best) continue;
+    best = d;
+    at = !bent ? u : leg ? s.at + (1 - s.at) * u : s.at * u;
+  }
+  return at;
+}
+
+const actions = new Set(['bite', 'loose', 'catch', 'pluck', 'twang', 'cut', 'gone']);
+/** Snapshot only values the processor needs. The caller owns the array and can reuse it after postMessage. */
+export function commands(W, out) {
+  out.length = 0;
+  for (const s of W.strings) {
+    const pan = clamp((s.a[0] + s.b[0]) / 36, -0.6, 0.6);
+    const opening = s.age <= 1 / 60 && s.mode !== 'gone';
+    if (s.mode === 'hold' || opening) {
+      out.push({ id: s.id, type: s.mode === 'hold' ? 'hold' : 'open', note: s.note, u: s.at, draw: s.pull, pan });
+    }
+    for (const e of W.events) {
+      if (e.string !== s.id || !actions.has(e.type)) continue;
+      out.push({ ...e, id: s.id, note: s.note, pan, u: contact(s, e) });
+    }
+  }
+  return out;
+}

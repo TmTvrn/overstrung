@@ -1,0 +1,60 @@
+# Verification and sign-off
+
+Tests here describe the isolated branch, based on Overstrung `f6bfa88`. The unchanged game's passing tests are a regression baseline. They do not exercise live routing to the new engine.
+
+## Repeat the checks
+
+Use Node 22 and the project's usual Playwright/Chromium setup for `npm test`. No browser dependency is required for the two wire checks.
+
+```sh
+node src/audio/physical/check.mjs
+node src/audio/physical/check-study.mjs --timing
+npm test
+```
+
+Prepare the local Knight excerpt and serve the root as described in [Start here](README.md). In a current Chromium tab at `/src/audio/physical/lab/piano.html` open the console and run the following. Use localhost or HTTPS. The probes use the prepared file on the local server. Choosing a file in the page alone does not create that file on the server.
+
+```js
+await (await import('./probe.js')).probe()
+for (const sr of [44100, 48000, 96000]) {
+  console.log(await (await import('./probe-piano.js')).probePiano(sr))
+}
+await (await import('./replay.js')).replay()
+```
+
+The replay compares two separate offline worklets, which can take a while. It measures only the wire signal. The short probe separately compares the worklet with a direct render at identical event boundaries. If the frame loop splits inside a 128-frame block, split the direct reference there too. Coefficients update at each segment boundary.
+
+## Results on this checkout
+
+| Check | Observed |
+| --- | --- |
+| Existing game suites | Replay, rules, guard, balance, loop and browser page passed. Replay fingerprint `194970 b64681da0c4642d1821467e2`. |
+| Physical model | `check.mjs` passed including modal frequency, decay, grip, board, sympathetic transfer, longitudinal excitation, release and reset. |
+| Sampler and mix | `check-study.mjs` passed at 44.1, 48 and 96 kHz with test buffers. Includes equal-pitch ID isolation, moving grip after catch, zone boundary, take sequence, interruption, stealing, silence, fallback, mix bypass, width mono sum and room decay. |
+| Original worklet | 120/120 at 48 kHz, zero maximum sample error. |
+| Hybrid worklet | Chromium 156 on Linux, 11 events at each of 44.1, 48 and 96 kHz. Maximum sample error 0 in both channels. Includes an off-grid grab and reset. |
+| Piano III lab | Loaded the local excerpt, tested A → B, stop and mode switch. Rendered both modes for all five gestures. All ten original mix clips agreed with the prior WAVs within one integer step in signed 16-bit PCM after level matching. Do not require cross-browser byte equality for the Web Audio mixer. |
+| Hybrid replay | Seed 7, skill 0.85, wave 0. Two renders of 6,979 ticks and 5,592,800 stereo frames each at 48 kHz had identical left and right channel hashes across passes. Absolute sample peak 0.821713, RMS 0.032625. No clipping in this wire-only run. |
+| Source preparation | Both retrieval from the pinned CC0 source and local-file preparation succeeded. Prepared file SHA-256 `dad890151c1d056329fd0f8200eb79b394cf34b2193e0561b37e67b231cd4625` on this FFmpeg build. Other FFmpeg versions may change WAV header bytes. |
+
+The replay included 29 opens, 56 bites, 1,712 hold updates, 164 brushes, 36 catches, 24 releases, 29 impacts, 13 cuts and 13 retirements. These are wire commands, not a count of audible sample starts. At pitches outside the reference range the sampler stays silent.
+
+## What the timings mean
+
+At 48 kHz a 128-frame block allows about 2.67 ms. The local Node run exercised four wires with frequent attacks and a simple mono PCM fixture. It measured the full time spent sending and rendering each block. The first 300 blocks of each quality setting and the next 1,500 blocks were reported separately. These figures include host scheduling and JavaScript warm-up. They exclude the game mixer and UI.
+
+| Setting | First 300 p99 / maximum | Later p99 / maximum |
+| --- | --- | --- |
+| High | 42.1% / 81.7% | 13.6% / 18.0% |
+| Low | 203.2% / 274.9% | 14.3% / 74.3% |
+
+Low exceeded a deadline during startup. In the separate II benchmark both modes also had outliers. The numbers do not establish that Low is slower than High. Run each quality in a fresh page and examine long runs on a target laptop. Check startup compilation, allocation, PCM cloning, callback time, audio underruns and audible interruptions during the busiest wave. If needed, prepare the processor while the original path is active, prime a muted block sequence, reset and switch at a clean boundary. Preserve instant fallback.
+
+## What remains to accept
+
+- [ ] Start from a cold page, enable the optional route after interaction, then play through a wave. Try no AudioWorklet, missing or malformed PCM, denied loading, processor error, tab sleep, resume, restart and toggling twice. A failure should leave one functioning route.
+- [ ] Re-grab one of two same-pitch wires. Cut under load and repeat across the bridge. Check release plus cut in the same tick, a brush while held, an old-wire retirement, a parry volley and overlapping traps. Listen for clicks, keys firing on a grab, doubled notes and clipped or disappearing tails.
+- [ ] Confirm the draw is quiet at rest. Preserve the separate enemy cue. Compare equal strength, equal position releases while moving versus after a pause. Match loudness before collecting a preference.
+- [ ] For the full mix, listen first with effects alone, then with the existing game soundscape. Check the boss around 90.6 s of the earlier seed-7 run and the wave-2 pincushion hit around 10.9 s. Warning recognition, score callbacks, traps, menu and pause must survive.
+- [ ] Check model-only, original hybrid and immediate hybrid on headphones, mono speakers and actual target hardware. Include a long session on Safari and a low-end machine. Check short and long wires across sample boundaries. Measure true peak on the final mix.
+- [ ] Keep the baseline and new exports labeled by revision, seed, sample rate and processing switches. Ask which sounds most like a real object and which works best in play. These can differ.

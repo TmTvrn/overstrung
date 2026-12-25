@@ -1,0 +1,256 @@
+/** The full wire keeps its motion during a touch. Two smaller banks carry friction on either side
+ * of the hand, then decay into the release. A cut reuses them for the two recoiling ends. */
+import { clamp } from '../../shared/math.js';
+import { seededRandom } from '../../shared/random.js';
+import { hz } from '../scale.js';
+import { stiffness } from '../synthesis/string-sounds.js';
+import { Contact } from './contact.js';
+import { Axial } from './axial.js';
+import { Modes } from './modes.js';
+
+// Shared seeded surface roughness. Starting or recycling a wire only moves its cursor.
+const dice = seededRandom(4242);
+const texture = Float64Array.from({ length: 16384 }, () => dice());
+
+export const GRAND = {
+  stiffness,
+  prestrain: 0.004,
+  stretch: 0.00165,
+  bridge: 1,
+  pickup: 0.155,
+  friction: 1.14,
+  body: 0.38,
+  longitudinal: 1,
+};
+// Match the Piano III audition while leaving the original comparison repeatable.
+export const REFINED = { ...GRAND, refined: true, body: 0.55 };
+const position = u => clamp(Number.isFinite(u) ? u : 0.5, 0.025, 0.975);
+const strength = value => (Number.isFinite(value) ? clamp(value) : 0);
+
+export class Wire {
+  constructor(sr, low, piano) {
+    this.sr = sr;
+    this.piano = piano;
+    this.main = new Modes(sr, low ? 22 : 54, low ? 2 : 3, piano.refined);
+    this.left = new Modes(sr, low ? 6 : 14, 1, piano.refined);
+    this.right = new Modes(sr, low ? 6 : 14, 1, piano.refined);
+    this.id = 0;
+    this.active = false;
+    this.flux = 0;
+    this.ratio = 1;
+    this.pan = 0;
+    this.noiseDecay = Math.exp(-1 / (0.004 * sr));
+    this.hand = new Contact(sr);
+    this.axial = new Axial(sr, low);
+    this.edgeDecay = Math.exp(-1 / (0.0014 * sr));
+  }
+
+  start(id, note, seed, pan) {
+    this.id = id;
+    this.note = note;
+    this.f = hz(note);
+    this.B = this.piano.stiffness(note);
+    this.main.tune(note, this.f, this.B);
+    this.cursor = seed & (texture.length - 1);
+    this.pan = clamp(pan || 0, -0.68, 0.68);
+    this.active = true;
+    this.changed = false;
+    this.held = this.broken = this.retired = this.parts = false;
+    this.age = this.draw = this.stress = this.wood = this.along = 0;
+    this.axial.tune(this.f, this.B, this.piano.prestrain, note < 45);
+    this.hand.reset(seed, note);
+    this.noise = this.lp = this.last = this.flux = this.offset = 0;
+    this.u = 0.5;
+    this.ratio = 1;
+    this.rebound = 0;
+  }
+
+  random(lo = 0, hi = 1) {
+    this.cursor = (this.cursor + 1) & (texture.length - 1);
+    return lo + (hi - lo) * texture[this.cursor];
+  }
+
+  // Preserve output across instantaneous changes in velocity or boundary conditions.
+  join() {
+    this.offset = this.last;
+    this.changed = true;
+  }
+
+  hit(u, amount, brush = false) {
+    if (this.broken || this.retired) return;
+    const k = strength(amount);
+    this.join();
+    this.main.excite(position(u), (brush ? 0.21 : 0.082) * k, brush, brush ? 0.083 : 0.016, k);
+    this.noise += k * (brush ? 0.035 : 0.18);
+    if (!brush) this.axial.strike(position(u), 0.078 * k * k);
+  }
+
+  hold(u, draw) {
+    if (this.broken || this.retired) return;
+    u = position(u);
+    draw = strength(draw);
+    if (!this.held) {
+      this.join();
+      this.split(u, false);
+      this.held = true;
+      // The pads briefly brush both new spans, more strongly if the wire was already moving.
+      const seat = 0.017 + 0.033 * Math.min(1, Math.sqrt(this.main.energy));
+      this.left.excite(0.84, seat, false, 0.19, 0.13);
+      this.right.excite(0.86, seat, false, 0.19, 0.13);
+    }
+    this.hand.move(u, draw);
+    this.draw = draw;
+    this.u = u;
+    this.main.contact(u, 52);
+  }
+
+  catch(u, count, heavy) {
+    this.hit(u, heavy ? 0.76 : 0.36);
+    const mass = (heavy ? 0.5 : 0.055) * clamp(count || 1, 1, 12);
+    this.main.contact(position(u), mass, true);
+    if (this.held) {
+      const side = u < this.u ? this.left : this.right;
+      const at = u < this.u ? u / this.u : (1 - u) / (1 - this.u);
+      side.contact(position(at), mass, true);
+      side.excite(position(at), heavy ? 0.17 : 0.08, false, 0.09, 0.2);
+    }
+  }
+
+  loose(u, power) {
+    if (this.broken || this.retired) return;
+    const p = strength(power);
+    this.join();
+    this.held = false;
+    this.hand.release();
+    this.draw = 0;
+    this.main.touch.fill(0);
+    this.main.load.fill(0);
+    this.u = position(u);
+    // For the same strain, move a shorter distance near the bridge. The width is a fraction of L.
+    const depth = (0.135 + 0.865 * p ** 0.78) * Math.sqrt(4 * this.u * (1 - this.u));
+    const soft = (1 - p) ** 2;
+    this.main.excite(this.u, depth, true, this.piano.refined ? 0.021 + 0.039 * soft : 0.014 + 0.046 * soft);
+    this.stress = (this.piano.refined ? 0.031 : 1) * p * p;
+    this.initial = Math.max(this.main.energy, 1e-9);
+    this.noise += this.piano.refined ? 0.042 + 0.15 * p : 0.075 + 0.31 * p;
+    this.axial.strike(this.u, 0.32 * p * p);
+  }
+
+  split(u, free) {
+    this.parts = true;
+    this.splitAt = u;
+    const scale = free ? 0.5 : 1;
+    this.left.tune(this.note, (this.f * scale) / u, this.B * (scale / u) ** 2, free);
+    this.right.tune(this.note, (this.f * scale) / (1 - u), this.B * (scale / (1 - u)) ** 2, free);
+  }
+
+  cut(u) {
+    if (this.broken || this.retired) return;
+    this.join();
+    this.broken = true;
+    this.held = false;
+    this.age = 0;
+    this.u = position(u);
+    this.split(this.u, true);
+    this.atBreak = Math.max(this.ratio, 1 + (this.piano.stretch / this.piano.prestrain) * this.draw ** 2);
+    const snap = 0.35 * Math.sqrt(this.atBreak) + 0.09 * Math.min(this.main.energy, 2);
+    // Each free tip is at phase nπ/2 for the retained odd modes. Both pull on the plate.
+    this.left.excite(0.5, snap * Math.sqrt(this.u), false, 0.031);
+    this.right.excite(0.5, snap * Math.sqrt(1 - this.u), false, 0.031);
+    this.noise += 1.8;
+    this.hand.release();
+    this.axial.strike(this.u, 0.6 * Math.sqrt(this.atBreak));
+    this.rebound = Math.round(this.sr * 0.024);
+  }
+
+  retire() {
+    this.hand.release();
+    this.retired = true;
+    this.held = false;
+    this.age = 0;
+  }
+
+  prepare(dt) {
+    this.axial.quiet();
+    const stretch = this.piano.stretch / this.piano.prestrain;
+    const swing = this.stress ? this.stress * Math.min(1, this.main.energy / this.initial) : 0;
+    this.ratio = 1 + stretch * (this.held ? this.draw ** 2 : swing);
+    this.stress = this.stress > 1e-12 ? this.stress * Math.exp(-dt / (this.piano.refined ? 0.088 : 0.14)) : 0;
+    this.flux = 0;
+    this.main.prepare(this.ratio, this.broken ? 210 : this.retired ? 4 : 0, !this.broken && !this.retired);
+    this.flux = this.main.flux;
+    if (this.parts) {
+      const a = this.left,
+        b = this.right;
+      if (this.broken) {
+        // Tension collapses first in the shorter piece.
+        a.prepare(
+          this.atBreak * Math.exp(-this.age / (0.055 + 0.135 * this.u)) * (1 + 0.045 * Math.sin(195 * this.age)),
+          3 + 1.65 / this.u,
+          false,
+        );
+        b.prepare(
+          this.atBreak * Math.exp(-this.age / (0.055 + 0.135 * (1 - this.u))) * (1 - 0.058 * Math.sin(143 * this.age)),
+          3 + 1.65 / (1 - this.u),
+          false,
+        );
+      } else if (this.held) {
+        a.prepare(this.ratio, 13, true, this.splitAt / this.u);
+        b.prepare(this.ratio, 13, true, (1 - this.splitAt) / (1 - this.u));
+        this.flux += a.flux + b.flux;
+      } else {
+        a.prepare(this.ratio, 45, false, this.splitAt / this.u);
+        b.prepare(this.ratio, 45, false, (1 - this.splitAt) / (1 - this.u));
+      }
+      if (!this.held && !a.alive && !b.alive) this.parts = false;
+    }
+    this.age += dt;
+    if ((this.retired || this.broken) && !this.parts && !this.main.alive && this.age > 0.5) this.active = false;
+  }
+
+  step(bridge) {
+    const coupled = !this.broken && !this.retired;
+    let y = this.main.step(coupled ? bridge : 0);
+    this.flux = coupled ? this.main.flux : 0;
+    const slipVelocity = this.held ? this.left.velocityAtGrip() + this.right.velocityAtGrip() : 0;
+    const force = this.hand.step(slipVelocity) * this.piano.friction;
+    this.wood = this.hand.wood * this.piano.friction;
+    if (this.held) {
+      y += this.left.step(bridge, force) + this.right.step(bridge, 0.87 * force);
+      this.flux += this.left.flux + this.right.flux;
+    } else if (this.parts) {
+      const tip = this.u >= 0.5 ? this.left : this.right;
+      const before = tip.q[0];
+      if (this.left.alive) y += this.left.step(0);
+      if (this.right.alive) y += this.right.step(0);
+      if (this.broken && this.age < 0.4) {
+        // A recoiling tip can brush the plate as it passes back through the gap.
+        // Only the longer part reaches it. A little energy is lost on every bounce.
+        if (this.rebound > 0) this.rebound--;
+        else if (tip.size && before > 0 && tip.q[0] <= 0 && tip.v[0] < -0.029) {
+          const impulse = -tip.v[0];
+          tip.v[0] *= 0.82;
+          this.wood += impulse * 0.5;
+          this.noise += 1.7 * impulse;
+          this.axial.strike(this.u, 0.65 * impulse);
+          this.rebound = Math.round(this.sr * (0.014 + this.age * 0.16));
+        }
+      }
+    }
+    this.along = this.axial.step(this.main.q) * this.piano.longitudinal;
+    y += this.along + this.hand.surface * this.piano.friction;
+    if (this.noise > 1e-9) {
+      const n = this.random(-1, 1);
+      this.lp += (n - this.lp) * 0.18;
+      y += (n - this.lp) * this.noise;
+      this.noise *= this.noiseDecay;
+    }
+    if (this.changed) {
+      this.offset -= y;
+      this.changed = false;
+    }
+    this.last = y + this.offset;
+    this.offset = Math.abs(this.offset) > 1e-12 ? this.offset * this.edgeDecay : 0;
+    return this.last * this.piano.pickup;
+  }
+}
