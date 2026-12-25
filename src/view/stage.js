@@ -155,7 +155,7 @@ export class Stage {
   async recover() {
     this.overlay.gpu.renew();
     this.backdrop.forget();
-    this.scene.environment = null; // gone already; nothing to dispose of
+    this.lights.forget();
     this.develop();
     await this.rehearse(); // still `lost` till then, so nobody draws the stage with everyone on it
     this.lost = false;

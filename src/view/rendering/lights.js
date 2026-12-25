@@ -34,6 +34,7 @@ export class Lights {
     this.strength = 1;
     this.full = [0, 0]; // the lamp and the window with the house lights up
     this.maker = null;
+    this.around = null;
     scene.add(lamp, lamp.target, this.window, this.window.target, ...this.points);
   }
 
@@ -134,12 +135,17 @@ export class Lights {
     const wide = decode(renderer, texture, info, 1024, 512),
       maker = (this.maker ||= new THREE.PMREMGenerator(renderer));
     wide.texture.mapping = THREE.EquirectangularReflectionMapping;
-    this.scene.environment?.dispose();
-    this.scene.environment = maker.fromEquirectangular(wide.texture).texture;
+    this.around?.dispose(); // the target: letting go of its texture alone frees nothing
+    this.around = maker.fromEquirectangular(wide.texture);
+    this.scene.environment = this.around.texture;
     wide.dispose();
     texture.dispose(); // from the graphics card; the picture itself is kept, in case the card is lost
   }
 
+  /** The graphics chip lost it all: there is nothing left to dispose of. */
+  forget() {
+    this.scene.environment = this.around = this.maker = null;
+  }
   /** The house lights, 0 to 1. */
   dim(k) {
     this.lamp.intensity = this.full[0] * k;

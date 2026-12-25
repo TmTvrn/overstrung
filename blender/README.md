@@ -32,6 +32,20 @@ What that asks of any new set:
 - **Move the camera, the floor, a lamp or a fixture and it must be photographed again**, picture and shapes together.
 - **One photograph a set**, about 0.7 MB, or 1.4 MB with the large one.
 
+## The other places in the piano
+
+`areas.py` builds Hammers, Keys, Pedals and Concert on the same floor, seen by the same camera, so only the picture, the shapes and
+the light change. `AREA` says which:
+
+```
+AREA=keys python -I photograph_room.py look keys.png 800 16          # a quick look
+AREA=keys python -I photograph_room.py assets ../assets 2560 40      # the pictures, masters/keys.glb and keys.json
+npm run assets -- keys                                               # ../assets/keys.json, its shapes and its light
+```
+
+Each place is its own four files, fetched after the title is up. Anything called `inlay` lies in the floor and is left out of the
+shapes. Keep the floor's gloss low: a lamp mirrored in it burns a hole in the photograph just where the fight is.
+
 ## Rebuild the assets from the masters
 
 ```
@@ -63,7 +77,7 @@ name a folder that has it).
 
 ```
 python -I bake_characters.py tuner masters 2048        # also metronome; thimble, marble, scissors, cushion and bits at 1024
-python -I photograph_room.py assets ../assets 2560 <samples>  # photograph, bare colours, reflections, masters/set.glb and set.json
+python -I photograph_room.py assets ../assets 2560 <samples>  # photograph, bare colours, reflections, masters/set.glb and set.json; AREA=keys for another place
 python -I photograph_tiles.py <tiles> 4300 5             # the large photograph, resumable
 python -I join_tiles.py <tiles> ../assets/set.webp ../assets/set-4k.webp
 ```

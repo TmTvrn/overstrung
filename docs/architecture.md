@@ -29,6 +29,7 @@ src/
   view/                three.js
     stage.js             who goes when
     event-reactions.js   what the lamp and the camera do about each event
+    areas.js             the five places in the piano, the lights down and up between them, and the shine on won ground
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
     characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share
@@ -54,7 +55,7 @@ tests/  tools/  vendor/
 | change how it feels | `sim/tuning.js` |
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
 | add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
-| add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do |
+| add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, a line in `LOOK` in `view/areas.js`, and its id in `shared/tour.js` |
 | change a word | `ui/text.js` |
 | lay out anything you read or press | [`docs/design.md`](design.md) first, then `ui/styles/scale.css` |
 | move something for show | read `motion.calm` in `ui/calm.js`: some players have asked for less |
