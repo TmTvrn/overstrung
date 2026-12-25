@@ -2,6 +2,7 @@
 //   const bot = createBot({ skill: 0..1, seed }); step(W, bot(W));
 // `habits` switches things off, which is how the balance is checked: { draw, move, catch, arrow, corner, attack }: false.
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
+import { divide } from './territory.js';
 import { perceive } from './perception.js';
 import { decideDrawing } from './drawing.js';
 import { decideRoaming } from './roaming.js';
@@ -62,7 +63,8 @@ export function createBot({ skill = 0.8, seed = 1, habits = {} } = {}) {
       fire: false,
       dash: false,
     };
-    if (p.mode === 'free') decideRoaming(E, M, G);
+    if (W.territory) divide(E, M, G);
+    else if (p.mode === 'free') decideRoaming(E, M, G);
     else if (p.mode === 'fire') {
       G.fire = M.why !== 'corner' && M.why !== 'tap';
       G.look = M.aim;

@@ -56,5 +56,5 @@ export function hitEnemy(W, f, dmg, dir, by) {
 export function killEnemy(W, f, dir, by) {
   f.dead = true;
   ENEMIES[f.kind].fall?.(W, f, by);
-  W.events.push({ type: 'die', enemy: f.id, kind: f.kind, x: f.x, z: f.z, dir, by });
+  W.events.push({ type: 'die', enemy: f.id, kind: f.kind, champion: !!f.champion, x: f.x, z: f.z, dir, by });
 }

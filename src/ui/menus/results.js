@@ -1,6 +1,6 @@
 /** The tuner's report: what you did, set against the best you have done, and one word stamped across it. */
 import { createElement } from '../dom.js';
-import { TOUR, stopAt } from '../../shared/tour.js';
+import { STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
 
@@ -48,7 +48,7 @@ export class Results {
     const rows = [];
     const stop = stopAt(report.wave);
     if (!won && !encore && stop > 0)
-      rows.push(new Action(box, 'Retry ' + TOUR[stop].name, () => ui.act.start({ wave: stop * 2 })));
+      rows.push(new Action(box, 'Retry ' + TOUR[stop].name, () => ui.act.start({ wave: stop * STOP_LENGTH })));
     rows.push(new Action(box, words.again, () => ui.act.start({ encore })));
     if (ui.records.wonAny && !encore) rows.push(new Action(box, words.encore, () => ui.act.start({ encore: true })));
     return { box, rows, foot: [['back', TEXT.pause.quit]] };

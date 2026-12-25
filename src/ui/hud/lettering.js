@@ -73,8 +73,18 @@ export class PlainLettering extends Fade {
   constructor(floor, style, z) {
     super(createElement('div', 'ov-line', floor), 0.4, 0.3);
     layOnFloor(this.element, z, 'foot');
+    this.near = z;
+    this.far = false;
     this.span = createElement('div', style, this.element);
     this.words = '';
+  }
+  /** Leave the reel in view. Stay on the chosen side until the player crosses the room. */
+  makeRoom({ x, z }) {
+    if (!this.want && !this.shown) return;
+    const far = this.far && this.shown ? z > -2.5 : z > 3 && Math.abs(x) < 8;
+    if (far === this.far) return;
+    this.far = far;
+    layOnFloor(this.element, far ? -5.6 : this.near, 'foot');
   }
   write(words) {
     if (words !== this.words) this.span.textContent = this.words = words;

@@ -1,5 +1,6 @@
 /* How the game plays, in numbers, by letting the bot play it. For comparing one set of rules with another; it is not a person.
    node tools/measure-play.mjs [games=60] [skill=0.85] [habit,habit]     habits named are switched off: corner, arrow, catch... */
+import { TOUR_TICKS } from './tour-limit.mjs';
 import { createWorld, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
 
@@ -20,7 +21,7 @@ for (let seed = 1; seed <= N; seed++) {
   let phase = 0;
   let phaseAt = 0;
   let first = 0;
-  for (let i = 0; W.mode === 'play' && i < 60 * 300; i++) {
+  for (let i = 0; W.mode === 'play' && i < TOUR_TICKS; i++) {
     const kinds = new Map(W.enemies.map(f => [f.id, f.kind]));
     const threat = W.shots.filter(q => !q.mine && !q.held);
     step(W, bot(W));

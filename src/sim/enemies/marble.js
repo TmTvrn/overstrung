@@ -33,11 +33,22 @@ export const marble = {
     f.vx = Math.cos(a) * ROLL.cruise;
     f.vz = Math.sin(a) * ROLL.cruise;
   },
-  hit: (W, f, dmg, dir, by) => (f.ghost ? 0 : by === 'chord' ? dmg * 2 : dmg),
+  hit: (W, f, dmg, dir, by) => (W.territory || f.ghost ? 0 : by === 'chord' ? dmg * 2 : dmg),
   step(W, f) {
     const p = W.player;
     const at = Math.atan2(p.z - f.z, p.x - f.x);
     f.calm = Math.max(0, f.calm - DT);
+    // On the dividing floor the challenge is to read a glide and cut ahead of it.
+    // No windup or homing. Always recover a steady pace, even after a collision.
+    if (W.territory) {
+      const dir = hyp(f.vx, f.vz) > 0.01 ? Math.atan2(f.vz, f.vx) : f.face;
+      const speed = 5.4 * W.rules.shot;
+      f.vx = Math.cos(dir) * speed;
+      f.vz = Math.sin(dir) * speed;
+      f.spin += (speed * DT) / f.r;
+      f.face = dir;
+      return;
+    }
     if (f.mode === 'wind') return windUp(W, f, at);
     const v = hyp(f.vx, f.vz);
     if (v < 0.1) {
@@ -57,6 +68,7 @@ export const marble = {
   after(W, f, rim) {
     if (rim) offRim(W, f, rim);
     offWire(W, f);
+    if (W.territory) keepIn(f);
   },
 };
 
@@ -110,7 +122,7 @@ function offWire(W, f) {
     const over = crossed(f, s, ox, oz);
     const n = nearestOnString(f.x, f.z, s);
     if (n.d >= WIRE && !over) continue;
-    if (s.mode === 'hold') return catchMarble(W, f, s);
+    if (s.mode === 'hold' && !W.territory) return catchMarble(W, f, s);
     const out = outOf(f, n, s, over ? -1 : 1);
     f.x = n.x + out.x * WIRE;
     f.z = n.z + out.z * WIRE;
@@ -119,7 +131,7 @@ function offWire(W, f) {
     bounceMarble(f, out.x, out.z, GLASS.wire);
     s.amp = Math.max(s.amp, clamp(v / 12, 0.4, 1));
     s.at = n.t;
-    if (!s.old) s.wear += v > 9 ? 0.5 : 0.3;
+    if (!s.old && !W.territory) s.wear += v > 9 ? 0.5 : 0.3;
     W.events.push({ type: 'bump', x: f.x, z: f.z, speed: v, heavy: true });
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
   }
@@ -136,6 +148,7 @@ function crossed(f, s, ox, oz) {
 
 /** A string has it. */
 export function catchMarble(W, f, s) {
+  if (W.territory) return;
   const p = W.player;
   const q = shoot(W, f.x, f.z, 0, 0, { r: f.r, heavy: true, held: s.id, enemy: f.id });
   s.loads++;
@@ -181,7 +194,7 @@ function settle(W, f) {
   f.vz = Math.sin(a) * 4;
   keepIn(f);
   become(f, 'roll');
-  if (!thrown) return;
+  if (!thrown || W.territory) return;
   f.hp -= 2;
   f.hurt = 1;
   if (f.hp <= 0) killEnemy(W, f, a, 'throw');

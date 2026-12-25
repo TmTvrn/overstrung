@@ -2,7 +2,7 @@
 
 *Working title.* You are trapped inside a grand piano, and your only weapon is stringing it.
 
-Five stops inside one piano. Ten encounters end in a showdown with the Metronome. Runs in a browser, no build step. Serve this folder with anything and open it:
+Five stops inside one piano. Twenty encounters end in a showdown with the Metronome. Runs in a browser, no build step. Start a local server in this folder and open the address it prints.
 
 ```bash
 npx http-server .
@@ -27,13 +27,13 @@ You play a little brass reel. Aim at the first thimble and tap to fence it in. *
 
 | Stop | What changes |
 |---|---|
-| 1–1 Soundboard | Learn the narrow trap, then catch a charging glass marble and sling it like a cannonball. |
+| 1–1 Soundboard | Learn the narrow trap, then catch a charging glass marble and sling it like a cannonball. Let the Silver Captain fire five shots, then box it in while it tumbles. |
 | 1–2 Hammers | Steal a gear from a rolling Bobbin. It skips toward a nearby second target. Trap the Desk Bell and ring it again. |
-| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. Then take the floor in Split the Keys. |
+| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. Fence off the floor in Split the Keys. The Conductor sends a third bolt down the middle. |
 | 1–4 Pedals | Herd a Pincushion into a pocket to turn its pins against the room. Brass Shears can rescue the Bell and fire gears down the severed wire. |
-| 1–5 Concert | Claim ground under pressure, then jam the Metronome, haul its door open, and trap the escaping key. |
+| 1–5 Concert | Fence in two marbles. Face both champions in Duet, then jam the Metronome, haul its door open, and trap the escaping key. |
 
-**Win the floor** in Split the Keys and Curtain Call. Fence off 70% of the board with no enemy inside the claimed spaces, or defeat every enemy. The number after the arrow estimates your next cut at current positions. Wires can break. Take the territory route to earn a shield against one hit.
+**Win the floor** in Split the Keys and Curtain Call. Tap to divide the floor. In these two rounds marbles keep rolling and even a held wire sends them bouncing back. Each empty patch behind wire counts toward 70%. The arrow forecasts your next cut. Drawing a wire opens the fence, and placing a fourth removes the oldest. Reach 70% to win a shield against one hit.
 
 **Trap streaks** pay 200 points each times your multiplier, up to ×5 until you take damage. Other ordinary finishes pay 100. Claiming ground pays ten points per percentage point on victory. Beating the Metronome adds 2,000. Each trap finish also charges Overdrive. The next loaded throw deals double damage and pierces. Empty releases keep the charge.
 
@@ -59,6 +59,12 @@ npm test
 Replays thirty whole games tick for tick, tries every promise the rules make to a player's hands, plays the fight at three skill levels, then drives the real page with a keyboard and mouse. `npm run` lists the parts.
 
 Only the parts that open the page need anything installed (Node 22, and once: `npm install -g playwright && npx playwright install chromium`). Films need `ffmpeg` too.
+
+```bash
+node tools/check-tour.mjs 12 0.85
+```
+
+Compare each encounter from a fresh start with the full tour on Gentle, Firm and Fierce. Add `--details` for individual seeds. Timings include pauses on impact.
 
 ```bash
 npm run benchmark -- cpu

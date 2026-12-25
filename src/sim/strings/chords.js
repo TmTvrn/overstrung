@@ -107,7 +107,7 @@ export function stepSpaces(W) {
   for (const c of W.cells) {
     c.ring = Math.max(0, c.ring - DT * 1.4);
     c.rest = Math.max(0, c.rest - DT);
-    const small = c.strings.length > 0 && c.area < TUNE.tuned;
+    const small = !W.territory && c.strings.length > 0 && c.area < TUNE.tuned;
     const in_ = small && shutIn(W, c);
     c.tuned = small && !in_;
     c.held = in_ && c.enemies.length > 0;

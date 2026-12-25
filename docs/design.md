@@ -24,7 +24,9 @@ The first string of a game shuts in a dazed thimble, against an old string that 
 
 The **Desk Bell** teaches a second ring. An ordinary hit can shove it. Closing a trap leaves it wobbling with one point left. Dash through its boundary to finish it. Later, the brass Shears race to free it.
 
-Two territory boards reverse the question. How much empty ground can you keep behind taut wire? Show the real percentage first and an estimate at the current aim second. Extend the dashed chalk line all the way to the rim. A trap still gets hatching. Keep the score, area and loaded ammunition on the upper rim, away from the throw.
+The **Silver Captain** sweeps five shots across the room. Its recoil sends it tumbling. Catch the sweep or fence it in while it recovers. The **Conductor** puts a third bolt through the gap the Tuning Fork taught you to trust. In Duet you face both at once.
+
+**Split the Keys** and **Curtain Call** ask how much empty ground you can keep behind taut wire. One marble becomes two. Both bounce off any wire that has reached the rim. Shoot through a moving marble and it cuts the wire before the ends land. Win at 70% for a shield. Show the actual percentage first, then an estimate if the cut looks clear. Extend the dashed chalk line to the rim. Save hatching and trap hints for fights where a trap can hurt something.
 
 The **pincushion** can only be beaten by a trap. It backs away from you, so you herd it. Lead sticks in it and shoves it. It puffs a ring of pins with a gap facing you. A trap bursts it, and its pins fly out as yours.
 
@@ -123,7 +125,7 @@ Nothing you must read comes within 2.25 units of the top or bottom of the pictur
 - "Trapped" every time: a medal every ten seconds is wallpaper.
 - Legs or a face on the key: the spinning is its character.
 - Three equal guide lines for a volley: the middle one is the aim.
-- A wave counter, and a cause of death on the report: the room stays quiet.
+- A cause of death on the report. Keep the four-round count and score on the upper rim during play.
 - A chalk line across the floor and a thimble that lead can't hurt, to teach the first trap: the narrow lane teaches better and forbids nothing.
 - A limit on trap size above 55 (the floor is about 320): traps already do most of the breaking.
 - Simulating how caught balls sit and slide, or aiming from the crook: the picture handles the first, and the second misses the cursor.

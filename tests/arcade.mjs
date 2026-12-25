@@ -1,3 +1,4 @@
+import { TOUR_TICKS } from '../tools/tour-limit.mjs';
 import assert from 'node:assert/strict';
 import { createWorld, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
@@ -10,9 +11,9 @@ import { countEvents } from '../src/sim/tally.js';
 import { TOUR, GOAL } from '../src/shared/tour.js';
 import { TrapPlan } from '../src/view/effects/trap-plan.js';
 
-const W = createWorld({ wave: 5 });
+const W = createWorld({ wave: 9 });
 W.territory = true;
-const enemy = spawnEnemy(W, 'thimble', -9, 0);
+const enemy = spawnEnemy(W, 'marble', -9, 0);
 const plan = new TrapPlan();
 function line(x) {
   Object.assign(W.player, { x, z: 2, aim: 0 });
@@ -65,16 +66,25 @@ console.log('PASS forecast, recuts, live territory, score and single-use shield'
 
 const tour = createWorld({ seed: 3 });
 const bot = createBot({ seed: 3, skill: 0.85 });
-const stops = [],
+const finales = [],
+  claims = [],
+  stops = [],
   waves = [],
   seen = new Set();
-for (let i = 0; i < 60 * 480 && tour.mode === 'play'; i++) {
+for (let i = 0; i < TOUR_TICKS && tour.mode === 'play'; i++) {
   step(tour, bot(tour));
   for (const event of tour.events) {
     seen.add(event.type);
+    if (event.type === 'claimed') claims.push(tour.wave);
     if (event.type === 'wave') {
       if (stops.at(-1) !== tour.area) stops.push(tour.area);
       waves.push(event.name);
+      if (tour.finale) finales.push(event.name);
+      if ([3, 6, 11, 13].includes(tour.wave))
+        assert(
+          tour.strings.some(s => s.old && s.mode === 'set'),
+          event.name,
+        );
       if (!tour.territory) assert.equal(tour.claimed.length, 0);
     }
   }
@@ -83,8 +93,10 @@ assert.deepEqual(
   stops,
   TOUR.map(s => s.id),
 );
-assert.equal(waves.length, 10);
+assert.equal(waves.length, 20);
+assert.deepEqual(claims, [10, 17]);
+assert.deepEqual(finales, ['Silver Captain', 'The Desk Bell', 'The Conductor', 'Bell & Blades', 'The Metronome']);
 assert.equal(waves.at(-1), 'The Metronome');
 assert.equal(tour.mode, 'won');
 for (const key of ['charged', 'overdrive', 'catch', 'chord', 'won']) assert(seen.has(key), key);
-console.log('PASS five-stop tour, ten encounters and finale', tour.tally);
+console.log('PASS five-stop tour, twenty encounters and finale', tour.tally);

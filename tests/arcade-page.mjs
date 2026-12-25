@@ -18,8 +18,8 @@ try {
   assert.equal(await page.evaluate(() => game.ui.records.taught('hold')), false);
   assert.deepEqual(await taught(true), ['hold', true]);
   const result = await page.evaluate(() => {
-    film.start({ seed: 2, wave: 5 });
-    for (let n = 0; n < 240; n++) {
+    film.start({ seed: 2, wave: 9 });
+    for (let n = 0; n < 165; n++) {
       film.tick();
       if (n % 3 === 2) film.pose(1 / 20);
     }
@@ -46,7 +46,7 @@ try {
   await page.evaluate(() => game.ui.input('pick'));
   assert.deepEqual(await page.evaluate(() => [game.W.mode, game.W.startWave, game.W.area, game.W.tally.score]), [
     'play',
-    4,
+    8,
     'keys',
     0,
   ]);
@@ -59,6 +59,23 @@ try {
   assert.deepEqual(stageNames, ['1–1   Soundboard', '1–2   Hammers', '1–3   Keys']);
   await page.evaluate(() => game.ui.menu.rows[1].pick());
   assert.equal(await page.evaluate(() => game.W.area), 'hammers');
+  const hints = await page.evaluate(() => {
+    film.start({ seed: 7, skill: 0.15, wave: 16 });
+    for (let n = 0; n < 304; n++) {
+      film.tick();
+      if (n % 3 === 2) film.pose(1 / 20);
+    }
+    film.pose(1 / 60);
+    const { hint } = game.ui;
+    const y = () => hint.element.getBoundingClientRect().top / innerHeight;
+    const atFoot = y();
+    hint.makeRoom({ x: 0, z: 0 });
+    const inMiddle = y();
+    hint.makeRoom({ x: 0, z: -4 });
+    return [hint.words, atFoot, inMiddle, y()];
+  });
+  assert.match(hints[0], /divide the floor/);
+  assert(hints[1] < 0.5 && hints[1] === hints[2] && hints[3] > 0.5, 'hint stays clear of the reel');
   assert.deepEqual(g.problems, []);
   console.log('PASS tap, reload, hold, territory HUD and Keys checkpoint');
 } finally {

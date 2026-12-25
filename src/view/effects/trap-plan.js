@@ -36,7 +36,7 @@ export class TrapPlan {
       firm = 1;
     if (p.mode === 'hold') {
       const s = inHand(W);
-      if (!s || s.pull < DRAWN) return;
+      if (!s || (W.territory ? !s.drawn : s.pull < DRAWN)) return;
       aim = Math.atan2(s.a[0] - s.b[0], s.b[1] - s.a[1]);
       x = (s.a[0] + s.b[0]) / 2;
       z = (s.a[1] + s.b[1]) / 2;
@@ -44,12 +44,30 @@ export class TrapPlan {
     } else if (p.mode !== 'free' || stringMeant(p, W.strings, TUNE.grab)) return; // a press would take hold of it, and fire nothing
     const { pocket } = this;
     if (!this.sort(W, x, z, aim, p.mode === 'free')) return;
-    // The chalk estimates ground at today's positions. Moving targets can
-    // still cross the cut before the wire lands. Leave the real tally alone.
-    if (W.territory && !W.secured && !W.enemies.some(f => f.ghost)) this.forecast = this.emptyShare(x, z, aim);
+    // In a dividing round the chalk measures empty wood. A small pocket
+    // offers no trap kill, even if it would have rung in an ordinary wave.
+    if (W.territory) {
+      if (W.secured || W.enemies.some(f => f.ghost || f.enter > 0)) return;
+      if (p.mode === 'free' && this.crossing(x, z, aim)) return;
+      this.forecast = this.emptyShare(x, z, aim);
+      return;
+    }
     if (!wouldShut(this.cells, this.bodies, p, x, z, aim, TUNE.tuned, 0, pocket, this.spare) || pocket.player) return;
     this.on = firm;
     this.measure(x, z, aim);
+  }
+  // A marble heading across the line may cut the hook or change sides
+  // before the longer end lands. Wait for a clear path to quote a percentage.
+  crossing(x, z, aim) {
+    const c = Math.cos(aim);
+    const s = Math.sin(aim);
+    const flight = Math.max(toRim(x, z, -s, c), toRim(x, z, s, -c)) / TUNE.wire;
+    for (const f of this.bodies) {
+      const signed = (f.x - x) * c + (f.z - z) * s;
+      const closing = -Math.sign(signed) * (f.vx * c + f.vz * s);
+      if (Math.abs(signed) - flight * closing < f.r * 0.6) return true;
+    }
+    return false;
   }
   emptyShare(x, z, aim) {
     let area = 0;

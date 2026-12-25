@@ -4,6 +4,7 @@ import { createElement, Fade } from '../dom.js';
 import { Menu } from './menu.js';
 import { Action, Choice } from './menu-items.js';
 import { TEXT } from '../text.js';
+import { tourRecord } from '../records.js';
 import { clock } from './results.js';
 
 const words = TEXT.title;
@@ -28,7 +29,7 @@ export class Title {
     // What you have managed is said beside what would better it, not beside the difficulty it was managed at.
     const best = createElement('span', 'ov-best');
     const showBest = () => {
-      const { time } = records.best(`tour.${settings.level}`);
+      const { time } = records.best(tourRecord(settings.level));
       best.textContent = time ? `${TEXT.results.yours} ${clock(time)}` : '';
     };
     this.level = new Choice(list, TEXT.options.rows.level[0], Object.entries(TEXT.options.level), {

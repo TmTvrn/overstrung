@@ -20,7 +20,7 @@ Open http://127.0.0.1:8080/?reviewP1 in a desktop browser. Start with modest vol
 ## Listener
 
 1. Pass the three blind controls in the brief first. For each effect, compare letters with headphones. One letter is the current game. Letters stay fixed until files are loaded again. Listen for an immediate attack, a believable small object and a dry finish. Write down preferred letters before revealing anything.
-2. Select a letter and press Replay. Collapse the panel to watch. Stop and repeat for each finalist. The bot starts from seed 2 each time. Scissors test the warning and closure. The Metronome tests impacts and gears. Only the selected effect changes. Use the same game settings throughout.
+2. Select a letter and press Replay. Collapse the panel to watch. Stop and repeat for each finalist. The bot starts from seed 2 each time. Last Stand starts at encounter 19 to test the Scissors warning and closure. The Metronome starts at 20 for impacts and gears. Play pack runs both in order. Only the selected effect changes. Use the same game settings throughout.
 3. Check that blades warn before snip and double cuts stay clear. Listen for the exact instant the mechanism jams, wood splitting, and gears slowing to a stop. Slab must leave room for the gears immediately after it. Reject anything that buries strings or warnings, starts later than 10 ms after preparation, or tires the ear on repeated play.
 4. Record a verdict per row, then Reveal key. Keep the current sound on ties. Record the filename and a sentence explaining each pick privately. Do not start round two without the director.
 

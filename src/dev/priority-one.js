@@ -105,7 +105,7 @@ export function review(session) {
     session.W.review = true;
     run = { world: session.W, bot: createBot({ seed, skill: 0.85 }) };
     $('now').textContent =
-      (all ? 'Pack' : name + ' · ' + letter(choice)) + ' · ' + (wave === SCISSORS_START ? 'Scissors' : 'Metronome');
+      (all ? 'Pack' : name + ' · ' + letter(choice)) + ' · ' + (wave === SCISSORS_START ? 'Last Stand' : 'Metronome');
   }
   function row() {
     stop();

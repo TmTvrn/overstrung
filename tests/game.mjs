@@ -1,3 +1,4 @@
+import { TOUR_TICKS } from '../tools/tour-limit.mjs';
 import { BOSS_START } from '../src/shared/tour.js';
 /* Does it hold together? Rules first, in the dark; then a real page with a real mouse.
    node tests/game.mjs [rules] [guard] [balance] [page] [wires] [--quick]   Name parts to run them side by side. */
@@ -105,7 +106,7 @@ if (want('balance')) {
         const W = createWorld({ seed }),
           P = createBot({ skill, seed });
         let i = 0;
-        while (W.mode === 'play' && i++ < 60 * 480) step(W, tweak(P(W)));
+        while (W.mode === 'play' && i++ < TOUR_TICKS) step(W, tweak(P(W)));
         if (W.mode === 'won') {
           won++;
           T += W.t;

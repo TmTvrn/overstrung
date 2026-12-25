@@ -76,8 +76,14 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 5. **Trap.** Shut something in a *small* space of strings and rim, with you outside it, and it rings: a thimble or a marble breaks, scissors need two. It closes when the last string lands or snaps straight, or when you step out, whichever is later. One standing empty stays armed: walkers can't get in, but a marble thrown in or somebody landing in it is caught. A string you have drawn (past 0.3) is open: it is no side of anything until you let go. Dashing through a wire around a trap rings it again, more softly. Nothing else does, and the Metronome doesn't count as somebody: a chord always means harm. What only a trap can beat (pincushion, bell, key) is given a lane if it stays loose 35 s: an old string comes down beside it, too far off to ring, and another every 9 s, where it will help you most (`strings/old.js`).
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
 
-7. **Territory.** After `stepSpaces`, `territory.js` totals disjoint empty cells on two challenge boards. Wire loss or a deep draw returns that land. At 70% the remaining enemies break and one shield is banked. `TrapPlan` estimates the next cut, including the oldest string that a fourth wire would remove.
+7. **Territory.** After `stepSpaces`, `territory.js` totals disjoint empty cells on two challenge boards. Wire loss or a deep draw returns that land. On waves 10 and 17 the marbles keep moving and bounce even off held wires. Trap chords, damage and catches are disabled for them. At 70% the remaining marbles break and one shield is banked. `TrapPlan` estimates the next cut, including the oldest string that a fourth wire would remove.
 8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
+
+## Touring the piano
+
+Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced encounters, so a checkpoint passes the number completed to `createWorld`. The initial area and finale flag are ready before the first announcement. In the tour `W.finale` is true on waves 4, 8, 12, 16 and 20. Encore cycles one room per wave and keeps the flag false. Room unlocks survive changes in tour length. Times and scores use separate keys for each length, checkpoint and difficulty.
+
+`src/sim/waves.js` defines the groups and any diagonal bank for each encounter. An old wire can help complete a trap and falls away after the first closure. Clean the previous territory board before placing the next bank. The Captain, Conductor and Shears use the Thimble, Fork and Scissors with `champion` set. The same flag on a death event lets the HUD distinguish them from ordinary enemies. Both new champions can be interrupted or beaten with one clean trap.
 
 ## The world
 An old concert grand, lid up, half restrung, at night in a restorer's workshop. One warm work lamp from the upper left, cold window light from behind right. Seen from a thumb's height scaled up: gilded cast iron, amber spruce with real grain, moth-eaten crimson felt, copper-wound bass strings, blued steel pins, brass, black lacquer, a century of dust.
@@ -120,7 +126,7 @@ W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'fre
 W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null, drawn (open: no side of any space), old (there before you: not one of your three, can't be worn, cut or taken) }]
 W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, pin: bool, age }]
 W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
-W.area, W.startWave, W.territory, W.claimed (empty polygons), W.percent, W.secured, W.shield, W.overdrive
+W.area, W.finale, W.startWave, W.territory, W.claimed (empty polygons), W.percent, W.secured, W.shield, W.overdrive
 W.tally.score, W.tally.streak (trap finishes since last damage, capped at five)
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
 W.events  [] refilled every tick

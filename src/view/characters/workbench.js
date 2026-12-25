@@ -43,6 +43,11 @@ class Workshop extends Character {
       this.part.toe.set(-0.28 * step, 0, 0, 0, 0.24 * Math.max(0, -step), -0.24 * step);
     }
     this.act(f, step, this.lean.x, this.kick.x, this.wobble.x);
+    if (f.kind === 'fork' && f.champion && f.mode === 'spit' && !down && !f.second) {
+      const charge = smooth((f.pinch - 0.45) / 0.5);
+      this.dials.flash.value += 0.32 * charge;
+      this.light(effects, 0, 1.05, 1.14, charge);
+    }
     if (ready > 0.01) {
       if (f.kind === 'fork') {
         this.light(effects, -1.13, 0.95, 1.12, ready);
@@ -78,12 +83,24 @@ export class Bobbin extends Workshop {
 export class Fork extends Workshop {
   constructor(rig, dice) {
     super('fork', rig, dice);
+    this.steel = rig.material.color.clone();
+  }
+  begin(x, z, face) {
+    super.begin(x, z, face);
+    this.rig.material.color.copy(this.steel);
   }
   act(f, step, wind, kick) {
     const ring = f.mode === 'spit' ? Math.sin(64 * f.modeT) * Math.exp(-7 * f.modeT) : 0;
-    const open = 0.29 * wind + 0.17 * ring;
-    this.part.left.set(-wind * 0.25, -open);
-    this.part.right.set(-wind * 0.25, open);
+    if (f.champion) {
+      this.rig.material.color.setRGB(1.95, 1.04, 0.41);
+      this.part.left.scale.set(1.36, 1.36, 1);
+      this.part.right.scale.copy(this.part.left.scale);
+    }
+    const close = f.champion && f.mode === 'spit' ? smooth(f.pinch) : 0;
+    const open = 0.29 * wind + 0.17 * ring - 0.32 * close;
+    const raise = -wind * 0.25 - close * 0.27;
+    this.part.left.set(raise, -open);
+    this.part.right.set(raise, open);
     this.part.bow.set(0.15 * kick, 0, step * 0.1, 0, 0, -0.14 * kick);
     this.model.position.y += Math.abs(step) * 0.085;
   }

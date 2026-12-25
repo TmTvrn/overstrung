@@ -1,6 +1,7 @@
 /* The sound of the same run, rendered offline: node tools/render-audio.mjs <out.wav> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--tail 6.5]
      [--strings live|classic|first] [--fine high|low]   who speaks for the wires, and how finely
      [--alone]                                                 without the piano playing itself */
+import { TOUR_TICKS } from './tour-limit.mjs';
 import fs from 'node:fs';
 import { openGame } from './browser.mjs';
 const A = process.argv.slice(2),
@@ -11,14 +12,22 @@ const A = process.argv.slice(2),
     skill: num('skill', 0.85),
     wave: num('wave', 0),
     title: num('title', 0),
-    tail: num('tail', 6.5),
+    tailTicks: Math.round(60 * num('tail', 6.5)),
+    limit: TOUR_TICKS,
     strings: text('strings', 'live'),
     fine: text('fine', 'high'),
     alone: A.includes('--alone'),
   };
+if (!Number.isSafeInteger(o.tailTicks) || o.tailTicks < 0) throw Error('Expected nonnegative --tail seconds');
 const L = await openGame(),
   p = await L.open('?film', { width: 320, height: 180 });
-const [b64, peak, rms, secs] = await p.evaluate(async o => {
+// A whole tour can exceed the browser's single-message limit. Transfer it in blocks.
+const chunks = [];
+await p.exposeFunction('appendPCM', block => {
+  chunks.push(Buffer.from(block, 'base64'));
+});
+const [peak, rms, secs] = await p.evaluate(render, o).finally(() => L.close());
+async function render(o) {
   const { createWorld, step } = await import('./src/sim/index.js'),
     { createBot } = await import('./src/dev/bot/index.js'),
     { AudioEngine } = await import('./src/audio/index.js');
@@ -39,10 +48,11 @@ const [b64, peak, rms, secs] = await p.evaluate(async o => {
         audio.hear(idle, 1 / 60);
         return true;
       }
+      if (W.mode === 'play' && n > T + o.limit) throw Error(`Bot stalled at wave ${W.wave}, seed ${o.seed}`);
       step(W, bot(W));
       audio.hear(W, 1 / 60);
       if (W.mode !== 'play') tail++;
-      return tail < 60 * o.tail && n < T + 18000;
+      return W.mode === 'play' || tail < o.tailTicks;
     };
   }
   const engine = ctx => {
@@ -88,15 +98,19 @@ const [b64, peak, rms, secs] = await p.evaluate(async o => {
     pcm[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767;
   }
   const u = new Uint8Array(pcm.buffer);
-  let s = '';
-  for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
-  return [btoa(s), pk, Math.sqrt(sq / l.length), l.length / SR];
-}, o);
-await L.close();
-const pcm = Buffer.from(b64, 'base64'),
-  h = Buffer.alloc(44);
+  const block = 1024 * 1024;
+  for (let offset = 0; offset < u.length; offset += block) {
+    const bytes = u.subarray(offset, offset + block);
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    await window.appendPCM(btoa(s));
+  }
+  return [pk, Math.sqrt(sq / l.length), l.length / SR];
+}
+const bytes = chunks.reduce((size, chunk) => size + chunk.length, 0);
+const h = Buffer.alloc(44);
 h.write('RIFF', 0);
-h.writeUInt32LE(36 + pcm.length, 4);
+h.writeUInt32LE(36 + bytes, 4);
 h.write('WAVEfmt ', 8);
 h.writeUInt32LE(16, 16);
 h.writeUInt16LE(1, 20);
@@ -106,8 +120,8 @@ h.writeUInt32LE(192000, 28);
 h.writeUInt16LE(4, 32);
 h.writeUInt16LE(16, 34);
 h.write('data', 36);
-h.writeUInt32LE(pcm.length, 40);
-fs.writeFileSync(A[0], Buffer.concat([h, pcm]));
+h.writeUInt32LE(bytes, 40);
+fs.writeFileSync(A[0], Buffer.concat([h, ...chunks]));
 console.log(
   A[0],
   o.strings,

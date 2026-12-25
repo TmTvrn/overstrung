@@ -79,7 +79,7 @@ for (const level of ['gentle', 'true', 'fierce']) {
 
 // Bell & Blades teaches the ordinary cut before bringing on the pair.
 {
-  const W = createWorld({ wave: 7 });
+  const W = createWorld({ wave: 15 });
   for (let i = 0; i < 200 && !W.enemies.length; i++) tick(W);
   assert.equal(W.enemies.length, 1);
   assert.equal(W.enemies[0].kind, 'scissors');

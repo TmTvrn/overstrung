@@ -9,7 +9,12 @@ const floor = polygonArea(ARENA);
 // disjoint. Count an empty one once, even at a junction of three wires.
 export function territory(W) {
   if (!W.territory || W.mode !== 'play' || W.secured || !W.enemies.length) return;
-  if (W.enemies.some(f => f.ghost || f.enter > 0)) return;
+  // An airborne marble (or one exactly on an unresolved edge) cannot make the whole floor empty.
+  if (W.enemies.some(f => !f.dead && (f.ghost || f.enter > 0 || !W.cells.some(c => c.enemies.includes(f.id))))) {
+    W.claimed = [];
+    W.percent = 0;
+    return;
+  }
   const empty = [];
   let area = 0;
   for (const c of W.cells) {
