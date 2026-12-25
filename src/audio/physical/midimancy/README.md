@@ -1,14 +1,15 @@
 # MIDImancy · What to use and what to leave off
 
+> The game uses none of this code. Its sampler has been taken out: the game plays no recordings. The dip for the wire was measured and isn't needed ([INTEGRATION.md](../INTEGRATION.md)).
+
 These are engineering extracts from [TmTvrn/MIDImancy at d9002ff](https://github.com/TmTvrn/MIDImancy/tree/d9002ff5b77bfad73f45a9e68fa1961350de5c6b), used with the owner's explicit CC0 permission for the MIDImancy code. This note records provenance for maintainers. No workstation installation, songs, scores, banks or third-party recordings from that repo are needed.
 
 | Transfer | Material here | First engineering decision |
 | --- | --- | --- |
 | Cedar | [Contact, pick, body and delay code](instruments.md#cedar-and-sitara) | Use motion to set the duration and hardness of the final contact. Keep actual hand position. |
 | Velour | [Per-partial stereo pairs and lifetimes](instruments.md#velour) | Test faster initial loss followed by a quieter ring. Do not add another hammer knock over the upright. |
-| Sampler | [Working sampler core](sampler.js) and [wire binding](../study.js) | Try Immediate response. Calibrate level per gesture and add nearby roots before adding extra takes. |
 | Spectrum | [Standalone Python analyzer](spectrum.py) | Compare early peaks, pitch stability and later loss at matched levels. |
-| Acoustic QA | [Study tests](../check-study.mjs), [worklet probe](../lab/probe-piano.js), [replay](../lab/replay.js) | Protect one behavior per test. Capture early blocks separately from steady state. |
+| Acoustic QA | [Study tests](../check-study.mjs), [worklet probe](../lab/probe.js), [replay](../lab/replay.js) | Protect one behavior per test. Capture early blocks separately from steady state. |
 | Selective ducking | [Focus and PolishFilter](mix.js) | Carve a narrow space in the backing when the wire speaks. Keep the warning path authoritative. |
 | Saturation | [PolishHeat](mix.js) | Try replacing part of the grit processing only if the first contact sounds harsh after gain staging. |
 | Space | [OrbitRoom](mix.js) | Compare one shared room against the present box and hum returns. |
@@ -17,14 +18,13 @@ These are engineering extracts from [TmTvrn/MIDImancy at d9002ff](https://github
 
 ## Extract boundaries
 
-- `sampler.js` adapts [sampler.js](https://github.com/TmTvrn/MIDImancy/blob/d9002ff5b77bfad73f45a9e68fa1961350de5c6b/src/engine/sampler.js). The zone, instrument, voice and pool implementations include cubic interpolation, velocity ranges, seeded selection, fades, pedal, interpolation boundaries and filtering. This version exports ES classes, uses explicit rates, carries a wire ID, resets counters and excludes the workstation protocol and per-sample wrapper. Use `match` on the processor, never `find` there. The latter allocates. Use the bounded pool in `StudyFrame` for this game.
 - `mix.js` adapts [strip-parts.js](https://github.com/TmTvrn/MIDImancy/blob/d9002ff5b77bfad73f45a9e68fa1961350de5c6b/src/engine/strip-parts.js), the lead detector from [polish.js](https://github.com/TmTvrn/MIDImancy/blob/d9002ff5b77bfad73f45a9e68fa1961350de5c6b/src/engine/polish.js#L104-L113), and the room from [orbit-space.js](https://github.com/TmTvrn/MIDImancy/blob/d9002ff5b77bfad73f45a9e68fa1961350de5c6b/src/engine/orbit-space.js). It supplies local math helpers, explicit sample rates and a standalone detector. The game and demo do not load these effects. Test them one by one. There is no need for a new master compressor.
 - `instruments.md` preserves the source for the musical instrument mechanics in one place. The helper code explains the voice arrays, paired filters and sympathetic coupling. The surrounding synth host is deliberately absent. Map concepts onto the existing `Wire` and `Modes` rather than pasting the excerpt into an AudioWorklet.
 - `spectrum.py` keeps the [12 kHz analysis kernel](https://github.com/TmTvrn/MIDImancy/blob/d9002ff5b77bfad73f45a9e68fa1961350de5c6b/spectrum/duath/v2/spectrum.py) and adds an FFmpeg input wrapper. It reads local sound effects. No third-party performance data is included.
 
 ## Mix experiments in order
 
-These are conservative starting settings. Allocate once per sample rate. Use independent stereo buffers and process a maximum of 128 frames per call here. Split larger quanta or increase the configured capacity. The mix kernels work on arrays starting at zero. `Frame.render` takes an exclusive end index, while `Sampler.render` takes a frame count. Avoid allocating subarrays on every block.
+These are conservative starting settings. Allocate once per sample rate. Use independent stereo buffers and process a maximum of 128 frames per call here. Split larger quanta or increase the configured capacity. The mix kernels work on arrays starting at zero. `Frame.render` takes an exclusive end index. Avoid allocating subarrays on every block.
 
 ```js
 import { Focus, OrbitRoom, PolishHeat, PolishWidth } from './midimancy/mix.js';
@@ -51,12 +51,12 @@ Try `width.run(L, R, n, 1)` on a **return**. Delayed upper-frequency signals are
 
 One `OrbitRoom` per shared return. Its first four delays form a damped feedback network and the last two diffuse the input. At every sample, set `room.inL` and `room.inR`, call `room.process()`, and read `room.left` and `room.right`. Process silence until the tail dies. Reset explicitly on restart. In production add the host's block-level tiny-state cleanup and finite check, which sit outside this extract. Start with a quiet return through the normal warning clearing bus.
 
-The wire plate models the instrument. The mixer box and hum already supply room color and sympathetic sound. Compare one replacement at a time. If stacking makes catches indistinct, mute the additional room. An acoustic body impulse response belongs in a separate test using measured force-to-microphone data. The Knight sample contains a vibrating piano string as well as the instrument body.
+The wire plate models the instrument. The mixer box and hum already supply room color and sympathetic sound. Compare one replacement at a time. If stacking makes catches indistinct, mute the additional room. An acoustic body impulse response belongs in a separate test using measured force-to-microphone data.
 
 ## Calibration and QA
 
 ```sh
-python3 src/audio/physical/midimancy/spectrum.py src/audio/physical/lab/knight.wav
+python3 src/audio/physical/midimancy/spectrum.py /path/to/one-strike.wav
 python3 src/audio/physical/midimancy/spectrum.py --at 2.65 /path/to/full-slow-draw.wav
 ```
 

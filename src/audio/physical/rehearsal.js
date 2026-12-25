@@ -17,6 +17,8 @@ const GESTURES = [
   'cut',
   'open',
   'loose',
+  'strum',
+  'sing',
   'gone',
 ];
 const APART = 3; // how many gestures each wire is behind the last, so that every kind is heard over every other
@@ -44,6 +46,8 @@ export class Rehearsal {
     this.frame.send({
       type: GESTURES[step % GESTURES.length],
       id: -1 - which - NOTES.length * round,
+      key: step,
+      wear: (turn % 3) / 3,
       note: NOTES[which],
       pan: (which - 1.5) / 3,
       u: 0.2 + 0.05 * (turn % 12),

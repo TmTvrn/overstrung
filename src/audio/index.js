@@ -85,6 +85,7 @@ export class AudioEngine {
     for (let i = 0; i < W.events.length; i++) SAYS[W.events[i].type]?.(this, W.events[i], W);
     this.lasting.hear(W, dt);
     this.score.hear(W, dt);
+    this.wires.tell();
   }
   meet({ id, kind, x, z, mode, enter }) {
     this.enemies.set(id, { kind, x, z, mode, enter, gone: 0, cocked: false });
@@ -98,11 +99,16 @@ export class AudioEngine {
   one(name, options) {
     return this.voices.one(name, options);
   }
+  /** Any note on the wire in the wires' own lane is sung by the wires, when they speak for themselves. */
   note(kind, midi, options) {
-    return this.voices.note(kind, midi, options);
+    const sung = kind === 'wire' && options.lane === 'wire' && !options.silent && this.wires.active;
+    if (sung) options.silent = true;
+    const voice = this.voices.note(kind, midi, options);
+    return sung ? this.wires.sing(midi, { ...options, ...options.sung }) : voice;
   }
   stop(voice, k = 0.04) {
-    this.voices.stop(voice, k);
+    if (voice?.song) this.wires.hush(voice, k);
+    else this.voices.stop(voice, k);
   }
   /** A string sounds one note at a time: speaking again takes over from whatever it was saying. */
   speak(string, ...voices) {

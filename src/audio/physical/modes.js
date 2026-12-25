@@ -172,18 +172,19 @@ export class Modes {
 
   // bridge = gᵀv across ALL strings, from the same sample. v <- (I - ggᵀ)v is passive for ||g||² < 2.
   step(bridge, force = 0) {
+    const { size, q, v, g, grip, c, s, pickup, across } = this; // this is where all the time goes
     let out = 0;
     let flux = 0;
     let wide = 0;
-    for (let i = 0; i < this.size; i++) {
-      const q = this.q[i];
-      const v = this.v[i] - this.g[i] * bridge + this.grip[i] * force;
-      this.q[i] = this.c[i] * q + this.s[i] * v;
-      const next = this.c[i] * v - this.s[i] * q;
-      this.v[i] = next;
-      flux += next * this.g[i];
-      out += next * this.pickup[i];
-      wide += next * this.across[i];
+    for (let i = 0; i < size; i++) {
+      const moved = q[i];
+      const speed = v[i] - g[i] * bridge + grip[i] * force;
+      const next = c[i] * speed - s[i] * moved;
+      q[i] = c[i] * moved + s[i] * speed;
+      v[i] = next;
+      flux += next * g[i];
+      out += next * pickup[i];
+      wide += next * across[i];
     }
     this.flux = flux;
     this.wide = wide;

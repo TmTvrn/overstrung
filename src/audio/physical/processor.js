@@ -1,7 +1,7 @@
 /** The wires, on the audio thread. Told what happened as an array of commands, live through its port or, offline, all at once beforehand.
  * Live it also says three things back: 'ready' once it has rehearsed, 'late' if this machine can't keep up with it, and 'ended'. */
-import { StudyFrame } from './study.js';
 import { Frame } from './frame.js';
+import { GRAND, REFINED } from './wire.js';
 import { Rehearsal } from './rehearsal.js';
 
 const LOOK = 2; // seconds between one look at the clock and the next
@@ -11,7 +11,7 @@ const PARTING = 0.5; // seconds to ring out in when it is no longer wanted
 class StringProcessor extends AudioWorkletProcessor {
   constructor({ processorOptions: o = {} }) {
     super();
-    this.frame = new (o.study ? StudyFrame : Frame)(sampleRate, o);
+    this.frame = new Frame(sampleRate, { ...o, piano: o.first ? GRAND : REFINED });
     this.timeline = o.timeline;
     this.next = 0;
     this.live = !!o.live;

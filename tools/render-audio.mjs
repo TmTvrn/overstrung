@@ -1,5 +1,5 @@
 /* The sound of the same run, rendered offline: node tools/render-audio.mjs <out.wav> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--tail 6.5]
-     [--strings live|classic|hybrid|first] [--fine high|low]   who speaks for the wires, and how finely
+     [--strings live|classic|first] [--fine high|low]   who speaks for the wires, and how finely
      [--alone]                                                 without the piano playing itself */
 import fs from 'node:fs';
 import { openGame } from './browser.mjs';
@@ -21,42 +21,58 @@ const L = await openGame(),
 const [b64, peak, rms, secs] = await p.evaluate(async o => {
   const { createWorld, step } = await import('./src/sim/index.js'),
     { createBot } = await import('./src/dev/bot/index.js'),
-    { AudioEngine } = await import('./src/audio/index.js'),
-    { commands } = await import('./src/audio/physical/port.js');
+    { AudioEngine } = await import('./src/audio/index.js');
   const T = Math.round(o.title * 60),
     SR = 48000,
     // The last block to begin before a tick is over: where the sound of that tick starts.
-    frameOf = tick => Math.floor((tick * SR) / 60 / 128) * 128,
-    timeline = [];
-  let W = createWorld(o),
-    bot = createBot(o),
-    n = 0,
-    tail = 0;
-  while (tail < 60 * o.tail && n < 18000) {
-    step(W, bot(W));
-    n++;
-    if (W.mode !== 'play') tail++;
-    const batch = commands(W, []);
-    if (batch.length) timeline.push({ frame: frameOf(T + n), commands: batch });
-  }
-  const total = T + n,
-    ctx = new OfflineAudioContext(2, Math.ceil((total / 60 + 0.2) * SR), SR),
-    audio = new AudioEngine(ctx, ctx.destination);
-  if (o.alone) audio.mixer.set({ master: 0.9, music: 0, effects: 1 });
-  if (o.strings !== 'classic' && !(await audio.wires.start({ way: o.strings, quality: o.fine, timeline })))
-    throw new Error(`no ${o.strings} wires to be had here`);
-  W = createWorld(o);
-  bot = createBot(o);
-  const idle = { ...createWorld(o), mode: 'title', enemies: [], events: [] };
-  for (let i = 0; i < total; i++)
-    ctx.suspend(frameOf(i + 1) / SR).then(() => {
-      if (i < T) {
+    frameOf = tick => Math.floor((tick * SR) / 60 / 128) * 128;
+  /** The same evening from the beginning, however often you ask: each call is one tick more, heard by `audio`. False once it is over. */
+  function evening(audio) {
+    const W = createWorld(o),
+      bot = createBot(o),
+      idle = { ...createWorld(o), mode: 'title', enemies: [], events: [] };
+    let n = 0,
+      tail = 0;
+    return () => {
+      if (n++ < T) {
         idle.t += 1 / 60;
         audio.hear(idle, 1 / 60);
-      } else {
-        step(W, bot(W));
-        audio.hear(W, 1 / 60);
+        return true;
       }
+      step(W, bot(W));
+      audio.hear(W, 1 / 60);
+      if (W.mode !== 'play') tail++;
+      return tail < 60 * o.tail && n < T + 18000;
+    };
+  }
+  const engine = ctx => {
+    const audio = new AudioEngine(ctx, ctx.destination);
+    if (o.alone) audio.mixer.set({ master: 0.9, music: 0, effects: 1 });
+    return audio;
+  };
+  // Once through on a clock of our own and nothing playing, to learn how long it is and all that the wires will be told.
+  let now = 0,
+    total = 0;
+  const paper = new Proxy(new OfflineAudioContext(2, 1, SR), {
+    get(ctx, key) {
+      if (key === 'currentTime') return now;
+      return typeof ctx[key] === 'function' ? ctx[key].bind(ctx) : ctx[key];
+    },
+  });
+  const draft = engine(paper),
+    timeline = o.strings === 'classic' ? null : draft.wires.write(),
+    on = evening(draft);
+  do now = frameOf(++total) / SR;
+  while (on());
+  // And then in earnest.
+  const ctx = new OfflineAudioContext(2, Math.ceil((total / 60 + 0.2) * SR), SR),
+    audio = engine(ctx),
+    next = evening(audio);
+  if (timeline && !(await audio.wires.start({ way: o.strings, quality: o.fine, timeline })))
+    throw new Error(`no ${o.strings} wires to be had here`);
+  for (let i = 0; i < total; i++)
+    ctx.suspend(frameOf(i + 1) / SR).then(() => {
+      next();
       ctx.resume();
     });
   const r = await ctx.startRendering(),

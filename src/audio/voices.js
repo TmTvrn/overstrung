@@ -10,10 +10,13 @@ const LANES = { tell: 8, wire: 20, foley: 14, score: 14, last: 4, ui: 4 };
 const SPARE = { tell: 4, wire: 24, foley: 4, score: 4, last: 4, ui: 4 };
 const FADE = 0.008;
 const FADED = 7; // time constants until a fade can't be heard
-const WIDE = 0.68; // hard left and hard right are for headphones demos
+export const WIDE = 0.68; // hard left and hard right are for headphones demos
 const NEAR = 7; // z of the front rim, where your ears are
 const DEEP = 14; // and how far it is to the back
 const OPEN = 20000;
+/** 0 at the front rim, 1 at the back. The far end of the piano is quieter and duller. */
+const distance = z => clamp((NEAR - z) / DEEP);
+export const nearness = z => 1.06 - 0.24 * distance(z);
 
 class Strip {
   constructor(ctx, lane, grit) {
@@ -124,12 +127,10 @@ export class Voices {
     source.buffer = buffer;
     source.playbackRate.value = fall ? rate * 2 ** (fall / 12) : rate;
     if (fall) source.playbackRate.setTargetAtTime(rate, at, tau);
-    // The far end of the piano is quieter and duller.
-    const far = clamp((NEAR - z) / DEEP);
     strip.pan.pan.value = clamp(x / 12, -1, 1) * WIDE;
-    strip.tone.frequency.value = Math.min(lp, OPEN - 11000 * far);
+    strip.tone.frequency.value = Math.min(lp, OPEN - 11000 * distance(z));
     strip.gain.gain.cancelScheduledValues(0);
-    strip.gain.gain.setValueAtTime(vol * (1.06 - 0.24 * far), at);
+    strip.gain.gain.setValueAtTime(vol * nearness(z), at);
     if (strip.drive) strip.drive.gain.value = grit;
     let end = at + buffer.duration / Math.min(rate, source.playbackRate.value);
     if (hold) {

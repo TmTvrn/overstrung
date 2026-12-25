@@ -3,31 +3,17 @@
 
     There is one flag, `active`. The handful of sounds a wire now makes for itself are played with `silent: wires.active`, and nothing
     else asks. So the two can never both be heard, nor neither: when anything goes wrong the flag drops first and the rest is tidying. */
+import { clamp } from '../../shared/math.js';
+import { WIDE, nearness } from '../voices.js';
 import { commands, connectStrings } from './port.js';
 
 export const LEVEL = 1.5; // brings a hard throw to where the mix was balanced for one
 export const GRIT = 0.18; // how much of it goes through the overtones for small speakers
+export const SUNG = 1.25; // a sung note against a recording of the same
 const NEVER = -9;
 
-/** 'classic' is the engine it replaces. 'first' and 'hybrid' are only for listening tests, and only from the address bar: see README.md. */
-const WAYS = {
-  live: { study: true },
-  first: { study: false },
-  hybrid: { study: true, sampled: true },
-};
-export const isWay = way => way === 'classic' || way in WAYS;
-
-/** The one real upright there is to compare with. Not part of the game: lab/prepare-knight.py fetches it. Without it 'hybrid' is 'live'. */
-async function upright(ctx) {
-  try {
-    const { prepareZones } = await import('./study.js');
-    const file = await fetch(new URL('./lab/knight.wav', import.meta.url));
-    if (!file.ok) return [];
-    return prepareZones([{ root: 41, buffer: await ctx.decodeAudioData(await file.arrayBuffer()) }]);
-  } catch {
-    return [];
-  }
-}
+/** 'classic' is the engine it replaces. 'first' is the study it grew out of, only for listening tests, and only from the address bar. */
+const WAYS = { live: { first: false }, first: { first: true } };
 
 /** Every wire up is straight and out of your hands, so there is no motion the new voice would have to take over halfway. */
 const settled = W => W.strings.every(s => s.mode === 'set' || s.mode === 'gone');
@@ -40,7 +26,9 @@ export class Wires {
     this.turn = 0; // counts beginnings, so that one overtaken by the next can't come in late
     this.asked = ''; // what the settings last wanted
     this.heard = NEVER; // the last tick it was told of
-    this.batch = [];
+    this.batch = []; // what there is to tell it this tick
+    this.songs = 0; // counts them, so that each can be let go by name
+    this.notes = null; // offline, everything it is told and when: see write()
   }
 
   // ── which of them ─────────────────────────────────────────────────────────
@@ -58,16 +46,13 @@ export class Wires {
     const { ctx, mixer, live } = this.audio;
     this.stop();
     if (!WAYS[way]) return false;
-    const zones = WAYS[way].sampled ? await upright(ctx) : [];
-    if (turn !== this.turn) return false;
     const out = mixer.level(LEVEL, mixer.lanes.wire.in);
     const send = mixer.level(GRIT, mixer.grit);
     out.connect(send);
     const route = { node: null, out, send, way, quality, ready: false, failed: false };
     route.node = await connectStrings(ctx, out, {
-      study: WAYS[way].study,
+      ...WAYS[way],
       quality,
-      zones,
       timeline,
       live,
       seed: 4242,
@@ -121,17 +106,44 @@ export class Wires {
   }
   /** Once a tick, before anything else hears of it, so that both engines agree whose tick it is. */
   tick(W) {
+    this.batch.length = 0;
+    if (this.notes) commands(W, this.batch);
     if (!this.route || !this.audio.live || W.tick === this.heard) return;
     if (!this.active) {
       if (!this.route.ready || !settled(W)) return;
       this.active = true;
       this.heard = NEVER;
     }
-    const { port } = this.route.node;
     // Another game, or it missed some of this one (a sleeping tab): it can't know what has come down since, and starts from what stands.
-    if (W.tick !== this.heard + 1) port.postMessage([{ type: 'leave' }, ...this.standing(W)]);
+    if (W.tick !== this.heard + 1) this.batch.push({ type: 'leave' }, ...this.standing(W));
     this.heard = W.tick;
-    if (commands(W, this.batch).length) port.postMessage(this.batch);
+    commands(W, this.batch);
+  }
+  /** And once after everything else, with whatever that asked to be sung. */
+  tell() {
+    const { batch, notes, route, active } = this;
+    if (!batch.length) return;
+    if (notes) notes.push({ frame: Math.round(this.audio.now * this.audio.ctx.sampleRate), commands: batch.slice() });
+    else if (active && this.audio.live) route.node.port.postMessage(batch);
+    batch.length = 0;
+  }
+  /** A note that belongs to none of your wires: a chord's, a parry's, a tuning pin's. `options` as for a recording of one (voices.js).
+      Returns what hush() lets go of. */
+  sing(note, { at = 0, vol = 1, x = 0, z = 0, lp, hold, fall, tau }) {
+    const key = ++this.songs;
+    const pan = clamp(x / 12, -1, 1) * WIDE;
+    const after = Math.max(0, at - this.audio.now);
+    this.batch.push({ type: 'sing', key, after, note, pan, vol: SUNG * vol * nearness(z), lp, hold, fall, tau });
+    return { song: key };
+  }
+  hush({ song }, k) {
+    this.batch.push({ type: 'hush', key: song, k });
+  }
+  /** For the tools, which have to know the whole of a run before they can render it: play it through once with this on, and what comes
+      back is the `timeline` that start() wants. */
+  write() {
+    this.active = true;
+    return (this.notes = []);
   }
   standing(W) {
     const up = W.strings.filter(s => s.mode === 'set');

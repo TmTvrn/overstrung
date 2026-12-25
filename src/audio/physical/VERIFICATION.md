@@ -11,28 +11,31 @@ Linux, Node 22, headless Chromium, 48 kHz. `npm test` runs all but the measureme
 | One of them always speaks | On paper: no worklet, a module that rejects, a processor error, too slow once and twice, five switches in a row, a gap in the ticks. In a browser: module missing, processor throwing mid-game, a fine processor too slow for the machine, no `AudioWorkletNode`, a context suspended with a wire in hand |
 | Live audio thread | `node tests/game.mjs wires`: ready in about two seconds, drawing and releasing heard at its own output, old wires gone within 2.5 s of a restart, off and on again |
 | Room for every wire | At most 6 sounding of 8, five runs. None stolen, none refused |
-| Cost, High, a full run in Node | Median 6 to 10% of a block, 99th percentile 21 to 29%, with two others running beside it. On an idle machine no block goes over budget after the rehearsal, where one or two did without it; on one starved by other work some do. Not yet measured on a slow laptop |
-| Worklet against direct render | 120 of 120, and the hybrid probe at 44.1, 48 and 96 kHz: no error |
-| Study II | Bit for bit the same over all 21 gestures |
-| Level, live against classic | Whole runs within 0.3 LU in the full mix; most events within 2 dB, softest throws 2 dB quieter |
+| Cost, High, a full run in Node | Median 14 to 24% of a block, 99th percentile 31 to 53% on a busy machine. Low: 7 and 20%. A song costs about 1%, a wire 2%. Not yet measured on a slow laptop |
+| Songs | In tune within 1 Hz at 220, rolled, let go when told, none left over after a restart. Each of these tests was seen to fail with its feature broken |
+| Worklet against direct render | 120 of 120 at 44.1 and 48 kHz: no error (`lab/probe.js`) |
+| Taking the recording out | The wires sound the same to one part in ten million, over 21 gestures and three games at both qualities |
+| Level, live against classic | Whole runs within 0.3 LU in the full mix; most events within 2 dB, softest throws 2 dB quieter; a trap, a parry and a tuning pin within 3 for the first third of a second, after which the live ones ring longer |
+| The weight of a hard throw | Short wires had lost the bass string the old engine puts under them, 3 dB below 300 Hz. Back within 2 dB in every band |
+| Wear | Two touches and the top of a wire's ring is up to 7 dB stronger while it swings wide, 15 or more when it is only brushed. One touch: no change |
 | Peaks | -1.6 dBTP or lower, all six full mixes |
 | At rest | A fully drawn wire held still is 16 to 20 dB under the same wire moving, 36 under its release, with no repeated tick |
 | Seed 7 at 88 to 93 s, the crowded boss | Same loudness and as many attacks as the old engine |
-| Wave 2 at 10.7 s, the pincushion hit | The wires around it are 4 dB quieter than the old engine's |
 
 A run rendered offline is not the same to the bit twice, with or without the new wires: Chromium's effects differ by up to 0.9% of full scale. Compare measurements, not hashes.
 
 **Only a person can say**
 
 - [ ] That it sounds like a wire. Nobody has listened to it yet; everything above is measured.
-- [ ] Live or hybrid, and whether Classic is ever preferred.
-- [ ] Whether a parry is crowded now that the wire is struck under its reward.
+- [ ] Whether Classic is ever preferred.
+- [ ] Whether a parry is crowded, and whether a trap still feels like the reward it was.
+- [ ] Whether the rattle of a worn wire is a warning or a nuisance. `FRAY` in `wire.js` sets it.
 - [ ] That a long ring is welcome in a busy fight. `AFTER` in `modes.js` sets it.
 - [ ] Safari, Firefox, a slow laptop, real speakers, an hour of play.
 
 ---
 
-*What follows is the record of the study before it was in the game.*
+*What follows is the record of the study before it was in the game. Whatever it says of the Knight sample, the sampler, the hybrid or Piano III is about files that are now only on the branch `sound/physical-strings`.*
 
 Tests here describe the isolated branch, based on Overstrung `f6bfa88`. The unchanged game's passing tests are a regression baseline. They do not exercise live routing to the new engine.
 
@@ -46,13 +49,10 @@ node src/audio/physical/check-study.mjs --timing
 npm test
 ```
 
-Prepare the local Knight excerpt and serve the root as described in [Start here](README.md). In a current Chromium tab at `/src/audio/physical/lab/piano.html` open the console and run the following. Use localhost or HTTPS. The probes use the prepared file on the local server. Choosing a file in the page alone does not create that file on the server.
+Serve the root. In a current Chromium tab at `/src/audio/physical/lab/` open the console and run the following. Use localhost or HTTPS.
 
 ```js
 await (await import('./probe.js')).probe()
-for (const sr of [44100, 48000, 96000]) {
-  console.log(await (await import('./probe-piano.js')).probePiano(sr))
-}
 await (await import('./replay.js')).replay()
 ```
 

@@ -1,6 +1,7 @@
 /** What your own strings say. Each function answers one event from the rules; `a` is the Audio it speaks through.
     `silent: a.wires.active` marks what a wire says for itself when it is worked out as you touch it (physical/controller.js). Everything
-    round about it, the wood, the air, the lead, the rewards, is said here either way. */
+    round about it, the wood, the air, the lead, is said here either way. Every other note on the wire in this lane is played as a recording by
+    the one engine and sung by the other (index.js), and `sung` is what the singing does differently. */
 import { EDGES, nearestEdge } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { SHOT_PLUCK } from '../../sim/tuning.js';
@@ -62,12 +63,18 @@ export const STRING_EVENTS = {
     const deep = a.deep(string);
     const p = clamp(power);
     const hold = 0.5 + p * 1.1;
-    const silent = a.wires.active;
-    const from = { x, z, lane, rank: 3, fall: TIGHTEN * Math.max(p, 0.15), tau: 0.05 + p * 0.07, silent };
+    // Two strings: a bass one, and yours or the octave over it. So one of the two is always yours, and where the wires speak for themselves
+    // it has said so. The other is sung under it, with no further to fall than a real wire has.
+    const yours = n > deep;
+    const live = a.wires.active;
+    const sung = { fall: 0.11 * p * p };
+    const from = { x, z, lane, rank: 3, fall: TIGHTEN * Math.max(p, 0.15), tau: 0.05 + p * 0.07, sung };
+    const low = { ...from, vol: 0.42 + p * 0.36, lp: 700 + p * 6500, hold, grit: 0.25 + p * 0.75 };
+    const high = { ...from, vol: 0.2 + p * 0.16, lp: 1500 + p * 5000, hold: hold * 0.7 };
     a.speak(
       string,
-      a.note('wire', deep, { ...from, vol: 0.42 + p * 0.36, lp: 700 + p * 6500, hold, grit: 0.25 + p * 0.75 }),
-      a.note('wire', n > deep ? n : n + 12, { ...from, vol: 0.2 + p * 0.16, lp: 1500 + p * 5000, hold: hold * 0.7 }),
+      a.note('wire', deep, { ...low, silent: live && !yours }),
+      a.note('wire', yours ? n : n + 12, { ...high, silent: live && yours }),
     );
     a.one('thump', { vol: 0.22 + p * 0.45, x, z, lane, rank: 2 });
     if (p > 0.35) a.one('air', { vol: 0.3 * p, rate: 0.9 + p * 0.5, x, z, lane, rank: 0 });

@@ -133,7 +133,7 @@ async function play(n, follow = false) {
   $('stop').disabled = false;
   const button = $(solo ? parts[n - 2] : controls[n]);
   button.classList.add('on');
-  const label = solo ? 'Solo · ' + button.textContent : ['A · Original', 'B · Physical II'][n];
+  const label = solo ? 'Solo · ' + button.textContent : ['A · Classic', 'B · Live'][n];
   function tick() {
     if (batch !== request) return;
     const t = Math.max(0, Math.min(trial.seconds, context.currentTime - start));
@@ -215,13 +215,13 @@ document.querySelectorAll('[data-vote]').forEach(
     }),
 );
 $('save').onclick = () => {
-  const rows = ['Overstrung · Wire studies II', 'A = Original     B = Physical II', ''];
+  const rows = ['Overstrung · Wire studies', 'A = Classic     B = Live', ''];
   trials.forEach((t, i) => {
     if (votes.has(i)) rows.push([number(i), t.group, t.title, votes.get(i)].join('  /  '));
   });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/plain' }));
-  link.download = 'overstrung-picks-II.txt';
+  link.download = 'overstrung-picks.txt';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };

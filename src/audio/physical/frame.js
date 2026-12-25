@@ -2,24 +2,32 @@
  * Slots include four standing wires plus room for retiring tails. */
 import { clamp } from '../../shared/math.js';
 import { Soundboard } from './board.js';
-import { GRAND, Wire } from './wire.js';
+import { REFINED, Wire } from './wire.js';
+import { Song } from './song.js';
 
 // Positive solos select a wire id. Negative solos isolate a physical contribution in the lab.
 export const BOARD = -1,
   SURFACE = -2,
   AXIAL = -3;
 
+const PARTING = 0.04; // time constant of a song that is no longer wanted
+
 export class Frame {
-  constructor(sr, { quality = 'high', piano = GRAND, seed = 4242 } = {}) {
+  constructor(sr, { quality = 'high', piano = REFINED, seed = 4242 } = {}) {
     this.sr = sr;
     this.seed = seed;
     this.board = new Soundboard(sr, quality === 'low');
     this.body = piano.body;
     this.ceiling = piano.refined ? 1.8 : 0.8;
+    this.level = piano.level ?? 1;
     this.bridge = clamp(piano.bridge, 0, 4);
     this.bite = 0.23 / (piano.strike ?? 1); // an end going home is as it was, however hard the lead comes
     this.wires = Array.from({ length: 8 }, () => new Wire(sr, quality === 'low', piano));
-    this.sounding = new Array(this.wires.length);
+    this.songs = Array.from({ length: quality === 'low' ? 8 : 12 }, () => new Song(sr, quality === 'low', piano));
+    this.sounding = new Array(this.wires.length + this.songs.length);
+    // What has been asked for but isn't due yet: a chord is rolled, a tuning pin takes its time.
+    this.due = Array.from({ length: 48 }, () => ({ at: 0, what: null }));
+    this.now = 0; // seconds
     this.stolen = 0; // tails cut short to make room,
     this.refused = 0; // and wires there was no room for
     this.fault = false; // something came out that isn't a number
@@ -28,6 +36,9 @@ export class Frame {
   reset() {
     this.board.reset();
     for (let i = 0; i < this.wires.length; i++) this.wires[i].active = false;
+    for (let i = 0; i < this.songs.length; i++) this.songs[i].stop();
+    this.forget();
+    this.now = 0;
     this.stolen = this.refused = 0;
     this.fault = false;
   }
@@ -38,6 +49,35 @@ export class Frame {
       const w = this.wires[i];
       if (w.active) w.leave();
     }
+    for (let i = 0; i < this.songs.length; i++) if (this.songs[i].active) this.songs[i].hush(PARTING);
+    this.forget();
+  }
+  forget() {
+    for (let i = 0; i < this.due.length; i++) this.due[i].what = null;
+  }
+
+  /** Keep it until its time comes. With no room left it is said now: early is better than never. */
+  later(e) {
+    for (let i = 0; i < this.due.length; i++) {
+      const d = this.due[i];
+      if (d.what) continue;
+      d.at = this.now + e.after;
+      d.what = e;
+      return true;
+    }
+    return false;
+  }
+  sing(e) {
+    let song = this.songs[0];
+    for (let i = 0; i < this.songs.length && song.active; i++) {
+      const s = this.songs[i];
+      if (!s.active || s.main.energy < song.main.energy) song = s;
+    }
+    song.start(e);
+  }
+  hush(key, k) {
+    for (let i = 0; i < this.songs.length; i++) if (this.songs[i].id === key) this.songs[i].hush(k);
+    for (let i = 0; i < this.due.length; i++) if (this.due[i].what?.key === key) this.due[i].what = null;
   }
 
   get(id) {
@@ -69,9 +109,17 @@ export class Frame {
   send(e) {
     if (e.type === 'reset') return this.reset();
     if (e.type === 'leave') return this.leave();
+    if (e.after > 0 && this.later(e)) return;
+    this.say(e);
+  }
+  say(e) {
+    if (e.type === 'sing') return this.sing(e);
+    if (e.type === 'hush') return this.hush(e.key, e.k);
     let w = this.get(e.id);
+    if (!w && e.type === 'strum') return; // it has come down since
     if (!w && Number.isFinite(e.note)) w = this.open(e.id, e.note, e.pan);
     if (!w) return;
+    if (e.wear) w.tire(e.wear);
     switch (e.type) {
       case 'hold':
         w.hold(e.u, e.draw);
@@ -84,6 +132,9 @@ export class Frame {
         break;
       case 'pluck':
         w.hit(e.u, e.amp ?? 0.5, true);
+        break;
+      case 'strum':
+        w.strum(e.u, e.amp);
         break;
       case 'catch':
         w.catch(e.u, e.count, e.heavy);
@@ -104,8 +155,15 @@ export class Frame {
   render(left, right, start = 0, end = left.length, solo = 0) {
     let count = 0;
     let bridge = 0;
-    const ceiling = this.ceiling;
+    const { ceiling, level } = this;
     const dt = (end - start) / this.sr;
+    for (let i = 0; i < this.due.length; i++) {
+      const { at, what } = this.due[i];
+      if (!what || at > this.now) continue;
+      this.due[i].what = null;
+      this.say(what);
+    }
+    this.now += dt;
     const sounding = this.sounding;
     let pan = 0;
     for (let i = 0; i < this.wires.length; i++) {
@@ -116,6 +174,15 @@ export class Frame {
       sounding[count++] = w;
       pan += w.pan;
       bridge += w.flux;
+    }
+    for (let i = 0; i < this.songs.length; i++) {
+      const s = this.songs[i];
+      if (!s.active) continue;
+      s.prepare(dt);
+      if (!s.active) continue;
+      sounding[count++] = s;
+      pan += s.pan;
+      bridge += s.flux;
     }
     if (count) pan /= count;
     for (let i = start; i < end; i++) {
@@ -144,8 +211,8 @@ export class Frame {
         this.fault = true;
         l = r = 0;
       }
-      left[i] = ceiling * Math.tanh(l / ceiling);
-      right[i] = ceiling * Math.tanh(r / ceiling);
+      left[i] = level * ceiling * Math.tanh(l / ceiling);
+      right[i] = level * ceiling * Math.tanh(r / ceiling);
     }
   }
 }

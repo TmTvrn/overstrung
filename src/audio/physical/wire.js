@@ -1,6 +1,6 @@
 /** The full wire keeps its motion during a touch. Two smaller banks carry friction on either side
  * of the hand, then decay into the release. A cut reuses them for the two recoiling ends. */
-import { clamp } from '../../shared/math.js';
+import { TAU, clamp, smooth } from '../../shared/math.js';
 import { seededRandom } from '../../shared/random.js';
 import { hz } from '../scale.js';
 import { stiffness } from '../synthesis/string-sounds.js';
@@ -23,11 +23,23 @@ export const GRAND = {
   longitudinal: 1,
 };
 // The game's. II above stays as it was, for comparison.
-export const REFINED = { ...GRAND, refined: true, body: 0.55, friction: 0.8, strike: 1.8, hand: 20 };
+export const REFINED = {
+  ...GRAND,
+  refined: true,
+  level: 0.52,
+  body: 0.55,
+  friction: 0.8,
+  strike: 1.8,
+  flick: 0.12,
+  hand: 20,
+};
 /** What counts as moving fast, in one tick: along the wire, as a share of it, and in how far it is drawn. */
 const SLIDE = 0.006;
 const PULL = 0.03;
 const RECENT = 0.4; // how much of the last tick's motion is still in the hand
+/** A wire that has been hit once too often has a strand standing out of it, and in a wide swing that strikes the wire itself: a rattle, once
+ * a swing, that stops when the swing is too small to reach. The picture shows the same strand from the same moment (view/strings/motion.js). */
+const FRAY = { from: 0.3, over: 0.38, gap: 0.022, loud: 3.6, hz: 3150, dies: 1300, loss: 0.4 };
 /** How fast a wire that has come down loses its ring, per second: of itself, and under a hand. */
 const LOOSE = 4;
 const HUSHED = 26;
@@ -52,6 +64,9 @@ export class Wire {
     this.hand = new Contact(sr);
     this.axial = new Axial(sr, low);
     this.edgeDecay = Math.exp(-1 / (0.0014 * sr));
+    const r = Math.exp(-FRAY.dies / sr);
+    this.strandA = 2 * r * Math.cos((TAU * FRAY.hz) / sr);
+    this.strandB = -r * r;
   }
 
   start(id, note, seed, pan) {
@@ -75,6 +90,12 @@ export class Wire {
     this.rebound = 0;
     this.slide = this.pull = 0;
     this.noiseDecay = this.crisp;
+    this.fray = this.strand = this.strandWas = this.reach = 0;
+    this.gap = FRAY.gap;
+  }
+  /** wear: 0 fresh, 1 gone. */
+  tire(wear) {
+    this.fray = smooth((wear - FRAY.from) / FRAY.over);
   }
 
   random(lo = 0, hi = 1) {
@@ -102,6 +123,11 @@ export class Wire {
     );
     this.noise += k * (brush ? 0.035 : 0.18);
     if (!brush) this.axial.strike(position(u), 0.078 * k * k);
+  }
+
+  /** Shaken all along by something else ringing, and not by a touch: it adds to whatever the wire is doing. */
+  strum(u, amount) {
+    if (!this.held) this.hit(u, amount, true);
   }
 
   hold(u, draw) {
@@ -161,6 +187,8 @@ export class Wire {
     this.noiseDecay = this.piano.refined ? this.crisp ** (1 / (1 + 1.6 * this.slide)) : this.crisp;
     this.slide = this.pull = 0;
     this.main.excite(this.u, depth, true, corner * smear);
+    // The harder it was drawn the faster the hook gets out of its way: a flick on top of the pull, and that is where the steel is.
+    if (this.piano.flick) this.main.excite(this.u, this.piano.flick * p * p, false, corner * smear);
     this.stress = (this.piano.refined ? 0.031 : 1) * p * p;
     this.initial = Math.max(this.main.energy, 1e-9);
     this.noise += (this.piano.refined ? 0.042 + 0.15 * p : 0.075 + 0.31 * p) * drag;
@@ -216,7 +244,8 @@ export class Wire {
     this.ratio = 1 + stretch * (this.held ? this.draw ** 2 : swing);
     this.stress = this.stress > 1e-12 ? this.stress * Math.exp(-dt / (this.piano.refined ? 0.088 : 0.14)) : 0;
     this.flux = 0;
-    this.main.prepare(this.ratio, this.broken ? 210 : this.retired ? this.damp : 0, !this.broken && !this.retired);
+    const loss = this.broken ? 210 : this.retired ? this.damp : FRAY.loss * this.fray;
+    this.main.prepare(this.ratio, loss, !this.broken && !this.retired);
     this.flux = this.main.flux;
     if (this.parts) {
       const a = this.left,
@@ -278,6 +307,7 @@ export class Wire {
     }
     this.along = this.axial.step(this.main.q) * this.piano.longitudinal;
     y += this.along + this.hand.surface * this.piano.friction;
+    if (this.fray) y += this.rattle();
     if (this.noise > 1e-9) {
       const n = this.random(-1, 1);
       this.lp += (n - this.lp) * 0.18;
@@ -292,5 +322,20 @@ export class Wire {
     this.offset = Math.abs(this.offset) > 1e-12 ? this.offset * this.edgeDecay : 0;
     this.wide = this.main.wide * this.piano.pickup;
     return this.last * this.piano.pickup;
+  }
+  rattle() {
+    const { q } = this.main;
+    const was = this.reach;
+    this.reach = q[0] + 0.5 * q[1] + 0.33 * q[2];
+    let slap = 0;
+    if (was < this.gap && this.reach >= this.gap && !this.broken) {
+      // How fast the wire comes at it, and never quite the same place twice.
+      slap = FRAY.loud * this.fray * Math.min(0.25, Math.sqrt(this.main.energy)) * this.random(0.5, 1);
+      this.gap = FRAY.gap * this.random(0.7, 1.5);
+    }
+    const x = this.strandA * this.strand + this.strandB * this.strandWas + slap;
+    this.strandWas = this.strand;
+    this.strand = x;
+    return x - this.strandWas;
   }
 }

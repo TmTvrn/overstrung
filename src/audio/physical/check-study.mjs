@@ -1,97 +1,33 @@
-// Run from repo root with node src/audio/physical/check-study.mjs. No asset required.
+// Run from repo root with node src/audio/physical/check-study.mjs. The game's wire.
 import assert from 'node:assert/strict';
-import { StudyFrame, prepareZones } from './study.js';
 import { Frame } from './frame.js';
-import { REFINED } from './wire.js';
 import { Focus, OrbitRoom, PolishHeat, PolishWidth } from './midimancy/mix.js';
-import { SampleInstrument } from './midimancy/sampler.js';
 
 const block = 128;
 const pair = () => [new Float32Array(block), new Float32Array(block)];
 const energy = x => x.reduce((sum, f) => sum + f * f, 0);
 const event = (id, type = 'loose', note = 41) => ({ id, type, note, u: 0.37, draw: 0.75, power: 1, speed: 13 });
-function fixture(rate) {
-  // A bounded DC test vector isolates the playback envelope from the wire motion.
-  const x = new Float32Array(rate).fill(0.1);
-  return { numberOfChannels: 1, length: x.length, sampleRate: rate, getChannelData: () => x };
-}
 function test(rate) {
-  const buffer = fixture(rate);
-  const zones = prepareZones([
-    { root: 53, buffer },
-    { root: 41, buffer },
-  ]);
-  const bank = new SampleInstrument(zones);
-  assert.equal(bank.find(47, 60)[0].root, 41);
-  assert.equal(bank.find(48, 60)[0].root, 53);
-  assert.equal(bank.find(64, 60).length, 0);
-  assert.throws(() =>
-    prepareZones([
-      { root: 41, buffer },
-      { root: 41, buffer },
-    ]),
-  );
-  const takes = new SampleInstrument([1, 2].map(n => ({ ...zones[0], seqLength: 2, seqPosition: n })));
-  for (const turn of [1, 2, 1]) {
-    assert.equal(takes.match(41, 90, true), 1);
-    assert.equal(takes.hits[0].seqPosition, turn);
-  }
-  const f = new StudyFrame(rate, { zones });
+  const f = new Frame(rate);
   const [l, r] = pair();
   f.send(event(1));
   f.render(l, r);
   assert.ok(energy(l) > 0);
   assert.ok(f.get(1).ratio > 1 && f.get(1).ratio < 1.014);
-  assert.ok(f.pool.voices[0].pos > 0);
   const first = l.slice();
-  f.reset();
-  f.send(event(1));
-  f.render(l, r);
-  assert.deepEqual(l, first);
-  f.send(event(2));
-  f.render(l, r);
-  f.send(event(1, 'hold'));
-  for (let i = 0; i < Math.ceil((rate * 0.045) / block); i++) {
-    f.send(event(1, 'hold'));
-    f.render(l, r);
-  }
-  assert.equal(f.pool.active(), 1);
-  assert.equal(f.pool.voices.find(x => !x.dead).wireId, 2);
-  f.send(event(2, 'cut'));
-  for (let i = 0; i < Math.ceil((rate * 0.02) / block); i++) f.render(l, r);
-  assert.equal(f.pool.active(), 0);
-  f.send(event(2, 'loose'));
-  assert.equal(f.pool.active(), 0);
-  f.reset();
-  for (let i = 0; i < 11; i++) {
-    f.send(event(1, 'twang'));
-    f.render(l, r);
-  }
-  assert.equal(f.pool.steals, 3);
-  assert.ok(f.pool.active() <= 16);
   f.reset();
   f.render(l, r);
   assert.equal(energy(l) + energy(r), 0);
-  assert.equal(f.pool.active(), 0);
-  f.send(event(2, 'hold'));
-  f.send({ ...event(2, 'catch'), heavy: true, count: 1 });
+  f.send(event(1));
   f.render(l, r);
-  f.send(event(2, 'hold'));
-  assert.ok(f.pool.voices.some(v => !v.dead && !v.released && v.wireId === 2));
-  f.reset();
-  const bare = new Frame(rate, { piano: REFINED });
-  const [a, b] = pair();
-  for (const engine of [bare, f]) engine.send(event(3, 'loose', 72));
-  bare.render(a, b);
-  f.render(l, r);
-  for (let i = 0; i < block; i++) assert.equal(l[i], Math.fround(a[i] * 0.52));
-  assert.equal(f.pool.active(), 0);
+  assert.deepEqual(l, first);
+  const [a, b] = [l.slice(), r.slice()];
 
   // Separate buses and a dry bypass. Width must not change the mono sum.
   const width = new PolishWidth(0.12, rate),
     heat = new PolishHeat(2);
   heat.run(l, r, block, 0);
-  for (let i = 0; i < block; i++) assert.equal(l[i], Math.fround(a[i] * 0.52));
+  assert.deepEqual(l, a);
   let widened = false;
   for (let j = 0; j < 20; j++) {
     l.set(a);
@@ -126,14 +62,14 @@ function test(rate) {
   room.reset();
   room.process();
   assert.equal(room.left, 0);
-  console.log('PASS', rate, 'zones, selective damping, reset, steals, fallback, mix');
+  console.log('PASS', rate, 'start, reset, mix');
 }
 for (const sr of [44100, 48000, 96000]) test(sr);
 
 // What makes it sound like a wire and not a note: judged on the dry signal, one gesture at a time.
 const SR = 48000;
 function gesture(note, commands, seconds) {
-  const f = new StudyFrame(SR);
+  const f = new Frame(SR);
   const n = Math.round((seconds * SR) / block) * block;
   const [l, r] = [new Float32Array(n), new Float32Array(n)];
   let next = 0;
@@ -206,13 +142,87 @@ for (const note of [38, 50, 62]) {
   assert.ok(after > 0.5 && after < 12, `a soft hand, ${after.toFixed(1)} dB in a thirtieth of a second`);
   assert.ok(level(l, 1, 1.4) < level(l, 0.45, 0.5) - 14);
 }
+{
+  // A worn wire rattles while it swings wide, and only then. A fresh one never does.
+  const fine = (wear, type, from, to) => {
+    const { l } = gesture(53, [{ time: 0, type, u: 0.4, speed: 12, amp: 0.3, wear }], 2.5);
+    return level(
+      l.map((x, i) => (i > 3 ? x - 3 * l[i - 1] + 3 * l[i - 2] - l[i - 3] : 0)),
+      from,
+      to,
+    );
+  };
+  assert.ok(Math.abs(fine(0.2, 'twang', 0.1, 0.4) - fine(0, 'twang', 0.1, 0.4)) < 0.01, 'one touch does not fray it');
+  assert.ok(fine(0.68, 'twang', 0.2, 0.5) > fine(0, 'twang', 0.2, 0.5) + 2, 'two, and it can be heard');
+  assert.ok(fine(0.68, 'pluck', 0.05, 0.3) > fine(0, 'pluck', 0.05, 0.3) + 8, 'even when it is only brushed');
+  assert.ok(fine(0.68, 'twang', 1.8, 2.4) < fine(0, 'twang', 1.8, 2.4) + 0.5, 'until it swings too little to reach');
+}
+{
+  // What is sung: in tune, when it was asked for, and let go when it is told.
+  const sung = { type: 'sing', key: 5, note: 57, vol: 0.5, lp: 7000, hold: 1 };
+  const { l, f } = gesture(57, [{ time: 0, ...sung, after: 0.25 }], 5);
+  assert.ok(level(l, 0, 0.245) < -120 && level(l, 0.26, 0.4) > -50, 'not before its time');
+  assert.ok(level(l, 0.3, 1.2) > level(l, 3, 3.5) + 30 && !f.songs.some(s => s.active), 'and it ends');
+  let best = 0;
+  let pitch = 0;
+  for (let hz = 200; hz < 240; hz += 0.25) {
+    let [a, b] = [0, 0];
+    for (let i = 0.3 * SR; i < 1.2 * SR; i++) {
+      a += l[i] * Math.cos((2 * Math.PI * hz * i) / SR);
+      b += l[i] * Math.sin((2 * Math.PI * hz * i) / SR);
+    }
+    if (a * a + b * b > best) [best, pitch] = [a * a + b * b, hz];
+  }
+  assert.ok(Math.abs(pitch - 220) < 1, `in tune, ${pitch} Hz`);
+  const early = gesture(
+    57,
+    [
+      { time: 0, ...sung },
+      { time: 0.3, type: 'hush', key: 5, k: 0.03 },
+    ],
+    1,
+  ).l;
+  assert.ok(level(early, 0.6, 0.9) < level(early, 0.1, 0.3) - 40, 'let go');
+  for (const word of ['hush', 'leave', 'reset']) {
+    const { l: none } = gesture(
+      57,
+      [
+        { time: 0, ...sung, after: 0.3 },
+        { time: 0.1, type: word, key: 5, k: 0.03 },
+      ],
+      1,
+    );
+    assert.equal(energy(none), 0, `${word}: what was still to come does not`);
+  }
+  // More than there is room for: the quietest gives way, without a click.
+  const crowd = Array.from({ length: 40 }, (_, i) => ({
+    ...sung,
+    key: i + 1,
+    time: i * 0.05,
+    note: 45 + (i % 20),
+    hold: 2,
+  }));
+  const { l: full, f: busy } = gesture(57, crowd, 3);
+  assert.ok(!busy.fault && full.every(x => Math.abs(x) < 0.94));
+  // A chord's own wires are shaken, and a wire that has come down is not raised by it.
+  const shaken = gesture(
+    50,
+    [
+      { time: 0, type: 'open' },
+      { time: 0.1, type: 'strum', u: 0.3, amp: 0.7 },
+    ],
+    1,
+  );
+  assert.ok(level(shaken.l, 0.2, 0.5) > -60);
+  assert.equal(gesture(50, [{ time: 0, type: 'strum', u: 0.3, amp: 0.7 }], 0.5).f.get(1), undefined);
+}
 console.log('PASS the ring lasts and keeps its colour, hands are felt, a drawn wire at rest is quiet');
+console.log('PASS a worn wire rattles, and what is sung is in tune and in time');
 
 if (process.argv.includes('--timing')) {
   const sr = 48000;
   for (const quality of ['high', 'low']) {
-    const zones = prepareZones([{ root: 41, buffer: fixture(sr) }]);
-    const f = new StudyFrame(sr, { quality, zones }),
+    const f = new Frame(sr, { quality }),
       [l, r] = pair();
     const events = Array.from({ length: 4 }, (_, i) => event(i + 1));
     const times = new Float64Array(1800);

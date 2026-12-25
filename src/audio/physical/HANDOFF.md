@@ -1,6 +1,6 @@
 # Overstrung · Physical wire handoff · II
 
-> This is the earlier study II record. For the current III sampler, additional imports and integration sequence, start with [the branch guide](README.md) and [implementation plan](INTEGRATION.md).
+> This is the record of study II. For what is in the game, start with [README.md](README.md).
 
 Based on `TmTvrn/overstrung` at `f6bfa88` on `claude/zealous-hopper-phnlsm`. The local branch is `sound/physical-strings`. All additions live in `src/audio/physical/`. The game does not import them. The original engine, score, simulation, trap reward, warnings and film tool are unchanged. No runtime dependency or audio file was added.
 
@@ -16,7 +16,7 @@ With the score off, the loose key in the seed 7 boss excerpt sounded like a brie
 
 ## What to take into the game
 
-The original study II runtime had eight modules. The combined worklet also imports `study.js` and `midimancy/sampler.js`. The lab and tests can stay out of a shipping build.
+The original study II runtime had eight modules. The lab and tests can stay out of a shipping build.
 
 | Module | Role |
 | --- | --- |

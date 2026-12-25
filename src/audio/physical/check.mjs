@@ -1,17 +1,24 @@
 // node src/audio/physical/check.mjs
 import assert from 'node:assert/strict';
-import { Frame, BOARD, SURFACE, AXIAL } from './frame.js';
+import { Frame as Bench, BOARD, SURFACE, AXIAL } from './frame.js';
 import { Contact } from './contact.js';
 import { Soundboard } from './board.js';
 import { Axial } from './axial.js';
 import { GRAND } from './wire.js';
 import { Modes } from './modes.js';
 import { commands } from './port.js';
-import { physical } from './lab/render.js';
+import { physical as play } from './lab/render.js';
 import { trials } from './lab/trials.js';
 import { hz } from '../scale.js';
 
 const sr = 48000;
+// The physics, on study II, which has fewer things going on at once. check-study.mjs listens to the game's.
+class Frame extends Bench {
+  constructor(rate, options = {}) {
+    super(rate, { piano: GRAND, ...options });
+  }
+}
+const physical = (trial, solo = 0) => play(trial, solo, new Frame(sr));
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 const rms = samples => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
 

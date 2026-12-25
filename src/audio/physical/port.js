@@ -13,8 +13,7 @@ export async function connectStrings(ctx, wireInput, options = {}) {
         quality: options.quality,
         seed: options.seed,
         timeline: options.timeline,
-        study: options.study,
-        zones: options.study ? options.zones : undefined,
+        first: options.first,
         live: options.live,
       },
     });
@@ -54,9 +53,10 @@ function contact(s, e) {
 }
 
 const actions = new Set(['bite', 'loose', 'catch', 'pluck', 'twang', 'cut', 'gone']);
-/** Snapshot only values the processor needs. The caller owns the array and can reuse it after postMessage. */
+const SHAKEN = 0.7; // how hard a trap closing shakes the wires round it,
+const ROLLED = 0.034; // and how long after one another they feel it
+/** Snapshot only values the processor needs, onto the end of `out`. The caller owns the array and can reuse it after postMessage. */
 export function commands(W, out) {
-  out.length = 0;
   for (const s of W.strings) {
     const pan = clamp((s.a[0] + s.b[0]) / 36, -0.6, 0.6);
     const opening = s.age <= 1 / 60 && s.mode !== 'gone';
@@ -65,11 +65,15 @@ export function commands(W, out) {
     }
     for (const e of W.events) {
       if (e.string !== s.id || !actions.has(e.type)) continue;
-      const c = { ...e, id: s.id, note: s.note, pan, u: contact(s, e) };
-      // A parry has its own reward, and a hand closing on a wire strikes nothing: neither wants a hammer.
-      if (e.parry || (e.type === 'pluck' && s.mode === 'hold' && W.player.string === s.id)) c.dry = true;
-      out.push(c);
+      out.push({ ...e, id: s.id, note: s.note, pan, u: contact(s, e), wear: s.old ? 0 : s.wear });
     }
+  }
+  for (const e of W.events) {
+    if (e.type !== 'chord') continue;
+    const round = W.cells[e.cell]?.strings || [];
+    round.forEach((id, i) =>
+      out.push({ type: 'strum', id, u: 0.31, amp: e.cause === 'dash' ? SHAKEN / 2 : SHAKEN, after: i * ROLLED }),
+    );
   }
   return out;
 }

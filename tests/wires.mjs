@@ -4,7 +4,7 @@ import { createSoundCard } from './sound-card.mjs';
 import { createWorld, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
 import { AudioEngine } from '../src/audio/index.js';
-import { StudyFrame } from '../src/audio/physical/study.js';
+import { Frame } from '../src/audio/physical/frame.js';
 import { Rehearsal } from '../src/audio/physical/rehearsal.js';
 
 let failed = 0;
@@ -220,7 +220,63 @@ for (const [name, broken] of [
   ok(`${name}: the other, as always`, !a.wires.active && !made.length && throwOne() === 0);
 }
 
-// 4. The rehearsal leaves no trace.
+// 4. The notes that are nobody's wire: played by one, sung by the other, and never both.
+{
+  const trap = { type: 'chord', cell: 0, notes: [50, 53, 57], enemies: [], area: 5, cause: 'close' };
+  const say = async settings => {
+    const { a, W, card } = await session(settings);
+    const [node] = made;
+    node?.hear('ready');
+    const tick = events => {
+      W.tick++;
+      card.currentTime += 1 / 60;
+      a.sounds.length = 0;
+      a.hear({ ...W, events, cells: [{ strings: [] }] }, 1 / 60);
+      const notes = a.sounds.filter(s => s.what.includes('"lane":"wire"') && s.what.includes('"rate"'));
+      return {
+        sung: node?.told().filter(e => e.type === 'sing') ?? [],
+        played: notes.filter(s => !s.silent).length,
+      };
+    };
+    tick([]);
+    return { a, tick };
+  };
+  const live = await say(LIVE);
+  const classic = await say(CLASSIC);
+  const here = live.tick([trap]);
+  const there = classic.tick([trap]);
+  // left to recordings in both: the soft bass under it, and the knock
+  ok(
+    'a chord is sung by the one and played by the other',
+    here.sung.length >= 8 && there.sung.length === 0 && there.played - here.played === here.sung.length,
+    `${here.sung.length} notes`,
+  );
+  ok('and rolled', here.sung.some(e => e.after === 0) && here.sung.some(e => e.after > 0.1));
+  const again = live.tick([]);
+  ok('once', again.sung.length === 0);
+  const menu = (live.a.ui('pick'), live.a.sounds.every(s => !s.silent));
+  ok('a menu is not a wire', menu);
+}
+// What a tool writes down beforehand is what the engine would have said.
+{
+  const run = { seed: 7, wave: 0 };
+  const cards = [createSoundCard({ worklet }), createSoundCard({ worklet })];
+  const lines = cards.map(card => {
+    const a = engine(card);
+    const line = a.wires.write();
+    perform(a, card, run);
+    return line;
+  });
+  const kinds = new Set(lines[0].flatMap(l => l.commands.map(c => c.type)));
+  ok(
+    'a run written down is the same twice, songs and all',
+    JSON.stringify(lines[0]) === JSON.stringify(lines[1]) &&
+      ['sing', 'strum', 'loose', 'hold'].every(k => kinds.has(k)),
+    `${lines[0].length} ticks`,
+  );
+}
+
+// 5. The rehearsal leaves no trace.
 {
   const play = frame => {
     const l = new Float32Array(48000);
@@ -229,8 +285,8 @@ for (const [name, broken] of [
     for (let i = 0; i < l.length; i += 128) frame.render(l, r, i, Math.min(l.length, i + 128));
     return l;
   };
-  const fresh = new StudyFrame(48000);
-  const used = new StudyFrame(48000);
+  const fresh = new Frame(48000);
+  const used = new Frame(48000);
   const rehearsal = new Rehearsal(used);
   let peak = 0;
   while (!rehearsal.step()) for (const x of rehearsal.left) peak = Math.max(peak, Math.abs(x));

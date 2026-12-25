@@ -234,6 +234,14 @@ if (want('wires')) {
     sound.wires.route.node.port.postMessage([{ type: 'loose', id: 99, note: 50, u: 0.5, power: 1 }]);
   });
   ok('a bad message does not stop them', await until('loud() > 0.02'));
+  await p.evaluate(() => game.session.restart());
+  await until('game.session.sound.wires.active && loud() < 1e-4');
+  await p.evaluate(() => {
+    const { sound } = game.session;
+    sound.note('wire', 57, { vol: 0.6, lane: 'wire' });
+    sound.wires.tell();
+  });
+  ok('they sing what is asked of them', await until('loud() > 5e-3', 3000));
   await p.evaluate(() => game.settings.set('strings', 'classic'));
   ok('turned off, the other speaks', await p.evaluate('!game.session.sound.wires.active'));
   await p.evaluate(() => game.settings.set('strings', 'live'));

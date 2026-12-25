@@ -11,7 +11,9 @@
 > | Time out a missing acknowledgement | Nothing to time out | It isn't heard until it says it is ready, so silence from it means the old engine |
 > | Reset on restart | The old game's wires are let go under a hand, beside the new ones | A reset cut whatever was ringing |
 > | Project the held spans onto the full wire at release | Not done | Optional, and there is little to hand over: the held spans are about 20 dB under the release that covers them |
-> | More roots for the sampler, a fitted level table | Not done | Only worth it if the owner prefers `hybrid` |
+> | The upright under the model: section 5, the hybrid rows and `study.js` | Taken out, with the sampler and all that prepared it | The owner wants no recordings in the game |
+> | Rewards stay recordings | Sung by the model too ([song.js](song.js)) | So that a trap, a parry and a throw are the same steel |
+> | A dip carved in the music for the wire (`Focus`) | Not used | Measured: at the moment of a throw, a parry or a cut the music adds 0 dB above 1 kHz and about 1 dB below. There is nothing in the way |
 
 **Assignment for Claude.** Preserve the identity of the same piece of metal through draw, impact, catch, release and cut. Make the first few milliseconds feel physical. Leave enough space for warnings and rewards. The owner disliked the separate ticking during draws and described the later sound as MIDI-like. The upright is a useful reference. Its hammer attack can also make the wire sound like a keyboard if mixed too loudly.
 

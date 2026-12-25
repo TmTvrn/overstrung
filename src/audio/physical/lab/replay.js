@@ -1,9 +1,8 @@
-// Full wire-only simulation capture. Console entry point from piano.html.
+// Full wire-only simulation capture. For the browser console, from any page of the game.
 // The score, rewards, backing sounds and other effects stay out of the measurement.
 import { createWorld, step } from '../../../sim/index.js';
 import { createBot } from '../../../dev/bot/index.js';
 import { commands, connectStrings } from '../port.js';
-import { prepareZones } from '../study.js';
 
 export function capture(options = { seed: 7, skill: 0.85, wave: 0 }, titleTicks = 0) {
   const w = createWorld(options),
@@ -25,17 +24,12 @@ export function capture(options = { seed: 7, skill: 0.85, wave: 0 }, titleTicks 
 
 export async function replay() {
   const { ticks, seen, timeline, frames } = capture();
-  const response = await fetch(new URL('./knight.wav', import.meta.url));
-  if (!response.ok) throw Error('Prepare the Knight sample first.');
-  const ctx = new OfflineAudioContext(2, 1, 48000);
-  const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-  const zones = prepareZones([{ root: 41, buffer }]);
   const hashes = [];
   let peak = 0,
     energy = 0;
   for (let pass = 0; pass < 2; pass++) {
     const out = new OfflineAudioContext(2, frames, 48000);
-    const node = await connectStrings(out, out.destination, { study: true, timeline, zones });
+    const node = await connectStrings(out, out.destination, { timeline });
     if (!node) throw Error('Could not create the worklet');
     let failed = false;
     node.onprocessorerror = () => {
