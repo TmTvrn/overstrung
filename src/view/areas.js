@@ -147,7 +147,12 @@ export class Ground {
     }
     pen.fill();
     const { data } = pen.getImageData(0, 0, ACROSS, DEEP);
-    for (let i = 0; i < this.wanted.length; i++) this.wanted[i] = data[i * 4 + 3];
+    // Each the mean of its neighbours: a slanting edge drawn this small would show its steps under the wire.
+    for (let i = ACROSS + 1; i < this.wanted.length - ACROSS - 1; i++) {
+      let sum = 0;
+      for (let j = -ACROSS; j <= ACROSS; j += ACROSS) for (let n = -1; n < 2; n++) sum += data[(i + j + n) * 4 + 3];
+      this.wanted[i] = sum / 9;
+    }
   }
   spread(dt) {
     this.reach += SPREAD * dt;
