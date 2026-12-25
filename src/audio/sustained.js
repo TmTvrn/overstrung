@@ -145,6 +145,7 @@ export class SustainedSounds {
       else if (f.kind === 'cushion') this.cushion(f, was);
       else if (f.kind === 'key') this.key(f, seen);
       else if (f.kind === 'scissors') this.scissors(f, seen, was);
+      else if (f.mode === 'aim' && was !== 'aim' && ['bobbin', 'fork', 'bell'].includes(f.kind)) this.windUp(f);
       else if (f.kind === 'marble' && !f.held && went < 1) {
         // rolling at you is louder than rolling
         const px = W.player.x - f.x;
@@ -175,6 +176,15 @@ export class SustainedSounds {
       sweep.tone.to(180 + arm * 500, now);
       sweep.rate.to(0.4 + arm * 0.5, now);
     }
+  }
+  /** A spool unwinds, tines ring, the bell sounds lower before its broad fan. */
+  windUp({ kind, x, z, clapper }) {
+    const a = this.audio;
+    const tell = { x, z, lane: 'tell', rank: 2 };
+    if (kind === 'bobbin') a.one('zip', { ...tell, vol: 0.36, rate: 0.8, hold: 0.25 });
+    else if (kind === 'fork') a.one('shear', { ...tell, vol: 0.48, rate: 1.3 });
+    else a.one('thimble', { ...tell, vol: 0.6, rate: clapper ? 0.85 : 0.55, hold: 0.45 });
+    a.mixer.clear(kind === 'bell' ? 800 : 1500, 0.26, 8, 2);
   }
   thimble(f, seen, was) {
     const { audio } = this;

@@ -20,6 +20,9 @@ export const HEIGHT = 0.7; // strings and shots all live at this height
 // How much larger than their models the characters stand on this floor, so they read from the camera.
 export const SIZE = {
   tuner: 1.35,
+  bobbin: 1,
+  fork: 1,
+  bell: 1,
   thimble: 1.3,
   marble: 1.3,
   scissors: 1.3,

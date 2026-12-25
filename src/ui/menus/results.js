@@ -1,5 +1,6 @@
 /** The tuner's report: what you did, set against the best you have done, and one word stamped across it. */
 import { createElement } from '../dom.js';
+import { TOUR, stopAt } from '../../shared/tour.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
 
@@ -12,8 +13,8 @@ const upTo = (named, n) => named[Object.keys(named).find(most => n <= most)];
 
 /** `W.tally`, or as much of it as there is. */
 export function runOf(W) {
-  const { time = W.t, trapped, parries, best, hurts } = W.tally || {};
-  return { wave: W.encore ? W.wave : undefined, time, trapped, parries, best, hurts };
+  const { time = W.t, score, trapped, parries, best, hurts } = W.tally || {};
+  return { wave: W.encore ? W.wave : undefined, time, score, trapped, parries, best, hurts };
 }
 const UNKNOWN = 1; // turns lost, when nobody counted
 export function verdict({ won, encore, run, wave }) {
@@ -31,7 +32,7 @@ export class Results {
     const { run, before, fresh, won, encore } = report;
     createElement('h2', 'ov-head', paper, words.head);
     const table = createElement('dl', 'ov-table', paper);
-    for (const k of ['wave', 'time', 'trapped', 'parries', 'best', 'hurts']) {
+    for (const k of ['wave', 'score', 'time', 'trapped', 'parries', 'best', 'hurts']) {
       if (run[k] === undefined) continue;
       const print = k === 'time' ? clock : String;
       createElement('dt', '', table, words[k]);
@@ -44,7 +45,11 @@ export class Results {
     createElement('span', '', stamp, verdict(report));
     this.stamp = stamp;
     const box = createElement('div', 'ov-rows', paper);
-    const rows = [new Action(box, words.again, () => ui.act.restart())];
+    const rows = [];
+    const stop = stopAt(report.wave);
+    if (!won && !encore && stop > 0)
+      rows.push(new Action(box, 'Retry ' + TOUR[stop].name, () => ui.act.start({ wave: stop * 2 })));
+    rows.push(new Action(box, words.again, () => ui.act.start({ encore })));
     if (ui.records.wonAny && !encore) rows.push(new Action(box, words.encore, () => ui.act.start({ encore: true })));
     return { box, rows, foot: [['back', TEXT.pause.quit]] };
   }

@@ -13,9 +13,10 @@ import { metronome } from './metronome.js';
 import { cushion } from './pincushion.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
+import { bobbin, fork, bell } from './workbench.js';
 import { DT } from '../tuning.js';
 
-Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key });
+Object.assign(ENEMIES, { thimble, marble, cushion, scissors, metronome, key, bobbin, fork, bell });
 
 export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next

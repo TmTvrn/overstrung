@@ -3,6 +3,7 @@
 import { createElement, Fade } from './dom.js';
 import { EYE } from './hud/perspective.js';
 import { layFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
+import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
 import { Records } from './records.js';
@@ -50,6 +51,7 @@ export class UserInterface {
     this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
+    this.arcade = new Arcade(root);
     this.health = new Health(root);
     this.health.changed = (n, of) => (this.health.element.ariaLabel = fillIn(TEXT.health, { n, of }));
     this.titles = new Title(this, floor);
@@ -255,12 +257,17 @@ export class UserInterface {
     this.hear('stamp');
   }
   fight(F, dt) {
+    this.arcade.update(F);
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
       if (e.type === 'wave') {
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;
+      } else if (e.type === 'claimed') {
+        this.wave.write('Floor won');
+        this.wave.want = 1;
+        this.named = TOLD;
       } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
         this.trapped = true;
         this.wave.write(TEXT.trapped);
@@ -290,7 +297,12 @@ export class UserInterface {
     this.end.write(TEXT.end[F.encore ? 'encore' : how]);
     const won = how === 'won';
     const run = runOf(F);
-    const level = F.encore ? `encore.${this.settings.level}` : this.settings.level;
+    // Checkpoint attempts have their own times and scores.
+    const level = F.encore
+      ? `encore.${this.settings.level}`
+      : F.startWave
+        ? `from${F.startWave}.${this.settings.level}`
+        : `tour.${this.settings.level}`;
     this.report = { won, run, encore: !!F.encore, wave: F.wave, ...this.records.add(level, won, run) };
   }
   after(dt) {

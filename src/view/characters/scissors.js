@@ -20,6 +20,7 @@ const heave = (t, at) => (t > at && t < at + 0.22 ? Math.sin(((t - at) / 0.22) *
 export class Scissors extends Character {
   constructor(rig, dice) {
     super('scissors', rig, dice);
+    this.steel = rig.material.color.clone();
     this.gape = this.spring(200, 17);
     this.pitch = this.spring(120, 13);
     this.roll = this.spring(110, 9);
@@ -33,6 +34,7 @@ export class Scissors extends Character {
   }
   begin(x, z, face) {
     super.begin(x, z, face);
+    this.rig.material.color.copy(this.steel);
     this.stalking = 0;
     this.swinging = 0; // which point is in the air
     this.air = -1;
@@ -87,6 +89,14 @@ export class Scissors extends Character {
     else this.yaw.to = Math.round(this.yaw.x / Math.PI) * Math.PI; // either way round will do
     this.stepSprings(dt);
     this.set(f, m, t);
+    // A broad pair of brass shears with a winding screw. Its head spins
+    // one turn as the jaws spread, then flies back on the snap.
+    if (f.champion) {
+      this.rig.material.color.setRGB(1.9, 1.04, 0.28);
+      this.part.screw.scale.set(2.45, 2.45, 1.22);
+      this.part.screw.set(0, 0, f.gape * 2 * Math.PI);
+      this.part.bladeL.scale.x = this.part.bladeR.scale.x = 1.26;
+    }
     this.shade(effects, f.x, f.z, this.high ? 0.2 + 0.5 * (1 - this.up / 16) : 0.8);
   }
   change(m, effects) {

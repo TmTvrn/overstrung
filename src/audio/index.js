@@ -39,8 +39,13 @@ export class AudioEngine {
     this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
     this.reset();
   }
+  /** Install decoded takes for future events on this engine only. Pass null to clear. */
+  installPriorityOne(bank) {
+    this.voices.priorityOne.install(bank);
+  }
   reset() {
     this.voices.stopAll();
+    this.voices.priorityOne.reset();
     this.dice = seededRandom(4242);
     for (const map of [this.pitches, this.enemies, this.ringing, this.brushed, this.last]) map.clear();
     this.reel = null; // the wire running out, while it does

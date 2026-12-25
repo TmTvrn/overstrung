@@ -3,6 +3,8 @@ import { DT } from './tuning.js';
 
 export const createTally = () => ({
   time: 0, // seconds played
+  score: 0,
+  streak: 0, // trap finishes without losing a turn
   chords: 0,
   trapped: 0, // enemies a trap finished
   parries: 0,
@@ -18,9 +20,22 @@ export function countEvents(W) {
   if (W.mode === 'play') T.time += DT;
   for (const e of W.events)
     if (e.type === 'chord') T.chords++;
-    else if (e.type === 'die') T.trapped += e.by === 'chord' ? 1 : 0;
+    else if (e.type === 'die' && e.by === 'chord') {
+      T.trapped++;
+      T.streak = Math.min(5, T.streak + 1);
+      T.score += 200 * T.streak;
+      if (!W.overdrive) {
+        W.overdrive = true;
+        W.events.push({ type: 'charged', x: e.x, z: e.z });
+      }
+    } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += 100;
+    else if (e.type === 'claimed') T.score += e.percent * 10;
+    else if (e.type === 'won') T.score += 2000;
     else if (e.type === 'twang') T.parries += e.parry ? 1 : 0;
     else if (e.type === 'catch') T.catches++;
     else if (e.type === 'loose') T.loosed += e.count;
-    else if (e.type === 'hurt') T.hurts++;
+    else if (e.type === 'hurt') {
+      T.hurts++;
+      T.streak = 0;
+    }
 }

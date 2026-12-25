@@ -162,6 +162,12 @@ function steady(W, x, z, dir, speed) {
 function throwLoad(W, s, dir, speed) {
   let count = 0;
   for (const q of W.shots) if (q.held === s.id) count++;
+  // A trap pays for one whole volley. An empty snap keeps it in reserve.
+  const charged = count > 0 && W.overdrive;
+  if (charged) {
+    W.overdrive = false;
+    W.events.push({ type: 'overdrive', string: s.id, x: s.bend[0], z: s.bend[1], dir });
+  }
   const volley = { hits: 0 };
   let i = 0;
   for (const q of W.shots) {
@@ -173,6 +179,7 @@ function throwLoad(W, s, dir, speed) {
     const v = speed * (q.heavy ? 0.8 : 1);
     const back = 0.4 - rank * RANK.gap;
     q.held = 0;
+    if (charged) q.charged = true;
     q.mine = true;
     q.vx = Math.cos(a) * v;
     q.vz = Math.sin(a) * v;

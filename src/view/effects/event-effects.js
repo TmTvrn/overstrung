@@ -1,5 +1,6 @@
 /** What each thing that happens looks like, in the order the eye takes it in: the flash of contact, what flies off, the dust, and what is left to settle.
  *  Small things stay small. Five moments are allowed to be big: a parry, a full throw, a chord, the metronome opening, and its end. */
+import { GLEAM, STREAK } from './sprites.js';
 import { clamp } from '../../shared/math.js';
 import { BRASS, COPPER, GLASS } from './colours.js';
 
@@ -36,6 +37,34 @@ export const EVENT_EFFECTS = {
     if (e.heavy) {
       effects.flash(e.x, 0.9, e.z, 1.1, 0.6);
       effects.smoke(e.x, e.z, 5, 2.4, 0.1, 0.45, 0.09);
+    }
+  },
+  overdrive(effects, e) {
+    for (const side of [-1, 1]) effects.fan(e.x, 0.78, e.z, e.dir + side * 0.48, 0.12, 9, 17, 0.21);
+  },
+  ricochet(effects, e) {
+    effects.fan(e.x, 0.8, e.z, e.dir, 0.5, 7, 11, 0.16);
+    effects.flecks(e.x, 0.7, e.z, 4, 4, e.dir + Math.PI, 0.8, BRASS);
+  },
+  discharge(effects, e) {
+    const now = effects.clock.value;
+    effects.air.throw(GLEAM, now, 0.16, e.x, 0.95, e.z, 0, 0, 0, GLASS[0], 1, 1.1, 0.42, 0);
+    // Trace only the actual victims, with two crooked joints between each pair.
+    for (const [x, z] of e.arcs) {
+      const dx = x - e.x,
+        dz = z - e.z;
+      let ax = e.x,
+        az = e.z;
+      for (let i = 1; i <= 3; i++) {
+        const bend = i === 3 ? 0 : i === 1 ? 0.1 : -0.1;
+        const bx = e.x + (dx * i) / 3 - dz * bend,
+          bz = e.z + (dz * i) / 3 + dx * bend;
+        // A streak tapers at its tail. Pair them to keep the arc continuous across the bends.
+        effects.air.throw(STREAK, now, 0.12, bx, 1, bz, bx - ax, 0, bz - az, GLASS[0], 1.2, 0.052, 0, 0);
+        effects.air.throw(STREAK, now, 0.12, ax, 1, az, ax - bx, 0, az - bz, GLASS[0], 1.2, 0.052, 0, 0);
+        ax = bx;
+        az = bz;
+      }
     }
   },
   loose(effects, e, W) {
@@ -170,6 +199,10 @@ export const EVENT_EFFECTS = {
     effects.sparks(e.x, e.z, 14, 7);
     effects.flecks(e.x, 1, e.z, 12, 5, 0, Math.PI, COPPER);
     effects.smoke(e.x, e.z, 6, 3, 0.3, 0.5, 0.1);
+  },
+  shield(effects, e) {
+    effects.flash(e.x, 1, e.z, 1.5, 0.8, 0.1);
+    effects.flecks(e.x, 1, e.z, 24, 7, 0, Math.PI, BRASS);
   },
   mend(effects, e) {
     effects.sparks(e.x, e.z, 6, 3);

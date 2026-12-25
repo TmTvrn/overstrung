@@ -31,7 +31,7 @@ class Joint extends THREE.Object3D {
 }
 
 /** Joins copies of modelled parts into one geometry. `parts`: [{ mesh, bone, iris? }]; iris(x, y, z, part) gives [x, y] on an eye, or null. */
-function join(parts) {
+export function join(parts) {
   let n = 0,
     k = 0;
   for (const { mesh } of parts) {

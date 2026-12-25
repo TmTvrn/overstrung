@@ -1,5 +1,7 @@
-// Four waves and the boss. Each brings one new thing in alone, lets you learn it, then mixes it with what you know.
+// Five stops inside the piano. Each brings one new thing in alone, lets you learn it, then mixes it with what you know.
 // What they teach together is the trap: the thimbles show it, the marble tries it, the pincushion needs it, the scissors cut it.
+import { TOUR, stopAt } from '../shared/tour.js';
+import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { hyp } from '../shared/math.js';
@@ -15,8 +17,13 @@ const FIRST = { kind: 'thimble', x: -9, z: -3.5, dazed: 8 }; // seconds before i
 const WAVES = [
   { name: 'Thimbles', groups: [[FIRST], ['thimble'], ['thimble', 'thimble']] },
   { name: 'The Marble', groups: [['marble'], ['marble', 'thimble']] },
-  { name: 'The Pincushion', groups: [['cushion'], ['cushion', 'thimble']] },
-  { name: 'Scissors', groups: [['scissors'], ['scissors', 'cushion', 'thimble']] },
+  { name: 'Bobbin', groups: [['bobbin'], ['bobbin', 'thimble']] },
+  { name: 'The Desk Bell', groups: [['bell']] },
+  { name: 'Tuning Fork', groups: [['fork'], ['fork', 'bobbin']] },
+  { name: 'Split the Keys', territory: true, groups: [['thimble', 'fork']] },
+  { name: 'The Pincushion', groups: [['cushion'], ['cushion', 'marble']] },
+  { name: 'Bell & Blades', groups: [['scissors'], ['shears', 'bell']] },
+  { name: 'Curtain Call', territory: true, groups: [['scissors', 'bobbin', 'fork']] },
   { name: 'The Metronome', groups: [['metronome']] },
 ];
 // seconds
@@ -38,7 +45,7 @@ const ENCORE = {
   shot: { by: 1.015, to: 1.35 },
 };
 
-/** createWorld({ wave: n }) begins after the nth wave, so 4 goes straight to the boss. */
+/** createWorld({ wave: n }) begins after the nth wave, so 9 goes straight to the boss. */
 export function stepWaves(W) {
   if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
@@ -55,6 +62,15 @@ function announce(W, at) {
   const wave = W.encore ? compose(W, W.wave) : WAVES[W.wave];
   if (!wave) return;
   W.wave++;
+  W.area = TOUR[W.encore ? (W.wave - 1) % TOUR.length : stopAt(W.wave)].id;
+  // A territory challenge starts with a clean floor. Only your cuts count.
+  if (wave.territory || W.territory) {
+    for (const s of W.strings) dropString(W, s);
+    W.claimed = [];
+    W.percent = 0;
+    W.secured = false;
+  }
+  W.territory = !!wave.territory;
   if (W.wave > 1) mend(W);
   at.fresh = false;
   at.groups = wave.groups;
@@ -116,6 +132,7 @@ function place(W, kinds) {
       if (!best || score > best.score) best = { x, z, score };
     }
     taken.push(best);
-    spawnEnemy(W, kind, best.x, best.z);
+    if (kind === 'shears') spawnEnemy(W, 'scissors', best.x, best.z).champion = true;
+    else spawnEnemy(W, kind, best.x, best.z);
   }
 }

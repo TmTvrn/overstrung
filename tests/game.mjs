@@ -1,3 +1,4 @@
+import { BOSS_START } from '../src/shared/tour.js';
 /* Does it hold together? Rules first, in the dark; then a real page with a real mouse.
    node tests/game.mjs [rules] [guard] [balance] [page] [wires] [--quick]   Name parts to run them side by side. */
 import { createWorld, step, shoot, TUNE } from '../src/sim/index.js';
@@ -17,7 +18,7 @@ if (want('rules')) {
   let bad = '',
     n = 0;
   for (let seed = 1; seed <= 80 && !bad; seed++) {
-    const W = createWorld({ seed, wave: seed % 4 });
+    const W = createWorld({ seed, wave: seed % (BOSS_START + 1) });
     let r = seed,
       I = idle();
     const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -104,7 +105,7 @@ if (want('balance')) {
         const W = createWorld({ seed }),
           P = createBot({ skill, seed });
         let i = 0;
-        while (W.mode === 'play' && i++ < 60 * 240) step(W, tweak(P(W)));
+        while (W.mode === 'play' && i++ < 60 * 480) step(W, tweak(P(W)));
         if (W.mode === 'won') {
           won++;
           T += W.t;
@@ -163,7 +164,7 @@ if (want('page')) {
   await p.keyboard.press('Space');
   ok('space dashes', await until(`Math.hypot(game.W.player.x - ${spot[0]}, game.W.player.z - ${spot[1]}) > 1.5`));
   // An ending: a press only brings the report up, and only the report starts another fight.
-  await p.evaluate(() => game.session.start({ seed: 1, wave: 4 }));
+  await p.evaluate(wave => game.session.start({ seed: 1, wave }), BOSS_START);
   await until('game.W.enemies.length > 0');
   await p.evaluate(() => Object.assign(game.W.enemies[0], { mode: 'dying', modeT: 60 }));
   await until('game.ui.over > 0.7');

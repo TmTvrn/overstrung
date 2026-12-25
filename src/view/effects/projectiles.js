@@ -2,11 +2,14 @@
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
-import { STREAK } from './sprites.js';
+import { GLEAM, STREAK } from './sprites.js';
 import { LEAD } from '../strings/carried.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
   COLD = new THREE.Color('#c9cdd6'),
+  GOLD = new THREE.Color(2.6, 1.7, 0.38),
+  BRASS = new THREE.Color('#ffc04f'),
+  ARC = new THREE.Color('#80eaff'),
   HOT = new THREE.Color(1.5, 0.85, 0.42),
   FIERCE = new THREE.Color(3.2, 1.5, 0.5),
   PALE = new THREE.Color(0.75, 0.78, 0.85),
@@ -19,16 +22,69 @@ const SPENT = 0.5, // seconds it lasts once it has done its work
   turn = new THREE.Quaternion(),
   euler = new THREE.Euler();
 
+// Stamp both pieces out of sheet metal. The bevel picks out the silhouette in the piano light.
+function stamp(shape) {
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.09,
+    bevelSegments: 1,
+    bevelSize: 0.014,
+    bevelThickness: 0.02,
+    curveSegments: 8,
+  })
+    .translate(0, 0, -0.045)
+    .rotateX(-Math.PI / 2);
+}
+
+export function gearShape() {
+  const rim = new THREE.Shape();
+  for (let i = 0; i < 32; i++) {
+    const angle = (i * Math.PI) / 16;
+    const radius = i % 4 < 2 ? 0.36 : 0.25;
+    const x = Math.cos(angle) * radius,
+      y = Math.sin(angle) * radius;
+    if (i) rim.lineTo(x, y);
+    else rim.moveTo(x, y);
+  }
+  const bore = new THREE.Path();
+  bore.absarc(0, 0, 0.13, 0, Math.PI * 2);
+  rim.holes.push(bore);
+  return stamp(rim);
+}
+
+export function boltShape() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.54, 0.09);
+  shape.lineTo(-0.11, 0.23);
+  shape.lineTo(-0.04, 0.04);
+  shape.lineTo(-0.48, 0.13);
+  shape.lineTo(-0.48, -0.14);
+  shape.lineTo(0.16, -0.21);
+  shape.lineTo(0.1, -0.04);
+  return stamp(shape);
+}
+
+function special(q, x, z, fresh, effects) {
+  const wheel = q.ammo === 'gear';
+  const facing = q.held ? q.face : Math.atan2(q.vz, q.vx);
+  const angle = wheel ? q.age * (q.held ? 2 : 11) + q.id : facing;
+  const k = (q.held ? 0.81 : 1) * (1 - 0.26 * fresh);
+  turn.setFromEuler(euler.set(0.19, -angle, 0));
+  const family = wheel ? effects.gears : effects.bolts;
+  family.put(x, HEIGHT, z, k, k, k, turn, wheel ? BRASS : ARC, 0.48, 0.27);
+  effects.shade(x, z, 0.41 * k);
+}
+
 export function poseProjectiles(W, effects) {
   for (const q of W.shots) {
     // The marble itself is one of the cast, so nothing of a heavy one is drawn here but its streak.
     const speed = Math.sqrt(q.vx * q.vx + q.vz * q.vz),
       new_ = !q.mine && !q.held && q.age < LEAVING ? 1 - q.age / LEAVING : 0,
       // A fan that leaves all at once hangs there like beads on a thread. Every other one comes out a little behind its neighbours, and all of them small.
-      lag = Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
+      lag = q.ammo ? 0 : Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
       x = q.x - q.vx * lag,
       z = q.z - q.vz * lag;
-    if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
+    if (q.ammo) special(q, x, z, new_, effects);
+    else if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
     else if (!q.heavy) {
       const own = q.id * 1.7,
         // Harmless now: it goes dull at once and small as it skitters off, so nobody dodges it.
@@ -39,11 +95,15 @@ export function poseProjectiles(W, effects) {
       effects.lead.put(x, Math.max(r, HEIGHT - 16 * (q.spent || 0) ** 2), z, r, r, r, turn, tone, 0.85, 0.33);
       effects.shade(x, z, 0.3 * (1 - over));
     }
-    if (q.held) sliding(q, effects);
+    if (q.held) {
+      sliding(q, effects);
+      if (W.overdrive)
+        effects.air.put(GLEAM, x, HEIGHT + 0.08, z, 0, 0, 0, GOLD, 0.105, 0.6, 0.8 + 0.2 * Math.sin(W.t * 6));
+    }
     if (q.held || q.riding || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
     const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
-      color = q.fierce ? FIERCE : q.mine ? HOT : PALE,
-      wide = q.r * (q.heavy ? 0.7 : q.pin ? 0.3 : 0.95);
+      color = q.charged ? GOLD : q.fierce ? FIERCE : q.mine ? HOT : q.ammo === 'bolt' ? ARC : PALE,
+      wide = q.r * (q.charged ? 1.4 : q.heavy ? 0.7 : q.pin ? 0.3 : 0.95);
     effects.air.put(
       STREAK,
       x,

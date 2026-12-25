@@ -9,6 +9,9 @@ import { RigTemplate, Rig } from './rig.js';
 const BREAKUPS = {
   /* not a creature: the one gear the open Metronome drops for each quarter of what it has left to lose */
   gear: { out: 4, up: 7, spill: [['gear', 1, 1.5]], from: 2.2, tall: 0, ready: 8 },
+  bobbin: { out: 5, up: 7, spill: [['gear', 2, 1.1]], from: 0.85, tall: 0.2 },
+  fork: { out: 5, up: 8, spill: [['screwbit', 2, 1.2]], from: 0.6, tall: 0.3 },
+  bell: { out: 6, up: 8, spill: [['gear', 4, 1.6]], from: 1, tall: 0.8 },
   thimble: { out: 6, up: 8, spill: [['shot', 3, SIZE.shot]], from: 0.9, tall: 0 },
   scissors: { out: 6, up: 9, spill: [['screwbit', 1, 1.4]], from: 0.8, tall: 0.6 },
   cushion: { out: 5, up: 7, spill: [['chip', 6, 1.2]], from: 0.6, tall: 0.4 },
@@ -30,7 +33,7 @@ const ROUND = { cup: 'y', root: 'y' },
   HEAVY = { case: 0.09, works: 0.09, body: 0.05 }, // too big to be thrown: they drop where they stood
   LEAD_DULL = 0.8, // spilt lead must not be taken for shot in flight
   ROOM = 4.5, // units round the hero that nothing is thrown into
-  LIES = { scissors: 1.6 }, // seconds a wreck is left lying, if it could be taken for the living
+  LIES = { scissors: 1.6, bobbin: 1.6, fork: 1.6, bell: 2.3 }, // seconds a wreck is left lying, if it could be taken for the living
   AWAY = 0.45; // seconds an old wreck takes to shrink out of the way
 
 export class Debris {

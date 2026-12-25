@@ -6,3 +6,7 @@ __pycache__/
 
 /kits/agent-kit/
 /kits/design-kit/
+
+# Private sound review
+*.osp
+Overstrung-P1/

@@ -1,8 +1,35 @@
 /** The recordings, once per sample rate. A live game starts them in a worker and plays whatever has arrived; the tools ask for
     everything at once. Buffers are shared between contexts, so a second Audio costs nothing. */
 import { MANIFEST, WIRE, FELT } from './synthesis/manifest.js';
+import { TAKE_LIMITS } from './priority-one.js';
 
 const banks = new Map();
+
+/** A private rotation per player. The synthesized bank is shared and stays intact. */
+export class PriorityOne {
+  constructor() {
+    this.takes = {};
+    this.reset();
+  }
+  install(bank) {
+    this.takes = {};
+    for (const [name, limit] of Object.entries(TAKE_LIMITS)) {
+      const takes = bank?.[name];
+      if (Array.isArray(takes) && takes.length && takes.length <= limit) this.takes[name] = takes;
+    }
+    this.reset();
+  }
+  reset() {
+    this.next = {};
+  }
+  get(name) {
+    const takes = this.takes[name];
+    if (!takes) return;
+    const i = this.next[name] ?? 0;
+    this.next[name] = (i + 1) % takes.length;
+    return takes[i];
+  }
+}
 
 class Bank {
   constructor(sampleRate) {

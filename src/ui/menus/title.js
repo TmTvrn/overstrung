@@ -29,7 +29,7 @@ export class Title {
     const best = createElement('span', 'ov-best');
     const farthest = createElement('span', 'ov-best');
     const showBest = () => {
-      const { time } = records.best(settings.level);
+      const { time } = records.best(`tour.${settings.level}`);
       const { wave } = records.best(`encore.${settings.level}`);
       farthest.textContent = wave ? `${TEXT.results.farthest} ${wave}` : '';
       best.textContent = time ? `${TEXT.results.yours} ${clock(time)}` : '';

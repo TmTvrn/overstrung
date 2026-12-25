@@ -1,3 +1,4 @@
+import { BOSS_START } from '../src/shared/tour.js';
 /* Who speaks for the wires, without a browser: node tests/wires.mjs
    The engine it can always fall back to must not know anything has changed, and there must be one of them speaking, whatever happens. */
 import { createSoundCard } from './sound-card.mjs';
@@ -69,7 +70,7 @@ function perform(a, card, { seed, wave, skill = 0.8 }) {
 // 1. The same run with each of them. Everything a wire doesn't say for itself is said the same, to the last roll of the dice.
 for (const run of [
   { seed: 7, wave: 0 },
-  { seed: 5, wave: 4 },
+  { seed: 5, wave: BOSS_START },
 ]) {
   const cards = [createSoundCard({ worklet }), createSoundCard({ worklet })];
   const [classic, live] = cards.map(engine);
@@ -92,7 +93,7 @@ const OF_A_WIRE = new Set(['bite', 'loose', 'catch', 'pluck', 'twang', 'cut', 'g
   let astray = 0;
   let most = 0;
   for (let seed = 1; seed <= 30; seed++) {
-    const W = createWorld({ seed, wave: seed % 5 });
+    const W = createWorld({ seed, wave: seed % (BOSS_START + 1) });
     const down = new Set();
     let r = seed;
     let I = { mx: 0, mz: 0, aim: 0, fire: false, dash: false };
