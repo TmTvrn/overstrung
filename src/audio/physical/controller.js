@@ -5,7 +5,8 @@
     else asks. So the two can never both be heard, nor neither: when anything goes wrong the flag drops first and the rest is tidying. */
 import { commands, connectStrings } from './port.js';
 
-const GRIT = 0.42; // how much of it goes through the overtones for small speakers
+export const LEVEL = 1.5; // brings a hard throw to where the mix was balanced for one
+export const GRIT = 0.18; // how much of it goes through the overtones for small speakers
 const NEVER = -9;
 
 /** 'classic' is the engine it replaces. 'first' and 'hybrid' are only for listening tests, and only from the address bar: see README.md. */
@@ -59,7 +60,7 @@ export class Wires {
     if (!WAYS[way]) return false;
     const zones = WAYS[way].sampled ? await upright(ctx) : [];
     if (turn !== this.turn) return false;
-    const out = mixer.level(1, mixer.lanes.wire.in);
+    const out = mixer.level(LEVEL, mixer.lanes.wire.in);
     const send = mixer.level(GRIT, mixer.grit);
     out.connect(send);
     const route = { node: null, out, send, way, quality, ready: false, failed: false };

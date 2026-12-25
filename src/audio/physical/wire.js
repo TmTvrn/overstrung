@@ -22,8 +22,12 @@ export const GRAND = {
   body: 0.38,
   longitudinal: 1,
 };
-// Match the Piano III audition while leaving the original comparison repeatable.
-export const REFINED = { ...GRAND, refined: true, body: 0.55 };
+// The game's. II above stays as it was, for comparison.
+export const REFINED = { ...GRAND, refined: true, body: 0.55, friction: 0.8, strike: 1.8, hand: 20 };
+/** What counts as moving fast, in one tick: along the wire, as a share of it, and in how far it is drawn. */
+const SLIDE = 0.006;
+const PULL = 0.03;
+const RECENT = 0.4; // how much of the last tick's motion is still in the hand
 /** How fast a wire that has come down loses its ring, per second: of itself, and under a hand. */
 const LOOSE = 4;
 const HUSHED = 26;
@@ -40,9 +44,11 @@ export class Wire {
     this.id = 0;
     this.active = false;
     this.flux = 0;
+    this.wide = 0;
     this.ratio = 1;
     this.pan = 0;
-    this.noiseDecay = Math.exp(-1 / (0.004 * sr));
+    this.crisp = Math.exp(-1 / (0.004 * sr));
+    this.noiseDecay = this.crisp;
     this.hand = new Contact(sr);
     this.axial = new Axial(sr, low);
     this.edgeDecay = Math.exp(-1 / (0.0014 * sr));
@@ -67,6 +73,8 @@ export class Wire {
     this.u = 0.5;
     this.ratio = 1;
     this.rebound = 0;
+    this.slide = this.pull = 0;
+    this.noiseDecay = this.crisp;
   }
 
   random(lo = 0, hi = 1) {
@@ -84,7 +92,14 @@ export class Wire {
     if (this.broken || this.retired) return;
     const k = strength(amount);
     this.join();
-    this.main.excite(position(u), (brush ? 0.21 : 0.082) * k, brush, brush ? 0.083 : 0.016, k);
+    this.noiseDecay = this.crisp;
+    this.main.excite(
+      position(u),
+      (brush ? 0.21 : 0.082 * (this.piano.strike ?? 1)) * k,
+      brush,
+      brush ? 0.083 : 0.016,
+      k,
+    );
     this.noise += k * (brush ? 0.035 : 0.18);
     if (!brush) this.axial.strike(position(u), 0.078 * k * k);
   }
@@ -97,15 +112,20 @@ export class Wire {
       this.join();
       this.split(u, false);
       this.held = true;
+      this.slide = this.pull = 0;
+      this.u = u;
+      this.draw = draw;
       // The pads briefly brush both new spans, more strongly if the wire was already moving.
       const seat = 0.017 + 0.033 * Math.min(1, Math.sqrt(this.main.energy));
       this.left.excite(0.84, seat, false, 0.19, 0.13);
       this.right.excite(0.86, seat, false, 0.19, 0.13);
     }
     this.hand.move(u, draw);
+    this.slide += RECENT * (clamp(Math.abs(u - this.u) / SLIDE) - this.slide);
+    this.pull += RECENT * (clamp(Math.abs(draw - this.draw) / PULL) - this.pull);
     this.draw = draw;
     this.u = u;
-    this.main.contact(u, 52);
+    this.main.contact(u, this.piano.hand ?? 52); // a soft hand: a ring that is stopped dead sounds like a fault
   }
 
   catch(u, count, heavy) {
@@ -133,10 +153,17 @@ export class Wire {
     // For the same strain, move a shorter distance near the bridge. The width is a fraction of L.
     const depth = (0.135 + 0.865 * p ** 0.78) * Math.sqrt(4 * this.u * (1 - this.u));
     const soft = (1 - p) ** 2;
-    this.main.excite(this.u, depth, true, this.piano.refined ? 0.021 + 0.039 * soft : 0.014 + 0.046 * soft);
+    // A hand still going back as it opens leaves a sharper corner. One still sliding along drags the wire off its fingers. How hard it
+    // was pulled, and so how loud it is, is the same either way.
+    const smear = this.piano.refined ? (1 - 0.3 * this.pull) * (1 + 0.45 * this.slide) : 1;
+    const drag = this.piano.refined ? 1 + 0.25 * this.pull + 0.6 * this.slide : 1;
+    const corner = this.piano.refined ? 0.021 + 0.039 * soft : 0.014 + 0.046 * soft;
+    this.noiseDecay = this.piano.refined ? this.crisp ** (1 / (1 + 1.6 * this.slide)) : this.crisp;
+    this.slide = this.pull = 0;
+    this.main.excite(this.u, depth, true, corner * smear);
     this.stress = (this.piano.refined ? 0.031 : 1) * p * p;
     this.initial = Math.max(this.main.energy, 1e-9);
-    this.noise += this.piano.refined ? 0.042 + 0.15 * p : 0.075 + 0.31 * p;
+    this.noise += (this.piano.refined ? 0.042 + 0.15 * p : 0.075 + 0.31 * p) * drag;
     this.axial.strike(this.u, 0.32 * p * p);
   }
 
@@ -162,6 +189,7 @@ export class Wire {
     this.left.excite(0.5, snap * Math.sqrt(this.u), false, 0.031);
     this.right.excite(0.5, snap * Math.sqrt(1 - this.u), false, 0.031);
     this.noise += 1.8;
+    this.noiseDecay = this.crisp;
     this.hand.release();
     this.axial.strike(this.u, 0.6 * Math.sqrt(this.atBreak));
     this.rebound = Math.round(this.sr * 0.024);
@@ -262,6 +290,7 @@ export class Wire {
     }
     this.last = y + this.offset;
     this.offset = Math.abs(this.offset) > 1e-12 ? this.offset * this.edgeDecay : 0;
+    this.wide = this.main.wide * this.piano.pickup;
     return this.last * this.piano.pickup;
   }
 }

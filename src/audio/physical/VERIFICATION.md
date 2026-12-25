@@ -1,5 +1,39 @@
 # Verification and sign-off
 
+## In the game
+
+Linux, Node 22, headless Chromium, 48 kHz. `npm test` runs all but the measurements.
+
+| Check | Result |
+|---|---|
+| The old engine is untouched | Every call it makes to Web Audio, over four bot runs (133,000 calls), hashes the same as at `f6bfa88` |
+| Both voices play the same game | Same sounds chosen, same last roll of the dice, seeds 7 and 5 (`tests/wires.mjs`) |
+| One of them always speaks | On paper: no worklet, a module that rejects, a processor error, too slow once and twice, five switches in a row, a gap in the ticks. In a browser: module missing, processor throwing mid-game, a fine processor too slow for the machine, no `AudioWorkletNode`, a context suspended with a wire in hand |
+| Live audio thread | `node tests/game.mjs wires`: ready in about two seconds, drawing and releasing heard at its own output, old wires gone within 2.5 s of a restart, off and on again |
+| Room for every wire | At most 6 sounding of 8, five runs. None stolen, none refused |
+| Cost, High, a full run in Node | Median 6 to 10% of a block, 99th percentile 21 to 29%, with two others running beside it. On an idle machine no block goes over budget after the rehearsal, where one or two did without it; on one starved by other work some do. Not yet measured on a slow laptop |
+| Worklet against direct render | 120 of 120, and the hybrid probe at 44.1, 48 and 96 kHz: no error |
+| Study II | Bit for bit the same over all 21 gestures |
+| Level, live against classic | Whole runs within 0.3 LU in the full mix; most events within 2 dB, softest throws 2 dB quieter |
+| Peaks | -1.6 dBTP or lower, all six full mixes |
+| At rest | A fully drawn wire held still is 16 to 20 dB under the same wire moving, 36 under its release, with no repeated tick |
+| Seed 7 at 88 to 93 s, the crowded boss | Same loudness and as many attacks as the old engine |
+| Wave 2 at 10.7 s, the pincushion hit | The wires around it are 4 dB quieter than the old engine's |
+
+A run rendered offline is not the same to the bit twice, with or without the new wires: Chromium's effects differ by up to 0.9% of full scale. Compare measurements, not hashes.
+
+**Only a person can say**
+
+- [ ] That it sounds like a wire. Nobody has listened to it yet; everything above is measured.
+- [ ] Live or hybrid, and whether Classic is ever preferred.
+- [ ] Whether a parry is crowded now that the wire is struck under its reward.
+- [ ] That a long ring is welcome in a busy fight. `AFTER` in `modes.js` sets it.
+- [ ] Safari, Firefox, a slow laptop, real speakers, an hour of play.
+
+---
+
+*What follows is the record of the study before it was in the game.*
+
 Tests here describe the isolated branch, based on Overstrung `f6bfa88`. The unchanged game's passing tests are a regression baseline. They do not exercise live routing to the new engine.
 
 ## Repeat the checks

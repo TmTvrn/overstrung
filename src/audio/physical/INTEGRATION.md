@@ -1,5 +1,18 @@
 # From listening study to playable wires
 
+> **Done.** This is the plan as it was written; the code is the authority now. Where the two differ:
+>
+> | Planned | As built | Why |
+> |---|---|---|
+> | Opt-in, old engine by default | Live by default, old engine as fallback and as a choice in Options | The owner asked for it in the game with the original as a fallback |
+> | A late node waits for the next round | It takes over at the first moment no wire is held or in flight | The first click is usually Play itself, so waiting would give every player's first game to the fallback. A standing wire has no motion to hand over: it is only told of |
+> | `contactNote` helper | `silent:` on the voice | One mechanism covers notes, creak and spang, and rolls the same dice by construction |
+> | Cache notes for wires already removed | A test that it never happens | Over a hundred thousand ticks of play and of nonsense, not once. Nor anything after a cut |
+> | Time out a missing acknowledgement | Nothing to time out | It isn't heard until it says it is ready, so silence from it means the old engine |
+> | Reset on restart | The old game's wires are let go under a hand, beside the new ones | A reset cut whatever was ringing |
+> | Project the held spans onto the full wire at release | Not done | Optional, and there is little to hand over: the held spans are about 20 dB under the release that covers them |
+> | More roots for the sampler, a fitted level table | Not done | Only worth it if the owner prefers `hybrid` |
+
 **Assignment for Claude.** Preserve the identity of the same piece of metal through draw, impact, catch, release and cut. Make the first few milliseconds feel physical. Leave enough space for warnings and rewards. The owner disliked the separate ticking during draws and described the later sound as MIDI-like. The upright is a useful reference. Its hammer attack can also make the wire sound like a keyboard if mixed too loudly.
 
 All paths are relative to `src/audio/` unless stated. This document describes the next implementation. The [entry page](README.md) lists what already runs. The gameplay integration sketches below have not been installed.

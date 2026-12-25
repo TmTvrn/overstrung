@@ -39,6 +39,7 @@ src/
   audio/               index.js is the engine
     synthesis/           every sound made from numbers, in a worker
     reactions/           what each event sounds like
+    physical/            the wires, worked out on the audio thread; controller.js says when, README.md the rest
   ui/                  index.js; menus/, hud/, styles/, fonts/, and text.js for every word
   dev/                 the bot that plays, and the harness the tools drive
 assets/                what players download, made by blender/
@@ -141,10 +142,13 @@ one frame   input -> step(W) x n -> sound.hear(W, DT) each tick -> F = interpola
 stage   load(progress)  warm(): every program compiled and texture uploaded before the title shows
         configure(settings)  resize(w, h, dpr)  reset()  pose(F, dt)  render()  project(x, y, z)  stats()
 sound   hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name)
+        wires.active: whether the wires speak for themselves just now   wires.start({ way, quality, timeline }) for the tools
 ui      update(F, dt)  configure(settings)  title(on)  show(screen)  input(word)  key(code)  useDevice(device)
 input   read(player) -> what the rules take   poll(now)   and tells its listener: onWord, onKey, onDevice
 rules   createWorld({ seed, wave, level, encore })  step(W, input)
 ```
+
+**Two voices for the wires.** Everything you hear is started by `audio/` from the events, except the wires themselves: those are worked out as you touch them, in an AudioWorklet that is told each tick what is held, how far, and what was struck (`physical/port.js`). The engine that played them before is all still there and takes over in the same tick if the worklet is missing, breaks or can't keep up; the player can choose it too (Options, Sound, Wire: Classic). One flag decides, `audio.wires.active`, and it is only ever asked as `silent:`, on the few sounds a wire now makes for itself. A silent sound still rolls its dice, so both voices play the same game. If you add a sound to `reactions/string-events.js`, ask whether the wire already says it.
 
 ## Budgets
 Measured with `node tools/benchmark.mjs`, seed 185, 1280x720, `high`, on a machine with no graphics card: compare the numbers, don't quote them.
@@ -168,4 +172,5 @@ The picture comes first: a saving anyone could see is not a saving.
 - One idea a module, about 80 to 300 lines. Names say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line.
 - Nothing in a per-frame path makes rubbish: no closures, spreads, `map`/`filter`/`find` chains, temporary vectors, template strings or `Math.hypot`. Pools, typed arrays, module-level scratch, plain loops. Elsewhere, write whatever reads best.
 - No new dependencies. Formatted by Prettier with `.prettierrc.json`.
+- `node tests/wires.mjs` after touching the sound of the wires: that one of the two voices always speaks, and never both. `tools/render-audio.mjs` writes a run to a file with either, `--strings live` or `classic`, and `--alone` without the music.
 - `node tests/replay.mjs` after touching the rules: thirty whole games, tick for tick. If it changes and you didn't mean it to, you broke something.

@@ -30,7 +30,7 @@ Everything is something you could pick up. You are a brass reel of copper wire. 
 - **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics.
 - **Room** (`blender/room.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
 - **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`.
-- **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized; string length sets pitch, all in D minor.
+- **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized. The wires you play are worked out live as steel under tension (`src/audio/physical`): where you hold one, how far you draw it and what hits it all change what you hear. String length sets pitch, all in D minor.
 
 No downloaded models, textures or samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.
 

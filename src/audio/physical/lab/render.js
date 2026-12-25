@@ -3,6 +3,7 @@ import { STRING_EVENTS } from '../../reactions/string-events.js';
 import { Frame } from '../frame.js';
 import { REFINED } from '../wire.js';
 import { StudyFrame, prepareZones } from '../study.js';
+import { GRIT, LEVEL } from '../controller.js';
 import { match } from './level.js';
 
 export const SR = 48000;
@@ -52,13 +53,14 @@ async function render(trial, model, piano = null) {
     physical(trial, 0, frame).forEach((c, i) => buffer.copyToChannel(c, i));
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    const output = refined ? ctx.createGain() : source;
-    if (refined) {
-      output.gain.value = 0.52;
+    // III is joined up as the game joins it. II keeps the routing it was heard with.
+    const output = refined || instant ? ctx.createGain() : source;
+    if (output !== source) {
+      output.gain.value = refined ? 0.52 * LEVEL : LEVEL;
       source.connect(output);
     }
     output.connect(a.mixer.lanes.wire.in);
-    output.connect(a.mixer.level(0.42, a.mixer.grit));
+    output.connect(a.mixer.level(output === source ? 0.42 : GRIT, a.mixer.grit));
     source.start();
     if (model === 'offline') addPiano(ctx, trial, buffer, output, piano);
     // Keep both draws on identical seeded creak takes, including the dice that note() would use.

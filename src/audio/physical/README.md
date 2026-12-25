@@ -1,4 +1,38 @@
-# Overstrung · Physical strings for Claude
+# The wires
+
+Every wire in the game is a length of steel worked out from moment to moment: its partials and their losses, the hand that damps it, the two short spans either side of a grip, the winding under a sliding hook, the plate it all drives, the other wires that answer. No recordings. **This is what plays by default**, and `../index.js` starts it.
+
+```
+game state ─ port.js ─ what happened, once a tick ─> processor.js (audio thread) ─> study.js ─> frame.js ─> wire.js ─ modes.js, contact.js, axial.js
+             controller.js: whether it speaks at all                                              └─ board.js
+```
+
+| To… | Open |
+|---|---|
+| decide which voice speaks, or set its level against the rest of the game | [controller.js](controller.js) |
+| change what the wires are told | [port.js](port.js) |
+| change how a wire behaves | [wire.js](wire.js), whose `REFINED` is the game's; `GRAND` is study II, kept as it was |
+| change how a wire rings and dies away | [modes.js](modes.js) |
+| see what was asked for and what became of it | [INTEGRATION.md](INTEGRATION.md) |
+| see what has been checked, and what only a person can | [VERIFICATION.md](VERIFICATION.md) |
+
+**Choosing by hand.** Options, Sound, *Wire*: Live or Classic. For a listening test, the address bar takes `?strings=live`, `classic`, `first` (study II) or `hybrid` (Live with a real upright under it, once `lab/prepare-knight.py` has fetched one; without it, the same as Live). What the address bar says is not saved.
+
+**Whenever it can't speak, the engine it replaced does**: no worklet, a module that won't load, a processor that throws, a machine that can't keep up (it is tried once more at Low first), and the two seconds it spends rehearsing after the first key. It takes over only with nobody's hands on a wire.
+
+## What the game's version adds to study III
+
+- **The aftersound.** The hook pulls along the floor, and it is up and down that a wire drives the bridge. So part of the motion is heard at once and soon spent, and part hardly reaches the wood and rings on. Before, a low wire a second after release had lost everything but its fundamental (centroid 479 Hz falling to 132). A real F string on an upright stays where it began (335 to 328). Now it goes 502 to 238 and is 12 dB down where it was 20, and its partials wander against each other as a real string's do.
+- **Width.** The aftersound's partials lean to either side. The sum of both ears is unchanged.
+- **Hands.** Still drawing back as you let go leaves a crisper corner; sliding along drags the wire off the hook. How loud it is depends only on how far it was drawn. Taking hold damps in 50 ms, not 19: a ring stopped dead sounds like a fault.
+- **Level.** Matched to the old engine event by event over three whole runs, not by the gesture. The send through the overtones is 0.18, down from 0.42: it was mostly a lift around 700 Hz on everything, brushes and all.
+- **A rehearsal** ([rehearsal.js](rehearsal.js)), so that the first notes anyone hears aren't the slow ones, and a gentle way to leave when a game is over.
+
+---
+
+*From here on: the study as it was handed over, before any of this was in the game. The files in `lab/` still run as described, and II is bit for bit what it was.*
+
+## The study · for whoever put it in
 
 **Start here.** The next engineering task is to put the physical wire behind an opt-in switch, then judge the release alongside the original game. The owner wants the wire to feel like a real object inside a piano. Repeating draw ticks were distracting. The smoother second study still sounded synthesized. The third study tested a much smaller pitch slide and a recorded upright. The owner has not selected a final blend.
 
@@ -14,7 +48,7 @@ The branch is `sound/physical-strings` in `TmTvrn/overstrung`. It starts at `f6b
 | Try the version that needs no future events | [StudyFrame](study.js) · [bounded sampler](midimancy/sampler.js) |
 | Check the evidence and remaining risks | [Test record and acceptance checks](VERIFICATION.md) |
 
-## Get the files
+### Get the files
 
 From a clean integration branch in an existing checkout, inspect the diff before bringing in the directory. If any newer work already occupies it, reconcile that work first. There is no need to replace the game branch.
 
@@ -26,7 +60,7 @@ git log -1 --oneline FETCH_HEAD
 
 To inspect the isolated branch without changing your checkout, run `git worktree add --detach ../overstrung-wires FETCH_HEAD` and enter that directory. For integration on a branch that has no such directory yet, `git restore --source=FETCH_HEAD -- src/audio/physical` copies the directory. Use the branch ref before another fetch changes `FETCH_HEAD`. Follow the repository's [agent instructions](../../../AGENTS.md).
 
-## Listen before changing anything
+### Listen before changing anything
 
 Run these from the repo root. Node 22 runs the tests. Python 3 serves the lab. Only the optional upright preparation needs FFmpeg and either the original CC0 file or internet access.
 

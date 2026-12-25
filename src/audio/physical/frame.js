@@ -17,6 +17,7 @@ export class Frame {
     this.body = piano.body;
     this.ceiling = piano.refined ? 1.8 : 0.8;
     this.bridge = clamp(piano.bridge, 0, 4);
+    this.bite = 0.23 / (piano.strike ?? 1); // an end going home is as it was, however hard the lead comes
     this.wires = Array.from({ length: 8 }, () => new Wire(sr, quality === 'low', piano));
     this.sounding = new Array(this.wires.length);
     this.stolen = 0; // tails cut short to make room,
@@ -76,7 +77,7 @@ export class Frame {
         w.hold(e.u, e.draw);
         break;
       case 'bite':
-        w.hit(e.u, 0.23);
+        w.hit(e.u, this.bite);
         break;
       case 'twang':
         w.hit(e.u, clamp((e.speed ?? 8) / 16, 0.35, 1));
@@ -129,8 +130,8 @@ export class Frame {
         if (solo > 0 && w.id !== solo) continue;
         wood += w.wood;
         const signal = solo === SURFACE ? w.hand.surface : solo === AXIAL ? w.along : x;
-        l += signal * (1 - w.pan);
-        r += signal * (1 + w.pan);
+        l += signal * (1 - w.pan) - w.wide;
+        r += signal * (1 + w.pan) + w.wide;
       }
       bridge = sum;
       if (!solo || solo === BOARD) {

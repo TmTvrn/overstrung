@@ -8,7 +8,7 @@
     "rules": "node tests/rules.mjs && node tests/game.mjs rules guard balance",
     "loop": "node tests/loop.mjs",
     "wires": "node tests/wires.mjs && node src/audio/physical/check.mjs && node src/audio/physical/check-study.mjs",
-    "page": "node tests/game.mjs page",
+    "page": "node tests/game.mjs page wires",
     "benchmark": "node tools/benchmark.mjs"
   }
 }

@@ -5,6 +5,17 @@ import { TAU } from '../../shared/math.js';
 // III only. Audition values for the first seven partials, not measured board coefficients.
 const COLOR = [0, 0.81, 0.64, 1.35, 1.22, 0.91, 0.7, 1.05];
 const LOG1000 = Math.log(1000);
+/** III only. The hook pulls along the floor, and it is up and down that a wire drives the bridge. So beside the motion that is heard at once
+ * and soon spent there is some that hardly reaches the wood and goes on: the aftersound of a real string. Two such strands, each partial of
+ * them a little off the first by its own amount, so that no two beat together. `apart`: how far the partials are thrown to either side. */
+const AFTER = [
+  null,
+  { partials: 24, weight: 0.36, loss: 0.3, reach: 0.12, apart: 0.55 },
+  { partials: 12, weight: 0.24, loss: 0.42, reach: 0.12, apart: -0.75 },
+];
+const FIRST = 0.68; // how much of the losses reckoned for II the first strand keeps, now that it isn't alone
+const SOUR = 0.0019; // no partial is further out than this, a few hundredths of a semitone,
+const BEATS = [0.22, 0.75]; // or beats, in Hz, outside this
 
 // Modal loss in isolation, seconds to -60 dB. The bridge adds a separate, shared loss.
 export function decay(note, f) {
@@ -21,9 +32,26 @@ export class Modes {
     this.size = 0;
     this.energy = 0;
     this.flux = 0;
+    this.wide = 0; // what this sample adds to the right ear and takes from the left
     this.alive = false;
-    const capacity = limit + 12 * (copies - 1);
-    for (const key of ['n', 'q', 'v', 'hz', 'weight', 'loss', 'pickup', 'g', 'c', 's', 'touch', 'load', 'grip']) {
+    const strands = refined ? (copies > 2 ? 36 : 16) : 12 * (copies - 1);
+    const capacity = limit + (copies > 1 ? strands : 0);
+    for (const key of [
+      'across',
+      'n',
+      'q',
+      'v',
+      'hz',
+      'weight',
+      'loss',
+      'pickup',
+      'g',
+      'c',
+      's',
+      'touch',
+      'load',
+      'grip',
+    ]) {
       this[key] = new Float64Array(capacity);
     }
   }
@@ -31,7 +59,7 @@ export class Modes {
   // One bend, up to three strands. Only the lower partials need slow beats.
   tune(note, f0, B, free = false) {
     this.size = 0;
-    this.energy = this.flux = 0;
+    this.energy = this.flux = this.wide = 0;
     this.alive = false;
     this.B = B;
     const wound = note < 45;
@@ -39,11 +67,17 @@ export class Modes {
     const copies = free ? 1 : this.copies;
     for (let j = 0; j < copies; j++) {
       const detune = j === 0 ? 1 : 2 ** ((j === 1 ? 0.86 : -0.6) / 1200);
-      const count = j === 0 ? this.limit : Math.min(12, this.limit >> 1);
+      const after = this.refined ? AFTER[j] : null;
+      const count =
+        j === 0 ? this.limit : after ? Math.min(after.partials, copies > 2 ? 24 : 16) : Math.min(12, this.limit >> 1);
       for (let h = 1; h <= count; h++) {
         // Fixed-free after a break. f0 is already the quarter-wave frequency in that case.
         const n = free ? 2 * h - 1 : h;
-        const f = n * f0 * detune * Math.sqrt((1 + B * n * n) / (1 + B));
+        let f = n * f0 * (after ? 1 : detune) * Math.sqrt((1 + B * n * n) / (1 + B));
+        if (after) {
+          const by = BEATS[0] + (BEATS[1] - BEATS[0]) * Math.abs(Math.sin(2.4 * n * j + 0.7 * note));
+          f += Math.min(by, SOUR * f) * (j === 1 ? 1 : -1);
+        }
         if (f > top) break;
         const i = this.size++;
         this.q[i] = this.v[i] = this.touch[i] = this.load[i] = 0;
@@ -59,11 +93,19 @@ export class Modes {
           (1 + (f / (wound ? 5600 : 8100)) ** 2);
         if (this.refined) {
           this.pickup[i] *= (COLOR[n] || 0.85) * (1 + 0.13 * Math.sin(0.037 * f));
-          this.loss[i] *= (0.97 + 0.18 * Math.sin(0.041 * f + 0.4)) * (1 + 0.38 * Math.min(1, f / 1800));
+          this.loss[i] *=
+            (j ? 1 : FIRST) * (0.97 + 0.18 * Math.sin(0.041 * f + 0.4)) * (1 + 0.38 * Math.min(1, f / 1800));
+        }
+        this.across[i] = 0;
+        if (after) {
+          this.weight[i] = after.weight;
+          this.loss[i] *= after.loss / (j === 1 ? 0.69 : 1.42);
+          this.across[i] = after.apart * (n % 2 ? 1 : -1) * this.pickup[i];
         }
         // Distributed friction near the hand, rolled off above the width of the contact patch.
         this.grip[i] = Math.sin(Math.PI * n * 0.885) / (n ** 0.9 * (1 + (f / 1300) ** 2));
-        this.g[i] = (Math.sqrt(1.2 / this.sr) * (j ? 0.67 : 1)) / (1 + f / 3800);
+        this.g[i] =
+          (Math.sqrt(1.2 / this.sr) * (after ? after.reach : j ? 0.67 : this.refined ? 0.8 : 1)) / (1 + f / 3800);
       }
     }
   }
@@ -132,6 +174,7 @@ export class Modes {
   step(bridge, force = 0) {
     let out = 0;
     let flux = 0;
+    let wide = 0;
     for (let i = 0; i < this.size; i++) {
       const q = this.q[i];
       const v = this.v[i] - this.g[i] * bridge + this.grip[i] * force;
@@ -140,8 +183,10 @@ export class Modes {
       this.v[i] = next;
       flux += next * this.g[i];
       out += next * this.pickup[i];
+      wide += next * this.across[i];
     }
     this.flux = flux;
+    this.wide = wide;
     return out;
   }
 }

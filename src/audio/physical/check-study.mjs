@@ -130,6 +130,84 @@ function test(rate) {
 }
 for (const sr of [44100, 48000, 96000]) test(sr);
 
+// What makes it sound like a wire and not a note: judged on the dry signal, one gesture at a time.
+const SR = 48000;
+function gesture(note, commands, seconds) {
+  const f = new StudyFrame(SR);
+  const n = Math.round((seconds * SR) / block) * block;
+  const [l, r] = [new Float32Array(n), new Float32Array(n)];
+  let next = 0;
+  for (let i = 0; i < n; i += block) {
+    while (next < commands.length && commands[next].time * SR <= i)
+      f.send({ id: 1, note, pan: 0, ...commands[next++] });
+    f.render(l, r, i, i + block);
+  }
+  return { l, r, f };
+}
+const level = (x, from, to) => 10 * Math.log10(energy(x.subarray(from * SR, to * SR)) / ((to - from) * SR) + 1e-14);
+/** How much of it is fine detail: the difference from one sample to the next, against the whole. */
+function edge(x, from, to) {
+  let d = 0;
+  for (let i = from * SR + 1; i < to * SR; i++) d += (x[i] - x[i - 1]) ** 2;
+  return d / energy(x.subarray(from * SR, to * SR));
+}
+for (const note of [38, 50, 62]) {
+  const { l, r } = gesture(note, [{ time: 0, type: 'loose', u: 0.37, power: 1 }], 4);
+  const fall = level(l, 0, 0.1) - level(l, 1, 2);
+  assert.ok(fall > 9 && fall < 23, `note ${note}: a ring that lasts, ${fall.toFixed(1)} dB down after a second`);
+  assert.ok(edge(l, 1, 2) > 0.18 * edge(l, 0.2, 0.4), `note ${note}: and keeps its colour as it goes`);
+  assert.ok(energy(l.map((x, i) => x - r[i])) > 0.002 * energy(l), 'and is not flat between the ears');
+}
+{
+  // Pulled as hard and let go at the same place: once with the hand at rest, once still going back, once sliding.
+  const pull = (draw, u) =>
+    Array.from({ length: 60 }, (_, i) => ({ time: i / 60, type: 'hold', draw: draw(i / 59), u: u(i / 59) }));
+  const go = { time: 1, type: 'loose', u: 0.4, power: 0.9 };
+  const at = () => 0.4;
+  const [still, back, along] = [
+    pull(k => 0.9 * Math.min(1, k * 2), at),
+    pull(k => 0.9 * Math.max(0, k * 2 - 1), at),
+    pull(
+      k => 0.9 * Math.min(1, k * 2),
+      k => 0.4 - 0.3 * Math.max(0, 1 - k),
+    ),
+  ].map(hands => gesture(50, [...hands, go], 2).l);
+  for (const moving of [back, along])
+    assert.ok(Math.abs(level(moving, 1, 1.5) - level(still, 1, 1.5)) < 0.6, 'moving hands are no louder');
+  const crisp = x => edge(x, 1, 1.03);
+  assert.ok(crisp(back) > 1.03 * crisp(still), 'but still going back they are crisper');
+  assert.ok(crisp(along) !== crisp(still) && crisp(along) < 2.5 * crisp(still), 'and sliding is a little of its own');
+}
+{
+  // Drawn and held: heard while it moves, next to nothing once it stops, and nowhere a tick.
+  const hands = Array.from({ length: 180 }, (_, i) => ({
+    time: i / 60,
+    type: 'hold',
+    u: 0.4,
+    draw: Math.min(1, i / 60),
+  }));
+  const { l } = gesture(41, hands, 3);
+  assert.ok(level(l, 0.3, 0.95) > level(l, 1.5, 3) + 12, 'a hand at rest is quiet');
+  let loudest = 0;
+  for (let i = 1.5 * SR; i < 3 * SR; i++) loudest = Math.max(loudest, Math.abs(l[i]));
+  assert.ok(loudest < 0.012, `no tick at rest, ${loudest.toFixed(4)}`);
+}
+{
+  // Taking hold of a wire that rings: gone in a moment, but never chopped.
+  const { l } = gesture(
+    50,
+    [
+      { time: 0, type: 'loose', u: 0.3, power: 1 },
+      ...Array.from({ length: 60 }, (_, i) => ({ time: 0.5 + i / 60, type: 'hold', u: 0.45, draw: 0 })),
+    ],
+    1.5,
+  );
+  const after = level(l, 0.45, 0.5) - level(l, 0.52, 0.54);
+  assert.ok(after > 0.5 && after < 12, `a soft hand, ${after.toFixed(1)} dB in a thirtieth of a second`);
+  assert.ok(level(l, 1, 1.4) < level(l, 0.45, 0.5) - 14);
+}
+console.log('PASS the ring lasts and keeps its colour, hands are felt, a drawn wire at rest is quiet');
+
 if (process.argv.includes('--timing')) {
   const sr = 48000;
   for (const quality of ['high', 'low']) {
