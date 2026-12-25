@@ -132,6 +132,8 @@ export class WonGround {
           now[i] += gap * step;
           left = true;
         }
+        // Ground that has gone back to bare boards forgets how deep it lay, or the next piece beside it is drawn a stray edge.
+        if (!now[i] && !wanted[i]) seen[i] = depth[i] = -SHORE;
         if (seen[i] !== depth[i]) left = true;
         this.write(i);
       }
