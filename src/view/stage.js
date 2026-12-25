@@ -238,7 +238,7 @@ export class Stage {
     this.still = dt === 0;
     const { lights, camera, effects, characters, strings, bodies, backdrop } = this,
       slow = W.hitstop > 0 ? dt * SLOWED : dt;
-    const up = this.areas.pose(W.area, dt);
+    const up = this.areas.pose(W.area, W.finale, dt);
     this.lights.dim(up);
     this.postprocessing.lit = backdrop.uniforms.lit.value = up;
     this.ground.pose(W, dt);

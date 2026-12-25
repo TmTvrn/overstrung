@@ -1,6 +1,6 @@
 """Photographs the set from the game's camera.
 python -I photograph_room.py look <out.png> <width> <samples>      a graded still, for judging
-AREA=hammers (keys, pedals, concert) before either of these takes one of the other rooms, from areas.py.
+AREA=hammers (keys, keys-finale, pedals, concert, concert-finale) before either of these takes one of the other rooms, from areas.py.
 python -I photograph_room.py assets <assets dir> <width> <samples> [paint,env,glb,photo]    the pictures, and masters/set.glb and set.json for pack/"""
 import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +25,7 @@ def light(kind, name, d, **kw):
     o = link(bpy.data.objects.new(name, L)); o.location = B.G(*d['at']); o.rotation_euler = (B.G(*d.get('to', (0, 0, 0))) - o.location).to_track_quat('-Z', 'Y').to_euler(); return o
 
 def lights():
-    k = light('SPOT', 'key', KEY, spot_size=math.radians(58), spot_blend=1.0, shadow_soft_size=0.9)
+    k = light('SPOT', 'key', KEY, spot_size=math.radians(2 * KEY.get('cone', 29)), spot_blend=KEY.get('blend', 1.0), shadow_soft_size=0.9)
     light('AREA', 'cold', COLD, size=COLD['size']); light('AREA', 'fill', FILL, size=FILL['size'])
     # Things only reflections see: the lamp's shade and mouth, the window's panes, the room.
     shade = lathe('shade', [(0.9, 3.4), (1.2, 3.2), (3.4, 0.2), (3.5, 0.0), (3.3, 0.1), (1.1, 3.0), (0.8, 3.1)], 64, metal('shadebrass', (0.62, 0.38, 0.14), 0.3)); mouth = lathe('bulb', [(0, 0.6), (1.5, 0.6), (1.5, 0.9), (0, 1.0)], 40, plain('bulb', (1.0, 0.70, 0.40), 1, 0, 70))
@@ -100,7 +100,7 @@ if __name__ == '__main__':
         'camera': {'at': B.CAM['at'], 'to': B.CAM['to'], 'fov': B.FOV, 'aspect': 16 / 9}, 'over': OVER, 'photoFov': fov, 'size': [width, round(width * 9 / 16)],
         'photo': {'file': f'{SET}.webp', 'top': TOP, 'gamma': GAMMA, 'decode': 'linear = pow(texel, gamma) * top; load as NoColorSpace'}, 'paint': {'file': f'{SET}-paint.webp', 'gamma': 2.2, 'decode': 'linear = pow(texel, 2.2); or load as sRGB'},
         'env': {'file': ENV, 'top': ENVTOP, 'gamma': ENVGAMMA, 'at': [0, 0.8, 0], 'decode': 'linear = pow(texel, gamma) * top; equirect in three\'s own orientation'},
-        'key': {**un(KEY), 'cone': 29, 'blend': 1.0, 'radius': 0.9}, 'cold': un(COLD), 'fill': un(FILL), 'floor': [list(p) for p in B.ARENA],
+        'key': {'cone': 29, 'blend': 1.0, 'radius': 0.9, **un(KEY)}, 'cold': un(COLD), 'fill': un(FILL), 'floor': [list(p) for p in B.ARENA],
         'rim': {'felt': [0, 0.4, 0.35], 'iron': [0.34, 1.26, 0.85], 'about': '[starts, ends (outside the floor outline), height]'},
     }, open(os.path.join(MASTERS, f'{SET}.json'), 'w'), indent=1)
     print('files', {f: os.path.getsize(os.path.join(out, f)) // 1024 for f in os.listdir(out)})

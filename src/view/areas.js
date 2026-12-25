@@ -13,8 +13,12 @@ const LOOK = {
   keys: { gloss: 1, shade: [0.24, 0.22, 0.25], beam: [0.34, 0.55, 1] },
   pedals: { gloss: 0.35, shade: [0.27, 0.27, 0.27], beam: [0.5, 0.85, 0.75] },
   concert: { gloss: 1.8, shade: [0.32, 0.22, 0.22], beam: [1, 0.72, 0.45] },
+  // The same places by another light, for the last fight in them.
+  'keys-finale': { gloss: 1, shade: [0.2, 0.19, 0.26], beam: [0, 0, 0] }, // the candle is on the other side
+  'concert-finale': { gloss: 1.8, shade: [0.24, 0.24, 0.42], beam: [2.2, 2.1, 1.9] },
 };
 export const AREAS = Object.keys(LOOK);
+const LATE = '-finale';
 // seconds
 const DOWN = 0.4;
 const UP = 0.9;
@@ -38,18 +42,26 @@ export class Areas {
   /** Asked for once; after a stumble, again the next time somebody wants it. */
   fetch(id) {
     if (this.sets[id]) return Promise.resolve();
-    return (this.asked[id] ||= loadArea(id).then(
+    return (this.asked[id] ||= this.load(id).then(
       area => this.add(id, area),
       () => (this.asked[id] = null),
     ));
+  }
+  async load(id) {
+    if (!id.endsWith(LATE)) return loadArea(id);
+    const same = id.slice(0, -LATE.length);
+    await this.fetch(same);
+    if (!this.sets[same]) throw new Error(`${same} is missing`);
+    return loadArea(id, this.sets[same]);
   }
   /** The rest of them, one after another, while the title is up. */
   async fetchAll() {
     for (const id of AREAS) await this.fetch(id);
   }
   /** Every picture. Returns how far up the lights are, 0 to 1. A place that hasn't arrived is waited for with the lights on. */
-  pose(wanted, dt) {
-    const id = LOOK[wanted] ? wanted : HOME;
+  pose(wanted, finale, dt) {
+    let id = LOOK[wanted] ? wanted : HOME;
+    if (finale && LOOK[id + LATE]) id += LATE;
     if (id !== this.shown && this.sets[id]) {
       if (this.cut) this.lit = 0;
       else this.lit = Math.max(0, this.lit - dt / DOWN);
