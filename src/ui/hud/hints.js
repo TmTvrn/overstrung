@@ -43,12 +43,14 @@ const defeated = kind => e => e.type === 'die' && e.champion && e.kind === kind;
 const breaks = kind => e => e.type === 'die' && e.kind === kind;
 
 /** In order of need: the first that is due is the one that is said. `after`: what has to have been learnt before.
-    `always`: said as often as it is needed, because there is no other way past. */
+    `always`: said as often as it is needed, because there is no other way past.
+    `soon`: the moment for it passes, so it doesn't wait its turn. It takes the place of one that can. */
 const LESSONS = [
   { name: 'key', always: true, due: sees('key'), done: breaks('key') },
-  { name: 'out', due: heldIn, done: closes },
+  { name: 'out', soon: true, due: heldIn, done: closes },
   {
     name: 'ring',
+    soon: true,
     due: F => F.cells.some(c => c.tuned && c.sprung && c.enemies.length),
     done: e => e.type === 'chord' && e.cause === 'dash',
   },
@@ -64,15 +66,25 @@ const LESSONS = [
   { name: 'conductor', due: champion('fork'), done: defeated('fork') },
   { name: 'bell', due: sees('bell'), done: breaks('bell') },
   // What she wants with them matters more than how to beat her, so it is said first.
-  { name: 'starve', due: F => sees('mother')(F) && sees('bunny')(F), done: breaks('mother') },
+  { name: 'starve', soon: true, due: F => sees('mother')(F) && sees('bunny')(F), done: breaks('mother') },
   { name: 'mother', due: sees('mother'), done: e => e.type === 'vault' },
-  { name: 'moth', due: F => F.enemies.some(f => f.kind === 'moth' && f.mode === 'chew'), done: breaks('moth') },
+  {
+    name: 'moth',
+    soon: true,
+    due: F => F.enemies.some(f => f.kind === 'moth' && f.mode === 'chew'),
+    done: breaks('moth'),
+  },
   { name: 'crash', due: sees('cymbal'), done: breaks('cymbal') },
   { name: 'pins', always: true, due: stubborn, done: breaks('cushion') },
-  { name: 'trap', due: F => F.offered > 0.5 && !holding(F), done: closes },
-  { name: 'haul', due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
-  { name: 'open', due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
-  { name: 'loose', due: F => holding(F) && inHand(F)?.loads > 0, done: e => e.type === 'loose' && e.count > 0 },
+  { name: 'trap', soon: true, due: F => F.offered > 0.5 && !holding(F), done: closes },
+  { name: 'haul', soon: true, due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
+  { name: 'open', soon: true, due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
+  {
+    name: 'loose',
+    soon: true,
+    due: F => holding(F) && inHand(F)?.loads > 0,
+    done: e => e.type === 'loose' && e.count > 0,
+  },
   {
     name: 'bunny',
     due: sees('bunny'),
@@ -95,6 +107,7 @@ const LESSONS = [
   { name: 'parry', after: 'loose', due: F => F.wave > 2 && danger(F), done: e => e.type === 'twang' && e.parry },
 ];
 const READ = 1.6; // seconds a hint stays, at least, once it is up
+const GLANCE = 0.4; // and the least it stays before one that can't wait takes its place
 const TIRED = 12; // and at most: then it lets you be
 const REST = 5; // seconds between one hint and the next
 const TELLS = 2; // times it will say a thing you don't do
@@ -148,29 +161,42 @@ export class Hints {
       if (this.now === lesson) this.learnt = true;
     }
     if (!this.on) return;
+    this.quiet -= dt;
     if (this.now) {
       this.up += dt;
       const stale = this.up > READ && !this.now.due(F);
       if (!clear || stale || this.up > TIRED || (this.learnt && this.up > READ * 0.5)) {
         this.quiet = this.learnt ? 0.6 : REST;
         this.drop();
+      } else if (
+        this.up > GLANCE &&
+        this.pick(F, floor, true, this.now.soon ? LESSONS.indexOf(this.now) : LESSONS.length)
+      ) {
+        if (this.up < READ) this.told[this.now.name]--; // nobody has had time to read it
+        this.drop();
       }
       return;
     }
-    if (!clear || (this.quiet -= dt) > 0 || this.line.shown) return;
-    for (let i = 0; i < LESSONS.length; i++) {
+    if (!clear || this.line.shown) return;
+    const all = LESSONS.length;
+    const lesson = this.pick(F, floor, true, all) || (this.quiet <= 0 && this.pick(F, floor, false, all));
+    if (!lesson) return;
+    this.told[lesson.name] = (this.told[lesson.name] || 0) + 1;
+    this.now = lesson;
+    this.learnt = false;
+    this.up = 0;
+    this.line.write(fillIn(TEXT.hints[lesson.name], this.names()));
+    this.line.want = 1;
+  }
+  /** The first thing worth saying, of the first `most`. `soon`: only what can't wait. */
+  pick(F, floor, soon, most) {
+    for (let i = 0; i < most; i++) {
       const lesson = LESSONS[i];
       const { name, after } = lesson;
-      if (!!lesson.floor !== floor) continue;
+      if (!!lesson.floor !== floor || (soon && !lesson.soon)) continue;
       if ((!lesson.always && (this.told[name] || 0) >= TELLS) || this.records.taught(name)) continue;
-      if ((after && !this.records.taught(after)) || !lesson.due(F)) continue;
-      this.told[name] = (this.told[name] || 0) + 1;
-      this.now = lesson;
-      this.learnt = false;
-      this.up = 0;
-      this.line.write(fillIn(TEXT.hints[name], this.names()));
-      this.line.want = 1;
-      return;
+      if ((!after || this.records.taught(after)) && lesson.due(F)) return lesson;
     }
+    return null;
   }
 }
