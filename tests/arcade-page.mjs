@@ -141,7 +141,12 @@ try {
       if (w.percent > 0 && ground.now.some(v => v > 0.8)) inlaid = true;
       if (w.secured && wins.length < w.round) wins.push([game.ui.wave.gold.textContent, w.shield]);
     }
-    return { wins, lesson, cleared, inlaid, reused: texture === ground.texture };
+    // Let every trace of the last real claim fade before a fresh cut.
+    // Old panel depths would leave a stray gold line on the open floor.
+    const bare = { claimed: [], territory: true, player: film.W.player };
+    for (let i = 0; i < 60; i++) ground.pose(bare, 1 / 20);
+    const clean = !ground.bytes.some(Boolean);
+    return { wins, lesson, cleared, inlaid, clean, reused: texture === ground.texture };
   });
   assert.deepEqual(contest, {
     wins: [
@@ -152,6 +157,7 @@ try {
     lesson: true,
     cleared: true,
     inlaid: true,
+    clean: true,
     reused: true,
   });
   // Both finales relight the current set. Test the actual wave transition,
@@ -188,9 +194,48 @@ try {
     }, wave);
     assert.deepEqual(lighting, [room, room + '-finale', 1, true, true, room]);
   }
+  const before = await page.evaluate(() => localStorage.getItem('overstrung.records'));
+  assert(before, 'a tour save exists before practice');
+  await page.goto(g.url + '?test&film&practice&dpr=1');
+  await page.waitForFunction('window.ready');
+  const practice = await page.evaluate(async () => {
+    const { ui, session } = game;
+    const idle = { mx: 0, mz: 0, fire: false, aim: 0, dash: false };
+    const advance = frames => {
+      for (let n = 0; n < frames; n++) {
+        session.tick(idle);
+        if (n % 3 === 2) session.pose(1, 1 / 20);
+      }
+    };
+    const stages = [];
+    const { hurtPlayer } = await import('/src/sim/combat.js');
+    for (const name of ['Split the Keys', 'Curtain Call']) {
+      ui.menu.named(name).pick();
+      advance(90);
+      stages.push([game.W.wave, game.W.rounds, game.W.territory]);
+      game.W.player.hp = 1;
+      game.W.player.safe = 0;
+      hurtPlayer(game.W, 0, 0);
+      session.interpolation.take(game.W);
+      advance(180);
+      ui.menu.row.pick();
+      stages.push([game.W.startWave, game.W.tally.score]);
+      session.quit();
+    }
+    return { stages, save: localStorage.getItem('overstrung.records') };
+  });
+  assert.deepEqual(practice, {
+    stages: [
+      [10, 2, true],
+      [9, 0],
+      [17, 3, true],
+      [16, 0],
+    ],
+    save: before,
+  });
   assert.deepEqual(g.problems, []);
   console.log(
-    'PASS tap, reload, hold, territory HUD, coaching clearance, Keys checkpoint and both finale lighting changes',
+    'PASS tap, reload, hold, territory HUD, coaching clearance, Keys checkpoint, finale lighting and isolated practice',
   );
 } finally {
   await g.close();

@@ -40,10 +40,15 @@ export class Title {
       },
     });
     showBest();
-    const play = new Action(list, words.play, () => ui.act.start());
-    play.element.append(best);
-    const rows = [play];
-    if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));
+    const rows = [];
+    if (ui.practice) {
+      for (const { name, wave } of ui.practice) rows.push(new Action(list, name, () => ui.act.start({ wave })));
+    } else {
+      const play = new Action(list, words.play, () => ui.act.start());
+      play.element.append(best);
+      rows.push(play);
+      if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));
+    }
     rows.push(this.level);
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));

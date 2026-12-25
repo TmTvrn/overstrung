@@ -19,6 +19,8 @@ npx http-server .
 
 A gamepad works too: sticks to move and aim, right trigger to string, right bumper to dash, Start to pause. Every key can be changed.
 
+**Try the fencing rounds** by adding `?practice` to the local address. Pick **Split the Keys** or **Curtain Call** on the title screen. Each starts with full health and continues into the rest of the tour. Use **Start again** to repeat the challenge or quit to choose the other one. Practice keeps its scores, lessons and stage unlocks in memory until you close or reload the page. Open the address without `?practice` to return to your saved tour.
+
 ## What it is
 
 One verb used four ways. The wire is a **shield** when it stands, a **paddle** at the last instant, a **slingshot** in your hands, and a **trap**. Shut something in a small space, be outside it yourself, and it rings like a chord and shakes it apart.

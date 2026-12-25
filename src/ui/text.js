@@ -122,7 +122,7 @@ export const TEXT = {
     claim: 'Tap {fire} to divide the floor. Fence off 70% each round',
     bunch: 'Keep marbles together in one pocket for bonus points',
     captain: 'Catch the sweep. Trap the Captain when it tumbles',
-    conductor: 'Dodge the last bolt. Step into the gap behind the first two',
+    conductor: 'Dodge the third bolt',
     charged: 'Trap bonus! Catch a shot. Your next throw pierces',
     gear: 'Catch a gear. Throw it to skip between two targets',
     bolt: 'Catch a bolt. Throw it into a crowd to hit them all',

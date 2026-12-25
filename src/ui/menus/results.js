@@ -45,6 +45,10 @@ export class Results {
     createElement('span', '', stamp, verdict(report));
     this.stamp = stamp;
     const box = createElement('div', 'ov-rows', paper);
+    if (ui.practice) {
+      const rows = [new Action(box, TEXT.pause.restart, () => ui.act.restart())];
+      return { box, rows, foot: [['back', TEXT.pause.quit]] };
+    }
     const rows = [];
     const stop = stopAt(report.wave);
     if (!won && !encore && stop > 0)

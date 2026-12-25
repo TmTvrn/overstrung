@@ -87,6 +87,9 @@ const WAVES = [
   },
   { name: 'The Metronome', groups: [['metronome']] },
 ];
+
+// The practice menu starts immediately before the real announcement.
+export const floorStarts = WAVES.flatMap(({ territory, name }, wave) => (territory ? [{ name, wave }] : []));
 // seconds
 const BREATH = 2.2; // between waves
 const BEAT = 0.8; // between groups
