@@ -47,6 +47,7 @@ try {
       again: () => agains++,
       pause() {},
       hear() {},
+      expect() {},
       ui() {},
     };
     press('Enter');
