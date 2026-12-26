@@ -34,6 +34,7 @@ export const soundboard = {
     P.dir = Math.atan2(W.odds(-3.4, 3.4) - P.z, -side * FLOOR.half * 0.5 - P.x);
   },
   begins(W, P) {
+    aim(W, P);
     P.ball = shoot(W, P.x, P.z, P.dir, ROLL.speed, { ammo: 'castor', lies: true, stay: true, r: SIZE }).id;
   },
   runs(W, P) {
@@ -49,6 +50,16 @@ export const soundboard = {
     for (const q of W.shots) if (q.id === P.ball && !q.held) q.dead = true;
   },
 };
+
+/** Never at you. But if somebody is standing about in front of it, that is the way it was going. */
+function aim(W, P) {
+  let least = Infinity;
+  for (const f of W.enemies) {
+    if (!stands(f) || Math.abs(f.x - P.x) < 3) continue;
+    const off = hyp(f.x - P.x, f.z - P.z);
+    if (off < least) [least, P.dir] = [off, Math.atan2(f.z - P.z, f.x - P.x)];
+  }
+}
 
 const FROM = [0.5, 0.5];
 const TO = [0.5, 0.5];
