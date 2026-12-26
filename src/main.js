@@ -55,6 +55,7 @@ const act = {
   restart: () => session.restart(),
   resume: () => session.pause(false),
   quit: () => session.quit(),
+  bows: then => session.bows(then),
   set: (key, value) => settings.set(key, value),
   fullscreen: () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),

@@ -16,7 +16,7 @@ export class Company {
     for (const name of this.names) name.cut(0);
   }
   /** `project`: the stage's camera. */
-  update(F, project, dt) {
+  update(F, project, dt, watching) {
     const { bows } = F;
     if (!bows) return;
     const here = F.enemies;
@@ -31,7 +31,7 @@ export class Company {
       this.names[0].element.textContent = TEXT.tuner;
     }
     this.names.forEach((name, i) => {
-      name.want = i < bows.named || (!i && bows.you) ? 1 : 0;
+      name.want = watching && (i < bows.named || (!i && bows.you)) ? 1 : 0;
       name.step(dt);
       const f = here[i] || (!i && bows.you && F.player);
       if (!name.shown || !f) return;

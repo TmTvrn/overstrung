@@ -151,12 +151,12 @@ export class UserInterface {
 
   /** The whole company comes back on. Whatever was to be read afterwards is kept for them, and `then` is what follows. */
   bow(then) {
-    const { report, over } = this;
+    const { report, over, ended } = this;
     this.records.bow();
     this.titles.show(false);
     this.fresh();
     this.then = () => {
-      Object.assign(this, { report, over });
+      Object.assign(this, { report, over, ended });
       then();
     };
     this.bowing = 0;
@@ -376,8 +376,9 @@ export class UserInterface {
   /** The company, then you, then the name of it all. */
   applaud(F, dt) {
     const { bows } = F;
-    this.company.update(F, this.project, dt);
-    if (this.screen !== 'bows') {
+    const watching = this.screen === 'bows';
+    this.company.update(F, this.project, dt, watching);
+    if (!watching) {
       this.star.want = this.billing.want = 0;
       return;
     }
