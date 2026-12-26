@@ -55,7 +55,7 @@ function shaken(W) {
   if (!n) return;
   W.owed += n;
   const { plate } = W.fittings;
-  if ((W.owed < (plate ? 2 : EVERY) && n < 2) || W.charms.length > (plate ? 2 : 0)) return;
+  if ((W.owed < (plate ? 1 : EVERY) && n < 2) || W.charms.length > (plate ? 2 : 0)) return;
   W.owed = 0;
   const kind = choose(W);
   const a = Math.atan2(W.player.z - last.z, W.player.x - last.x);

@@ -52,9 +52,9 @@ export const TEXT = {
       snail: ['Snail', 'While you draw a wire, their shots crawl'],
       pigeon: ['Homing Pigeon', 'What you parry flies to someone, and through them'],
       anchor: ['Anchor', 'A trap drags the neighbours against its wires'],
-      sustain: ['Clapper', 'A trap goes on ringing while it holds someone'],
-      twinbarrel: ['Twin Barrels', 'A trap can load Overdrive twice'],
-      plate: ['Collection Plate', 'Every second one trapped drops a charm'],
+      clapper: ['Clapper', 'Spring a trap and your other wires spit lead'],
+      twinbarrel: ['Twin Barrels', 'One trap loads Overdrive twice'],
+      plate: ['Collection Plate', 'Everyone you trap drops a charm'],
       piggy: ['Piggy Bank', 'Trap two at once and win back a turn of wire'],
     },
   },
@@ -144,7 +144,7 @@ export const TEXT = {
     won: { 0: 'Grand', 2: 'Tempered', 4: 'Upright', 99: 'Honky-tonk' },
     lost: { 2: 'Flat', 4: 'Muted', 99: 'Suspended' },
     /** How many stops of the road are behind you. */
-    travelled: { 1: 'Stray', 4: 'Busker', 7: 'Roadie', 8: 'So close', 9: 'Headliner', 17: 'Old hand', 999: 'Legend' },
+    travelled: { 1: 'Stray', 4: 'Busker', 7: 'Roadie', 8: 'So close', 9: 'Maestro', 17: 'Old hand', 999: 'Legend' },
     /** An encore only ever ends one way, so it is judged by how long it went on. */
     encored: { 2: 'Piano', 4: 'Mezzo', 7: 'Forte', 999: 'Fortissimo' },
   },

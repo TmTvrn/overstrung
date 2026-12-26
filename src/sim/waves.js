@@ -3,7 +3,7 @@ import { INSTRUMENTS, STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { NIGHTS } from './instruments/index.js';
 import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
-import { atCrossroads, crossroads, harden, readBill } from './road/index.js';
+import { atCrossroads, crossroads, harden, readBill, rests } from './road/index.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { FLOOR, depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
@@ -100,7 +100,7 @@ function announce(W, at) {
   W.round = W.territory ? 1 : 0;
   W.rounds = W.territory ? wave.groups.length : 0;
   if (wave.rail) standOld(W, ...wave.rail);
-  if (W.road ? W.road.stop !== was && W.road.stop % 3 === 0 : W.wave > 1) mend(W);
+  if (W.road ? W.road.stop !== was && rests(W.road) : W.wave > 1) mend(W);
   if (!W.encore && W.wave > 1 && W.area !== from) mend(W); // whoever kept the last stop has paid for another turn
   at.fresh = false;
   at.groups = wave.groups;

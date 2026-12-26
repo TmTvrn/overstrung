@@ -2,6 +2,7 @@
     you have chosen, small, hung round your reel. */
 import * as THREE from 'three';
 import { platesOf } from '../../shared/fittings.js';
+import { onFloor } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { COPPER } from './colours.js';
 import { Chunks } from './chunks.js';
@@ -152,7 +153,7 @@ export const FITTING_EFFECTS = {
     const now = effects.clock.value;
     effects.flash(e.x, 0.9, e.z, 1.7, 1.1, 0.12);
     along(e.a, e.b, (x, z, i) => {
-      effects.air.throw(GLEAM, now, 0.26, x, 0.8, z, 0, 0, 0, FIRE, 1.1, 1.5, 0.5, 0);
+      effects.air.throw(GLEAM, now, 0.26, x, 0.8, z, 0, 0, 0, FIRE, 0.34, 0.85, 0.5, 0);
       effects.sparks(x, z, 4, 8);
       if (i % 2) effects.smoke(x, z, 1, 1.8, 0.2, 0.5, 0.12);
     });
@@ -175,10 +176,13 @@ export const FITTING_EFFECTS = {
   /** The air goes in with them. */
   dragged(effects, e) {
     const now = effects.clock.value;
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const [x, z] = [Math.cos(a), Math.sin(a)];
-      effects.air.throw(STREAK, now, 0.3, e.x + x * 5, 0.6, e.z + z * 5, -x * 13, 0, -z * 13, GLOW, 0.9, 0.08, 0, 0);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const [ux, uz] = [Math.cos(a), Math.sin(a)];
+      const [x, z] = [e.x + ux * 3.4, e.z + uz * 3.4];
+      if (!onFloor(x, z)) continue;
+      effects.air.throw(STREAK, now, 0.22, x, 0.6, z, -ux * 1.5, 0, -uz * 1.5, GLOW, 0.8, 0.045, 0, 0);
+      effects.gust(x, z, a + Math.PI, 0.2, 1, 5, 0.4, 0.07);
     }
   },
   spur(effects, e) {

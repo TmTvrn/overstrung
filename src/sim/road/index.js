@@ -30,13 +30,14 @@ const FENCED = 0.5; // how often a lap has a floor to divide in it, at each of t
 
 /** How it gets harder, from the first stop to the last, and then again for each lap. As in LEVELS: tell and rest shorter, shot faster. */
 const CLIMB = {
-  purse: [4.4, 11, 3],
-  crowd: [4, 6, 1],
-  rest: [0.85, 0.56, -0.08],
-  tell: [1, 0.84, -0.05],
-  shot: [1.05, 1.2, 0.06],
+  purse: [4.9, 10.4, 10],
+  crowd: [4, 6, 3],
+  rest: [0.78, 0.58, -0.16],
+  tell: [1, 0.84, -0.12],
+  shot: [1.08, 1.18, 0.17],
 };
-const LEAST = { rest: 0.45, tell: 0.68 };
+const PACKED = 8; // more than this and nobody could say what hit them
+const LEAST = { rest: 0.36, tell: 0.62 };
 const climb = ([from, to, lap], road, stop) => from + ((to - from) * stop) / (STOPS - 1) + lap * road.lap;
 
 /** `lap` and what you had on you come from the last one, if this isn't the first. */
@@ -100,8 +101,8 @@ function drawStops(chance) {
 function writeStop(chance, road, i, used) {
   const { id, instrument } = road.stops[i];
   const purse = climb(CLIMB.purse, road, i);
-  const crowd = Math.round(climb(CLIMB.crowd, road, i));
-  const many = i < 2 ? 2 : 3;
+  const crowd = Math.min(PACKED, Math.round(climb(CLIMB.crowd, road, i)));
+  const many = (i < 2 ? 2 : 3) + Math.min(2, road.lap);
   const mixed = groups => writeEncounter(chance, { n: i + road.lap * STOPS, purse, groups, crowd, used });
   if (i === STOPS - 1) {
     const { name, groups } = NIGHTS[instrument].waves.at(-1);
@@ -111,9 +112,11 @@ function writeStop(chance, road, i, used) {
     const who = HEADLINERS[SMALL.indexOf(i)].filter(h => (!h.only || h.only === id) && !used.has(h.name));
     const { name, groups } = pick(chance, who);
     used.add(name);
-    return [mixed(many), { name, groups }];
+    // Second time round they have made friends.
+    const friends = road.lap ? [mixed(1).groups[0]] : [];
+    return [mixed(many), { name, groups: [...groups, ...friends] }];
   }
-  const list = [mixed(2), mixed(many)];
+  const list = [mixed(2 + Math.min(1, road.lap)), mixed(many)];
   if ((i === 3 || i === 6) && chance() < FENCED)
     list[1] = {
       name: i === 3 ? 'Divide and Rule' : 'Share and Share Alike',
@@ -133,6 +136,9 @@ export function harden(W) {
   for (const name of ['rest', 'tell', 'shot'])
     rules[name] = easy[name] * Math.max(LEAST[name] || 0, climb(CLIMB[name], road, road.stop));
 }
+
+/** Does this stop give you a turn of wire back? Every third does, and once is all you get on a second lap. */
+export const rests = ({ lap, stop }) => (lap ? stop === 4 : stop % 3 === 0);
 
 /** The next encounter, or nothing yet: a stop that has been won is paid for first. */
 export function readBill(W) {

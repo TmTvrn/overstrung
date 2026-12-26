@@ -3,6 +3,7 @@ import { ARENA, FLOOR, toRim } from '../../shared/arena.js';
 import { createPocket, cutBeyond, wouldShut } from '../../shared/pocket.js';
 import { insidePolygon } from '../../shared/polygon.js';
 import { stringMeant } from '../../shared/reach.js';
+import { wiresOf } from '../../sim/strings/weapon.js';
 import { TUNE } from '../../sim/tuning.js';
 import { trapSize } from '../../sim/charms.js';
 
@@ -95,7 +96,7 @@ export class TrapPlan {
       up++;
       if (s.mode === 'set') oldest ||= s.id;
     }
-    if (up < TUNE.most || !fresh) oldest = 0;
+    if (up < wiresOf(W) || !fresh) oldest = 0;
     bodies.length = 0;
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];

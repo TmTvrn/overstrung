@@ -568,7 +568,7 @@ const DRAWN = {
       return plate(s > 0 ? p : p.reverse(), 0.07, -0.07);
     }),
   ],
-  sustain: () => [
+  clapper: () => [
     plate(
       smoothly(
         [

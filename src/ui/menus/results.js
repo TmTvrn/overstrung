@@ -15,7 +15,7 @@ const upTo = (named, n) => named[Object.keys(named).find(most => n <= most)];
 /** `W.tally`, or as much of it as there is. */
 export function runOf(W) {
   const { time = W.t, score, trapped, parries, best, hurts } = W.tally || {};
-  if (W.road) return { stops: stopsOf(W), score, trapped, parries, best, hurts };
+  if (W.road) return { stops: stopsOf(W), score, trapped, parries, hurts };
   return { wave: W.encore ? W.wave : undefined, time, score, trapped, parries, best, hurts };
 }
 /** How far down the road, counting every lap: the stop you fell at isn't one you have passed, but you got there. */
@@ -59,8 +59,8 @@ export class Results {
       return { box, rows, foot: [['back', TEXT.pause.quit]] };
     }
     if (road) {
-      const rows = [new Action(box, words.setOut, () => ui.act.start({ road: true, day: report.day }))];
-      if (won) rows.unshift(new Action(box, words.lap, () => ui.act.goOn()));
+      const rows = won ? [new Action(box, words.lap, () => ui.act.goOn())] : [];
+      rows.push(new Action(box, words.setOut, () => ui.act.start({ road: true, day: report.day })));
       return { box, rows, foot: [['back', TEXT.pause.quit]] };
     }
     const rows = [];

@@ -14,9 +14,9 @@
 //   snail        while you draw, what they have thrown crawls
 //   pigeon    what you parry goes straight to somebody, and out the other side
 //   anchor     a trap drags the neighbours against its wires
-//   sustain      a trap goes on ringing while it holds anybody
+//   clapper      spring a trap, and all your other wires spit lead
 //   twinbarrel   a trap loads overdrive twice
-//   plate        every second one trapped leaves a charm
+//   plate        everyone trapped leaves a charm
 //   piggy       two in one trap is worth a turn of wire
 import { hitEnemy, mend } from '../combat.js';
 import { depthInside } from '../../shared/arena.js';
@@ -44,7 +44,7 @@ export const FITTINGS = {
   snail: {},
   pigeon: {},
   anchor: {},
-  sustain: { rare: true },
+  clapper: { rare: true },
   twinbarrel: {},
   plate: { rare: true },
   piggy: { rare: true },
@@ -77,7 +77,6 @@ const DRAG = { reach: 5.5, speed: 15, stun: 1.1 };
 /** The great ones have their own ways of being moved. */
 const GREAT = ['dice', 'kasa'];
 const light = f => ENEMIES[f.kind].weight <= 2 && !GREAT.includes(f.kind);
-const HUM = 1.5; // seconds between one ring and the next, sustained
 const STITCH = 2; // a dash shorter than this has nothing to sew
 export const PULL = { reach: 6.5, turn: 5.5 }; // units, and radians a second: a lodestone
 
@@ -90,8 +89,10 @@ export function stepFittings(W) {
   for (let i = 0; i < W.events.length; i++) {
     const e = W.events[i];
     if (e.type === 'cut' && fittings.shortfuse) goOff(W, e);
-    else if (e.type === 'chord' && e.cause === 'close' && fittings.anchor) drag(W, e);
-    else if (e.type === 'die' && e.by === 'chord') trapped++;
+    else if (e.type === 'chord' && e.cause === 'close') {
+      if (fittings.anchor) drag(W, e);
+      if (fittings.clapper) answer(W, e);
+    } else if (e.type === 'die' && e.by === 'chord') trapped++;
   }
   if (trapped > 1 && fittings.piggy) mend(W);
 }
@@ -192,16 +193,12 @@ export function nearestTo(W, x, z) {
   return best;
 }
 
-/** Is a trap due to ring again by itself? */
-export function hums(W, c) {
-  if (!W.fittings.sustain || !c.tuned || !c.sprung || !c.enemies.length) {
-    c.hum = 0;
-    return false;
-  }
-  c.hum = (c.hum || 0) + DT;
-  if (c.hum < HUM) return false;
-  c.hum = 0;
-  return true;
+/** The bell has been struck, and every wire that has no part in the trap answers. */
+function answer(W, e) {
+  const { strings } = W.cells[e.cell] || {};
+  if (!strings) return;
+  for (const s of W.strings)
+    if (s.mode === 'set' && !strings.includes(s.id)) strum(W, s, (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2);
 }
 
 const WADE = 0.38; // what is left of a walk, in silk

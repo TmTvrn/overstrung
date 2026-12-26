@@ -60,7 +60,7 @@ export class Arcade {
       return;
     }
     const played = F.marcato ? TEXT.charms.marcato[1] : '';
-    const on = [F.overdrive ? 'Overdrive' : '', played];
+    const on = [F.overdrive ? (F.spare ? 'Overdrive ×2' : 'Overdrive') : '', played];
     for (const kind in F.playing) if (F.playing[kind]) on.push(TEXT.charms[kind][1] + ' ' + Math.ceil(F.playing[kind]));
     if (!F.player.string) {
       write(this.load, on.filter(Boolean).join('  ·  '));

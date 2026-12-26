@@ -90,6 +90,13 @@ Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced e
 
 `src/sim/waves.js` defines the groups and any diagonal bank for each encounter. An old wire can help complete a trap and falls away after the first closure. Clean the previous territory board before placing the next bank. The Captain, Conductor and Shears use the Thimble, Fork and Scissors with `champion` set. The same flag on a death event lets the HUD distinguish them from ordinary enemies. Both new champions can be interrupted or beaten with one clean trap.
 
+## The road
+The other way to play, open once the piano is won. `createWorld({ road: true })` draws nine stops from every instrument, with their own chance (`drawRoad` in `src/sim/road/index.js`), and keeps them in `W.road`: `stops`, the `bill` of encounters, which `stop` you are at, the `order` you picked your parts up in, and the `parts` lying there to choose from. On the tour `W.road` is null and `W.fittings` is empty, and nothing in `sim/road/` runs.
+
+`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/road.mjs`, which won't pass without all of them.
+
+After a win `nextLap(W)` is what to pass as `road` for another lap. Today's road is an ordinary one whose seed is the date; the rules never look at a clock.
+
 ## The world
 An old concert grand, lid up, half restrung, at night in a restorer's workshop. One warm work lamp from the upper left, cold window light from behind right. Seen from a thumb's height scaled up: gilded cast iron, amber spruce with real grain, moth-eaten crimson felt, copper-wound bass strings, blued steel pins, brass, black lacquer, a century of dust.
 
@@ -111,7 +118,7 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
 
 ## Space
-`src/shared/arena.js` has the five floors (`FLOORS`, one outline for each stop), the string height and the camera. `step` and `createWorld` call `useFloor(W.area)`, and `ARENA`, `EDGES`, `keepIn`, `toRim`, `rimAt`, `sees` and `wayTo` then speak of that floor: read them live, never keep a copy. Walls may jut in. A string runs from its middle to the first wall each way, so it can stop short of the far side, and `cutBeyond` in `pocket.js` cuts a space by the string itself and not by its line. Each nook a wall makes is smaller than a trap (`TUNE.tuned`), so one string shuts it. All five floors have about the same area. Wire does not carry over from one stop to the next. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
+`src/shared/arena.js` has the floors (`FLOORS`, one outline for each stop), the string height and the camera. `step` and `createWorld` call `useFloor(W.area)`, and `ARENA`, `EDGES`, `keepIn`, `toRim`, `rimAt`, `sees` and `wayTo` then speak of that floor: read them live, never keep a copy. Walls may jut in. A string runs from its middle to the first wall each way, so it can stop short of the far side, and `cutBeyond` in `pocket.js` cuts a space by the string itself and not by its line. Each nook a wall makes is smaller than a trap (`TUNE.tuned`), so one string shuts it. All five floors have about the same area. Wire does not carry over from one stop to the next. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
 
 Model at the size in the first two columns. The view then scales each by `SIZE` in `src/shared/arena.js`, because at true size they were too small to read. The rules use the last column.
 
@@ -139,6 +146,7 @@ W.area, W.finale, W.startWave, W.shield, W.overdrive
 W.territory, W.round (one-based during fencing), W.rounds, W.claimed (empty polygons), W.percent, W.secured, W.floorBonus
 W.tally.score, W.tally.streak (trap finishes since last damage, capped at five)
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
+W.road, W.fittings (parts worn, by kind: how many), W.spare (a second overdrive)   see The road
 W.events  [] refilled every tick
 ```
 `player.maxHp` is 7, 5 or 4 by level. `shot.spent`: seconds since a thrown shot did its work, up to 0.5; harmless, cooling, about to go. Any walker's `leans`: id of the string it is up against, or 0. More than one string can be in flight. In an encore (`W.encore`) the metronome starts at `phase` 2, can come more than once, and nothing is ever `won`.
@@ -153,6 +161,7 @@ spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,d
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent,round,rounds,bunched} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z} crash{enemy,x,z} (cymbals)
+parts{kinds} fitted{kind,x,z} partLeft{kind,x,z}   fuse{x,z,a,b} strum{string,x,z,dir} stitch{string,x,z,dir} bumper{string,x,z,dir} dragged{x,z} spur{x,z} (what the parts do)
 ```
 
 ## How the pieces meet
@@ -170,7 +179,7 @@ sound   hear(W, dt)  reset()  configure(settings)  pause(on)  ui(name)
         wires.active: whether the wires speak for themselves just now   wires.start({ way, quality, timeline }) for the tools
 ui      update(F, dt)  configure(settings)  title(on)  show(screen)  input(word)  key(code)  useDevice(device)
 input   read(player) -> what the rules take   poll(now)   and tells its listener: onWord, onKey, onDevice
-rules   createWorld({ seed, wave, level, encore })  step(W, input)
+rules   createWorld({ seed, wave, level, encore, instrument, road })  step(W, input)
 ```
 
 **Two voices for the wires.** Everything you hear is started by `audio/` from the events, except the wires themselves: those are worked out as you touch them, in an AudioWorklet that is told each tick what is held, how far, and what was struck (`physical/port.js`). The engine that played them before is all still there and takes over in the same tick if the worklet is missing, breaks or can't keep up; the player can choose it too (Options, Sound, Wire: Classic). One flag decides, `audio.wires.active`, and it is only ever asked as `silent:`, on the few sounds a wire now makes for itself. Any other note on the wire in the wires' lane (a trap's chord, a parry) is played as usual by the one and sung by the other: `note` in `audio/index.js` sees to it. A silent sound still rolls its dice, so both voices play the same game. If you add a sound to `reactions/string-events.js`, ask whether the wire already says it.
