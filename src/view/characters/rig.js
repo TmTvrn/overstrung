@@ -30,7 +30,8 @@ class Joint extends THREE.Object3D {
   }
 }
 
-/** Joins copies of modelled parts into one geometry. `parts`: [{ mesh, bone, iris? }]; iris(x, y, z, part) gives [x, y] on an eye, or null. */
+/** Joins copies of modelled parts into one geometry. `parts`: [{ mesh, bone, iris?, coat? }]; iris(x, y, z, part) gives [x, y] on an eye, or null;
+    coat(x, part) says whether it is brass that may be done over. */
 export function join(parts) {
   let n = 0,
     k = 0;
@@ -45,7 +46,7 @@ export function join(parts) {
     index = new (n > 65535 ? Uint32Array : Uint16Array)(k);
   let v = 0,
     t = 0;
-  for (const { mesh, bone: b, iris } of parts) {
+  for (const { mesh, bone: b, iris, coat } of parts) {
     const { position: p, normal: m, uv: u } = mesh.geometry.attributes,
       from = mesh.geometry.index;
     for (let i = 0; i < from.count; i++) index[t++] = v + from.getX(i);
@@ -54,7 +55,10 @@ export function join(parts) {
       normal.set([m.getX(i), m.getY(i), m.getZ(i)], v * 3);
       uv.set([u.getX(i), u.getY(i)], v * 2);
       const eye = iris && iris(p.getX(i), p.getY(i), p.getZ(i), mesh.name);
-      bone.set([b, (eye?.[0] ?? 0) * 1000, (eye?.[1] ?? 0) * 1000, eye ? 1 : 0], v * 4);
+      bone.set(
+        [b, (eye?.[0] ?? 0) * 1000, (eye?.[1] ?? 0) * 1000, eye ? 1 : coat?.(p.getX(i), mesh.name) ? -1 : 0],
+        v * 4,
+      );
     }
   }
   const g = new THREE.BufferGeometry();
@@ -75,7 +79,7 @@ function boxOf(mesh) {
 
 /** What every copy of a character shares: its geometry, its joints as modelled, and the box round each part. */
 export class RigTemplate {
-  constructor(scene, look = {}, iris = null) {
+  constructor(scene, look = {}, iris = null, coat = null) {
     this.joints = [];
     this.look = look;
     const parts = [];
@@ -86,7 +90,7 @@ export class RigTemplate {
         this.joints.push({ name: o.name, parent, p: o.position, q: o.quaternion, box: o.isMesh ? boxOf(o) : null });
         if (o.isMesh) {
           this.material ||= o.material;
-          parts.push({ mesh: o, bone: at, iris });
+          parts.push({ mesh: o, bone: at, iris, coat });
         }
       }
       for (const c of o.children) walk(c, at);

@@ -45,7 +45,7 @@ export function readIris({ geometry }, dials) {
   for (let i = 0; i < at.count; i++) {
     const x = at.getY(i) / 1000,
       y = at.getZ(i) / 1000;
-    if (!at.getW(i) || x * x + y * y > MIDDLE * MIDDLE) continue;
+    if (at.getW(i) < 1 || x * x + y * y > MIDDLE * MIDDLE) continue;
     const s = uv.getX(i),
       t = uv.getY(i);
     n++;

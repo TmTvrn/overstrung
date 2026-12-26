@@ -10,6 +10,7 @@ import { FLOOR, depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { findSpaces, inSmallSpace } from './strings/chords.js';
 import { dropOld, standOld } from './strings/old.js';
+import { stepArrivals } from './etudes/index.js';
 import { DT } from './tuning.js';
 
 /** The night begins in the narrow left end, walled off by a string that was there before you, looking up it at a thimble too dazed
@@ -42,6 +43,7 @@ const ENCORE = {
 
 /** createWorld({ wave: n }) begins after the nth wave, so BOSS_START goes straight to the boss. */
 export function stepWaves(W) {
+  if (W.etude) return stepArrivals(W);
   if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
   if (W.road && at.fresh && atCrossroads(W)) return crossroads(W);

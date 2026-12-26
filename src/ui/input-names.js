@@ -28,7 +28,16 @@ export function inputNames(device, keys) {
     const id = [...pads].find(p => p?.connected)?.id || '';
     const maker = MAKERS.find(([pattern]) => pattern.test(id))?.[1] || 'xbox';
     const [pick, back, fire] = TEXT.hands.pad[maker];
-    return { fire, pick, back, dash: back, move: TEXT.hands.stick, turn: TEXT.hands.shoulders[maker] };
+    return {
+      fire,
+      pick,
+      back,
+      dash: back,
+      again: pick,
+      hear: TEXT.hands.hear[maker],
+      move: TEXT.hands.stick,
+      turn: TEXT.hands.shoulders[maker],
+    };
   }
   const { fire, pick, back } = TEXT.hands.keys;
   return {
@@ -36,6 +45,8 @@ export function inputNames(device, keys) {
     pick,
     back,
     dash: keyName(keys.dash[0]),
+    again: 'R',
+    hear: 'H',
     move: [keys.up, keys.left, keys.down, keys.right].map(k => keyName(k[0])).join(' '),
     turn: ['KeyQ', 'KeyE'].map(keyName),
   };

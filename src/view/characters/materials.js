@@ -23,7 +23,7 @@ if (star.w > 0.) { vec3 off = vViewPosition + star.xyz; outgoingLight *= mix(1.,
 
 /* Every part of a character is a bone, and every vertex belongs to exactly one, so the usual four-way blend is skipped.
    `skinIndex` holds (bone, iris x, iris y, is iris), the middle two in thousandths, and only on
-   the Tuner's lens and the front of the marble. A bone's matrix has a spare row that
+   the Tuner's lens and the front of the marble; the last is -1 on what of the Tuner is his to have done over. A bone's matrix has a spare row that
    is always 0, 0, 0, 1: its first slot carries how far that part has dulled. */
 const PLACE = {
   '#include <skinbase_vertex>': 'mat4 part = getBoneMatrix(skinIndex.x);',
@@ -42,7 +42,38 @@ uniform vec3 sky, irisAt;
 uniform vec4 irisTurn, lids, star;
 uniform float pool, wide;
 uniform vec2 gaze;
-uniform float edge, front, flash, stare;`;
+uniform float edge, front, flash, stare;
+varying vec3 vAt;
+uniform vec4 coat;`;
+
+/* What you have had your brass done over in (shared/finishes.js): the last number says how. Only what is marked for it, and of that only what
+   is brass in the picture: screws, felt and copper stay as they are. How light or dark the metal was there is kept, for its wear. */
+const COAT = /* glsl */ `
+float coated = coat.w > .5 && vPart.w < -.5 ? smoothstep(1.3, 2.2, diffuseColor.r/max(diffuseColor.b, .004)) : 0., fleck = 0.;
+if (coated > 0.) {
+  float worn = clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1))/.34, .3, 1.35);
+  vec3 to = coat.rgb*worn;
+  if (coat.w > 1.5 && coat.w < 2.5) {
+    float grain = sin(vAt.y*31. + 2.2*sin(vAt.z*7. + vAt.x*5.)) + .6*sin(vAt.y*83. + vAt.z*11.);
+    to *= 1.05 + .55*grain;
+  } else if (coat.w > 2.5 && coat.w < 3.5) {
+    float out_ = length(vAt.yz)/.42;
+    to = mix(to, vec3(.36, .035, .008)*worn, smoothstep(.4, .74, out_));
+    to = mix(to, vec3(.012, .004, .003), smoothstep(.72, .98, out_));
+  } else if (coat.w > 3.5 && coat.w < 4.5) {
+    vec3 cell = floor(vAt*9. + .7*sin(vAt.zxy*13.));
+    float turned = dot(normalize(vNormal), normalize(vViewPosition))*4. + fract(sin(dot(cell, vec3(12.99, 78.23, 37.72)))*437.5)*2.4;
+    to *= .78 + .17*cos(turned + vec3(0., 2.1, 4.2));
+  } else if (coat.w > 5.5) {
+    vec3 cell = floor(vAt*46.);
+    fleck = step(.9, fract(sin(dot(cell, vec3(12.99, 78.23, 37.72)))*437.5)*(.86 + .3*smoothstep(.45, -.25, vAt.y)));
+    to = mix(to, vec3(1., .62, .16), fleck);
+  }
+  diffuseColor.rgb = mix(diffuseColor.rgb, to, coated);
+}`;
+/* Polished metal is rubbed a little brighter; wood, shell and lacquer are under a clear coat, and no metal at all. */
+const SMOOTH = 'if (coated > 0.) roughnessFactor = mix(roughnessFactor, coat.w < 1.5 ? .24 : .16 + .2*fleck, coated);';
+const METALLIC = 'if (coated > 0.) metalnessFactor = mix(metalnessFactor, coat.w < 1.5 ? 1. : fleck, coated);';
 
 /* The lens is one painted disc behind glass. Bending where it is read from turns the eye and opens its pupil; two brass
    shutters close over it. lids: top edge, bottom edge (both -1..1 up the disc), slant, pupil. */
@@ -60,6 +91,7 @@ vec4 sampledDiffuseColor = textureGrad(map, readAt, dFdx(vMapUv), dFdy(vMapUv));
 sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb*under, vec3(.50, .29, .10)*(.55 + .45*under), lid);
 diffuseColor *= sampledDiffuseColor;
 #endif
+${COAT}
 diffuseColor.rgb *= 1. - .58*vPart.x;`;
 
 /* A slit opens in the front of the glass when it has you in mind. */
@@ -110,14 +142,18 @@ function asParts(shader) {
 }
 function asBody(shader) {
   asParts(shader);
+  shader.vertexShader = swap(shader.vertexShader, {
+    'varying vec4 vPart;': 'varying vec4 vPart;\nvarying vec3 vAt;',
+    '#include <begin_vertex>': 'vAt = position;\n#include <begin_vertex>',
+  });
   Object.assign(shader.uniforms, RIM_LIGHT, this.userData.dials);
   shader.fragmentShader = swap(shader.fragmentShader, {
     '#include <common>': PAINT,
     '#include <map_fragment>': EYE,
     '#include <roughnessmap_fragment>':
-      '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .42, lid);',
+      '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .42, lid);\n' + SMOOTH,
     '#include <metalnessmap_fragment>':
-      '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .9, lid);',
+      '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .9, lid);\n' + METALLIC,
     '#include <opaque_fragment>': BODY,
   });
 }
@@ -151,6 +187,7 @@ export function characterMaterial(from, { glass = false, edge = 0, front = 0, br
     irisTurn: { value: new THREE.Vector4() },
     lids: { value: new THREE.Vector4(1, -1, 0, 1) },
     gaze: { value: new THREE.Vector2() },
+    coat: { value: new THREE.Vector4() },
   };
   if (glass) {
     m.envMapIntensity = 0.45;

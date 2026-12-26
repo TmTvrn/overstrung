@@ -22,6 +22,11 @@
     0 0.05em 0.22em #160a04,
     0 0 0.6em rgba(22, 10, 4, 0.85);
 }
+.ov-list.is-long .ov-row {
+  /* once everything is open there are eight lines, and then nine */
+  height: calc(1.5 * var(--u) + 0.5 * var(--size-list));
+  font-size: calc(0.9 * var(--size-list));
+}
 .ov-list .ov-row.is-on {
   color: #fff0c4;
 }

@@ -2,6 +2,7 @@
 import { createElement } from '../dom.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
+import { ETUDES } from '../etudes-text.js';
 
 const words = TEXT.pause;
 
@@ -14,6 +15,7 @@ export class Pause {
     createElement('h2', 'ov-head', paper, words.head);
     createElement('p', 'ov-under', paper, words.under);
     const box = createElement('div', 'ov-rows ov-narrow', paper);
+    if (ui.piece) return this.etude(box);
     const rows = [
       new Action(box, words.resume, () => ui.act.resume()),
       new Action(box, words.how, () => ui.show('how')),
@@ -25,6 +27,18 @@ export class Pause {
     const [again, quit] = rows.slice(-2);
     again.element.classList.add('is-apart');
     again.note = quit.note = words.lost;
+    return { box, rows, foot: [['back', TEXT.foot.resume]] };
+  }
+  /** Of an étude nothing is lost that isn't back in a moment. */
+  etude(box) {
+    const { ui } = this;
+    const rows = [
+      new Action(box, words.resume, () => ui.act.resume()),
+      new Action(box, words.restart, () => ui.act.restart()),
+    ];
+    if (ui.mayHear(ui.piece)) rows.push(new Action(box, ETUDES.hear, () => ui.act.hear(ui.piece)));
+    rows.push(new Action(box, words.options, () => ui.show('options')));
+    rows.push(new Action(box, ETUDES.book, () => ui.act.book(), 'is-apart'));
     return { box, rows, foot: [['back', TEXT.foot.resume]] };
   }
 }

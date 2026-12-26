@@ -47,7 +47,7 @@ export class Show {
     if (entrance.kind && !was) this.roll(W);
     if (cue) this.sting(entrance);
     if (entrance.over && was && !entrance.dark) entrance.kind = '';
-    for (let i = 0; i < W.events.length; i++) if (W.events[i].type === 'won') this.flourish(W);
+    for (let i = 0; i < W.events.length; i++) if (W.events[i].type === 'won' && !W.etude) this.flourish(W);
   }
   roll(W) {
     const { audio } = this;

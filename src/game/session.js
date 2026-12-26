@@ -14,14 +14,17 @@ export class Session {
   }
 
   // ── Worlds ────────────────────────────────────────────────────────────────
-  enter(W) {
+  /** `again`: the same piece from the top, so the music plays on. */
+  enter(W, again = false) {
     this.W = W;
     W.over = 0;
     this.interpolation = new Interpolation();
     this.interpolation.take(W);
     this.paused = false;
     this.stage.reset();
-    this.sound?.reset();
+    if (again) this.sound?.again();
+    else this.sound?.reset();
+    this.hands = null;
     this.sound?.pause(false);
   }
   /** Nobody is playing: somebody else is on. */
@@ -31,7 +34,8 @@ export class Session {
   }
   /** seed, and wave are for the tools; players only ever choose encore, or the road: true, or what is carried into its next lap.
       `day`: today's road, the same for everybody, whose seed is the day. */
-  start({ seed, wave = 0, encore = false, instrument = 0, road = null, day = 0 } = {}) {
+  start({ seed, wave = 0, encore = false, instrument = 0, road = null, day = 0, etude = '' } = {}) {
+    if (etude) return this.play(etude);
     seed ??= day || (Math.random() * 1e9) | 0;
     this.input.release();
     this.last = { wave, encore, instrument, road: !!road, day };
@@ -58,6 +62,32 @@ export class Session {
   goOn() {
     const { W } = this;
     this.start({ seed: W.road.seed, road: nextLap(W), day: W.day });
+  }
+  /** An étude. `hands`: somebody else's, to hear it played. Another go at the one you are on is ready at once: nothing is let down, and nothing
+      is waited for. */
+  play(etude, { hands = null } = {}) {
+    const again = this.last?.etude === etude && this.W.etude?.id === etude;
+    const tries = again && !this.W.etude.heard ? this.last.tries + 1 : 0;
+    this.last = { etude, tries };
+    if (again) this.input.lift();
+    else this.input.release();
+    this.enter(createWorld({ seed: 1, etude, tries: hands ? 0 : tries }), again);
+    this.W.etude.heard = !!hands;
+    this.hands = hands && hands(this.W);
+    if (!again) this.stage.areas.travel(this.W.instrument, this.W.area);
+    this.ui.title(false);
+    if (!again) this.sound?.ui('start');
+  }
+  /** As whoever wrote it would play it. */
+  async hear(etude) {
+    const { COMPOSER, Hands } = await import('./composer/index.js');
+    this.play(etude, { hands: W => new Hands(W, COMPOSER[etude]) });
+  }
+  /** Back to the book, open at the piece you were on. */
+  book() {
+    const { etude } = this.last;
+    this.quit();
+    this.ui.book(etude);
   }
   restart() {
     this.start(this.last);
@@ -96,6 +126,7 @@ export class Session {
   /** True if the word was used up and shouldn't also move you. */
   onWord(word) {
     this.wake?.();
+    if (this.ui.asked(word)) return true;
     if (this.ui.away) {
       this.ui.journey.press();
       return true;
@@ -103,6 +134,7 @@ export class Session {
     if (this.ui.screen === 'bows') return this.ui.input(word);
     if (word === 'pause') return this.pause();
     if (word !== 'any') return !!this.ui.input(word);
+    if (this.W.etude && this.ui.screen === 'play') return false; // lost it, but whoever is walking may as well be walking
     return this.W.mode !== 'play' || this.paused;
   }
 
@@ -113,7 +145,7 @@ export class Session {
     if (!this.stage.areas.has(W.area) || this.ui.away) return; // the lights aren't up yet, or you aren't there
     if (W.mode === 'title') this.act.step();
     else {
-      step(W, given || this.input.read(W.player));
+      step(W, given || (this.hands ? this.hands.read() : this.input.read(W.player)));
       if (W.mode !== 'play') W.over += DT;
       this.rumble.hear(W.events, W.player);
       if (W.road && W.road.stop !== this.stop) this.follow();

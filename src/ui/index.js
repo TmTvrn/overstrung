@@ -23,6 +23,12 @@ import { RANKS, Stopwatch, medal } from './medals.js';
 import { lost } from './menus/album.js';
 import { Pause } from './menus/pause.js';
 import { Road } from './menus/road.js';
+import { EtudeDone, Etudes } from './menus/etudes.js';
+import { EtudeStrip } from './hud/etude.js';
+import { ETUDES, PIECES } from './etudes-text.js';
+import { cameTo, etudeOf } from '../sim/etudes/index.js';
+import { FINISHES } from '../shared/finishes.js';
+import { starsIn } from './star.js';
 import { Tags } from './hud/tags.js';
 import { Options } from './menus/options.js';
 import { HowToPlay } from './menus/how-to-play.js';
@@ -30,9 +36,15 @@ import { Results, clock, runOf } from './menus/results.js';
 import { inputNames } from './input-names.js';
 import { TEXT, fillIn } from './text.js';
 
-const NAMED = 2; // seconds a wave's name stays
+const NAMED = 2; // seconds a wave's name stays,
+const PIECE_NAMED = 1.2; // and an étude's: whoever you are up against is under it
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
+/** An étude's: it is over quickly, and lost it has no card at all, only another go. */
+const ETUDE = { won: { word: 0.15, card: 1.5 }, lost: { word: 9e9, card: 9e9 } };
+const READY = { again: 0, pick: 0.3, any: 0.9 }; // seconds after losing one before a press is taken for another go, by how much it was meant
+const CLEAR = 3; // units
+const OFFERED = 3; // goes at one before the composer is offered
 const BILLED = 4.6; // units down the floor
 const PLAYED = 0.9; // and the name of a charm
 const SOON = 0.6; // seconds after an ending, or after the report is let down, that a press isn't yet taken at its word
@@ -43,7 +55,15 @@ const LARGEST = 1.4; // times the usual size, however small the window
 const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
 const AWARDED = 2.6; // seconds a medal hangs over the floor
 const HEADING = 'ov-heading';
-const CARDS = { stages: Stages, cards: Album, road: Road, pause: Pause, options: Options, how: HowToPlay };
+const CARDS = {
+  stages: Stages,
+  cards: Album,
+  road: Road,
+  etudes: Etudes,
+  pause: Pause,
+  options: Options,
+  how: HowToPlay,
+};
 /** A big word is not faded in. It comes down on the floor from a little above it. */
 const slap = line => {
   if (!line.want || line.down === line.shown) return;
@@ -98,6 +118,8 @@ export class UserInterface {
       this.card.paper.setAttribute(k, v);
     this.journey = new Journey(root, { ready, names: this.names, hear: this.hear });
     this.hints = new Hints(this.hint, this.records, this.names);
+    this.etude = new EtudeStrip(root, floor, this.hint, this.names);
+    this.goes = {}; // at each étude, this sitting
 
     new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
     document.addEventListener('fullscreenchange', () => this.page?.refresh?.());
@@ -137,6 +159,9 @@ export class UserInterface {
   }
   /** Before a new fight. */
   fresh() {
+    this.piece = '';
+    this.heard = false;
+    this.etude.fresh();
     this.named = 0;
     this.trapped = false;
     this.over = 0;
@@ -171,13 +196,19 @@ export class UserInterface {
   /** The end of a night: the report, or if it was the last night there is, everybody first. */
   close() {
     const { report, records } = this;
-    const last = report.won && !report.encore && report.instrument === INSTRUMENTS.length - 1;
+    const last = !report.etude && report.won && !report.encore && report.instrument === INSTRUMENTS.length - 1;
     if (last && this.posted && !records.bowed) this.act.bows(() => this.show('results'));
     else this.show('results');
   }
   /** A card for the road, when you are going to another instrument. The game waits under it. */
   travel(stop) {
     if (this.posted) this.journey.start(stop);
+  }
+  /** The book of études, open at a piece. */
+  book(id) {
+    this.show('etudes');
+    const { instrument } = etudeOf(id);
+    this.turnTo(new Etudes(this, instrument, id));
   }
   get away() {
     return this.journey.on;
@@ -198,6 +229,7 @@ export class UserInterface {
   }
   title(on) {
     if (!on) this.fresh();
+    this.piece = '';
     this.show(on ? 'title' : 'play');
   }
   show(screen) {
@@ -215,7 +247,7 @@ export class UserInterface {
     this.end.want = this.end.want && screen !== 'results' && screen !== 'title' ? 1 : 0;
     const Page = CARDS[screen];
     if (Page) this.turnTo(new Page(this), was);
-    else if (screen === 'results') this.turnTo(new Results(this, this.report));
+    else if (screen === 'results') this.turnTo(new (this.report.etude ? EtudeDone : Results)(this, this.report));
     else {
       this.page = null;
       this.menu = screen === 'title' ? this.titles.menu : null;
@@ -228,7 +260,7 @@ export class UserInterface {
     const { paper } = this.card;
     const turning = this.card.up;
     this.page = page;
-    paper.className = `ov-card ov-${this.screen}`;
+    paper.className = `ov-card ov-${this.screen}${this.screen === 'results' && this.report.etude ? ' is-etude' : ''}`;
     paper.replaceChildren();
     const { box, rows, foot } = page.build(paper);
     paper.querySelector('.ov-head').id = HEADING;
@@ -244,6 +276,7 @@ export class UserInterface {
         rows.find(r => r.label.textContent === TEXT.pause[from]),
         true,
       );
+    page.opened?.();
     this.card.show(true);
     this.card.nudge(turning ? 3 : 0);
     if (!turning) this.hear('card');
@@ -301,10 +334,42 @@ export class UserInterface {
     if (this.screen === 'title') return;
     this.hear('back');
     if (this.screen === 'pause') this.act.resume();
-    else if (this.screen === 'results') this.act.quit();
+    else if (this.screen === 'results') this.report.etude ? this.act.book() : this.act.quit();
     else this.show(this.under);
   }
+  /** The composer plays a piece you have done, or have had a few goes at. */
+  mayHear(id) {
+    return !!this.records.etude(id) || (this.goes[id] || 0) >= OFFERED;
+  }
+  /** An étude hears a word before anybody else does. True if it was for the étude. */
+  asked(word) {
+    if (!this.piece || this.away) return false;
+    const playing = this.screen === 'play';
+    if (word === 'again') {
+      this.act.restart();
+      return true;
+    }
+    if (word === 'hear') {
+      if ((playing && this.over) || this.screen === 'results') if (this.mayHear(this.piece)) this.act.hear(this.piece);
+      return true;
+    }
+    if (!playing) return false;
+    if (word === 'pick' || word === 'any') {
+      if (!this.heard && !(this.over && this.ended === 'lost')) return false;
+      if (this.heard || this.over > READY[word]) this.act.restart();
+      else if (word === 'any') return false; // a foot already on its way counts from the next go
+      return true;
+    }
+    if (word !== 'back' && word !== 'pause') return false;
+    if (!this.over) return false;
+    this.act.book();
+    return true;
+  }
   key(code) {
+    if (this.piece && !this.page?.key?.(code) && (code === 'KeyR' || code === 'KeyH')) {
+      const taken = Object.values(this.settings.keys).some(codes => codes.includes(code));
+      if (!taken && !this.page?.asking) return this.asked(code === 'KeyR' ? 'again' : 'hear');
+    }
     if (this.page?.key?.(code)) return true;
     if (code !== 'Space' || this.screen === 'play') return false;
     this.input('pick');
@@ -338,6 +403,7 @@ export class UserInterface {
     this.tags.update(F, this.project, dt);
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
+      if (e.type === 'etude') this.begin(e, F);
       if (e.points && F.mode === 'play') this.points.write(e.points, e.x, e.z, e.name);
       if (e.type === 'wave') {
         if (!F.encore && !F.road && !F.review) this.records.reach(stopAt(e.n));
@@ -360,7 +426,7 @@ export class UserInterface {
         this.wave.write(TEXT.charms[e.kind][0]);
         this.wave.want = 1;
         this.named = PLAYED;
-      } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
+      } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && !F.etude && F.mode === 'play') {
         this.trapped = true;
         this.wave.write(TEXT.trapped);
         this.wave.want = 1;
@@ -374,7 +440,11 @@ export class UserInterface {
     this.bill(F, dt);
     if (F.bows) this.applaud(F, dt);
     const playing = F.mode === 'play';
-    if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown && this.entrance.over && !this.star.shown);
+    this.etude.update(F, dt);
+    if (F.etude) {
+      // It says for itself what it has to say.
+    } else if (playing)
+      this.hints.update(F, dt, !this.named && !this.wave.shown && this.entrance.over && !this.star.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
     this.points.move(dt);
@@ -449,6 +519,7 @@ export class UserInterface {
     this.over = 1e-3;
     this.wave.want = 0;
     this.named = 0;
+    if (F.etude) return this.judged(how === 'won', F.etude);
     this.end.write(TEXT.end[F.encore ? 'encore' : F.road && how === 'won' ? 'road' : how]);
     const won = how === 'won';
     const run = runOf(F);
@@ -473,11 +544,53 @@ export class UserInterface {
       ...(F.review ? { before: {}, fresh: [] } : this.records.add(level, won, run)),
     };
   }
+  /** A piece begins: its name, but only the first time. */
+  begin({ id, tries }, F) {
+    this.piece = id;
+    this.heard = F.etude.heard;
+    if (!this.heard) this.goes[id] = (this.goes[id] || 0) + 1;
+    if (tries || this.heard) return;
+    layOnFloor(this.wave.element, FLOOR.title - CLEAR); // what is wanted is written under it
+    this.wave.write(PIECES[id].name);
+    this.wave.want = 1;
+    this.named = PIECE_NAMED;
+  }
+  /** ...and is over. */
+  judged(won, E) {
+    const { records } = this;
+    this.hint.want = 0;
+    if (E.heard) {
+      this.end.write(ETUDES.yours);
+      return;
+    }
+    if (!won) {
+      this.hear('back');
+      return this.etude.lost(E, this.mayHear(E.id));
+    }
+    const had = records.stars;
+    const before = records.etude(E.id);
+    records.star(E.id, E.stars);
+    const fresh = FINISHES.find(one => one.stars > had && one.stars <= records.stars)?.id || '';
+    this.end.write(ETUDES.well[starsIn(E.stars)]);
+    this.hear('medal', starsIn(E.stars) / 3);
+    this.report = {
+      etude: true,
+      won,
+      id: E.id,
+      stars: E.stars,
+      before,
+      fresh,
+      came: [1, 2].map(star => cameTo(E, star)),
+    };
+  }
   after(dt) {
-    const { word, card } = AFTER[this.ended];
+    const { word, card } = this.piece ? (this.heard ? ETUDE.won : ETUDE[this.ended]) : AFTER[this.ended];
     const was = this.over;
     this.over += dt;
     if (was <= word && this.over > word) this.end.want = 1;
-    if (was <= card && this.over > card && this.screen === 'play') this.close();
+    if (was <= card && this.over > card && this.screen === 'play') {
+      if (this.heard) this.act.restart();
+      else this.close();
+    }
   }
 }

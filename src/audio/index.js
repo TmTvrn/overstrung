@@ -65,6 +65,17 @@ export class AudioEngine {
     this.mixer.reset();
     this.wires.reset();
   }
+  /** The same étude from the top. What was sounding is let go of, but the score never notices. */
+  again() {
+    this.voices.stopAll('score');
+    for (const map of [this.pitches, this.enemies, this.ringing, this.brushed, this.last]) map.clear();
+    this.reel = null;
+    this.climb = 0;
+    this.tick = -1;
+    this.lasting.reset();
+    this.show.reset();
+    this.wires.reset();
+  }
   configure(settings) {
     this.mixer.set(settings);
     this.wires.choose(settings);

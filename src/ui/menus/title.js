@@ -11,6 +11,7 @@ import { INSTRUMENTS, startOf } from '../../shared/tour.js';
 const words = TEXT.title;
 const HIGH = -3.1; // and of the name, over the first night's list,
 const SHORT = 4; // which is so many lines
+const MANY = 7; // and more than this are set closer
 const PUSHED = 0.45;
 const LAST = 6.4; // depth on the floor of the foot of the list, clear of the rim
 
@@ -58,6 +59,7 @@ export class Title {
       rows.push(play);
       if (records.farthest || records.wonAny) {
         rows.push(new Action(list, words.stages, () => ui.show('stages')));
+        rows.push(new Action(list, words.etudes, () => ui.show('etudes')));
         rows.push(new Action(list, words.cards, () => ui.show('cards')));
         if (records.bowed) rows.push(new Action(list, words.bows, () => ui.act.bows(() => ui.act.quit())));
       }
@@ -67,6 +69,7 @@ export class Title {
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));
     for (const row of rows) list.append(row.element);
+    list.classList.toggle('is-long', rows.length > MANY);
     // A longer list pushes the name up the floor.
     layOnFloor(this.name.element, HIGH - PUSHED * Math.max(0, rows.length - SHORT));
     ui.night.element.classList.toggle('is-abroad', records.at > 0);

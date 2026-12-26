@@ -1,5 +1,6 @@
 /** The characters: who is on, what has just happened to them, and what becomes of them after. Each acts for itself in its own file. */
 import { damp } from '../../shared/math.js';
+import { finishOf } from '../../shared/finishes.js';
 import { RigTemplate, Rig } from './rig.js';
 import { Debris } from './debris.js';
 import { onLens, readIris } from './eye.js';
@@ -25,9 +26,13 @@ import * as abroad from '../instruments/index.js';
 
 export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'cushion', 'metronome', 'bits'];
 
+/** Of the Tuner: the frame, the rim of the lens, and the two cheeks of the reel, but not the wire between them. */
+const CHEEK = 0.3;
+const isBrass = (x, part) => part === 'body' || part === 'lens' || (part === 'reel' && Math.abs(x) > CHEEK);
+
 /* `ready`: how many to have made before the curtain, enough that none is ever made in play. */
 const ROLES = {
-  tuner: { Act: Player, look: { edge: 1, bright: 1.18 }, eye: onLens, ready: 1 },
+  tuner: { Act: Player, look: { edge: 1, bright: 1.18 }, eye: onLens, coat: isBrass, ready: 1 },
   bobbin: { Act: Bobbin, ready: 3, build: spool, look: { edge: 0.54 } },
   fork: { Act: Fork, ready: 3, build: tuningFork, look: { edge: 0.42 } },
   bell: { Act: Bell, ready: 1, build: handbell, look: { edge: 0.48 } },
@@ -69,10 +74,10 @@ export class Characters {
     RIM_LIGHT.sky.value.copy(sky);
   }
   ready() {
-    for (const [who, { look, eye, ready, off, build }] of Object.entries(ROLES)) {
+    for (const [who, { look, eye, coat, ready, off, build }] of Object.entries(ROLES)) {
       this.plans[who] = off
         ? RigTemplate.heap(this.models[off], [[who, 1, 1]])
-        : new RigTemplate(build ? build() : this.models[who], look, eye);
+        : new RigTemplate(build ? build() : this.models[who], look, eye, coat);
       this.idle[who] = Array.from({ length: ready }, () => this.make(who));
     }
     this.wrecks = new Debris(this.scene, this.bodies, this.glass, this.dice, this.models);
@@ -92,6 +97,11 @@ export class Characters {
   leave(p) {
     p.rig.leave(this.scene);
     this.idle[p.who].push(p);
+  }
+  /** What your brass is done over in: a finish, by its name. */
+  wear(id) {
+    this.finish = id;
+    this.tuner.rig.dials.coat.value.set(...finishOf(id).coat);
   }
   /** One of everything there is to draw, for the stage to draw once before the title so nothing stalls a fight. */
   samples() {

@@ -22,9 +22,11 @@ const PICKS = new Set(['Enter', 'NumpadEnter', 'Space']);
 const PAD = {
   0: ['pick', 'fire'],
   1: ['back', 'dash'],
+  3: ['hear', ''],
   4: ['previous', ''],
   5: ['next', 'dash'],
   7: ['', 'fire'],
+  8: ['again', ''],
   9: ['', 'pause'],
   12: ['up', ''],
   13: ['down', ''],
@@ -72,6 +74,10 @@ export class Input {
   /** Everything let go: a pause, a new game, or the window losing focus. */
   release() {
     this.keys.clear();
+    this.trigger.down = this.trigger.tapped = this.dash = false;
+  }
+  /** The same, but whoever is walking walks on: another go at the same thing. */
+  lift() {
     this.trigger.down = this.trigger.tapped = this.dash = false;
   }
   using(device) {
