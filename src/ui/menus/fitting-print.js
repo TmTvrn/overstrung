@@ -1,6 +1,6 @@
-/** The brass parts, printed: the same drawings the stage cuts from brass (shared/fittings.js), as a stationer's catalogue would have them.
+/** The brass parts, printed: the same drawings the stage cuts from brass (shared/fitting-drawings.js), as a stationer's catalogue would have them.
     What stands forward is printed over what lies behind, and shaded a little lighter. */
-import { platesOf } from '../../shared/fittings.js';
+import { platesOf } from '../../shared/fitting-drawings.js';
 import { createSvg } from '../dom.js';
 
 const path = edges =>

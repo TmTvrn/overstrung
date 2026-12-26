@@ -97,7 +97,7 @@ Gold lettering on the wood (the name, a wave, the end) is larger than all of the
 - The first hints come in one order: move, string, trap, catch, throw, dash, parry. No other lesson speaks in the first two encounters until you have thrown something back.
 
 ## Things in brass
-A sign the player collects is an object, never an icon: one drawing, cut from sheet, that the stage makes of brass and the card prints in ink (`src/shared/fittings.js`). It has to be told from the others by its outline alone, because what you haven't found yet is shown as its shadow. On the floor each has a paper tag under it with a name and one line of twelve words at most, and only the one you are walking up to comes forward.
+A sign the player collects is an object, never an icon: one drawing, cut from sheet, that the stage makes of brass and the card prints in ink (`src/shared/fitting-drawings.js`). It has to be told from the others by its outline alone, because what you haven't found yet is shown as its shadow. On the floor each has a paper tag under it with a name and one line of twelve words at most, and only the one you are walking up to comes forward.
 
 ## Contrast
 Measured where the background is *worst*, not on average.

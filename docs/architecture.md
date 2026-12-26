@@ -18,6 +18,7 @@ src/
     math.js  motion.js  random.js  projection.js  default-keys.js
     polygon.js  pocket.js  what a string would shut in, before it is fired
     reach.js             which string a press would take hold of
+    fitting-drawings.js  the brass parts of the road, for the stage and for print
   sim/                 the rules: plain data, no graphics, no chance but its own
     index.js             what the rest of the game may use
     world.js             one tick, in order
@@ -32,7 +33,8 @@ src/
     instruments/         each night's waves, creatures and encore
     etudes/              little pieces: a page of each instrument's eight, what is counted (facts.js), and who says it is over (index.js)
     places/              what the floor of each stop does: one file each, index.js for when, bodies.js for being thrown about
-    enemies/             one file each, registry.js, and what they share
+    enemies/             one file each by night; registry.js, which says what a creature may have to say for itself; and what they share:
+                         behaviour.js (facing, going, taking turns), leap.js (over the wire), rolling.js, sound.js (rings and breath)
   game/                one sitting: session, loop, input, interpolation, settings, rumble
     composer/            plays the études: a script to each, and hands that only send what a player's could
     theatre.js           what goes on when nobody plays: the title's two creatures, and the curtain call. It makes a `W` of its own; no rules run
@@ -128,7 +130,7 @@ Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced e
 ## The road
 The other way to play, open once the piano is won. `createWorld({ road: true })` draws nine stops from every instrument, with their own chance (`drawRoad` in `src/sim/road/index.js`), and keeps them in `W.road`: `stops`, the `bill` of encounters, which `stop` you are at, the `order` you picked your parts up in, and the `parts` lying there to choose from. On the tour `W.road` is null and `W.fittings` is empty, and nothing in `sim/road/` runs.
 
-`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/rules/road.mjs`, which won't pass without all of them.
+`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fitting-drawings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/rules/road.mjs`, which won't pass without all of them.
 
 After a win `nextLap(W)` is what to pass as `road` for another lap. Today's road is an ordinary one whose seed is the date; the rules never look at a clock.
 

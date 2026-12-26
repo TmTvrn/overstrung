@@ -8,7 +8,7 @@ import { createBot } from '../../src/dev/bot/index.js';
 import { ACTS, COST, HEADLINERS, getsOn } from '../../src/sim/road/casting.js';
 import { STOPS, drawRoad } from '../../src/sim/road/index.js';
 import { FITTINGS, threeOf } from '../../src/sim/road/fittings.js';
-import { FITTING_KINDS, platesOf } from '../../src/shared/fittings.js';
+import { FITTING_KINDS, platesOf } from '../../src/shared/fitting-drawings.js';
 import { depthInside, useFloor } from '../../src/shared/arena.js';
 import { INSTRUMENTS, TOUR } from '../../src/shared/tour.js';
 import { seededRandom } from '../../src/shared/random.js';

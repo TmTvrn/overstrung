@@ -2,7 +2,7 @@
     cut from sheet: the stage makes real brass of them, and the card prints the same drawing in ink. x runs right and y up, and each fits a
     circle about 0.62 from the middle.
     A plate: { out: its edge, holes: more edges, from, to: how far back and forward it reaches }. Edges are lists of [x, y]. */
-const TAU = Math.PI * 2;
+import { TAU } from './math.js';
 
 const oval = (x, y, rx, ry = rx, n = 28) =>
   Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * TAU) * rx, y + Math.sin((i / n) * TAU) * ry]);
