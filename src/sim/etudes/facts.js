@@ -46,10 +46,12 @@ const FACTS = {
   homeless: 0, // most hermits without a shell at once
   lit: 0, // downed by what went through a live wire
   inked: 0,
-  dizzy: 0,
+  flipped: 0, // times an umbrella has gone inside out
   gales: 0,
   tripped: 0,
-  drowsy: 0, // rings the lion has nodded at
+  trio: 0, // traps with three of your wires round them
+  lulled: 0, // how far gone the lion is, in fifths
+  lets: 0, // times you let a wire go
   yanked: 0,
   roasted: 0, // most seconds a hot one was carried
   burnt: 0, // gone off in your hands
@@ -75,6 +77,7 @@ const NEWS = {
     n.crowd = Math.max(n.crowd, e.enemies.length);
     const cell = W.cells[e.cell];
     if (cell?.strings.some(id => stringOf(W, id)?.cable)) n.borrowed++;
+    if (cell?.strings.length > 2) n.trio++;
   },
   catch(n, e, W) {
     n.catches++;
@@ -82,6 +85,7 @@ const NEWS = {
     if (s) s.from = [e.x, e.z];
   },
   loose(n, e, W) {
+    n.lets++;
     if (!e.count) return;
     n.throws++;
     n.thrown += e.count;
@@ -107,11 +111,11 @@ const NEWS = {
     if (q.heavy) n.bowled++;
     if (q.banked) n.banked++;
     else n.direct++;
+    if (hyp(e.x - W.player.x, e.z - W.player.z) > FAR) n.far++;
+    else n.near++;
     const { volley } = q;
     if (!volley) return;
     n.spree = Math.max(n.spree, volley.downed || 0);
-    if (hyp(e.x - volley.x, e.z - volley.z) > FAR) n.far++;
-    else n.near++;
     if (volley.lit) n.lit++;
     if (volley.buzz) n.buzzed++;
   },
@@ -122,12 +126,16 @@ const NEWS = {
     for (const q of W.shots) if (q.charged && q.volley) q.volley.lit = true;
   },
   octoink: n => n.inked++,
-  topDizzy: n => n.dizzy++,
-  fanBlow: n => n.gales++,
+  kasaFlip: n => n.flipped++,
+  fanBlow(n, e, W) {
+    if (W.player.mode === 'hold') n.gales++;
+  },
   darumaDown(n, e) {
     if (e.tripped) n.tripped++;
   },
-  lionNod: n => n.drowsy++,
+  lionNod(n, e) {
+    n.lulled = Math.floor(e.drowse * 5 + 0.01);
+  },
   jackyank: n => n.yanked++,
   valveburst(n, e) {
     if (e.held) n.burnt++;
@@ -136,7 +144,7 @@ const NEWS = {
   amphowl: n => n.howls++,
 };
 const SLIDE = 9; // units along the wire, to be a slide
-const FAR = 13; // as tricks.js has it
+const FAR = 13; // units, as tricks.js has it
 
 /** The shot that has just finished somebody: the nearest of yours to where they were. */
 function struckBy(W, e) {
@@ -183,4 +191,9 @@ function skip(W, n, p) {
   const side = Math.sign(Math.atan2(p.z - f.z, p.x - f.x) - f.arm);
   if (side !== n.side && p.mode === 'dash' && !f.resting && side !== Math.sign(f.armV)) n.skipped++;
   n.side = side;
+}
+
+/** For a piece with only so many of something to throw: have they all gone? */
+export function empty(W, n, ammo) {
+  if (!W.shots.some(q => q.ammo === ammo && !q.dead)) n.out = 1;
 }

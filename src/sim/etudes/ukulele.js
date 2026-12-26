@@ -1,9 +1,8 @@
 // The Ukulele's eight: everything here is somebody's holiday, and nearly all of it can be thrown back. What a wire does when it is shaken, or
 // stood on, or lit; what a coconut is good for, both ways up; and that a trap may be made before there is anyone to put in it.
-const ALWAYS = 99;
+import { empty } from './facts.js';
 
-/** Is there a bowl left anywhere? */
-const bowls = W => W.shots.some(q => q.ammo === 'bowl' && !q.dead);
+const ALWAYS = 99;
 
 export const ukulele = [
   {
@@ -63,9 +62,7 @@ export const ukulele = [
       { ammo: 'bowl', x: 5, z: -0.4 },
       { ammo: 'bowl', x: -3, z: -2.4 },
     ],
-    turn(W, n) {
-      if (!bowls(W)) n.out = 1;
-    },
+    turn: (W, n) => empty(W, n, 'bowl'),
     goal: ['hatted', 3],
     most: { out: 0 },
     well: { most: { throws: 3 } },
