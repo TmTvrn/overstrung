@@ -183,6 +183,18 @@ export const EVENT_EFFECTS = {
     }
     if (e.heavy) effects.smoke(e.x * 0.97, e.z * 0.95, 3, 1.4, 0.3, 0.4, 0.09);
   },
+  hatch(effects, e) {
+    effects.flash(e.x, 1.2, e.z, 1.7, 0.9, 0.12);
+    effects.sparks(e.x, e.z, 22, 9, 0, 0, 1.6);
+    effects.smoke(e.x, e.z, 6, 2.6, 0.4, 0.6, 0.1);
+  },
+  service(effects, e) {
+    for (let i = 0; i < 12; i++) effects.gust(e.x, e.z, (i / 12) * Math.PI * 2, 0.2, 1, 7, 0.5, 0.08);
+    effects.sparks(e.x, e.z, 14, 8, 0, 0, 1.4);
+  },
+  boing(effects, e) {
+    effects.smoke(e.x, e.z, 7, 3, 0.1, 0.5, 0.1);
+  },
   hit(effects, e) {
     if (e.by === 'chord') {
       // Shaken, not struck: it rattles, and dust drops off it.

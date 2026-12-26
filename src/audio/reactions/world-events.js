@@ -200,6 +200,48 @@ export const WORLD_EVENTS = {
     a.one('air', { vol: 0.5, rate: 0.75, x, z, rank: 3 });
     a.one('thump', { vol: 0.4, rate: 0.8, x, z, rank: 2 });
   },
+  /** The lid comes off a captain: a cork, and a smaller, higher salute each time. */
+  hatch(a, { x, z, enemy }, W) {
+    const f = W.enemies.find(o => o.id === enemy);
+    const root = f?.nest ? 57 : 69;
+    a.one('thup', { vol: 0.7, rate: 1.7, x, z, rank: 3 });
+    a.one('thimble', { at: a.now + 0.04, vol: 0.5, rate: f?.nest ? 1.2 : 1.7, x, z, rank: 2 });
+    [0, 2, 4].forEach((k, i) =>
+      a.note('felt', above(root, k), {
+        at: a.now + 0.1 + i * 0.08,
+        vol: 0.28,
+        lp: 5000,
+        hold: 0.2,
+        x,
+        z,
+        lane: 'tell',
+      }),
+    );
+  },
+  /** Shop! */
+  service(a, { x, z }) {
+    for (let i = 0; i < 5; i++)
+      a.note('felt', above(86, 0), {
+        at: a.now + i * 0.085,
+        vol: 0.3 - i * 0.03,
+        lp: 9000,
+        hold: 0.5,
+        x,
+        z,
+        lane: 'tell',
+      });
+    a.one('shear', { vol: 0.4, rate: 1.9, hold: 0.5, x, z, rank: 3 });
+  },
+  /** From the top, and faster. */
+  movement(a, { x, z }) {
+    for (let i = 0; i < 4; i++)
+      a.one('tick', { at: a.now + i * 0.15, vol: 0.55, rate: 1.4, x, z, lane: 'tell', rank: 3 });
+    a.note('felt', above(50, 0), { at: a.now + 0.6, vol: 0.4, lp: 4000, hold: 0.8, x, z, lane: 'tell' });
+  },
+  boing(a, { x, z }) {
+    a.one('spang', { vol: 0.4, rate: 0.62, hold: 0.35, x, z, rank: 2 });
+    a.one('thump', { vol: 0.45, rate: 1.4, x, z, rank: 2 });
+  },
   /** Swallowed. */
   eaten(a, { x, z }) {
     a.one('thump', { vol: 0.5, rate: 1.5, x, z, rank: 3 });

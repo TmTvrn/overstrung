@@ -24,7 +24,7 @@ export const piano = {
         ['marble', 'thimble'],
       ],
     },
-    { name: 'Silver Captain', groups: [['captain'], ['captain', 'thimble']] },
+    { name: 'Silver Captain', groups: [['captain']] },
 
     // Hammers. Learn to return gears, keep a moth off your wire, then pin a target that cannot be shot.
     { name: 'Bobbin', groups: [[BAY], ['bobbin', 'thimble']] },
@@ -41,17 +41,17 @@ export const piano = {
     { name: 'The Desk Bell', groups: [['bell']] },
 
     // Keys. The split clears your old strings, so plan the opening cut.
-    { name: 'Tuning Fork', groups: [[PEN], ['fork', 'bobbin']] },
-    { name: 'Split the Keys', territory: true, groups: marbles(2, 3) },
+    { name: 'Tuning Fork', groups: [[PEN], ['fork', 'bobbin'], ['fork', 'fork']] },
+    { name: 'Split the Keys', territory: true, groups: marbles(2, 3, 4) },
     {
       name: 'Crossfire',
       rail: [0, 0, 0.6],
       groups: [
-        ['fork', 'fork'],
-        ['bobbin', 'fork', 'thimble'],
+        ['fork', 'bobbin', 'thimble'],
+        ['fork', 'fork', 'moth'],
       ],
     },
-    { name: 'The Conductor', groups: [['conductor'], ['conductor', 'marble']] },
+    { name: 'The Conductor', groups: [['conductor'], ['fork', 'marble']] },
 
     // Pedals. Chase a family into one corner. Blades, which can open the very pocket you just closed. Then the mother of them all.
     {

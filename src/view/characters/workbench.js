@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clamp, smooth } from '../../shared/math.js';
+import { TAU, clamp, smooth } from '../../shared/math.js';
 import { Character } from './character.js';
 
 const GLINT = new Vector3();
@@ -20,7 +20,8 @@ class Workshop extends Character {
       this.kick.x = 0.6;
       this.kick.v = 6;
       this.wobble.v += 8;
-    }
+    } else if (e.type === 'service') this.wobble.v += 26;
+    else if (e.type === 'movement') this.kick.v -= 9;
   }
   pose(f, W, dt, effects) {
     this.follow(f, dt);
@@ -36,7 +37,9 @@ class Workshop extends Character {
     this.part.eyes.set(-0.24 * ready, 0, -this.bx * 0.2, 0, 0.06 * ready);
     this.model.rotation.set(this.bz * 0.35 - this.kick.x * 0.16, 0, -this.bx * 0.35);
     this.model.position.set(0, this.sunk * 0.2, -this.kick.x * 0.12);
-    this.root.position.y = this.up;
+    const leap = f.mode === 'vault' ? f.leap : 0;
+    this.root.position.y = this.up + Math.sin(leap * Math.PI) * 4.2;
+    if (leap) this.model.rotation.x += TAU * leap;
     this.dials.flash.value += 0.17 * ready;
     if (this.part.heel) {
       this.part.heel.set(0.28 * step, 0, 0, 0, 0.24 * Math.max(0, step), 0.24 * step);
@@ -92,7 +95,9 @@ export class Fork extends Workshop {
   act(f, step, wind, kick) {
     const ring = f.mode === 'spit' ? Math.sin(64 * f.modeT) * Math.exp(-7 * f.modeT) : 0;
     if (f.champion) {
-      this.rig.material.color.setRGB(1.95, 1.04, 0.41);
+      // In the second movement he is red in the face.
+      if (f.movement) this.rig.material.color.setRGB(2.3, 0.62, 0.3);
+      else this.rig.material.color.setRGB(1.95, 1.04, 0.41);
       this.part.left.scale.set(1.36, 1.36, 1);
       this.part.right.scale.copy(this.part.left.scale);
     }

@@ -1,6 +1,6 @@
 /** A thimble on six bent pins. It goes sideways like a crab, rears to spit, and when knocked over has to get up again. */
 import * as THREE from 'three';
-import { clamp, smooth, turn } from '../../shared/math.js';
+import { TAU, clamp, smooth, turn } from '../../shared/math.js';
 import { Character, warningScale } from './character.js';
 
 const GLINT = new THREE.Vector3(),
@@ -16,6 +16,15 @@ const GLINT = new THREE.Vector3(),
   CAP = 0.4, // the cap's radius, and to the rim, with
   RIM = 0.5,
   SKIRT = 0.6;
+/** The Silver Captain and the two inside him, smallest first: the colour of each, and how much bigger the cup is than its legs were made for. */
+const COATS = [
+  [2.3, 0.62, 0.5],
+  [2.0, 1.22, 0.42],
+  [0.74, 1.48, 2.1],
+];
+const AS_RULED = [0.7, 0.92, 1.16], // of the size of a private
+  DUCKED = 0.5; // how far down over its pins it can pull the cup
+
 /** How high the middle must ride for the cup, tipped this far, just to touch the floor. */
 const perch = tip =>
   Math.max(
@@ -32,6 +41,8 @@ export class Thimble extends Character {
     this.rattle = this.spring(420, 13); // the cup sits loose on its cork
     this.sway = this.spring(150, 10);
     this.tip = this.spring(120, 9);
+    this.duck = this.spring(420, 19);
+    this.private = this.size;
     this.legs = Array.from({ length: LEGS }, (_, i) => {
       const { home, square } = this.part[`leg${i}`],
         out = 2 * Math.atan2(square.y, square.w); // which way it was modelled to point
@@ -47,8 +58,10 @@ export class Thimble extends Character {
     this.fallX = 0;
     this.fallZ = 1;
     this.set = false;
+    this.root.scale.setScalar((this.size = this.private));
   }
   on(e) {
+    if (e.type === 'bump') this.rattle.v += 12;
     if (e.type === 'spit') {
       this.kick.x -= 0.5;
       this.kick.v -= 9;
@@ -75,7 +88,11 @@ export class Thimble extends Character {
     this.tilt.to = armed ? f.tilt : 0;
     this.sway.to = clamp((this.trail.vx * Math.sin(f.face) - this.trail.vz * Math.cos(f.face)) / 7, -1, 1);
     this.topple(f, down);
+    this.duck.to = f.mode === 'duck' ? 1 : 0;
     this.stepSprings(dt);
+    const leap = f.mode === 'vault' ? f.leap : 0,
+      duck = clamp(this.duck.x, 0, 1.15);
+    if (f.champion && !this.set) this.root.scale.setScalar((this.size = this.private * AS_RULED[f.nest]));
     const tilt = this.tilt.x,
       kick = this.kick.x,
       rattle = this.rattle.x,
@@ -91,21 +108,22 @@ export class Thimble extends Character {
       back = tilt * 1.12 + kick * 0.1 + ready * 0.05,
       crouch = this.sunk * 0.3;
     if (f.champion) {
-      this.rig.material.color.setRGB(0.74, 1.48, 2.1);
+      this.rig.material.color.fromArray(COATS[f.nest]);
       part.cup.scale.set(1.16, 1.32, 1.16);
       part.leg0.scale.set(1.4, 1, 1.42);
       part.leg5.scale.copy(part.leg0.scale);
       this.dials.flash.value += 0.18 * ready;
     }
     this.lie(tip);
-    model.position.y += bob * (1 - Math.min(1, tip)) + crouch + tilt * 0.24;
+    model.position.y += bob * (1 - Math.min(1, tip)) + crouch + tilt * 0.24 - duck * DUCKED;
+    if (f.runs && !down) model.position.y += Math.abs(Math.sin(W.t * 17)) * 0.16 * go; // it bounds
     part.root.set(
       -back * 0.35 + this.bz * 0.25 + this.pressed * (0.16 + Math.sin(W.t * 11) * 0.05),
       0,
       -this.bx * 0.25 - sway * 0.05,
     );
     part.cup.set(
-      -back * 0.65 + rattle * 0.06 + this.bz * 0.2,
+      -back * 0.65 + rattle * 0.06 + this.bz * 0.2 + (duck > 0.5 ? Math.sin(W.t * 47) * 0.035 : 0),
       down ? Math.sin(W.t * 17) * 0.12 : rattle * 0.05 - sweep,
       -this.bx * 0.2 - sway * 0.14 + Math.sin(this.trail.walked * 9) * 0.03 * go,
       0,
@@ -113,7 +131,8 @@ export class Thimble extends Character {
       -tilt * 0.1 - kick * 0.03,
     );
     this.stand(f, W, down, tip, tilt, falling);
-    this.root.position.y = this.up;
+    this.root.position.y = this.up + Math.sin(leap * Math.PI) * 4.4;
+    if (leap) model.rotation.x += leap * TAU;
     if (ready > 0.02) {
       // what it is about to spit, seen in its mouth
       const reach = f.champion ? 1.14 : 0.75;

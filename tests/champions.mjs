@@ -4,6 +4,7 @@ import { createWorld, step } from '../src/sim/world.js';
 import { DT } from '../src/sim/tuning.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
 import { createString } from '../src/sim/strings/wire.js';
+import { ENEMIES } from '../src/sim/enemies/registry.js';
 import { hitEnemy } from '../src/sim/combat.js';
 
 function duel(kind, level, champion = true) {
@@ -11,7 +12,10 @@ function duel(kind, level, champion = true) {
   W.script.wait = 999;
   W.player.safe = 0;
   const f = spawnEnemy(W, kind, 0, -4);
-  if (champion) f.champion = true;
+  if (champion) {
+    f.champion = true;
+    ENEMIES[kind].crown?.(W, f);
+  }
   assert.equal(f.hp, 4);
   return { W, f };
 }
@@ -111,19 +115,49 @@ for (const level of ['gentle', 'true', 'fierce']) {
     trap.W.dirty = true;
     trap.W.tally.chords = 1;
     const heard = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 20; i++) {
       tick(trap.W);
       heard.push(...trap.W.events);
     }
-    assert(heard.some(e => e.type === 'die' && e.by === 'chord' && e.enemy === trap.f.id));
+    if (kind === 'thimble') {
+      // There is another in it, and in that one the last.
+      assert(heard.some(e => e.type === 'die' && e.by === 'chord' && e.enemy === trap.f.id));
+      let captain = trap.f;
+      for (const nest of [1, 0]) {
+        captain = trap.W.enemies.find(o => o.champion && !o.dead);
+        assert.equal(captain.nest, nest);
+        assert(captain.ghost && captain.mode === 'vault', 'out over the wire');
+        for (let i = 0; i < 60; i++) tick(trap.W);
+        assert(!captain.ghost && captain.x > -8.6, 'and well clear of the trap');
+        hitEnemy(trap.W, captain, 9, 0, 'chord');
+        assert(captain.dead);
+      }
+      assert(!trap.W.enemies.some(o => o.champion && !o.dead), 'three, and no more');
+    } else {
+      assert(!trap.f.dead, 'the Conductor has a second movement');
+      assert(heard.some(e => e.type === 'movement') && heard.some(e => e.type === 'vault'));
+      for (let i = 0; i < 60; i++) tick(trap.W);
+      assert.equal(trap.f.hp, trap.f.maxHp);
+      const bars = [];
+      for (let i = 0; i < 700 && bars.length < 4; i++)
+        if (tick(trap.W)) bars.push([trap.W.shots.filter(q => q.age === DT && q.from === trap.f.id).length, trap.W.t]);
+      assert.deepEqual(
+        bars.map(b => b[0]),
+        [2, 1, 2, 1],
+        'the same two bars, twice',
+      );
+      assert(bars[2][1] - bars[1][1] < 1.1, 'straight away');
+      hitEnemy(trap.W, trap.f, 2, 0, 'chord');
+      assert(trap.f.dead, 'and that is the end of the piece');
+    }
   }
 }
 
 // Check actual tour groups as well as the isolated patterns. Let both
 // champions play through one full attack in the Duet.
-for (const [wave, cast, support] of [
-  [4, ['thimble'], 'thimble'],
-  [12, ['fork'], 'marble'],
+for (const [wave, cast] of [
+  [4, ['thimble']],
+  [12, ['fork']],
   [18, ['thimble', 'fork']],
 ]) {
   const W = createWorld({ wave: wave - 1 });
@@ -140,12 +174,30 @@ for (const [wave, cast, support] of [
   }
   if (cast.includes('thimble')) assert(attacks.thimble >= 5);
   if (cast.includes('fork')) assert(attacks.fork >= 2);
-  if (support) {
-    W.enemies.length = 0;
-    for (let i = 0; i < 120 && !W.enemies.length; i++) tick(W);
-    assert.deepEqual(champions(), cast);
-    assert(W.enemies.some(f => !f.champion && f.kind === support));
-  }
+}
+
+// A trap closes on one thimble, and the others pull their cups down over their pins. Lead only sends them sliding.
+{
+  const { W, f } = duel('thimble', 'true', false);
+  const friend = spawnEnemy(W, 'thimble', 6, 0);
+  for (const o of [f, friend]) Object.assign(o, { enter: 0, ghost: false });
+  hitEnemy(W, f, 4, 0, 'shot');
+  tick(W);
+  assert.notEqual(friend.mode, 'duck', 'a throw does not frighten it');
+  const third = spawnEnemy(W, 'thimble', -10.4, 0);
+  Object.assign(third, { enter: 0, ghost: false });
+  const wire = createString(W, -8.6, 0, 0);
+  wire.mode = 'set';
+  W.strings.push(wire);
+  W.dirty = true;
+  W.tally.chords = 1;
+  for (let i = 0; i < 16; i++) tick(W);
+  assert(third.dead);
+  assert.equal(friend.mode, 'duck');
+  assert.equal(hitEnemy(W, friend, 2, 0, 'shot'), false, 'nothing to hit but cup');
+  for (let i = 0; i < 70; i++) tick(W);
+  assert.equal(friend.mode, 'walk', 'and it looks out again');
+  assert.equal(hitEnemy(W, friend, 2, 0, 'shot'), true);
 }
 
 console.log('Champion sweeps, delayed bolts, interruptions and traps passed');

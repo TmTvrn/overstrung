@@ -156,7 +156,7 @@ export function releaseString(W, s) {
   p.draw = 0;
   if (s.drawn) W.dirty = true; // straight again, it closes off whatever is beside it
   s.drawn = false;
-  if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.035);
+  if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.03 + 0.01 * Math.min(count, 5));
   if (snaps) dropString(W, s, s.bend[0], s.bend[1]);
 }
 /** A throw that would only just miss is turned until it only just hits. One that would hit, or miss by more, is left alone. */

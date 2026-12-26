@@ -85,6 +85,22 @@ export const STAGE_REACTIONS = {
     camera.breath.v += 0.7;
     camera.shove(DOWN, 3);
   },
+  /** One comes out of another. */
+  hatch({ lights, camera }, e) {
+    camera.breath.v += 0.5;
+    lights.flash(e.x, 1.6, e.z, 4, 0.35, PALE);
+  },
+  service({ lights, camera }, e) {
+    lights.flash(e.x, 2, e.z, 4, 0.5, GOLD);
+    camera.rattle(0.35);
+  },
+  movement({ lights, camera }, e) {
+    lights.flash(e.x, 2, e.z, 5, 0.5, AMBER);
+    camera.shove(DOWN, 3);
+  },
+  boing({ camera }) {
+    camera.shove(DOWN, 1.6);
+  },
   eaten({ camera }) {
     camera.shove(DOWN, 2.5);
   },

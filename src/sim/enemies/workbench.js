@@ -4,6 +4,13 @@ import { sees, wayTo } from '../../shared/arena.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { leapTo, leaping } from './leap.js';
+import { spawnEnemy } from './spawn.js';
+
+const DAZED = 0.15; // seconds, and then it is off, before you can ring the trap again
+const HOP = 0.75; // seconds in the air, over the wire
+const STAFF = ['thimble', 'bobbin']; // who comes when the bell is rung
+const AGAIN = 0.58; // from the Conductor's bolt to the next pair, in the second movement
 
 function init(W, f) {
   f.turn = f.x < 0 ? 1 : -1;
@@ -11,11 +18,29 @@ function init(W, f) {
   f.wind = 0;
   f.second = false;
   f.clapper = false;
+  f.movement = 0; // the Conductor's: 1 once it has been shut in, and has thrown away the slow one
+  f.repeats = 0;
+  f.due = ''; // what the trap has just made it do
 }
 
 function hit(W, f, dmg, dir, by) {
   if (f.ghost) return 0;
-  if (by === 'chord') return f.kind === 'bell' ? dmg : dmg * 2;
+  if (by === 'chord' && f.kind === 'bell') {
+    // It has been rung. So it rings.
+    if (!f.movement && dmg < f.hp) {
+      f.movement = 1;
+      f.due = 'service';
+      f.stun = DAZED;
+    }
+    return dmg;
+  }
+  if (f.champion && !f.movement && (by === 'chord' ? dmg * 2 : dmg) >= f.hp) {
+    f.movement = 1;
+    f.due = 'movement';
+    f.stun = DAZED;
+    return f.hp - 0.5;
+  }
+  if (by === 'chord') return dmg * 2;
   // Knock the bell into a corner. Its skirt takes the blow and saves the clapper.
   if (f.mode !== 'reel') {
     const push = f.kind === 'bell' ? 6 : 8;
@@ -75,7 +100,26 @@ function fire(W, f) {
   f.vz -= s * recoil;
 }
 
+/** Out over the wire to the emptier end of the floor, and whatever goes with that. */
+function start(W, f) {
+  const says = f.due;
+  f.due = '';
+  f.wind = f.pinch = 0;
+  if (says === 'movement') f.hp = f.maxHp;
+  leapTo(W, f, f.x > 0 ? -5 : 5, f.z > 0 ? -2.5 : 2.5);
+  W.events.push({ type: says, enemy: f.id, x: f.x, z: f.z });
+  if (says !== 'service') return;
+  for (let i = 0; i < STAFF.length; i++) spawnEnemy(W, STAFF[i], (i ? 4 : -4) * W.rand(0.8, 1.2), W.rand(-4, -2));
+}
+
 function step(W, f) {
+  if (f.due) return start(W, f);
+  if (f.mode === 'vault') {
+    if (!leaping(W, f, HOP)) return;
+    f.wait = 0.9;
+    f.second = false;
+    return become(f, 'walk');
+  }
   const boss = f.kind === 'bell';
   const double = f.kind === 'fork' && f.champion;
   if (f.mode === 'reel') {
@@ -102,12 +146,13 @@ function step(W, f) {
     const gap = double ? 1.65 : boss ? 1.2 : 0.85;
     if (f.wait <= 0 && seen && d > f.r + 1.7 && Math.abs(turn(f.face, at)) < 0.25 && mayStrike(W, gap)) {
       if (double) f.pinch = 0;
+      f.repeats = f.movement;
       become(f, 'aim');
       f.second = false;
     }
   } else if (f.mode === 'aim') {
     go(f, 0, 0, 0.25);
-    const wind = (TELL + (boss ? 0.2 : 0)) * W.rules.tell;
+    const wind = (TELL + (boss ? 0.2 : 0) - (double && f.movement ? 0.12 : 0)) * W.rules.tell;
     f.wind = Math.min(1, f.modeT / wind);
     if (f.modeT < wind - 0.22) face(f, at, 5);
     if (f.modeT >= wind) {
@@ -130,6 +175,17 @@ function step(W, f) {
         fire(W, f);
       }
       f.pinch = f.second ? Math.max(0, 1 - (f.modeT - delay) * 4) : Math.min(1, f.modeT / (delay - 0.14));
+    }
+    // The second movement is marked da capo: the same two bars, straight away, at wherever you have got to.
+    if (double && f.second && f.repeats && f.modeT > delay + 0.2) {
+      face(f, at, 6);
+      f.wind = Math.min(1, (f.modeT - delay - 0.2) / (AGAIN - 0.2));
+      if (f.modeT < delay + AGAIN * W.rules.tell) return;
+      f.repeats--;
+      f.second = false;
+      become(f, 'spit');
+      fire(W, f);
+      return;
     }
     if (f.modeT > delay + 0.62) {
       become(f, 'walk');

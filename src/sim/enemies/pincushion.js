@@ -2,10 +2,12 @@
 import { hyp } from '../../shared/math.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
+import { leapTo, leaping } from './leap.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 
 const PUFF = { count: 8, speed: 6.2, rest: [2.5, 3.5], over: 0.5 };
 const BURST = { count: 10, speed: 20 };
+const BOING = { every: 2, far: 6, seconds: 0.8 }; // it lets fly twice, and the second time it goes up with them
 const REEL = 1.1; // seconds a shove keeps it from its business
 const SHOVE = { shot: 8, else: 12 }; // toward the rim: now box it in
 const NEAR = 9; // nearer than this it backs away from you: so it can be herded, and ends against the rim
@@ -21,6 +23,7 @@ export const cushion = {
     f.squash = 0; // 0..1, flat
     f.stuck = 0; // lead in it
     f.turn = W.rand() < 0.5 ? -1 : 1; // which way it sidles
+    f.puffs = 0;
     f.wait = W.rand(1.2, 1.8);
   },
   hit(W, f, dmg, dir, by) {
@@ -53,7 +56,11 @@ export const cushion = {
     } else if (f.mode === 'puff') {
       f.squash = 0;
       go(f, 0, 0, 0.2);
-      if (f.modeT > PUFF.over) rest(W, f);
+      if (f.modeT <= PUFF.over) return;
+      rest(W, f);
+      if (++f.puffs % BOING.every === 0) boing(W, f);
+    } else if (f.mode === 'vault') {
+      if (leaping(W, f, BOING.seconds)) become(f, 'walk');
     } else {
       go(f, 0, 0, 0.045);
       if (f.modeT > REEL) rest(W, f);
@@ -71,6 +78,12 @@ function rest(W, f) {
   become(f, 'walk');
   f.turn *= -1;
   f.wait = Math.max(f.wait, W.rand(PUFF.rest[0], PUFF.rest[1]) * W.rules.rest * (1 + full(f) / 2));
+}
+/** Up, over whatever is in the way, and down where it is not looking. Wire is no use against that; a trap left standing empty is. */
+function boing(W, f) {
+  const p = W.player;
+  const a = Math.atan2(p.z - f.z, p.x - f.x) + f.turn * W.rand(0.5, 1);
+  leapTo(W, f, f.x + Math.cos(a) * BOING.far, f.z + Math.sin(a) * BOING.far, 'boing');
 }
 /** A gap always faces you: stand still and it goes by on both sides, string up and you have two or three of them. */
 function puff(W, f) {
