@@ -1,6 +1,6 @@
 /** One sitting at the game: which world is running, what the menus may do to it, and one frame from input to picture. */
 import { Bows, Title } from './theatre.js';
-import { createWorld, step, DT } from '../sim/index.js';
+import { createWorld, nextLap, step, DT } from '../sim/index.js';
 import { firstStop, stopAt } from '../shared/tour.js';
 import { Interpolation } from './interpolation.js';
 
@@ -29,19 +29,35 @@ export class Session {
     this.enter(act.W);
     this.act = act;
   }
-  /** seed, and wave are for the tools; players only ever choose encore. */
-  start({ seed = (Math.random() * 1e9) | 0, wave = 0, encore = false, instrument = 0 } = {}) {
+  /** seed, and wave are for the tools; players only ever choose encore, or the road: true, or what is carried into its next lap.
+      `day`: today's road, the same for everybody, whose seed is the day. */
+  start({ seed, wave = 0, encore = false, instrument = 0, road = null, day = 0 } = {}) {
+    seed ??= day || (Math.random() * 1e9) | 0;
     this.input.release();
-    this.last = { wave, encore, instrument };
-    this.enter(createWorld({ seed, wave, encore, instrument, level: this.settings.now.level }));
-    this.stage.areas.travel(this.W.instrument, this.W.area);
-    // Somewhere else than last time: a card for the road.
-    const here = this.W.instrument || 0;
-    if ((this.been ?? 0) !== here) this.ui.travel(encore ? firstStop(here) : stopAt(wave + 1));
-    this.been = here;
+    this.last = { wave, encore, instrument, road: !!road, day };
+    this.enter(createWorld({ seed, wave, encore, instrument, road, level: this.settings.now.level }));
+    this.W.day = day;
+    if (road) this.follow();
+    else {
+      this.stage.areas.travel(this.W.instrument, this.W.area);
+      // Somewhere else than last time: a card for the way there.
+      const here = this.W.instrument || 0;
+      if ((this.been ?? 0) !== here) this.ui.travel(encore ? firstStop(here) : stopAt(wave + 1));
+      this.been = here;
+    }
     this.ui.title(false);
     this.ui.show('play');
     this.sound?.ui('start');
+  }
+  /** Have the next stop of the road ready before it is reached. */
+  follow() {
+    this.stop = this.W.road.stop;
+    this.stage.areas.follow(this.W.road);
+  }
+  /** Won, and on round again with everything you wear. */
+  goOn() {
+    const { W } = this;
+    this.start({ seed: W.road.seed, road: nextLap(W), day: W.day });
   }
   restart() {
     this.start(this.last);
@@ -100,6 +116,7 @@ export class Session {
       step(W, given || this.input.read(W.player));
       if (W.mode !== 'play') W.over += DT;
       this.rumble.hear(W.events, W.player);
+      if (W.road && W.road.stop !== this.stop) this.follow();
     }
     this.interpolation.take(W);
     this.sound?.hear(W, DT);

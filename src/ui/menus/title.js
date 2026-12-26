@@ -62,6 +62,7 @@ export class Title {
         if (records.bowed) rows.push(new Action(list, words.bows, () => ui.act.bows(() => ui.act.quit())));
       }
     }
+    if (!ui.practice && records.beaten(0)) rows.push(new Action(list, words.road, () => ui.show('road')));
     rows.push(this.level);
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));

@@ -3,7 +3,7 @@ import { BEAT } from '../../sim/tuning.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
 import { stringOf } from '../../sim/strings/wire.js';
 import { coming } from './planning.js';
-import { WAYS } from './instruments/index.js';
+import { ANYWHERE, WAYS } from './instruments/index.js';
 
 const present = x => x !== null;
 
@@ -67,7 +67,7 @@ export function perceive(W, M) {
       .sort((a, b) => b.modeT - a.modeT)[0],
     ...timeArm(p, boss),
   };
-  E.ways = WAYS[W.instrument];
+  E.ways = W.road ? ANYWHERE : WAYS[W.instrument];
   E.ways?.perceive?.(E, W, M);
   E.mark = pick(E, M);
   M.mark = E.mark?.id;

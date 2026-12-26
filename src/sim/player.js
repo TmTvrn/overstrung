@@ -6,6 +6,7 @@ import { stringMeant } from '../shared/reach.js';
 import { nearestOnSegment, sideOf } from './geometry.js';
 import { ringSpaces } from './strings/chords.js';
 import { drawString, fireString, releaseString } from './strings/weapon.js';
+import { strum } from './road/fittings.js';
 import { DT, TUNE } from './tuning.js';
 import { nearestOnString, stringOf } from './strings/wire.js';
 
@@ -161,12 +162,20 @@ function rush(W) {
       if (f.ghost || p.struck.includes(f.id) || hyp(f.x - p.x, f.z - p.z) >= f.r + 0.9) continue;
       p.struck.push(f.id);
       hitEnemy(W, f, 3, Math.atan2(p.dz, p.dx), 'arrow');
+      if (W.fittings.spur) spurred(W);
     }
   if (p.dash <= 0) {
     p.mode = 'free';
     p.vx *= 0.3;
     p.vz *= 0.3;
   }
+}
+/** Through somebody, and ready to go again. */
+function spurred(W) {
+  const p = W.player;
+  p.cool = 0;
+  p.safe = Math.max(p.safe, 0.5);
+  W.events.push({ type: 'spur', x: p.x, z: p.z });
 }
 function walk(p, mx, mz, s) {
   let speed = TUNE.speed;
@@ -190,7 +199,9 @@ function brush(W, ox, oz) {
     s.at = n.t;
     s.buzz = s.howl = 0; // a touch quiets it
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp });
-    if (hard) ringSpaces(W, s);
+    if (!hard) continue;
+    if (W.fittings.plectrum) strum(W, s, n.x, n.z);
+    ringSpaces(W, s);
   }
 }
 

@@ -63,7 +63,7 @@ export function createBot({ skill = 0.8, seed = 1, habits = {} } = {}) {
       fire: false,
       dash: false,
     };
-    if (W.territory) divide(E, M, G);
+    if (W.territory && !W.road?.parts.length) divide(E, M, G);
     else if (p.mode === 'free') decideRoaming(E, M, G);
     else if (p.mode === 'fire') {
       G.fire = M.why !== 'corner' && M.why !== 'tap';

@@ -3,12 +3,17 @@ import { hitEnemy } from '../combat.js';
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { insidePolygon, nearestOnSegment } from '../geometry.js';
 import { DT, TUNE } from '../tuning.js';
+import { shoot } from '../shots.js';
 import { createString, stringEnd, dropString } from './wire.js';
 
 /** How a throw leaves: so many abreast, so far apart, each this much further round than the next (radians). */
 export const RANK = { most: 4, gap: 0.62, open: 0.02 };
 const SLACK = 0.3; // drawn further than this, a string no longer closes anything off
+const FULL = 0.8; // and further than this, catgut has all it can take
 const LEAST = 0.25; // nearer the straight line than this it is not drawn at all
+
+/** How many of your own may stand. */
+export const wiresOf = W => TUNE.most + (W.fittings.sparepeg || 0) - (W.fittings.longscale || 0);
 
 export function fireString(W) {
   const p = W.player;
@@ -24,7 +29,7 @@ export function fireString(W) {
   W.events.push({ type: 'fire', x: p.x, z: p.z, aim: p.aim, string: s.id });
 }
 /** You own so many. One more lets go of the oldest. */
-function makeRoom(W) {
+export function makeRoom(W) {
   let oldest = null;
   let up = 0;
   for (const s of W.strings) {
@@ -32,7 +37,11 @@ function makeRoom(W) {
     up++;
     if (s.mode === 'set') oldest ||= s;
   }
-  if (up >= TUNE.most && oldest) dropString(W, oldest);
+  if (up < wiresOf(W) || !oldest) return;
+  // with a fuse in it, even one you let go of parts in the middle
+  if (W.fittings.shortfuse)
+    dropString(W, oldest, lerp(oldest.a[0], oldest.b[0], 0.5), lerp(oldest.a[1], oldest.b[1], 0.5));
+  else dropString(W, oldest);
 }
 
 export function stepStrings(W) {
@@ -133,7 +142,8 @@ export function releaseString(W, s) {
     const V = [s.a, s.bend, s.b];
     for (const f of W.enemies) if (!f.ghost && insidePolygon(f.x, f.z, V)) hitEnemy(W, f, 1, dir, 'whip');
   }
-  const count = throwLoad(W, s, dir, speed);
+  const snaps = W.fittings.catgut && pull > FULL && s.loads > 0;
+  const count = throwLoad(W, s, dir, speed, snaps);
   W.events.push({ type: 'loose', string: s.id, x: s.bend[0], z: s.bend[1], power: pull, count, dir });
   s.mode = 'set';
   s.amp = Math.max(0.15, pull);
@@ -147,6 +157,7 @@ export function releaseString(W, s) {
   if (s.drawn) W.dirty = true; // straight again, it closes off whatever is beside it
   s.drawn = false;
   if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.035);
+  if (snaps) dropString(W, s, s.bend[0], s.bend[1]);
 }
 /** A throw that would only just miss is turned until it only just hits. One that would hit, or miss by more, is left alone. */
 function steady(W, x, z, dir, speed) {
@@ -166,13 +177,14 @@ function steady(W, x, z, dir, speed) {
   return dir + nudge;
 }
 /** Everything in the crook leaves together, a rank at a time, abreast and opening a little. Returns how many. */
-function throwLoad(W, s, dir, speed) {
+function throwLoad(W, s, dir, speed, through) {
   let count = 0;
   for (const q of W.shots) if (q.held === s.id) count++;
   // A trap pays for one whole volley. An empty snap keeps it in reserve.
   const charged = count > 0 && W.overdrive;
   if (charged) {
-    W.overdrive = false;
+    W.overdrive = W.spare;
+    W.spare = false;
     W.events.push({ type: 'overdrive', string: s.id, x: s.bend[0], z: s.bend[1], dir });
   }
   const volley = { hits: 0, x: s.bend[0], z: s.bend[1] };
@@ -186,7 +198,7 @@ function throwLoad(W, s, dir, speed) {
     const v = speed * (q.heavy ? 0.8 : 1);
     const back = 0.4 - rank * RANK.gap;
     q.held = 0;
-    if (charged) q.charged = true;
+    if (charged || through) q.charged = true;
     if (s.buzz > 0) q.fierce = true;
     q.mine = true;
     q.vx = Math.cos(a) * v;
@@ -199,5 +211,28 @@ function throwLoad(W, s, dir, speed) {
     q.z = s.bend[1] + Math.sin(dir) * back + Math.cos(dir) * place * RANK.gap;
     i++;
   }
+  if (count && W.fittings.nutcracker) crack(W, volley);
   return count;
+}
+
+const CRACK = 0.2; // radians the outer pieces go off at
+/** Each into three, and each piece weighs next to nothing. What is too big to crack, or does something of its own, is let by. */
+function crack(W, volley) {
+  const many = W.shots.length;
+  for (let i = 0; i < many; i++) {
+    const q = W.shots[i];
+    if (q.volley !== volley || q.heavy || (q.ammo && q.ammo !== 'gear' && q.ammo !== 'bolt')) continue;
+    q.chip = true;
+    const speed = hyp(q.vx, q.vz);
+    const at = Math.atan2(q.vz, q.vx);
+    for (const side of [-1, 1])
+      shoot(W, q.x, q.z, at + side * CRACK, speed, {
+        mine: true,
+        chip: true,
+        ammo: q.ammo,
+        charged: q.charged,
+        fierce: q.fierce,
+        volley,
+      });
+  }
 }

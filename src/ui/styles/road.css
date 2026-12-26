@@ -1,0 +1,97 @@
+/* The road: the brass parts in print, the shelf they stand on, and the tags on the three that lie on the floor. */
+.ov-part {
+  display: block;
+  overflow: visible;
+}
+.ov-part-cast {
+  fill: rgba(42, 22, 9, 0.42);
+  fill-rule: evenodd;
+}
+.ov-part-plate {
+  fill-rule: evenodd;
+  stroke: #2a1609;
+  stroke-width: 0.022;
+  stroke-linejoin: round;
+}
+.ov-part-shadow {
+  fill: rgba(42, 22, 9, 0.26);
+}
+
+.ov-card.ov-road {
+  --wide: calc(26em + 17em * var(--text, 1));
+}
+.ov-far {
+  font-size: var(--size-small);
+  color: var(--ink-quiet);
+}
+.ov-shelf {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: var(--space-50);
+}
+.ov-shelf .ov-part {
+  width: 100%;
+  transition: transform 0.12s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.ov-shelf .is-on {
+  transform: scale(1.28);
+}
+
+/* what you wore, on the report */
+.ov-wore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-25);
+}
+.ov-wore .ov-part {
+  width: 3.4em;
+  height: 3.4em;
+}
+
+.ov-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0.12em 0.25em 0.3em rgba(10, 4, 1, 0.6)); /* here, or the tags' cut corners would cut it off */
+}
+.is-carded .ov-tags {
+  visibility: hidden !important;
+}
+.ov-tag {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(9em + 6em * var(--text, 1));
+  padding: var(--space-75) var(--space-75) var(--space-50);
+  transform: translateX(-50%) scale(0.94);
+  transform-origin: 50% 0;
+  transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1);
+  color: var(--ink);
+  text-align: center;
+  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
+  /* corners cut like a parcel tag */
+  clip-path: polygon(1.1em 0, calc(100% - 1.1em) 0, 100% 1.1em, 100% 100%, 0 100%, 0 1.1em);
+  background:
+    linear-gradient(170deg, rgba(255, 244, 214, 0.6), transparent 40%, rgba(92, 52, 20, 0.3)),
+    var(--paper) 0 0 / 30em 30em,
+    #dcc597;
+}
+.ov-tag[hidden] {
+  display: none;
+}
+.ov-tag.is-near {
+  transform: translateX(-50%) scale(1.07);
+}
+.ov-tag b {
+  display: block;
+  font:
+    var(--size-name) / 1.1 'Overstrung Display',
+    Georgia,
+    serif;
+}
+.ov-tag span {
+  display: block;
+  margin-top: var(--space-25);
+  font-size: var(--size-small);
+  line-height: 1.2;
+  text-wrap: balance;
+}

@@ -12,23 +12,27 @@ import { stepStrings } from './strings/weapon.js';
 import { CHARMS, stepCharms } from './charms.js';
 import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS, ROAD } from './tuning.js';
+import { drawRoad, harden } from './road/index.js';
+import { stepFittings } from './road/fittings.js';
 import { areaOf, openLane, stepWaves } from './waves.js';
 
 const FADE = 1.2; // seconds a fallen string is kept, for whoever is drawing it
 
 /** level: 'gentle', 'true' or 'fierce'. wave: begin after that many of them. encore: no boss to beat, no end, and harder every wave,
-    on whichever `instrument` you like. */
-export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false, instrument = 0 } = {}) {
-  const night = encore ? instrument : instrumentAt(wave + 1);
+    on whichever `instrument` you like. road: true, or what nextLap says (road/index.js): nine stops from anywhere. */
+export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false, instrument = 0, road } = {}) {
+  const way = road ? drawRoad(seed, road === true ? {} : road) : null;
+  const night = way ? way.stops[0].instrument : encore ? instrument : instrumentAt(wave + 1);
   const rules = { ...(LEVELS[level] || LEVELS.true) }; // a copy: an encore tightens its own
-  for (const name in ROAD[night]) rules[name] *= ROAD[night][name];
+  const easy = { ...rules }; // as the level has it, for the road to work from
+  if (!way) for (const name in ROAD[night]) rules[name] *= ROAD[night][name];
   const W = {
     t: 0,
     tick: 0,
     mode: 'play',
     wave,
     startWave: wave,
-    finale: !encore && (wave + 1) % STOP_LENGTH === 0,
+    finale: !way && !encore && (wave + 1) % STOP_LENGTH === 0,
     instrument: night,
     area: TOUR[0].id,
     claimed: [],
@@ -39,14 +43,18 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     floorBonus: 0,
     secured: false,
     overdrive: false,
+    spare: false, // and another behind it (road/fittings.js)
     shield: false,
     level,
     encore,
+    road: way,
+    fittings: {}, // brass parts by kind, and how many of each: only ever found on the road
+    seam: { on: false, x: 0, z: 0 }, // where the dash you are in began, if it is to be sewn
     playing: { fermata: 0, forte: 0, dacapo: 0 }, // charms, and the seconds left of each
     marcato: 0, // lead waiting for the next string you hold
     charms: [],
     hitstop: 0,
-    tally: createTally(),
+    tally: road?.tally ? { ...road.tally } : createTally(),
     player: createPlayer(rules.hp),
     strings: [],
     shots: [],
@@ -55,6 +63,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     events: [],
     // for the rules alone
     rules,
+    easy,
     id: 1, // the next free one
     rand: seededRandom(seed), // the only chance there is
     luck: seededRandom(seed ^ 0x5eed), // the charms' own, so that finding one changes nobody's mind
@@ -69,7 +78,10 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
   W.area = areaOf(W, wave + 1);
   useFloor(W.area);
   [W.player.x, W.player.z] = FLOOR.home;
-  if (!wave && !encore) openLane(W); // only the piano has a string from before you
+  if (way) {
+    for (const kind of way.order) W.fittings[kind] = (W.fittings[kind] || 0) + 1;
+    harden(W);
+  } else if (!wave && !encore) openLane(W); // only the piano has a string from before you
   W.cells = findSpaces(W);
   return W;
 }
@@ -99,6 +111,7 @@ export function step(W, input) {
   lendHand(W);
   stepSpaces(W);
   territory(W);
+  stepFittings(W);
   stepCharms(W);
   sweepUp(W);
   countEvents(W);

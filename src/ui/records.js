@@ -7,9 +7,12 @@ const PLACE = 'overstrung.records';
 // Keep their old scores and unlocks without racing against their times.
 export const tourRecord = (level, start = 0) => `tour${BOSS_START + 1}.rounds.from${start}.${level}`;
 export const encoreRecord = (level, instrument = 0) => `encore${instrument || ''}.${level}`;
+/** `day`: today's road has a best of its own, until tomorrow. */
+export const roadRecord = (level, day = 0) => (day ? `day${day}.${level}` : `road.${level}`);
 /** Which way is better, and whether only a win counts. An encore is never won, and there longer is better. */
 const BETTER = {
   wave: {},
+  stops: {},
   score: {},
   time: { less: true, won: true },
   hurts: { less: true, won: true },
@@ -99,6 +102,15 @@ export class Records {
     this.all.bowed = true;
     this.keep();
   }
+  /** The brass parts you have ever picked up on the road. */
+  get found() {
+    return this.all.found || [];
+  }
+  find(kind) {
+    if (this.found.includes(kind)) return;
+    this.all.found = [...this.found, kind];
+    this.keep();
+  }
   won(level) {
     return !!this.all.won[level];
   }
@@ -118,6 +130,9 @@ export class Records {
       now[k] = v;
       if (old !== undefined) fresh.push(k);
     }
+    // Yesterday's road is gone, and nobody can go back to it.
+    const day = /^day\d+/.exec(level)?.[0];
+    if (day) for (const k in this.all.best) if (/^day\d/.test(k) && !k.startsWith(`${day}.`)) delete this.all.best[k];
     this.all.best[level] = now;
     if (won) this.all.won[level] = true;
     this.keep();

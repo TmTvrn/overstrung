@@ -77,9 +77,18 @@ export class Areas {
   }
   /** Every place of one instrument, one after another, the one that is wanted first. Those of the others are let go: a photograph is
       large, and there are too many to keep. */
-  async travel(instrument, first = HOME) {
-    this.near = instrument;
+  travel(instrument, first = HOME) {
     const ours = TOUR.filter(stop => stop.instrument === instrument).flatMap(({ id }) => [id, id + LATE]);
+    this.near = instrument;
+    return this.keep(first, ours);
+  }
+  /** The road goes from one instrument to another at every stop: the place you are in, and the next, while you fight in this one. */
+  follow({ stops, stop }) {
+    const [here, next] = [stops[stop].id, stops[stop + 1]?.id];
+    return this.keep(here, next ? [here, next] : [here, here + LATE]);
+  }
+  async keep(first, ours) {
+    this.wanted = ours;
     for (const id in this.sets)
       if (id !== HOME && id !== this.shown && !ours.includes(id)) {
         const { photo, paint, env, set } = this.sets[id];
@@ -92,7 +101,7 @@ export class Areas {
         set.traverse(o => o.geometry?.dispose());
       }
     for (const id of [first, ...ours]) {
-      if (this.near !== instrument) return; // changed their mind
+      if (this.wanted !== ours) return; // changed their mind
       if (LOOK[id]) await this.fetch(id);
     }
   }

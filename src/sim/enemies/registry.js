@@ -9,6 +9,7 @@
 //   soaks       lead sticks in it
 //   after(W, f, rim)   once it has moved                    (optional)
 //   alone(f)    is this a moment when nobody else may begin an attack?  (a boss's, optional)
+//   steady      too much of it to be knocked over, whoever throws what at it
 //   fixed, rolls       it does its own moving; it rolls
 //   caught(W, f, s)    a held string has it, and it isn't simply carried like a marble      (optional)
 //   settled(W, f, thrown)   carried like one, it is on the floor again                      (optional)

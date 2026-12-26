@@ -1,8 +1,9 @@
 // Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
 import { AMMO } from './ammo.js';
 import { hitEnemy, hurtPlayer } from './combat.js';
+import { PULL, nearestTo } from './road/fittings.js';
 import { keepIn } from '../shared/arena.js';
-import { hyp } from '../shared/math.js';
+import { clamp, hyp, turn } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { shotTrick } from './tricks.js';
 import { ENEMIES } from './enemies/registry.js';
@@ -38,6 +39,7 @@ export function shoot(W, x, z, dir, speed, o) {
     volley: null, // what it was thrown with: { hits }
     struck: null, // enemies already struck by a piercing or skipping shot
     past: false, // it went by you while nothing could touch you, and so it always will have
+    chip: false, // a small piece: however hard it is thrown it does no more than one
     spent: 0, // seconds since it hit something: harmless, and on its way out
     dead: false,
     ...o,
@@ -51,20 +53,37 @@ const FROM = [0.5, 0.5];
 const TO = [0.5, 0.5];
 
 export function stepShots(W) {
+  const hand = W.player.mode === 'hold' ? stringOf(W, W.player.string) : null;
+  const crawl = W.fittings.snail && hand?.drawn ? CRAWL : 1;
   for (const q of W.shots) {
     q.age += DT;
     if (q.held) settle(W, q);
     else if (q.lies) (AMMO[q.ammo].lie || lie)(W, q);
     else if (q.spent) skitter(q);
     else if (W.playing.fermata && !q.mine) continue;
-    else fly(W, q);
+    else {
+      if (hand && W.fittings.lodestone && !q.mine) bendTo(q, hand);
+      fly(W, q, q.mine ? 1 : crawl);
+    }
   }
 }
-function fly(W, q) {
+const CRAWL = 0.4; // what a snail leaves of the speed of what they throw
+/** A lodestone in the crook. It turns them; it never hurries them. */
+function bendTo(q, s) {
+  const dx = s.bend[0] - q.x;
+  const dz = s.bend[1] - q.z;
+  if (q.heavy || q.lies || hyp(dx, dz) > PULL.reach) return;
+  const speed = hyp(q.vx, q.vz);
+  const at = Math.atan2(q.vz, q.vx);
+  const to = at + clamp(turn(at, Math.atan2(dz, dx)), -PULL.turn * DT, PULL.turn * DT);
+  q.vx = Math.cos(to) * speed;
+  q.vz = Math.sin(to) * speed;
+}
+function fly(W, q, k) {
   FROM[0] = q.x;
   FROM[1] = q.z;
-  TO[0] = q.x += q.vx * DT;
-  TO[1] = q.z += q.vz * DT;
+  TO[0] = q.x += q.vx * DT * k;
+  TO[1] = q.z += q.vz * DT * k;
   if (q.mine) {
     if (meetEnemy(W, q)) return;
     passWire(W, q);
@@ -176,9 +195,21 @@ function bat(W, q, s, a, b, n) {
     q.vx *= TUNE.parry;
     q.vz *= TUNE.parry;
     q.fierce = true;
+    if (W.fittings.pigeon) sendHome(W, q);
     W.hitstop = Math.max(W.hitstop, 0.03);
   } else if (!s.old) s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
+}
+
+/** A pigeon knows where it is going. */
+function sendHome(W, q) {
+  const f = nearestTo(W, q.x, q.z);
+  q.charged = true;
+  if (!f) return;
+  const speed = hyp(q.vx, q.vz);
+  const d = hyp(f.x - q.x, f.z - q.z) || 1;
+  q.vx = ((f.x - q.x) / d) * speed;
+  q.vz = ((f.z - q.z) / d) * speed;
 }
 
 function meetYou(W, q) {
@@ -224,7 +255,7 @@ function meetEnemy(W, q) {
     first = f;
   }
   if (!first) return false;
-  const hard = q.fierce || hyp(q.vx, q.vz) > HARD;
+  const hard = !q.chip && (q.fierce || hyp(q.vx, q.vz) > HARD);
   const dir = Math.atan2(q.vz, q.vx);
   const ammo = AMMO[q.ammo];
   const damage = (q.heavy ? 4 : ammo?.power || 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);

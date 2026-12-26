@@ -331,6 +331,7 @@ export class Player extends Character {
     this.shade(effects, w.x, w.z, 0.95);
     this.root.updateMatrixWorld(true);
     this.glint(effects);
+    effects.fittings.wear(W.road?.order, this.part.body.matrixWorld);
     this.hands[0].set(NOZZLE, 0, 0).applyMatrix4(this.part.armL.matrixWorld);
     this.hands[1].set(-NOZZLE, 0, 0).applyMatrix4(this.part.armR.matrixWorld);
     if (dash)

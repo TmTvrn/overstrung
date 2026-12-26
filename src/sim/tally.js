@@ -29,8 +29,9 @@ export function countEvents(W) {
       T.score += e.points = 200 * T.streak; // `points`: what is written on the floor
       if (!W.overdrive) {
         W.overdrive = true;
+        W.spare = !!W.fittings.twinbarrel;
         W.events.push({ type: 'charged', x: e.x, z: e.z });
-      }
+      } else if (W.fittings.twinbarrel) W.spare = true;
     } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += e.points = 100;
     else if (e.type === 'trick') T.score += e.points;
     else if (e.type === 'claimed') {
