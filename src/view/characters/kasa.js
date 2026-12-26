@@ -9,12 +9,14 @@ const SHUT = 0.24,
   OUT = 2.05;
 const HIGH = 1.15; // units it clears in a hop: enough for a wire
 const AWAY = 4.6; // and going off over a trap
+const OVER = 3.6; // ...and afloat: well over your head
 const BEAT = 0.5; // seconds to a hop, as the rules have it
 
 /* What it reads past x, z, face, r, id, enter:
      open  0..1
      wind  0..1  opening, or leaning back to ride
      leap  0..1  out of a trap, and floating down
+     high  0..1  over your head, raining
      mode        'hop', 'aim', 'whirl', 'lean', 'ride', 'flipped', 'vault', 'reel' */
 export class Kasa extends Character {
   constructor(rig, dice) {
@@ -49,6 +51,9 @@ export class Kasa extends Character {
       riding = f.mode === 'ride',
       whirling = f.mode === 'whirl' || riding,
       leap = clamp(f.leap || 0),
+      floating = f.mode === 'float' ? 1 : 0,
+      // Going up it is a kite, and coming down a stone.
+      high = smooth(f.high || 0),
       arc = leap > 0 ? Math.sin(leap ** 0.6 * Math.PI) : 0,
       hopping = f.mode === 'hop' && !(f.enter > 0),
       wind = smooth(f.wind || 0);
@@ -61,11 +66,12 @@ export class Kasa extends Character {
     }
     this.beat = beat;
     this.ribs.to = silly ? OUT : lerp(SHUT, OPEN, clamp(f.open || 0)) + 0.08 * Math.sin(this.age * 21) * arc;
+    if (floating && f.wind) this.ribs.to = lerp(OPEN, SHUT + 0.35, wind); // it draws itself in to drop
     this.lean.to = riding ? 1 : f.mode === 'lean' ? -0.55 * wind : 0;
     this.tall.to = f.mode === 'aim' ? -0.14 * wind : 0;
     this.lick.to = silly ? 0.9 : riding ? 1.3 : 0.12 * Math.sin(this.age * 3);
     this.stepSprings(dt);
-    this.whirl = damp(this.whirl, whirling ? 15 : f.mode === 'lean' ? 6 : arc * 5, 5, dt);
+    this.whirl = damp(this.whirl, whirling ? 15 : f.mode === 'lean' ? 6 : floating ? 7 - 6 * wind : arc * 5, 5, dt);
     this.turned = (this.turned + this.whirl * dt) % TAU;
     const tall = clamp(this.tall.x - this.sunk * 0.12, -0.35, 0.3),
       ribs = this.ribs.x,
@@ -73,11 +79,12 @@ export class Kasa extends Character {
       size = this.size,
       lean = this.lean.x;
     this.root.scale.setScalar(size);
-    this.root.position.y = this.up + HIGH * up + AWAY * arc + 0.25 * Math.max(0, lean);
+    this.root.position.y =
+      this.up + HIGH * up + AWAY * arc + 0.25 * Math.max(0, lean) + high * (OVER + 0.25 * Math.sin(this.age * 3.1));
     this.model.scale.set(1 - tall * 0.4, 1 + tall, 1 - tall * 0.4);
     // Riding, it is right over on its rim with the canopy to you.
     this.model.rotation.set(
-      0.72 * lean + 0.16 * up - (silly ? 0.18 : 0) + this.bz * 0.3,
+      0.72 * lean + 0.16 * up - (silly ? 0.18 : 0) + this.bz * 0.3 + high * 0.1 * Math.sin(this.age * 2.3),
       0,
       -this.bx * 0.3 + (silly ? 0.16 * Math.sin(this.age * 6) : 0.05 * Math.sin(this.age * 2)),
     );
@@ -120,7 +127,11 @@ export class Kasa extends Character {
     // Rain shaken off it.
     if (whirling) this.dust(effects, 'spray', dt, 40, f.x, f.z, 1.3, 3.2, 0.25, 0.05);
     const wide = 0.7 + 1.35 * clamp(spread);
-    this.shade(effects, f.x, f.z, wide * (1.1 - 0.3 * arc - 0.12 * up - 0.4 * clamp(this.up / 16)));
+    // Overhead, the shadow is what there is to watch: it draws together as the thing makes up its mind.
+    if (floating) {
+      this.shade(effects, f.x, f.z, lerp(2.6, 1.7, wind));
+      this.shade(effects, f.x, f.z, lerp(1.9, 1.7, wind));
+    } else this.shade(effects, f.x, f.z, wide * (1.1 - 0.3 * arc - 0.12 * up - 0.4 * clamp(this.up / 16)));
   }
 }
 export { RADIUS };

@@ -139,6 +139,12 @@ export const ukulele = {
       run(a, 'air', 5, { gap: 0.2, vol: 0.42, fade: 0.8, rate: 1.8, up: -0.2, x, z, rank: 2 });
       a.score.stir(0.3);
     },
+    /** One long raspberry, and it means it. */
+    pufferjet(a, { x, z }) {
+      a.one('thump', { vol: 0.5, rate: 1.7, ...tell(x, z, 3) });
+      run(a, 'spit', 11, { gap: 0.05, vol: 0.46, fade: 0.95, rate: 0.9, up: 0.05, ...tell(x, z, 3) });
+      a.one('air', { vol: 0.5, rate: 1.3, ...tell(x, z) });
+    },
     pufferflat(a, { x, z }) {
       a.one('slap', { vol: 0.35, rate: 0.6, x, z, rank: 2 });
       puff(a, x, z, 0.3, 0.6);

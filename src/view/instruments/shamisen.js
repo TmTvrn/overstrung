@@ -143,6 +143,9 @@ export const shamisen = {
     kasaWhirl(effects, e) {
       effects.flecks(e.x, 1.6, e.z, 26, 8, 0, ROUND, RAIN, 0);
     },
+    kasaFloat(effects, e) {
+      for (let i = 0; i < 8; i++) effects.gust(e.x, e.z, (i / 8) * Math.PI * 2, 0.2, 1, 5, 0.5, 0.1);
+    },
     kasaRide(effects, e) {
       effects.gust(e.x, e.z, e.dir + Math.PI, 0.6, 9, 5, 0.5, 0.09);
     },

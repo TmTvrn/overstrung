@@ -82,6 +82,10 @@ export const ukulele = {
       camera.rattle(0.35);
       lights.flash(e.x, 1.4, e.z, 3, 0.25, NOON);
     },
+    pufferjet({ camera }, e) {
+      camera.shove(e.dir, 3);
+      camera.rattle(0.2);
+    },
     octohop({ camera }) {
       camera.shove(DOWN, 1.2);
     },
@@ -154,6 +158,10 @@ export const ukulele = {
       effects.flash(e.x, 1.2, e.z, 1.6, 0.9, 0.12);
       effects.flecks(e.x, 1.3, e.z, 18, 7, e.dir + Math.PI, 1, VINYL, 0);
       effects.gust(e.x, e.z, e.dir + Math.PI, 0.5, 9, 7, 0.55, 0.12);
+    },
+    pufferjet(effects, e) {
+      effects.gust(e.x, e.z, e.dir + Math.PI, 0.7, 10, 7, 0.5, 0.12);
+      effects.smoke(e.x, e.z, 5, 2.6, 0.08, 0.45, 0.1);
     },
     pufferflat(effects, e) {
       effects.smoke(e.x, e.z, 7, 2.6, 0.06, 0.5, 0.1);

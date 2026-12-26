@@ -159,6 +159,11 @@ export const shamisen = {
       snap(a, x, z, 0.7, 0.55);
       roll(a, 'air', 5, { gap: 0.2, vol: 0.26, rate: 1.1, x, z, lane: 'tell' });
     },
+    /** Up it goes, one wing beat after another. */
+    kasaFloat(a, { x, z }) {
+      snap(a, x, z, 0.6, 0.7);
+      roll(a, 'air', 7, { gap: 0.36, vol: 0.3, rate: 0.75, x, z, lane: 'tell' });
+    },
     kasaRide(a, { x, z }) {
       a.one('air', { vol: 0.6, rate: 0.7, x, z, lane: 'tell', rank: 3 });
     },

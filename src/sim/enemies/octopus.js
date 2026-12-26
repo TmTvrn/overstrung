@@ -1,7 +1,8 @@
 // The Octopus: a rubber bath toy with eight suckers and one idea. It lives behind the pegs. You see it look over the edge, and then it is up and in
 // beside a peg, with a mouthful of ink. A trap standing empty stays armed, so string the bay it is peeping into and let it jump in by
 // itself. Left on the floor it goes for the nearest of your wires, takes hold, and pulls until it comes away; shake the wire and it lets
-// go with all eight, and sits there. Its own ink in its eyes does as much. Three traps, and each time it is away over the side.
+// go with all eight, and sits there. Its own ink in its eyes does as much. Three traps, and each time it is away over the side,
+// and the wiser for it: next it looks over one edge and comes up at another, and lands with a splash.
 import { FLOOR, keepIn, sees, wayTo } from '../../shared/arena.js';
 import { hyp, lerp } from '../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../strings/wire.js';
@@ -21,7 +22,8 @@ const PEEP = 1.7; // seconds it looks over the edge
 const HOP = 0.55;
 const INK = { shots: 5, open: 0.33, speed: 9.4 };
 const ABOUT = 3.4; // seconds it spends on the floor before it has had enough
-const GRAB = { reach: 3.4, for: 1.9, walk: 3 }; // units, seconds
+const GRAB = { reach: 3.4, for: [0, 1.2, 1.5, 1.9], walk: 3 }; // units; seconds, by how many traps it has left in it
+const SPLASH = { drops: 8, speed: 5.6 };
 const SHAKEN = 0.45;
 const SILLY = 2.7; // seconds it sits there with stars round its head
 
@@ -43,6 +45,7 @@ export const octopus = {
     f.fromX = f.toX = f.x;
     f.fromZ = f.toZ = f.z;
     f.lost = false;
+    f.feint = 0; // times it has looked over an edge and thought better of it
     f.about = 0;
     f.wait = 0.6;
   },
@@ -65,13 +68,22 @@ export const octopus = {
     if (f.mode === 'hide') {
       f.show = 0;
       f.vx = f.vz = 0;
-      if (f.modeT > 0.75 * W.rules.rest && mayStrike(W, 1.6)) peep(W, f);
+      // Between two looks it doesn't wait its turn: that was one of them already.
+      if (f.feint ? f.modeT > 0.3 : f.modeT > 0.75 * W.rules.rest && mayStrike(W, 1.6)) peep(W, f);
     } else if (f.mode === 'peep') {
       const wind = PEEP * W.rules.tell;
       f.vx = f.vz = 0;
       f.show = Math.min(1, (f.modeT / wind) * 3);
       face(f, at, 9);
-      if (f.modeT >= wind) hop(W, f, f.x, innerZ(f), 'in');
+      if (f.feint < octopus.hp - f.hp) {
+        // Down again, and up somewhere else.
+        if (f.modeT < wind * 0.55) return;
+        f.feint++;
+        return become(f, 'hide');
+      }
+      if (f.modeT < wind) return;
+      f.feint = 0;
+      hop(W, f, f.x, innerZ(f), 'in');
     } else if (f.mode === 'in' || f.mode === 'out') over(W, f);
     else if (f.mode === 'aim') {
       const wind = TELL * 1.25 * W.rules.tell;
@@ -148,6 +160,19 @@ function over(W, f) {
   keepIn(f);
   become(f, 'aim');
   W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
+  if (f.hp < octopus.hp) splash(W, f);
+}
+/** In with a splash: slow, and all round. There is a gap between any two of them. */
+function splash(W, f) {
+  const turn = W.rand(0, 1);
+  for (let i = 0; i < SPLASH.drops; i++) {
+    const a = ((i + turn) / SPLASH.drops) * Math.PI * 2;
+    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPLASH.speed * W.rules.shot, {
+      from: f.id,
+      ammo: 'ink',
+    });
+  }
+  W.events.push({ type: 'inksplat', x: f.x, z: f.z });
 }
 /** Over the side. `trapped`: out of a trap, and a sucker short. */
 function goHome(W, f, trapped) {
@@ -231,7 +256,7 @@ function pull(W, f) {
     return silly(f, SILLY);
   }
   face(f, Math.atan2(f.gripZ - f.z, f.gripX - f.x), 9);
-  f.grip = f.modeT / (GRAB.for * W.rules.tell);
+  f.grip = f.modeT / (GRAB.for[f.hp] * W.rules.tell);
   s.at = nearestOnString(f.gripX, f.gripZ, s).t;
   s.amp = Math.max(s.amp, 0.1 + 0.24 * f.grip);
   if (f.grip < 1) return;

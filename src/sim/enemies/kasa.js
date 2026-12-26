@@ -1,13 +1,14 @@
 // The Umbrella. Oiled paper on bamboo, one eye, one foot. Shut, it hops straight over any wire you string. Open, it is another matter: it
 // whirls, flings off the rain in two long curls, and comes at you on its rim, and whatever wall it runs along steers it. Meet a wire or the
 // end of a wall and it blows inside out, and an umbrella inside out can only sit and be embarrassed. The narrow end is the place for that: every
-// wall there leads into it. Catch its rain and throw it back, and the splash shoves it wherever you want it.
+// wall there leads into it. With a tear in it, it takes to the air as well, and rains on you from above; its shadow says where it will come down, and
+// a wire under that is the end of it. Catch its rain and throw it back, and the splash shoves it wherever you want it.
 import { hurtPlayer } from '../combat.js';
 import { sees, wayTo } from '../../shared/arena.js';
-import { hyp, lerp } from '../../shared/math.js';
+import { clamp, hyp, lerp } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
 import { shoot } from '../shots.js';
-import { stringOf } from '../strings/wire.js';
+import { isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { leapTo, leaping } from './leap.js';
@@ -22,6 +23,7 @@ const HANDLE = -4.6; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
 const REST = [0.45, 0.9];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
+const FLOAT = { up: 0.55, for: 2.9, speed: 4.6, every: 0.3, hang: 0.55, fall: 0.22, drops: 9 }; // seconds; units a second
 const SPLASH = { shove: 13, reach: 2.2 };
 
 export const kasa = {
@@ -29,11 +31,13 @@ export const kasa = {
   hp: 3,
   weight: 1.6,
   trapOnly: true,
-  flies: f => f.mode === 'hop' || f.mode === 'vault',
+  flies: f => f.mode === 'hop' || f.mode === 'vault' || f.high > 0,
   init(W, f) {
     f.open = 0; // 0..1
     f.wind = 0;
     f.leap = 0;
+    f.high = 0; // 0..1, over your head
+    f.floats = false; // it is this one's turn
     f.fromX = f.toX = f.x;
     f.fromZ = f.toZ = f.z;
     f.flung = 0; // drops thrown in this whirl
@@ -93,6 +97,7 @@ export const kasa = {
       f.wait -= DT;
       if (f.wait > 0 || !seen || d < 3 || !mayStrike(W, 1.5)) return;
       f.rides = f.hp === 3 ? 1 : 2;
+      f.floats = f.hp < kasa.hp && !f.floats;
       f.turn *= -1;
       become(f, 'aim');
     } else if (f.mode === 'aim') {
@@ -102,11 +107,13 @@ export const kasa = {
       f.wind = Math.min(1, f.modeT / wind);
       f.open = f.wind ** 2;
       if (f.modeT < wind) return;
+      if (f.floats) return rise(W, f);
       become(f, 'whirl');
       f.flung = 0;
       f.start = at + 0.5;
       W.events.push({ type: 'kasaWhirl', enemy: f.id, x: f.x, z: f.z });
-    } else if (f.mode === 'whirl') {
+    } else if (f.mode === 'float') drift(W, f, at, d);
+    else if (f.mode === 'whirl') {
       f.open = 1;
       f.wind = 0;
       go(f, at, 1.2, 0.05);
@@ -156,6 +163,62 @@ export const kasa = {
       W.events.push({ type: 'kasaScrape', x: f.x - rim.nx * f.r, z: f.z - rim.nz * f.r, dir: f.face });
   },
 };
+
+/** Up on the draught, over any wire, and after you: it is only ever as quick as you are. */
+function rise(W, f) {
+  f.wind = 0;
+  f.flung = 0;
+  f.start = W.rand(0, 6);
+  f.ghost = true;
+  become(f, 'float');
+  W.events.push({ type: 'kasaFloat', enemy: f.id, x: f.x, z: f.z });
+}
+function drift(W, f, at, d) {
+  const p = W.player,
+    hang = FLOAT.up + FLOAT.for,
+    fall = hang + FLOAT.hang * W.rules.tell,
+    t = f.modeT;
+  f.open = 1;
+  if (t < fall) {
+    f.high = Math.min(1, t / FLOAT.up);
+    const chase = t < hang ? FLOAT.speed * Math.min(1, d / 2) : 0;
+    go(f, at, chase, t < hang ? 0.06 : 0.3);
+    f.wind = clamp((t - hang) / (fall - hang)); // it holds still, and that is the warning
+    if (t < FLOAT.up || t > hang || t < FLOAT.up + f.flung * FLOAT.every) return;
+    const a = f.start + f.flung * 2.4;
+    f.flung++;
+    shoot(W, f.x + Math.cos(a) * 1.2, f.z + Math.sin(a) * 1.2, a, WHIRL.speed * 0.6 * W.rules.shot, {
+      from: f.id,
+      ammo: 'drop',
+    });
+    return;
+  }
+  f.vx = f.vz = 0;
+  f.high = Math.max(0, 1 - (t - fall) / FLOAT.fall);
+  if (f.high > 0) return;
+  f.wind = 0;
+  f.ghost = false;
+  f.rides = 0;
+  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 12, heavy: true });
+  for (const s of W.strings) {
+    if (!isTaut(s)) continue;
+    const n = nearestOnString(f.x, f.z, s);
+    if (n.d > f.r * 0.8) continue;
+    s.amp = 1;
+    s.at = n.t;
+    if (!s.old && s.mode === 'set') s.wear += 0.34;
+    return flip(W, f);
+  }
+  if (p.mode !== 'dash' && d < f.r + p.r * 0.4) hurtPlayer(W, f.x, f.z);
+  for (let i = 0; i < FLOAT.drops; i++) {
+    const a = f.start + (i / FLOAT.drops) * Math.PI * 2;
+    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, WHIRL.speed * 0.8 * W.rules.shot, {
+      from: f.id,
+      ammo: 'drop',
+    });
+  }
+  shut(W, f);
+}
 
 function rain(W, f) {
   const arms = f.hp === 1 ? 3 : 2;
