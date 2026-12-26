@@ -3,6 +3,7 @@ import { onFloor, toRim } from '../../shared/arena.js';
 import { hyp, lerp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
+import { ENEMIES } from '../../sim/enemies/registry.js';
 import { trapSize } from '../../sim/charms.js';
 import { TUNE } from '../../sim/tuning.js';
 
@@ -39,7 +40,7 @@ export function shuts(W, x, z, aim, margin = 0.93) {
   const s = Math.sin(aim);
   let n = 0;
   for (const f of W.enemies) {
-    if (f.ghost || (f.kind === 'metronome' && !f.flat)) continue;
+    if (f.ghost || (ENEMIES[f.kind].fixed && !f.flat)) continue;
     const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
     if (!cell) continue;
     const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT);

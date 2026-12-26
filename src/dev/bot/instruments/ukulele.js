@@ -1,40 +1,37 @@
 // What the bot has to know to play here. The shape of this is in ./index.js.
 import { hyp } from '../../../shared/math.js';
 import { nearestOnString } from '../../../sim/strings/wire.js';
+import { noticed, push } from '../moves.js';
 import { coming } from '../planning.js';
 
 const ROLLERS = { coconut: 'roll', hermit: 'slide', conch: 'spin', husk: 'walk' };
 const WINDS = { coconut: 'aim', hermit: 'aim', conch: 'wind' };
 
-/** Now and then a thing is simply not noticed, as in ../perception.js. */
-const seen = (W, M) => f => Math.floor(f.born * 7 + W.t / 3) % 10 >= M.lapse * 10;
-
 export const ukulele = {
   perceive(E, W, M) {
     const { p, enemies } = E,
-      { react } = M,
-      noticed = seen(W, M);
+      { react } = M;
     let soon = null;
     for (const f of enemies) {
-      if (WINDS[f.kind] && f.mode === WINDS[f.kind] && f.modeT > react && noticed(f)) E.charge ||= f;
+      if (WINDS[f.kind] && f.mode === WINDS[f.kind] && f.modeT > react && noticed(W, M, f)) E.charge ||= f;
       if (ROLLERS[f.kind] === f.mode) {
         const pass = coming(p, f, 0.5);
         if (!pass) continue;
-        if (hyp(f.vx, f.vz) > 7 && noticed(f)) E.charge ||= f;
+        if (hyp(f.vx, f.vz) > 7 && noticed(W, M, f)) E.charge ||= f;
         if (!soon || pass.t < soon.t) soon = pass;
       }
       // The horn wants a wire between us, as her breath did.
-      if (f.kind === 'conch' && noticed(f) && ((f.mode === 'aim' && f.modeT > react) || f.mode === 'blow')) E.mum = f;
+      if (f.kind === 'conch' && noticed(W, M, f) && ((f.mode === 'aim' && f.modeT > react) || f.mode === 'blow'))
+        E.mum = f;
     }
     E.roller ||= soon;
     // Whoever is lighting up, or has a mouthful, is not somebody to go and stand by.
     if (E.spitter?.kind === 'jelly' || E.spitter === E.charge || E.spitter === E.mum) E.spitter = undefined;
   },
-  feet(E, M, G, push) {
-    const { W, p } = E,
-      noticed = seen(W, M);
+  feet(E, M, G) {
+    const { W, p } = E;
     for (const f of W.enemies) {
-      if (f.dead || f.modeT < M.react || !noticed(f)) continue;
+      if (f.dead || f.modeT < M.react || !noticed(W, M, f)) continue;
       const dx = p.x - f.x,
         dz = p.z - f.z,
         d = hyp(dx, dz);

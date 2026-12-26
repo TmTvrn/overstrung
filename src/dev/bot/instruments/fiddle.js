@@ -5,14 +5,9 @@ import { nearestOnSegment, createSpot } from '../../../sim/geometry.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
 import { DOME } from '../../../sim/enemies/fiddle/globe.js';
 import { weightAt } from '../../../sim/enemies/fiddle/cuckoo.js';
+import { dash, noticed, push } from '../moves.js';
 
 const SPOT = createSpot();
-const noticed = (W, M, f) => Math.floor(f.born * 7 + W.t / 3) % 10 >= M.lapse * 10;
-const dash = (G, M, x, z) => {
-  G.dash = M.snap = true;
-  G.gx = x;
-  G.gz = z;
-};
 const BUSY = { icicle: 'hang drop', mitten: 'aim clap slap', skates: 'aim cut', bird: 'aim swoop perch' };
 
 export const fiddle = {
@@ -27,11 +22,11 @@ export const fiddle = {
     }
     if (E.spitter && ['mitten', 'icicle', 'skates', 'bird'].includes(E.spitter.kind)) E.spitter = undefined; // nothing in that to catch
   },
-  feet(E, M, G, push) {
+  feet(E, M, G) {
     const { W, p } = E,
       ready = p.cool <= 0 && M.can('move');
-    for (const f of E.cold) MINDS[f.kind](f, W, p, M, G, push, ready);
-    if (E.clock) clock(E.clock, p, M, G, push, ready);
+    for (const f of E.cold) MINDS[f.kind](f, W, p, M, G, ready);
+    if (E.clock) clock(E.clock, p, M, G, ready);
   },
   worth(f) {
     if (f.kind === 'cuckoo') return f.mode === 'open' || f.mode === 'spent' ? 1 : f.mode === 'house' ? -4 : 6;
@@ -53,14 +48,14 @@ export const fiddle = {
 };
 
 /** Go through that wire: somebody is on it. */
-function twang(s, p, M, G, push, ready) {
+function twang(s, p, M, G, ready) {
   const n = nearestOnString(p.x, p.z, s, SPOT);
   push(G, n.x - p.x, n.z - p.z, 5);
   if (ready && n.d < 2.8 && n.d > 0.1 && n.t > 0.03 && n.t < 0.97 && M.rnd() < 0.12 * M.skill)
     dash(G, M, n.x - p.x, n.z - p.z);
 }
 /** Out from under. */
-function under(x, z, wide, soon, p, M, G, push, ready) {
+function under(x, z, wide, soon, p, M, G, ready) {
   const dx = p.x - x,
     dz = p.z - z,
     d = hyp(dx, dz) || 1;
@@ -68,19 +63,19 @@ function under(x, z, wide, soon, p, M, G, push, ready) {
   if (soon && d < wide && ready && M.rnd() < 0.1 + 0.25 * M.skill) dash(G, M, dx || 1, dz);
 }
 const MINDS = {
-  icicle(f, W, p, M, G, push, ready) {
-    under(f.x, f.z, 1.5, f.wind > 0.7 || f.mode === 'drop', p, M, G, push, ready);
+  icicle(f, W, p, M, G, ready) {
+    under(f.x, f.z, 1.5, f.wind > 0.7 || f.mode === 'drop', p, M, G, ready);
   },
-  globe(f, W, p, M, G, push, ready) {
+  globe(f, W, p, M, G, ready) {
     if (f.jar) {
       if (ready && M.rnd() < 0.08 + 0.1 * M.skill) dash(G, M, p.x - f.lidX || 1, p.z - f.lidZ);
-    } else under(f.lidX, f.lidZ, DOME + 0.2, f.lidT > 1, p, M, G, push, ready);
+    } else under(f.lidX, f.lidZ, DOME + 0.2, f.lidT > 1, p, M, G, ready);
   },
-  nutcracker(f, W, p, M, G, push, ready) {
+  nutcracker(f, W, p, M, G, ready) {
     const s = stringOf(W, f.prey);
-    if (s?.mode === 'set' && hyp(f.x - p.x, f.z - p.z) < 8) twang(s, p, M, G, push, ready);
+    if (s?.mode === 'set' && hyp(f.x - p.x, f.z - p.z) < 8) twang(s, p, M, G, ready);
   },
-  mitten(f, W, p, M, G, push, ready) {
+  mitten(f, W, p, M, G, ready) {
     // Off the line between the two of them.
     const nx = -Math.sin(f.face),
       nz = Math.cos(f.face),
@@ -95,7 +90,7 @@ const MINDS = {
     )
       dash(G, M, nx * side, nz * side);
   },
-  skates(f, W, p, M, G, push, ready) {
+  skates(f, W, p, M, G, ready) {
     for (const side of [1, -1]) {
       const x = f.figX + Math.cos(f.figA) * f.figR * side,
         z = f.figZ + Math.sin(f.figA) * f.figR * side,
@@ -120,10 +115,10 @@ const MINDS = {
       return;
     }
   },
-  bird(f, W, p, M, G, push, ready) {
+  bird(f, W, p, M, G, ready) {
     if (f.mode === 'perch') {
       const s = stringOf(W, f.on);
-      if (s) twang(s, p, M, G, push, ready);
+      if (s) twang(s, p, M, G, ready);
       return;
     }
     const nx = -Math.sin(f.face),
@@ -135,7 +130,7 @@ const MINDS = {
       dash(G, M, nx * side, nz * side);
   },
 };
-function clock(f, p, M, G, push, ready) {
+function clock(f, p, M, G, ready) {
   const dx = p.x - f.x,
     dz = p.z - f.z,
     d = hyp(dx, dz) || 1;
