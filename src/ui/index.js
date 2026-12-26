@@ -414,7 +414,7 @@ export class UserInterface {
         this.wave.want = 1;
         this.named = NAMED;
       } else if (e.type === 'claimed') {
-        this.wave.write(e.round < e.rounds ? 'Round won' : 'Floor won');
+        this.wave.write(e.round < e.rounds ? TEXT.roundWon : TEXT.floorWon);
         this.wave.want = 1;
         this.named = TOLD;
       } else if (e.type === 'fitted') {

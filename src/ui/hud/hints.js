@@ -1,7 +1,9 @@
 /** Teaches by situation: each thing is said when it would help, until you have done it once, and then never again. */
 import { TEXT, fillIn } from '../words/index.js';
 import { ABROAD } from '../instruments/index.js';
+import { piano } from '../instruments/piano.js';
 import { places } from '../instruments/places.js';
+import { beaten, closes, heard, some } from '../instruments/lessons.js';
 
 const near = (a, b, r) => {
   const dx = a.x - b.x;
@@ -9,10 +11,6 @@ const near = (a, b, r) => {
   return dx * dx + dz * dz < r * r;
 };
 const flying = s => !s.held && !s.mine;
-const boss = F => {
-  for (let i = 0; i < F.enemies.length; i++) if (F.enemies[i].kind === 'metronome') return F.enemies[i];
-  return null;
-};
 const inHand = F => {
   for (let i = 0; i < F.strings.length; i++) if (F.strings[i].id === F.player.string) return F.strings[i];
   return null;
@@ -22,27 +20,10 @@ const danger = F => {
   for (let i = 0; i < F.shots.length; i++) if (flying(F.shots[i]) && near(F.shots[i], F.player, 5)) return true;
   return false;
 };
-
-const sees = kind => F => {
-  for (let i = 0; i < F.enemies.length; i++) if (F.enemies[i].kind === kind) return true;
-  return false;
-};
 const heldIn = F => {
   for (let i = 0; i < F.cells.length; i++) if (F.cells[i].held) return true;
   return false;
 };
-/** Lead has been wasted on it, or it has been about for a while. */
-const stubborn = F => {
-  for (let i = 0; i < F.enemies.length; i++) {
-    const f = F.enemies[i];
-    if (f.kind === 'cushion' && (f.stuck > 0 || F.t - f.born > 6)) return true;
-  }
-  return false;
-};
-const closes = e => e.type === 'chord' && e.cause === 'close';
-const champion = kind => F => F.enemies.some(f => f.champion && f.kind === kind);
-const defeated = kind => e => e.type === 'die' && e.champion && e.kind === kind;
-const breaks = kind => e => e.type === 'die' && e.kind === kind;
 
 /** What a hand has to learn before anything else is worth saying, one after another. Through the first two encounters nothing else is said
     until all of it has been. */
@@ -62,14 +43,14 @@ const BASICS = [
   },
   { name: 'out', after: 'hold', soon: true, due: heldIn, done: closes },
   { name: 'trap', after: 'move', soon: true, due: F => F.offered > 0.5 && !holding(F), done: closes },
-  { name: 'catch', after: 'hold', due: danger, done: e => e.type === 'catch' },
+  { name: 'catch', after: 'hold', due: danger, done: heard('catch') },
   {
     name: 'loose',
     soon: true,
     due: F => holding(F) && inHand(F)?.loads > 0,
     done: e => e.type === 'loose' && e.count > 0,
   },
-  { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 1, done: e => e.type === 'dash' },
+  { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 1, done: heard('dash') },
   { name: 'parry', after: 'dash', due: F => F.wave > 1 && danger(F), done: e => e.type === 'twang' && e.parry },
 ];
 const FIRST = 2; // encounters
@@ -78,7 +59,7 @@ const FIRST = 2; // encounters
     `soon`: the moment for it passes, so it doesn't wait its turn. It takes the place of one that can. */
 const LESSONS = [
   ...ABROAD.flatMap(one => one.lessons),
-  { name: 'key', always: true, due: sees('key'), done: breaks('key') },
+  { name: 'key', always: true, due: some('key'), done: beaten('key') },
   {
     name: 'ring',
     after: 'dash',
@@ -87,7 +68,7 @@ const LESSONS = [
     done: e => e.type === 'chord' && e.cause === 'dash' && !e.place,
   },
   ...places.lessons,
-  { name: 'claim', floor: true, always: true, due: F => !F.secured, done: e => e.type === 'claimed' },
+  { name: 'claim', floor: true, always: true, due: F => !F.secured, done: heard('claimed') },
   {
     name: 'bunch',
     floor: true,
@@ -95,36 +76,13 @@ const LESSONS = [
     due: F => F.round > 1 && !F.secured && F.enemies.length > 1,
     done: e => e.type === 'claimed' && e.round > 1 && e.bunched > 1,
   },
-  { name: 'captain', due: champion('thimble'), done: defeated('thimble') },
-  { name: 'conductor', due: champion('fork'), done: defeated('fork') },
-  { name: 'bell', due: sees('bell'), done: breaks('bell') },
-  // What she wants with them matters more than how to beat her, so it is said first.
-  { name: 'starve', soon: true, due: F => sees('mother')(F) && sees('bunny')(F), done: breaks('mother') },
-  { name: 'mother', due: sees('mother'), done: e => e.type === 'vault' },
-  {
-    name: 'moth',
-    soon: true,
-    due: F => F.enemies.some(f => f.kind === 'moth' && f.mode === 'chew'),
-    done: breaks('moth'),
-  },
-  { name: 'crash', due: sees('cymbal'), done: breaks('cymbal') },
-  { name: 'pins', always: true, due: stubborn, done: breaks('cushion') },
+  ...piano.lessons,
   ...BASICS,
-  { name: 'haul', soon: true, due: F => boss(F)?.mode === 'jammed', done: e => e.type === 'open' },
-  { name: 'open', soon: true, due: F => boss(F)?.mode === 'open', done: e => e.type === 'phase' },
-  {
-    name: 'bunny',
-    due: sees('bunny'),
-    done: (e, F) => closes(e) && F.enemies.some(f => f.kind === 'bunny' && e.enemies.includes(f.id)),
-  },
-  { name: 'gear', due: sees('bobbin'), done: e => e.type === 'ricochet' },
-  { name: 'bolt', due: sees('fork'), done: e => e.type === 'discharge' },
-  { name: 'part', soon: true, due: F => F.road?.parts.length > 0, done: e => e.type === 'fitted' },
-  { name: 'charm', soon: true, due: F => F.charms?.length > 0, done: e => e.type === 'charmPlayed' },
-  { name: 'charged', after: 'loose', due: F => F.overdrive && !holding(F), done: e => e.type === 'overdrive' },
-  { name: 'flat', soon: true, always: true, due: F => !!boss(F)?.flat, done: e => e.type === 'won' },
-  { name: 'wardrobe', soon: true, due: F => boss(F)?.phase === 4, done: e => e.type === 'slam' && e.oops },
-  { name: 'jam', due: F => boss(F)?.mode === 'sweep', done: e => e.type === 'jam' },
+  ...piano.later,
+  { name: 'part', soon: true, due: F => F.road?.parts.length > 0, done: heard('fitted') },
+  { name: 'charm', soon: true, due: F => F.charms?.length > 0, done: heard('charmPlayed') },
+  { name: 'charged', after: 'loose', due: F => F.overdrive && !holding(F), done: heard('overdrive') },
+  ...piano.last,
 ];
 const READ = 1.6; // seconds a hint stays, at least, once it is up
 const GLANCE = 0.4; // and the least it stays before one that can't wait takes its place

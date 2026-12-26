@@ -3,6 +3,7 @@ import { TEXT } from '../words/index.js';
 import { AMMO } from '../instruments/index.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
+const STRIP = TEXT.strip;
 const whereabouts = ({ lap, stop, stops }) =>
   TEXT.road.head + (lap ? ' ' + (lap + 1) : '') + ' · ' + (stop + 1) + '/' + stops.length + '   ' + stops[stop].name;
 /** Which of the encounters at this stop. */
@@ -33,7 +34,7 @@ export class Arcade {
     const stage = F.road
       ? whereabouts(F.road)
       : F.encore
-        ? 'Encore · ' + F.wave
+        ? STRIP.encore + ' · ' + F.wave
         : TOUR[i].instrument + 1 + '–' + TOUR[i].n + '   ' + TOUR[i].name;
     const round = F.road
       ? F.road.parts.length
@@ -42,39 +43,32 @@ export class Arcade {
       : F.encore
         ? ''
         : '   ' + (((F.wave - 1) % STOP_LENGTH) + 1) + '/' + STOP_LENGTH;
-    write(this.place, stage + round + (F.shield ? '   ·   Shield' : ''));
-    write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
+    write(this.place, stage + round + (F.shield ? '   ·   ' + STRIP.shield : ''));
+    write(this.score, (streak > 1 ? STRIP.streak + ' ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
     const bell = F.enemies.find(f => f.kind === 'bell');
     let task = '';
     if (F.road?.parts.length) task = TEXT.road.choose;
     else if (F.territory && !F.secured) {
       const preview = F.forecast == null || F.percent === F.forecast ? '' : ' → ' + F.forecast + '%';
-      task = 'Floor ' + F.round + '/' + F.rounds + '   ·   ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
+      task = STRIP.floor + ' ' + F.round + '/' + F.rounds + '   ·   ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
     } else if (F.territory) {
-      const prize = F.round < F.rounds ? 'Next round' : 'Shield won';
-      task = F.percent + '%   ·   ' + prize + (F.floorBonus ? '   ·   +' + F.floorBonus + ' bonus' : '');
-    } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Trap it again';
+      const prize = F.round < F.rounds ? STRIP.nextRound : STRIP.shieldWon;
+      task = F.percent + '%   ·   ' + prize + (F.floorBonus ? '   ·   +' + F.floorBonus + ' ' + STRIP.bonus : '');
+    } else if (bell) task = bell.hp === bell.maxHp ? STRIP.bell : STRIP.bellAgain;
     write(this.task, task);
     if (F.territory) {
       write(this.load, '');
       return;
     }
     const played = F.marcato ? TEXT.charms.marcato[1] : '';
-    const on = [F.overdrive ? (F.spare ? 'Overdrive ×2' : 'Overdrive') : '', played];
+    const on = [F.overdrive ? STRIP.overdrive + (F.spare ? ' ×2' : '') : '', played];
     for (const kind in F.playing) if (F.playing[kind]) on.push(TEXT.charms[kind][1] + ' ' + Math.ceil(F.playing[kind]));
     if (!F.player.string) {
       write(this.load, on.filter(Boolean).join('  ·  '));
       return;
     }
     const held = F.shots.filter(q => q.held);
-    const types = new Set(
-      held.map(
-        q =>
-          AMMO[q.called] ||
-          AMMO[q.ammo] ||
-          (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead'),
-      ),
-    );
+    const types = new Set(held.map(q => AMMO[q.called] || AMMO[q.ammo] || (q.heavy ? STRIP.marble : STRIP.lead)));
     const ammo = held.length ? [...types].join(' + ') + (held.length > 1 ? ' ×' + held.length : '') : '';
     write(this.load, [...on, ammo].filter(Boolean).join('  ·  '));
   }

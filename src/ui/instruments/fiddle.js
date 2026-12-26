@@ -1,21 +1,5 @@
 /** The words at a cabin. The shape of this is in ./index.js. */
-const some = is => F => {
-  for (let i = 0; i < F.enemies.length; i++) if (is(F.enemies[i])) return true;
-  return false;
-};
-const sees = kind => some(f => f.kind === kind);
-const at = (kind, ...modes) => some(f => f.kind === kind && modes.includes(f.mode));
-const crowned = kind => some(f => f.kind === kind && f.champion);
-const heard = type => e => e.type === type;
-const breaks = kind => e => e.type === 'die' && e.kind === kind;
-const holding = ammo => F => {
-  for (let i = 0; i < F.shots.length; i++) if (F.shots[i].ammo === ammo && F.shots[i].held) return true;
-  return false;
-};
-const lies = ammo => F => {
-  for (let i = 0; i < F.shots.length; i++) if (F.shots[i].ammo === ammo && !F.shots[i].held) return true;
-  return false;
-};
+import { at, beaten, champion, heard, holds, loose, some } from './lessons.js';
 
 export const fiddle = {
   place: 'A cabin, snowed in',
@@ -68,22 +52,22 @@ export const fiddle = {
     { name: 'cuckooswing', soon: true, due: at('cuckoo', 'swing'), done: heard('cuckoosnag') },
     { name: 'cuckoostrike', soon: true, due: at('cuckoo', 'strike'), done: heard('cuckoostrike') },
     { name: 'cuckoohand', soon: true, due: at('cuckoo', 'aim'), done: heard('cuckoostop') },
-    { name: 'globebare', soon: true, due: some(f => f.kind === 'globe' && f.lid === 'tipped'), done: heard('vault') },
-    { name: 'globe', due: sees('globe'), done: heard('globetip') },
+    { name: 'globebare', soon: true, due: some('globe', f => f.lid === 'tipped'), done: heard('vault') },
+    { name: 'globe', due: some('globe'), done: heard('globetip') },
     { name: 'skatesover', soon: true, due: at('skates', 'spill'), done: heard('vault') },
-    { name: 'skates', due: sees('skates'), done: heard('skatesover') },
-    { name: 'major', due: crowned('nutcracker'), done: breaks('nutcracker') },
-    { name: 'bigsnow', due: crowned('snowman'), done: breaks('snowman') },
+    { name: 'skates', due: some('skates'), done: heard('skatesover') },
+    { name: 'major', due: champion('nutcracker'), done: beaten('nutcracker') },
+    { name: 'bigsnow', due: champion('snowman'), done: beaten('snowman') },
     {
       name: 'ice',
       soon: true,
-      due: holding('ice'),
-      done: (e, F) => e.type === 'loose' && e.count > 0 && lies('ice')(F),
+      due: holds('ice'),
+      done: (e, F) => e.type === 'loose' && e.count > 0 && loose('ice')(F),
     },
-    { name: 'head', soon: true, due: holding('head'), done: heard('snowmansplat') },
+    { name: 'head', soon: true, due: holds('head'), done: heard('snowmansplat') },
     { name: 'nutcracker', due: at('nutcracker', 'bite', 'chew', 'aim'), done: heard('nutrattle') },
-    { name: 'mitten', due: sees('mitten'), done: heard('mittenwire') },
-    { name: 'icicle', due: sees('icicle'), done: heard('iciclesnap') },
-    { name: 'snowman', due: sees('snowman'), done: heard('snowmanhead') },
+    { name: 'mitten', due: some('mitten'), done: heard('mittenwire') },
+    { name: 'icicle', due: some('icicle'), done: heard('iciclesnap') },
+    { name: 'snowman', due: some('snowman'), done: heard('snowmanhead') },
   ],
 };
