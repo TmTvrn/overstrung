@@ -38,7 +38,7 @@ export const fiddle = {
 
     // Scroll. The draught gets in, and the floor goes from under everybody.
     { name: 'Thin Ice', groups: [[SILL], ['icicle', 'thimble'], ['icicle', 'nutcracker']] },
-    { name: 'Curling', territory: true, groups: marbles(2, 3, 4) },
+    { name: 'Curling', territory: true, groups: marbles(2, 2, 3) },
     {
       name: 'Cold Snap',
       groups: [
