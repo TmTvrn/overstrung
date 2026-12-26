@@ -12,6 +12,9 @@ const AGAIN = 9; // and between one try and the next
 const ROOM = [1.03, 2.2]; // a lane is always a little too big to ring by itself, and never more than twice that
 const OWN = 8; // what a way counts for from where you stand,
 const STEP = 1; // and from a step away, against one from round about it
+const TURNS = 24; // ways of laying it that are tried
+const WAYS = 9; // ways of aiming that are tried from each place
+const MOST = (STEP + 1) * WAYS;
 const CLEAR = 0.3; // it falls at least this far from anybody's edge
 
 export function standOld(W, x, z, aim) {
@@ -33,9 +36,13 @@ export function lendHand(W) {
   if (!f || W.mode !== 'play') return;
   f.loose = (f.loose || 0) + DT;
   if (f.loose < PATIENCE) return;
-  const lane = findLane(W, f);
-  if (!lane) {
-    f.loose = PATIENCE - 1; // no room for one just now
+  // Looking every way at once would hold up the picture, so it looks one way a tick.
+  f.search ||= { way: 0, best: null };
+  if (f.search.way < TURNS) return lookOneWay(W, f, f.search);
+  const lane = f.search.best;
+  f.search = null;
+  if (!lane || !leftIn(W, f, spacesOf(W), lane.x, lane.z, lane.aim)) {
+    f.loose = PATIENCE - 1; // no room for one just now, or somebody has walked into it meanwhile
     return;
   }
   f.loose = PATIENCE - AGAIN;
@@ -63,46 +70,56 @@ function spaceOf(W, f) {
   return poly;
 }
 
-/** Of every line that shuts nobody in, the one that leaves the most ways to finish it, from where you are and from round about. */
-function findLane(W, f) {
-  const p = W.player;
-  const others = W.enemies.filter(o => !o.dead && !ENEMIES[o.kind].fixed);
-  const spaces = others.map(o => spaceOf(W, o));
-  let best = null;
-  for (let i = 0; i < 24; i++) {
-    const aim = (i / 24) * Math.PI;
-    for (let off = -9; off <= 9; off += 0.75) {
-      const x = f.x + Math.cos(aim) * off;
-      const z = f.z + Math.sin(aim) * off;
-      if (!onFloor(x, z)) continue;
-      const near = o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR;
-      if (near(p) || others.some(near)) continue;
-      let lane = null;
-      const safe = others.every((o, k) => {
-        const left = around(spaces[k], o, x, z, aim);
-        if (o === f) lane = left.poly.map(v => [v[0], v[1]]);
-        return left.area > TUNE.tuned * ROOM[0] && (o !== f || left.area < TUNE.tuned * ROOM[1]);
-      });
-      if (!safe || !lane) continue;
-      // from where you stand first of all, as in the opening; then from a step away, then from anywhere near it
-      let score = OWN * ways(lane, f, p.x, p.z);
-      for (let k = 0; k < 8; k++) {
-        const c = Math.cos(k * 0.785);
-        const n = Math.sin(k * 0.785);
-        if (onFloor(p.x + c * 2, p.z + n * 2)) score += STEP * ways(lane, f, p.x + c * 2, p.z + n * 2);
-        if (onFloor(f.x + c * 6, f.z + n * 6)) score += ways(lane, f, f.x + c * 6, f.z + n * 6);
-      }
-      if (W.enemies.some(near)) score *= 0.7; // behind the Metronome it can't be seen whole
-      if (!best || score > best.score) best = { x, z, aim, score };
-    }
+const others = W => W.enemies.filter(o => !o.dead && !ENEMIES[o.kind].fixed);
+const spacesOf = W => others(W).map(o => spaceOf(W, o));
+
+/** What a line here would leave f in, or nothing if it would fall on somebody or shut anybody in. */
+function leftIn(W, f, spaces, x, z, aim) {
+  const near = o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR;
+  const all = others(W);
+  if (near(W.player) || all.some(near)) return null;
+  let lane = null;
+  for (let k = 0; k < all.length; k++) {
+    const left = around(spaces[k], all[k], x, z, aim);
+    if (left.area <= TUNE.tuned * ROOM[0]) return null;
+    if (all[k] !== f) continue;
+    if (left.area >= TUNE.tuned * ROOM[1]) return null;
+    lane = left.poly.map(v => [v[0], v[1]]);
   }
-  return best;
+  return lane;
+}
+
+/** Of every line that shuts nobody in, the one that leaves the most ways to finish it, from where you are and from round about. */
+function lookOneWay(W, f, look) {
+  const p = W.player;
+  const spaces = spacesOf(W);
+  const aim = (look.way++ / TURNS) * Math.PI;
+  for (let off = -9; off <= 9; off += 0.75) {
+    const x = f.x + Math.cos(aim) * off;
+    const z = f.z + Math.sin(aim) * off;
+    if (!onFloor(x, z)) continue;
+    const lane = leftIn(W, f, spaces, x, z, aim);
+    if (!lane) continue;
+    // from where you stand first of all, as in the opening; then from a step away, then from anywhere near it
+    let score = OWN * ways(lane, f, p.x, p.z);
+    for (let k = 0; k < 8; k++) {
+      if (look.best && score + (8 - k) * MOST <= look.best.score) break; // it can't win any more, and this is dear
+      const c = Math.cos(k * 0.785);
+      const n = Math.sin(k * 0.785);
+      if (onFloor(p.x + c * 2, p.z + n * 2)) score += STEP * ways(lane, f, p.x + c * 2, p.z + n * 2);
+      if (onFloor(f.x + c * 6, f.z + n * 6)) score += ways(lane, f, f.x + c * 6, f.z + n * 6);
+    }
+    // behind the Metronome it can't be seen whole
+    if (W.enemies.some(o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR))
+      score *= 0.7;
+    if (!look.best || score > look.best.score) look.best = { x, z, aim, score };
+  }
 }
 /** How many of the ways you might aim at it from here would finish it. */
 function ways(lane, f, x, z) {
   if (hyp(f.x - x, f.z - z) < f.r + 1) return 0;
   const at = Math.atan2(f.z - z, f.x - x);
   let n = 0;
-  for (let k = -4; k <= 4; k++) if (around(lane, f, x, z, at + k * 0.12).area < TUNE.tuned) n++;
+  for (let k = 0; k < WAYS; k++) if (around(lane, f, x, z, at + (k - 4) * 0.12).area < TUNE.tuned) n++;
   return n;
 }
