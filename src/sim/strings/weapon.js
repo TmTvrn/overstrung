@@ -45,9 +45,12 @@ export function stepStrings(W) {
       if (!W.pressing) releaseString(W, s);
     } else if (s.old) {
       if (s.last && (s.last -= DT) <= 0) dropString(W, s);
-    } else if (s.wear >= 1) dropString(W, s, lerp(s.a[0], s.b[0], s.at), lerp(s.a[1], s.b[1], s.at));
+    } else if (s.wear >= 1 || rattledOut(s)) dropString(W, s, lerp(s.a[0], s.b[0], s.at), lerp(s.a[1], s.b[1], s.at));
   }
 }
+
+/** Buzzing, it shakes itself to bits. */
+const rattledOut = s => s.buzz > 0 && (s.buzz -= DT) <= 0;
 
 function fly(W, s) {
   const p = W.player;
@@ -184,6 +187,7 @@ function throwLoad(W, s, dir, speed) {
     const back = 0.4 - rank * RANK.gap;
     q.held = 0;
     if (charged) q.charged = true;
+    if (s.buzz > 0) q.fierce = true;
     q.mine = true;
     q.vx = Math.cos(a) * v;
     q.vz = Math.sin(a) * v;

@@ -4,6 +4,7 @@ import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { ENEMIES } from './enemies/registry.js';
+import { AMMO } from './ammo.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
@@ -84,6 +85,7 @@ function settle(W, q) {
     q.dead = true;
     return;
   }
+  AMMO[q.ammo]?.held?.(W, q);
   let seat = 0;
   for (const o of W.shots) {
     if (o === q) break;
@@ -134,7 +136,7 @@ function bat(W, q, s, a, b, n) {
   const nz = ex / L;
   const d = q.vx * nx + q.vz * nz;
   const speed = hyp(q.vx, q.vz) * TUNE.bat;
-  const parry = s.mode === 'fly' || s.age < TUNE.fresh;
+  const parry = s.mode === 'fly' || s.age < TUNE.fresh || s.buzz > 0;
   const { x, z } = n;
   q.vx = (q.vx - 2 * d * nx) * TUNE.bat;
   q.vz = (q.vz - 2 * d * nz) * TUNE.bat;
@@ -200,6 +202,11 @@ function meetEnemy(W, q) {
   const dir = Math.atan2(q.vz, q.vx);
   const damage = (q.heavy ? 4 : 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
   strike(W, q, first, damage, dir);
+  if (AMMO[q.ammo]?.land) {
+    AMMO[q.ammo].land(W, q, first);
+    q.dead = true;
+    return true;
+  }
   if (q.ammo === 'bolt') discharge(W, q, first, dir);
   if (q.ammo === 'gear' && !q.struck && !ENEMIES[first.kind].fixed && skip(W, q, first)) return true;
   if (q.heavy || q.charged) plough(q, first);
@@ -294,7 +301,10 @@ function meetRim(W, q) {
   if (!e) return;
   const d = q.vx * e.nx + q.vz * e.nz;
   W.events.push({ type: 'bump', x: q.x, z: q.z, speed: hyp(q.vx, q.vz), heavy: q.heavy });
-  if (q.mine && q.bounced++ < (q.heavy ? 3 : 1)) {
+  if (q.mine && AMMO[q.ammo]?.land) {
+    AMMO[q.ammo].land(W, q, null);
+    q.dead = true;
+  } else if (q.mine && q.bounced++ < (q.heavy ? 3 : 1)) {
     q.vx = (q.vx - 2 * d * e.nx) * 0.75;
     q.vz = (q.vz - 2 * d * e.nz) * 0.75;
   } else q.dead = true;
