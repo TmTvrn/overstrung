@@ -1,20 +1,11 @@
 /** The house lights, worked by somebody who enjoys it. Down, and a pool of light, for whoever has an entrance coming (shared/entrance.js says
     who and when); and at the end of a night the dark is held a moment over what is left of the boss, and then the room lets go: the lamps,
     your own strings one after another, whatever falls out of the flies, and light in every colour the place has. The rules know nothing of it. */
-import * as THREE from 'three';
 import { Entrance } from '../shared/entrance.js';
 import { isBoss } from '../shared/tour.js';
 import { damp } from '../shared/math.js';
+import { GELS } from './instruments/index.js';
 
-const of = (...names) => names.map(c => new THREE.Color(c));
-/** By instrument: what the lights are gelled with at the party. */
-const GELS = [
-  of('#ffb25e', '#ff6a3a', '#ffe0a0'),
-  of('#ffb04a', '#ff6f91', '#5fd0ff'),
-  of('#ff8a4a', '#ff86a8', '#8f9cff'),
-  of('#ff7a2a', '#ff4fae', '#38d6c4', '#a45cff'),
-  of('#5fffb4', '#5fa8ff', '#b48cff', '#ffd68a'), // the sky's own, and a lamp left on
-];
 // seconds after the last blow
 const HOLD = 1.45; // nobody breathes. The Tuner stops and stares for as long (characters/player-moods.js)
 const RINGS = 0.5; // your strings begin to ring by themselves,
@@ -109,7 +100,7 @@ export class Show {
     const beat = Math.floor((now - HOLD) / BEAT);
     if (beat < this.beats) return;
     this.beats = beat + 1;
-    const gels = GELS[W.instrument] || GELS[0],
+    const gels = GELS[W.instrument],
       side = beat % 2 ? 1 : -1,
       a = beat * 0.9;
     this.stage.lights.flash(side * (6 + 4 * Math.cos(a)), 3.2, 4 * Math.sin(a * 1.3), 7, 1.1, gels[beat % gels.length]);

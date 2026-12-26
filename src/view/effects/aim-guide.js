@@ -1,13 +1,12 @@
 /** The restorer's chalk: a dashed line showing which way it will go, faint ticks where a wire would run, and, when that wire would shut
     somebody in, the whole line marked out and hatched on the trap's side, as a joiner marks the waste side of a cut. */
-import * as THREE from 'three';
 import { damp, lerp, smooth } from '../../shared/math.js';
 import { toRim } from '../../shared/arena.js';
+import { WHITE } from '../colours.js';
 import { CHALK } from './sprites.js';
 import { TrapPlan } from './trap-plan.js';
 
-const WHITE = new THREE.Color(1, 1, 1),
-  DASHED = 0, // what a line can be, as the shader has it
+const DASHED = 0, // what a line can be, as the shader has it
   ARROW = 1,
   STROKE = 2,
   APART = 0.62, // units from one hatch mark to the next

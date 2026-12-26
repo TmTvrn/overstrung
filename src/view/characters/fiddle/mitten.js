@@ -1,16 +1,17 @@
 /** The Mitten. It is all palm: it flaps along on its cuff, opens wide before it claps, and shakes itself when that hurt. */
-import { Color, Quaternion } from 'three';
+import { Quaternion } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
+import { col } from '../../colours.js';
 import { Character } from '../character.js';
 import { cord } from '../cable.js';
 import { GREEN } from './mitten-model.js';
 import { repainted } from '../soft.js';
 import { YARN } from '../../../sim/enemies/fiddle/mitten.js';
 
-const RED = new Color('#d23a40'),
-  PINE = new Color('#2f8a68'),
-  LEAD = new Color('#c9cdd6'),
-  SNOW = new Color('#eef4fb'),
+const RED = col('#d23a40'),
+  PINE = col('#2f8a68'),
+  LEAD = col('#c9cdd6'),
+  SNOW = col('#eef4fb'),
   LEVEL = new Quaternion();
 
 /* What it reads past x, z, face, r, id, enter:

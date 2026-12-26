@@ -63,7 +63,6 @@ export class Metronome extends Character {
     this.glow = 1;
   }
   landed() {}
-  /** How many gears that costs it. */
   lose(dmg) {
     this.lost += dmg;
     const n = Math.floor(this.lost / A_GEAR);

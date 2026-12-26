@@ -1,8 +1,8 @@
 /** Black ice. Water, frost and the shine on both are floor.js's. Here: what drips, what is scraped up, and the weather at the window. */
 import { damp, smooth } from '../../shared/math.js';
 import { onFloor } from '../../shared/arena.js';
+import { col } from '../colours.js';
 import { GLEAM, PUFF } from '../effects/sprites.js';
-import { col } from './shapes.js';
 import { breath, flake, snow } from './winter.js';
 
 const ICE = col('#d6f0ff');

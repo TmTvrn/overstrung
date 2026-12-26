@@ -6,33 +6,6 @@ import { loadArea } from './assets.js';
 import { LOOKS } from './instruments/index.js';
 
 const HOME = 'soundboard';
-/** What a photograph can't hold. `gloss`: how much of a mirror the floor is, against lacquer. `shade`: what is left of the picture where
-    somebody's shadow falls, which is the colour of everything but the lamp. `beam`: the lamp's light hanging in the dust. `metal`: what is let into ground you win. `cheer`: how
-    much brighter what shines there gets for a good play. `hop`: 0 where what stands about lies over the floor as well, and would bend. */
-const LOOK = {
-  soundboard: { gloss: 1, shade: [0.17, 0.2, 0.27], beam: [1, 0.62, 0.3], metal: [1, 0.66, 0.28], cheer: 3.2 },
-  hammers: { gloss: 0, shade: [0.24, 0.3, 0.27], beam: [0.9, 0.8, 0.5], metal: [1, 0.76, 0.36], cheer: 1.6 },
-  keys: { gloss: 1, shade: [0.24, 0.22, 0.25], beam: [0.34, 0.55, 1], metal: [1, 0.74, 0.38], cheer: 4.2, hop: 0 },
-  pedals: {
-    gloss: 0.35,
-    shade: [0.27, 0.27, 0.27],
-    beam: [0.5, 0.85, 0.75],
-    metal: [1, 0.62, 0.36],
-    cheer: 3.4,
-    hop: 0,
-  },
-  concert: { gloss: 1.8, shade: [0.32, 0.22, 0.22], beam: [1, 0.72, 0.45], metal: [1, 0.66, 0.24], cheer: 1.6 },
-  // The same places by another light, for the last fight in them.
-  'keys-finale': { gloss: 1, shade: [0.2, 0.19, 0.26], beam: [0, 0, 0], metal: [1, 0.66, 0.26], cheer: 3.4, hop: 0 }, // the candle is on the other side
-  'concert-finale': {
-    gloss: 1.8,
-    shade: [0.24, 0.24, 0.42],
-    beam: [2.2, 2.1, 1.9],
-    metal: [1, 0.76, 0.42],
-    cheer: 1.8,
-  },
-};
-Object.assign(LOOK, LOOKS);
 const LATE = '-finale';
 const GIVE_UP = 3; // times it is asked for before the fight goes on without it
 // seconds
@@ -52,7 +25,7 @@ export class Areas {
     this.lit = 1;
   }
   look(id = this.shown) {
-    return LOOK[id];
+    return LOOKS[id];
   }
   add(id, area) {
     this.sets[id] = area;
@@ -108,7 +81,7 @@ export class Areas {
       }
     for (const id of [first, ...ours]) {
       if (this.wanted !== ours) return; // changed their mind
-      if (LOOK[id]) await this.fetch(id);
+      if (LOOKS[id]) await this.fetch(id);
     }
   }
   fetchAll() {
@@ -116,12 +89,12 @@ export class Areas {
   }
   /** Is there anything to stand on yet? A night waits in the dark for its first place, but not for ever. */
   has(id) {
-    return !LOOK[id] || !!this.sets[id] || this.failed[id] >= GIVE_UP;
+    return !LOOKS[id] || !!this.sets[id] || this.failed[id] >= GIVE_UP;
   }
   /** Every picture. Returns how far up the lights are, 0 to 1. A place that hasn't arrived is waited for with the lights on. */
   pose(wanted, finale, dt) {
-    let id = LOOK[wanted] ? wanted : HOME;
-    if (finale && LOOK[id + LATE]) id += LATE;
+    let id = LOOKS[wanted] ? wanted : HOME;
+    if (finale && LOOKS[id + LATE]) id += LATE;
     if (id !== this.shown && this.sets[id]) {
       if (this.cut || this.waited) this.lit = 0;
       else this.lit = Math.max(0, this.lit - dt / DOWN);

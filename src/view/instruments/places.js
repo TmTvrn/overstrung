@@ -1,12 +1,11 @@
 /** What the floors leave lying about that can be thrown: a castor, and an acorn. The shape of this is in ./index.js, and what the floors do is in ../places. */
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
+import { WHITE, WORTH } from '../colours.js';
 import { GLEAM } from '../effects/sprites.js';
 import { ACORN, acornShape } from '../places/drum.js';
 import { castorShape } from '../places/soundboard.js';
 
-const WHITE = new THREE.Color(1, 1, 1);
-const GOLD = new THREE.Color(2.6, 1.7, 0.38);
 const turn = new THREE.Quaternion();
 const euler = new THREE.Euler();
 
@@ -21,7 +20,7 @@ function rolled(name, size, low, metal, rough) {
     effects.shade(x, z, k * 1.05);
     // Worth picking up, once it has slowed down.
     if (q.lies && q.vx * q.vx + q.vz * q.vz < 12)
-      effects.air.put(GLEAM, x, y + 0.5, z, 0, 0, 0, GOLD, 0.05 + 0.035 * Math.sin(W.t * 4), 1.2, 1);
+      effects.air.put(GLEAM, x, y + 0.5, z, 0, 0, 0, WORTH, 0.05 + 0.035 * Math.sin(W.t * 4), 1.2, 1);
   };
 }
 

@@ -1,14 +1,14 @@
 /** The Skates. They lean into everything, look where they are going, and finish with a flourish; and there is nothing at all for them to hold on to
     when a blade catches. */
-import { Color, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { clamp, damp, smooth } from '../../../shared/math.js';
+import { WHITE, col } from '../../colours.js';
 import { Character } from '../character.js';
 import { CHALK } from '../../effects/sprites.js';
 import { cord } from '../cable.js';
 import { figureAt } from '../../../sim/enemies/fiddle/skates.js';
 
-const WHITE = new Color(1, 1, 1),
-  LACE = new Color('#d2303f'),
+const LACE = col('#d2303f'),
   LEAP = 3.6,
   STEPS = 26, // strokes to a ring
   AT = new Vector3(),

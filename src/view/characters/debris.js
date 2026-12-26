@@ -1,65 +1,13 @@
 /** Everyone ends as the ordinary object they were: the parts they were made of, and what was inside, thrown on the floor. */
 import * as THREE from 'three';
-import { SIZE } from '../../shared/arena.js';
 import { TAU } from '../../shared/math.js';
 import { RigTemplate, Rig } from './rig.js';
-import * as abroad from '../instruments/index.js';
+import { BREAKUPS, LIES } from '../instruments/index.js';
 
-/* How each comes apart. out, up: how hard. spill: what falls from inside, [part, how many, scale], and from how high.
-   loose: how much of a full throw a part takes, where that isn't 1. */
-const BREAKUPS = {
-  ...abroad.BREAKUPS,
-  /* not a creature: the one gear the open Metronome drops for each quarter of what it has left to lose */
-  gear: { out: 4, up: 7, spill: [['gear', 1, 1.5]], from: 2.2, tall: 0, ready: 8 },
-  bobbin: { out: 5, up: 7, spill: [['gear', 2, 1.1]], from: 0.85, tall: 0.2 },
-  fork: { out: 5, up: 8, spill: [['screwbit', 2, 1.2]], from: 0.6, tall: 0.3 },
-  bell: { out: 6, up: 8, spill: [['gear', 4, 1.6]], from: 1, tall: 0.8 },
-  thimble: { out: 6, up: 8, spill: [['shot', 3, SIZE.shot]], from: 0.9, tall: 0 },
-  scissors: { out: 6, up: 9, spill: [['screwbit', 1, 1.4]], from: 0.8, tall: 0.6 },
-  cushion: { out: 5, up: 7, spill: [['chip', 6, 1.2]], from: 0.6, tall: 0.4 },
-  bunny: { out: 3, up: 6, spill: [['chip', 1, 0.5]], from: 0.5, tall: 0 },
-  moth: { out: 3, up: 7, spill: [['chip', 2, 0.6]], from: 1, tall: 0.3 },
-  mother: {
-    out: 6,
-    up: 10,
-    spill: [
-      ['chip', 7, 1.2],
-      ['screwbit', 2, 1.1],
-      ['spring', 1, 0.8],
-    ],
-    from: 0.8,
-    tall: 1.2,
-  },
-  cymbal: { out: 6, up: 9, spill: [['screwbit', 2, 1.3]], from: 0.8, tall: 0.4 },
-  key: { out: 0.6, up: 3, spill: [['chip', 2, 1]], from: 0.5, tall: 0 }, // falls where it was
-  metronome: {
-    out: 7,
-    up: 11,
-    spill: [
-      ['gear', 7, 1.6],
-      ['spring', 3, 1.7],
-      ['screwbit', 6, 1.5],
-      ['chip', 12, 1.7],
-    ],
-    from: 0.8,
-    tall: 4,
-  },
-};
 const ROUND = { cup: 'y', root: 'y' },
   HEAVY = { case: 0.09, works: 0.09, body: 0.05 }, // too big to be thrown: they drop where they stood
   LEAD_DULL = 0.8, // spilt lead must not be taken for shot in flight
   ROOM = 4.5, // units round the hero that nothing is thrown into
-  LIES = {
-    scissors: 1.6,
-    bobbin: 1.6,
-    fork: 1.6,
-    bell: 2.3,
-    bunny: 0.7,
-    moth: 0.9,
-    cymbal: 2,
-    mother: 3,
-    ...abroad.LIES,
-  }, // seconds a wreck is left lying, if it could be taken for the living
   AWAY = 0.45; // seconds an old wreck takes to shrink out of the way
 
 export class Debris {
@@ -70,7 +18,8 @@ export class Debris {
     this.dice = dice;
     this.down = []; // { rig, pieces, bodies, done }
     this.plans = {};
-    for (const who of Object.keys(BREAKUPS)) this.plans[who] = RigTemplate.heap(models.bits, BREAKUPS[who].spill);
+    for (const [who, { spill }] of Object.entries(BREAKUPS))
+      if (spill) this.plans[who] = RigTemplate.heap(models.bits, spill);
     this.heaps = {};
     for (const [who, plan] of Object.entries(this.plans))
       this.heaps[who] = Array.from({ length: BREAKUPS[who].ready || 1 }, () => new Rig(plan));
@@ -85,9 +34,9 @@ export class Debris {
     const who = character.who;
     this.heroX = hero.x - x;
     this.heroZ = hero.z - z;
-    if (who === 'marble') {
+    if (BREAKUPS[who].glass) {
       back();
-      this.glass.shatter(x, z, dir, '#2f7f6a');
+      this.glass.shatter(x, z, dir, BREAKUPS[who].glass);
       return;
     }
     // Shaken to pieces it goes straight up and comes down where it stood, in the middle of the figure.

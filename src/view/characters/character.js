@@ -97,6 +97,10 @@ export class Character {
     this.push(this.hitZ, Math.cos(a) * hard);
     this.flash = 0.85;
   }
+  /** How many gears that costs it. Most have none to lose. */
+  lose() {
+    return 0;
+  }
   push(spring, k) {
     spring.x += k * 0.16;
     spring.v += k * 4.5;

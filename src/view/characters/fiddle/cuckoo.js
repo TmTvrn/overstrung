@@ -1,15 +1,14 @@
 /** The Cuckoo. A house has not much of a waist, so it acts with its roof and its moustache, which is the time. */
 import { Color, Quaternion, Vector3 } from 'three';
 import { TAU, clamp, damp, smooth, turn } from '../../../shared/math.js';
+import { WHITE, col } from '../../colours.js';
 import { Character } from '../character.js';
 import { cord } from '../cable.js';
 import { CHALK, GLEAM } from '../../effects/sprites.js';
 
 const LEAP = 4.2,
   LIFT = 0.34, // how far its chains hold the house off its cones
-  IRON = new Color('#6d655c'),
-  GOLD = new Color('#ffcf72'),
-  WHITE = new Color(1, 1, 1),
+  IRON = col('#6d655c'),
   DROOP = 1.98, // ten past eight: how it wears them
   CHEER = 0.92, // ten to two
   AT = new Vector3();

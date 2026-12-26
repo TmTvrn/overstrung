@@ -1,6 +1,6 @@
 /** Two holes, drawing. The dark in them turns, and there is a warm light a long way in. */
 import { HOLES } from '../../sim/places/cutaway.js';
-import { col } from './shapes.js';
+import { col } from '../colours.js';
 
 const WARM = col('#ff8a30');
 export const cutaway = {

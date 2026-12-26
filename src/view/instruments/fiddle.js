@@ -1,6 +1,8 @@
 /** What is seen of a cabin besides its photographs. The shape of this is in ./index.js. */
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
+import { WHITE, col, cols } from '../colours.js';
+import { DOWN } from '../camera.js';
 import { stained } from '../effects/chunks.js';
 import { GLEAM } from '../effects/sprites.js';
 import { Bird } from '../characters/fiddle/bird.js';
@@ -20,27 +22,32 @@ import { Snowman } from '../characters/fiddle/snowman.js';
 import { PALETTE, headPieces, snowPerson } from '../characters/fiddle/snowman-model.js';
 
 const COLD = new THREE.Color(0.45, 0.8, 1.3),
-  GOLD = new THREE.Color('#ffc864'),
-  SNOWY = new THREE.Color('#f1f6fb'),
-  WHITES = [new THREE.Color('#f4f8fc'), new THREE.Color('#dcebf6'), new THREE.Color('#bfe0f2')],
-  ICE = [new THREE.Color('#d9f2ff'), new THREE.Color('#9ad6f2'), new THREE.Color('#ffffff')],
-  SHELL = [new THREE.Color('#9a6234'), new THREE.Color('#c08a54'), new THREE.Color('#e8cfa4')],
-  WOOL = [new THREE.Color('#d2303a'), new THREE.Color('#f4ead8'), new THREE.Color('#2f8a68')],
-  STEEL = [new THREE.Color('#f2f6fa'), new THREE.Color('#c9d6e2')],
-  TOYS = [
-    new THREE.Color('#f0be55'),
-    new THREE.Color('#c22d34'),
-    new THREE.Color('#1f6a55'),
-    new THREE.Color('#f3f8fd'),
-  ],
+  GOLD = col('#ffc864'),
+  SNOWY = col('#f1f6fb'),
+  WHITES = cols('#f4f8fc', '#dcebf6', '#bfe0f2'),
+  ICE = cols('#d9f2ff', '#9ad6f2', '#ffffff'),
+  SHELL = cols('#9a6234', '#c08a54', '#e8cfa4'),
+  WOOL = cols('#d2303a', '#f4ead8', '#2f8a68'),
+  STEEL = cols('#f2f6fa', '#c9d6e2'),
+  TOYS = cols('#f0be55', '#c22d34', '#1f6a55', '#f3f8fd'),
   turn = new THREE.Quaternion(),
   euler = new THREE.Euler();
-const DOWN = Math.PI / 2, // toward the camera, on the floor
-  ALL = Math.PI;
+const ALL = Math.PI;
 
 /** A head lies along +x, as everything that is thrown does. */
 const loneHead = () =>
   stained(headPieces().map(([g, c, x, y, z]) => [g.translate(x, y, z).rotateY(DOWN), new THREE.Color(PALETTE[c])]));
+
+/** Frozen where they stand, and looking out over the top of it. */
+function iced(W, f, effects) {
+  const own = fiddle.oddments.rime,
+    left = f.iced - W.t,
+    grown = Math.min(1, (W.t - f.icedAt) * 9 + 0.15),
+    going = left < 0.5 ? Math.sin(W.t * 70) * 0.05 * (1 - left * 2) : 0,
+    k = f.r * 1.02 * (0.7 + 0.3 * grown);
+  turn.setFromEuler(euler.set(0, f.id * 1.3 + going, 0));
+  effects.oddments.rime.put(f.x, 0, f.z, k, f.r * grown * 1.15, k, turn, own.colour, own.metal, own.rough);
+}
 
 export const fiddle = {
   looks: {
@@ -83,7 +90,7 @@ export const fiddle = {
   oddments: {
     walnut: {
       shape: walnut,
-      colour: new THREE.Color('#a86f3c'),
+      colour: col('#a86f3c'),
       metal: 0,
       rough: 0.55,
       size: 0.95,
@@ -92,17 +99,17 @@ export const fiddle = {
     },
     hand: {
       shape: () => clockHand(true).translate(0, -0.42, -0.025).rotateZ(-DOWN).rotateX(-DOWN).scale(1.15, 1.6, 1.15),
-      colour: new THREE.Color('#f7c65e'),
+      colour: col('#f7c65e'),
       metal: 0.9,
       rough: 0.24,
       size: 1.3,
       spins: 13,
       lies: 0.1,
     },
-    head: { shape: loneHead, colour: new THREE.Color(1, 1, 1), metal: 0, rough: 0.9, size: 1, spins: 0, lies: 0.52 },
+    head: { shape: loneHead, colour: WHITE, metal: 0, rough: 0.9, size: 1, spins: 0, lies: 0.52 },
     ice: {
       shape: shard,
-      colour: new THREE.Color('#a9def6'),
+      colour: col('#a9def6'),
       metal: 0.15,
       rough: 0.08,
       size: 1.05,
@@ -110,14 +117,16 @@ export const fiddle = {
       lies: 0.2,
     },
     // These two nobody throws. One is what they slip on, and the other is what grows up round you.
-    sheet: { shape: sheetOfIce, colour: new THREE.Color('#a8d4ea'), metal: 0.35, rough: 0.06 },
+    sheet: { shape: sheetOfIce, colour: col('#a8d4ea'), metal: 0.35, rough: 0.06 },
     rime: {
-      shape: () => stained(rime().map(g => [g, new THREE.Color(1, 1, 1)])),
-      colour: new THREE.Color('#b5e4f8'),
+      shape: () => stained(rime().map(g => [g, WHITE])),
+      colour: col('#b5e4f8'),
       metal: 0.12,
       rough: 0.08,
     },
   },
+  plights: { iced },
+  gels: cols('#5fffb4', '#5fa8ff', '#b48cff', '#ffd68a'), // the sky's own, and a lamp left on
   stage: {
     nutcrack({ camera }, e) {
       camera.shove(DOWN, 2.6);

@@ -4,10 +4,10 @@ import { GLEAM, STREAK } from './sprites.js';
 import { depthInside, rimAt } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { isBoss } from '../../shared/tour.js';
-import { EFFECTS } from '../instruments/index.js';
+import { DEATHS, EFFECTS } from '../instruments/index.js';
 import { CHARM_EFFECTS } from './charms.js';
 import { FITTING_EFFECTS } from './fittings.js';
-import { BRASS, COPPER, GLASS } from './colours.js';
+import { BRASS, COPPER, GLASS } from '../colours.js';
 
 const find = (list, id) => list.find(s => s.id === id);
 
@@ -162,10 +162,6 @@ export const EVENT_EFFECTS = {
       effects.smoke(e.x + Math.cos(a) * 1.5, e.z + Math.sin(a) * 1.5, 1, 2.4, 0.1, 0.5, 0.08);
     }
   },
-  snip(effects, e) {
-    effects.flash(e.x, 0.8, e.z, 0.8, 0.8, 0.07);
-    effects.sparks(e.x, e.z, 10, 6);
-  },
   bump(effects, e) {
     const n = clamp(e.speed / 14);
     if (depthInside(e.x, e.z) > 1.4) {
@@ -182,18 +178,6 @@ export const EVENT_EFFECTS = {
       effects.splinters(e.x, e.z, 3, 3);
     }
     if (e.heavy) effects.smoke(e.x * 0.97, e.z * 0.95, 3, 1.4, 0.3, 0.4, 0.09);
-  },
-  hatch(effects, e) {
-    effects.flash(e.x, 1.2, e.z, 1.7, 0.9, 0.12);
-    effects.sparks(e.x, e.z, 22, 9, 0, 0, 1.6);
-    effects.smoke(e.x, e.z, 6, 2.6, 0.4, 0.6, 0.1);
-  },
-  service(effects, e) {
-    for (let i = 0; i < 12; i++) effects.gust(e.x, e.z, (i / 12) * Math.PI * 2, 0.2, 1, 7, 0.5, 0.08);
-    effects.sparks(e.x, e.z, 14, 8, 0, 0, 1.4);
-  },
-  boing(effects, e) {
-    effects.smoke(e.x, e.z, 7, 3, 0.1, 0.5, 0.1);
   },
   hit(effects, e) {
     if (e.by === 'chord') {
@@ -215,11 +199,8 @@ export const EVENT_EFFECTS = {
       dz = Math.sin(e.dir);
     effects.flash(e.x, 1, e.z, 1.4, 0.9, 0.1);
     effects.sparks(e.x, e.z, 16, 9, dx, dz, 1);
-    if (e.kind === 'marble') {
-      effects.flecks(e.x, 1, e.z, 46, 9, e.dir, 2.2, GLASS, -1);
-      effects.flecks(e.x, 0.9, e.z, 18, 4, 0, Math.PI, GLASS, -1);
-    } else effects.splinters(e.x, e.z, 8, 6, dx, dz);
-    if (e.kind === 'scissors') effects.fan(e.x, 1.4, e.z, e.dir, 1.2, 16, 14, 0.4);
+    if (DEATHS[e.kind]) DEATHS[e.kind](effects, e);
+    else effects.splinters(e.x, e.z, 8, 6, dx, dz);
     effects.wait = 0.05;
     effects.smoke(e.x, e.z, 8, 3.6, 0.3, 0.65, 0.12);
     // The last one of a wave falls into a quieter room, so let its dust hang.
@@ -238,48 +219,6 @@ export const EVENT_EFFECTS = {
   mend(effects, e) {
     effects.sparks(e.x, e.z, 6, 3);
     effects.flecks(e.x, 0.6, e.z, 6, 3, 0, Math.PI, BRASS);
-  },
-  jam(effects, e) {
-    if (e.x === undefined) return;
-    effects.flash(e.x, 0.8, e.z, 1.2, 0.8, 0.1);
-    effects.sparks(e.x, e.z, 16, 8);
-    effects.smoke(e.x, e.z, 3, 2, 0.2, 0.4, 0.09);
-  },
-  /** The case bursts: brass filings spray out of the works, the door throws a skirt of dust along the boards, and what was packed in there keeps trickling. */
-  open(effects, e) {
-    const x = e.x,
-      z = e.z + 2,
-      out = Math.PI / 2;
-    effects.flash(x, 2, z, 2.6, 1, 0.16);
-    effects.fan(x, 2.4, z, out, 0.9, 34, 15, 0.55);
-    effects.flecks(x, 2.2, z, 26, 8, out, 1, BRASS);
-    effects.splinters(x, z, 14, 7, 0, 1);
-    effects.gust(x, z, out, 1.35, 12, 6, 0.65, 0.12);
-    for (let i = 1; i < 7; i++) {
-      effects.wait = i * 0.11;
-      effects.flecks(x + (i % 3) - 1, 2.6, z - 0.2, 5, 2.6, out, 1.2, BRASS);
-      effects.fan(x, 2.4, z - 0.2, out, 1.1, 3, 6, 0.4);
-    }
-  },
-  slam(effects, e) {
-    const long = e.feet ? 0 : 6.6,
-      c = Math.cos(e.dir),
-      s = Math.sin(e.dir);
-    effects.splinters(e.x, e.z, e.feet ? 6 : 18, 7, 0, 0);
-    for (let i = 0; i <= 6; i++) {
-      const at = (i / 6 - 0.5) * long,
-        x = e.x + c * at,
-        z = e.z + s * at;
-      // out from under it, to both sides
-      for (const side of [-1, 1]) {
-        effects.gust(x - s * side * 1.6, z + c * side * 1.6, e.dir + (side * Math.PI) / 2, 0.5, 2, 6.5, 0.7, 0.12);
-        if (e.feet) break;
-      }
-      effects.smoke(x, z, 2, 4.2, 0.15, 0.7, 0.12);
-    }
-  },
-  topple(effects, e) {
-    effects.smoke(e.x, e.z, 5, 2, 0.1, 0.5, 0.09);
   },
   phase(effects, e, W) {
     const f = find(W.enemies, e.enemy);

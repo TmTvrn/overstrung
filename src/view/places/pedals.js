@@ -1,6 +1,6 @@
 /** The foot goes down, the brass goes with it, and the whole floor hums: a swell runs out over it each time the sound comes round again. */
 import * as THREE from 'three';
-import { col } from './shapes.js';
+import { col } from '../colours.js';
 
 const GOLD = col('#ffb25e');
 export const pedals = {

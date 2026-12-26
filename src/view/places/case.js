@@ -1,8 +1,9 @@
 /** The case at night: the lid's shadow, the snow that comes off it, and then the northern lights, which floor.js draws. */
 import { damp, smooth } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { auroraAt, dropAt } from '../../sim/places/case.js';
 import { GLEAM, PUFF } from '../effects/sprites.js';
-import { ball, col } from './shapes.js';
+import { ball } from './shapes.js';
 import { breath, flake, snow } from './winter.js';
 
 const SNOW = col('#cfdcf2');

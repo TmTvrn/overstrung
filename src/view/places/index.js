@@ -6,6 +6,7 @@
     The boards themselves are moved by floor.js, through kit.floor. */
 import * as THREE from 'three';
 import { damp } from '../../shared/math.js';
+import { WHITE } from '../colours.js';
 import { Chunks } from '../effects/chunks.js';
 import { KIND, PLACE } from './floor.js';
 import { bouts } from './bouts.js';
@@ -47,7 +48,6 @@ const VIEWS = {
 };
 const SAYS = { placetell: 'tells', placeon: 'begins', placehit: 'hits', placeoff: 'ends' };
 
-const WHITE = new THREE.Color(1, 1, 1);
 const turn = new THREE.Quaternion();
 const euler = new THREE.Euler();
 

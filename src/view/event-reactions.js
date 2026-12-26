@@ -1,14 +1,11 @@
 /** What the lamp's flashes and the camera do about each thing that happens. Sparks, dust and splinters are the effects' business. */
-import * as THREE from 'three';
 import { depthInside } from '../shared/arena.js';
 import { isBoss } from '../shared/tour.js';
 import { STAGE } from './instruments/index.js';
+import { DOWN } from './camera.js';
+import { AMBER, GOLD, PALE, col } from './colours.js';
 
-const AMBER = new THREE.Color('#ff9440'),
-  GOLD = new THREE.Color('#ffb060'),
-  PALE = new THREE.Color('#ffc080'),
-  RINGING = new THREE.Color('#ffb25e');
-const DOWN = Math.PI / 2; // toward the camera, on the floor
+const RINGING = col('#ffb25e');
 
 /** Each is given the stage, the event and the world. Flash: x, height, z, power, seconds, colour. */
 export const STAGE_REACTIONS = {
@@ -86,28 +83,6 @@ export const STAGE_REACTIONS = {
     camera.breath.v += 0.7;
     camera.shove(DOWN, 3);
   },
-  /** One comes out of another. */
-  hatch({ lights, camera }, e) {
-    camera.breath.v += 0.5;
-    lights.flash(e.x, 1.6, e.z, 4, 0.35, PALE);
-  },
-  service({ lights, camera }, e) {
-    lights.flash(e.x, 2, e.z, 4, 0.5, GOLD);
-    camera.rattle(0.35);
-  },
-  movement({ lights, camera }, e) {
-    lights.flash(e.x, 2, e.z, 5, 0.5, AMBER);
-    camera.shove(DOWN, 3);
-  },
-  boing({ camera }) {
-    camera.shove(DOWN, 1.6);
-  },
-  eaten({ camera }) {
-    camera.shove(DOWN, 2.5);
-  },
-  snip({ lights }, e) {
-    lights.flash(e.x, 1, e.z, 1.6, 0.14, AMBER);
-  },
   bump({ camera }, e) {
     // On the boards it lands; at the rim it hits.
     if (depthInside(e.x, e.z) > 1.4) camera.shove(DOWN, e.heavy ? 1.6 : 0.7);
@@ -130,28 +105,6 @@ export const STAGE_REACTIONS = {
   },
   mend({ lights }, e) {
     lights.flash(e.x, 1.4, e.z, 2.5, 0.6, GOLD);
-  },
-  tick({ camera }, e) {
-    camera.shove(0, (e.side || 1) * 0.8);
-  },
-  open({ lights, camera }, e) {
-    lights.flash(e.x, 2, e.z + 2.6, 6, 0.6, GOLD);
-    camera.shove(DOWN, 6);
-    camera.rattle(0.75);
-  },
-  jam({ camera }) {
-    camera.shove(0, 4);
-    camera.rattle(0.4);
-  },
-  /** The case, all of it, flat on the floor. */
-  slam({ lights, camera }, e) {
-    camera.shove(DOWN, e.feet ? 6 : 10);
-    camera.rattle(e.feet ? 0.7 : 1);
-    camera.breath.v -= 1.2;
-    lights.flash(e.x, 1.4, e.z, 5, 0.4, GOLD);
-  },
-  topple({ camera }) {
-    camera.breath.v += 1.1;
   },
   phase({ camera }) {
     camera.shove(0, 4);

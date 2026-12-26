@@ -2,6 +2,7 @@
  *  a figure that belongs to the outline, because every side of it sends back its own wave. */
 import * as THREE from 'three';
 import { TAU, damp, smooth } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { NOISE } from './glsl.js';
 import { GRAIN } from './sprites.js';
 
@@ -11,7 +12,7 @@ const PANS = 7,
   LEAP = 520, // grains a second while it sings
   CURTAIN = 7, // grains for each unit of its sides, when a trap closes
   FIXED = () => 0.5,
-  SANDY = new THREE.Color('#ffd9a0');
+  SANDY = col('#ffd9a0');
 
 /** One shader, two jobs: `veil` 0 is light, which multiplies what is there so that it's the wood that glows; 1 is the dust lying on it.
     Multiplying makes nothing of a dark corner, so while a trap holds somebody the dust brings a lamp of its own: the bare wood,

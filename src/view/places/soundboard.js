@@ -1,9 +1,10 @@
 /** The castor. While it is still outside it is heard and felt: dust jumps off the rim where it is going by, and there is a glint of it coming. */
 import { depthInside } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
-import { ball, col, hoop, stained } from './shapes.js';
+import { DOWN } from '../camera.js';
+import { col } from '../colours.js';
+import { ball, hoop, stained } from './shapes.js';
 
-const DOWN = Math.PI / 2;
 export const castorShape = () =>
   stained([
     [ball(0.97, 0.97, 0.97, 32), col('#c3c8d0')],

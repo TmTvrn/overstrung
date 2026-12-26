@@ -1,7 +1,8 @@
 /** The Pincushion: a stuffed tomato with nothing to walk on. It gets about by squashing, and flattens itself to puff its pins. */
 import * as THREE from 'three';
 import { HEIGHT } from '../../../shared/arena.js';
-import { clamp, damp, smooth } from '../../../shared/math.js';
+import { clamp, smooth } from '../../../shared/math.js';
+import { col } from '../../colours.js';
 import { LEAD } from '../../strings/carried.js';
 import { Character } from '../character.js';
 
@@ -11,7 +12,7 @@ const PINS = 8,
   STUCK = 6, // lead seen in it at once; more is only heavier
   IN = 0.86, // how far out from its middle the lead sits, of its radius
   SHUFFLE = 5.2; // squashes to a unit walked
-const DULL = new THREE.Color('#9a9da6'),
+const DULL = col('#9a9da6'),
   STILL = new THREE.Quaternion();
 
 export class Cushion extends Character {

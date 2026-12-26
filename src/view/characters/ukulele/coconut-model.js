@@ -1,4 +1,5 @@
 /** The Coconut and its two halves. Every one of them has a face already: two eyes and a mouth, where the shoot comes out. */
+import { col } from '../../colours.js';
 import * as T from 'three';
 import { seededRandom } from '../../../shared/random.js';
 import { INK, ball, eyes, horn, part } from './beach-kit.js';
@@ -125,7 +126,7 @@ export function bowlShape() {
         [0.55, 0.06],
         [0.49, 0.075],
       ]),
-      new T.Color('#7a4a26'),
+      col('#7a4a26'),
     ],
     [
       turned([
@@ -136,8 +137,8 @@ export function bowlShape() {
         [0.2, -0.17],
         [0.001, -0.19],
       ]),
-      new T.Color('#fff6e6'),
+      col('#fff6e6'),
     ],
-    [new T.CylinderGeometry(0.3, 0.3, 0.02, 18).translate(0, -0.1, 0), new T.Color('#a9f2e4')],
+    [new T.CylinderGeometry(0.3, 0.3, 0.02, 18).translate(0, -0.1, 0), col('#a9f2e4')],
   ]);
 }
