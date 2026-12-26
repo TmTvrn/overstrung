@@ -3,12 +3,31 @@ import { nearestOnString } from '../../sim/strings/wire.js';
 import { evade } from './evade.js';
 
 /** A wire, drawn hard, and go where it points. */
-function* shootSelf(h, mark) {
+function* shootSelf(h, trio) {
+  const mark = trio.find(f => !f.dead);
+  if (!mark) return;
   yield* h.take(mark.x, mark.z);
   yield* h.draw(0.97, mark);
   yield* h.until(() => h.me.cool <= 0, 1);
-  h.at(mark.x, mark.z);
-  yield* h.wait(0.15);
+  // All three in a line, or as good as.
+  const off = () => {
+    const c = Math.cos(h.to);
+    const n = Math.sin(h.to);
+    return Math.max(...trio.map(f => (f.dead ? 0 : Math.abs((f.x - h.me.x) * -n + (f.z - h.me.z) * c))));
+  };
+  yield* h.until(() => {
+    const left = trio.filter(f => !f.dead);
+    let x = 0;
+    let z = 0;
+    for (const f of left) {
+      const d = h.far(f) || 1;
+      x += (f.x - h.me.x) / d;
+      z += (f.z - h.me.z) / d;
+    }
+    h.to = Math.atan2(z, x);
+    return off() < 0.7;
+  }, 4);
+  yield* h.wait(0.05);
   h.now.dash = true;
   yield;
   h.now.fire = false;
@@ -51,10 +70,13 @@ export const piano = {
   },
   *volante(h) {
     yield* h.wait(0.5);
-    yield* shootSelf(h, h.all()[2]);
-    yield* h.walk(1.2, -3);
-    yield* shootSelf(h, h.all()[2]);
-    yield* h.wait(1);
+    const all = h.all();
+    for (;;) {
+      yield* shootSelf(h, all.slice(0, 3));
+      if (h.me.x < 0) yield* h.walk(1.2, -3);
+      yield* shootSelf(h, all.slice(3));
+      yield* h.walk(-8, 3.4);
+    }
   },
   *rubato(h) {
     yield* h.wait(0.5);

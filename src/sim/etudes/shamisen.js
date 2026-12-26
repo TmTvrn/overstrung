@@ -48,7 +48,7 @@ export const shamisen = [
     ],
     goal: ['far', 3],
     most: { near: 0, trapped: 0 },
-    well: { most: { hurts: 0 } },
+    well: { most: { throws: 5 } },
     best: { most: { throws: 3 } },
   },
   {

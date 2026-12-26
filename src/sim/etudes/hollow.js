@@ -25,7 +25,7 @@ export const hollow = [
     ],
     goal: ['handful', 12],
     most: { wires: 3 },
-    well: { most: { hurts: 0 } },
+    well: { most: { wires: 2 } },
     best: { most: { wires: 1 } },
   },
   {

@@ -99,7 +99,7 @@ export const ukulele = [
       { ammo: 'shell', x: -7, z: 3 },
     ],
     goal: ['lit', 3],
-    well: { most: { hurts: 0 } },
+    well: { most: { throws: 2 } },
     best: { most: { throws: 1 } },
   },
   {
@@ -112,7 +112,7 @@ export const ukulele = [
       { kind: 'hermit', x: 7, z: -2, wait: 2.5 },
     ],
     goal: ['homeless', 3],
-    well: { most: { hurts: 0 } },
+    well: { most: { wires: 2 } },
     best: { most: { wires: 1 } },
   },
   {

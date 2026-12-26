@@ -70,7 +70,12 @@ export const ukulele = {
   },
   *accelerando(h) {
     yield* h.wait(0.45);
-    while (h.all().length) if (!(yield* shut(h, [h.nearest()], { near: 21 }))) yield;
+    while (h.all().length)
+      for (const f of h.all().sort((a, b) => h.far(a) - h.far(b))) {
+        if (yield* shut(h, [f], { near: 21 })) break;
+        yield* h.walk(f.x * 0.3, f.z * 0.3, 0.3, 0.6);
+        yield;
+      }
   },
   *conbrio(h) {
     yield* h.wait(0.5);

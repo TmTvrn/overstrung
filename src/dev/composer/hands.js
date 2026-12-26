@@ -9,18 +9,20 @@ const QUICK = 16; // radians a second they can turn
 const HAND = 0.07; // seconds between looking and pressing
 
 export class Hands {
-  constructor(W, play) {
+  constructor(W, play, late = 0) {
     this.W = W;
     this.now = { mx: 0, mz: 0, aim: W.player.aim, fire: false, dash: false };
     this.to = W.player.aim;
     this.score = play(this);
     this.over = false;
+    this.late = late; // seconds of clearing the throat first
   }
   /** What they do this tick. */
   read() {
     const I = this.now;
     I.dash = false;
-    if (!this.over && this.score.next().done) {
+    if (this.late > 0) this.late -= DT;
+    else if (!this.over && this.score.next().done) {
       this.over = true;
       I.mx = I.mz = 0;
       I.fire = false;
