@@ -25,7 +25,7 @@ const SNAG = 3; // seconds the cord is caught
 const WISE = 4.5; // seconds before it will catch again
 const OVER = 2.4; // ...and after a trip over one
 const HAUL = 0.7; // seconds over the wire
-const BACK = 2; // dots on the one that a six brings back
+const BACK = 1; // dots on the one that a six brings back
 const HALF = 6; // dots between them, out of ten
 const LUCK = [1, 6, 3, 5, 2, 4]; // one of each before any comes round again, wherever it begins
 
@@ -117,7 +117,7 @@ export const dice = {
         if (o && o.mode === 'walk' && f.hp + o.hp <= HALF) become(o, 'aim');
       }
     } else if (f.mode === 'aim') {
-      const wind = TELL * RATTLE * W.rules.tell;
+      const wind = TELL * RATTLE * W.rules.tell * nerves(W, f);
       go(f, 0, 0, 0.3);
       f.wind = Math.min(1, f.modeT / wind);
       if (f.modeT < wind - 0.2) face(f, at, 9);
@@ -137,7 +137,7 @@ export const dice = {
       become(f, 'show');
       W.events.push({ type: 'diceshow', enemy: f.id, x: f.x, z: f.z, n: f.pips });
     } else if (f.mode === 'show') {
-      const wait = SHOW * W.rules.tell;
+      const wait = SHOW * W.rules.tell * nerves(W, f);
       go(f, 0, 0, 0.3);
       face(f, at, 6);
       f.wind = Math.min(1, f.modeT / wait);
@@ -214,6 +214,9 @@ const twin = (W, f) => {
   for (const o of W.enemies) if (o.id === f.mate && !o.dead) return o;
   return null;
 };
+
+/** So much hangs on the one throw that it takes its time over it, which is time to knock it over in. */
+const nerves = (W, f) => (f.back || twin(W, f) ? 1 : 1.5);
 
 /** Up and away over whatever is round it, and the next it shows is a six. */
 function bereaved(W, f) {
