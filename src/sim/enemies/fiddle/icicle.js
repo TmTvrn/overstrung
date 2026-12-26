@@ -20,7 +20,7 @@ const UNDER = 1.35; // this near where it lands, it was you it landed on
 const SLICK = { r: 1.9, for: 9, dry: 1.6, grip: 0.12 }; // units, seconds, seconds of drying up, and what your feet are still worth there
 const SLIP = { fast: 1.2, stun: 1, throw: 13, again: 3 }; // faster than this on ice, anybody goes over
 const KEEPS = 10; // seconds a broken one lies there before it is a puddle
-export const FROZEN = 2.8; // seconds
+const FROZEN = 2.8; // seconds
 
 export const icicle = {
   r: 0.62,

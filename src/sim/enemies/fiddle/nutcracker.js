@@ -23,7 +23,7 @@ const KNOCKED = 0.9;
 const EIGHTH = Math.PI / 4;
 
 /** Which step the whole company is on, and how far through it: all of them go by the same clock. */
-export function drill(W) {
+function drill(W) {
   let beat = BEAT;
   for (const f of W.enemies) if (f.kind === 'nutcracker' && f.champion && !f.dead) beat = DOUBLE;
   STEP.beat = beat;

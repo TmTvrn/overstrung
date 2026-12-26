@@ -1,5 +1,5 @@
 // What an étude is judged by: plain numbers, counted from what each tick says. A piece asks for so much of one and not too much of another
-// by name, and what each of them is called on the page is in ui/etudes-text.js.
+// by name, and what each of them is called on the page is in ui/words/etudes.js.
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT } from '../tuning.js';

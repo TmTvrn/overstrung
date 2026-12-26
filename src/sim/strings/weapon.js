@@ -7,7 +7,7 @@ import { shoot } from '../shots.js';
 import { createString, stringEnd, dropString } from './wire.js';
 
 /** How a throw leaves: so many abreast, so far apart, each this much further round than the next (radians). */
-export const RANK = { most: 4, gap: 0.62, open: 0.02 };
+const RANK = { most: 4, gap: 0.62, open: 0.02 };
 const SLACK = 0.3; // drawn further than this, a string no longer closes anything off
 const FULL = 0.8; // and further than this, catgut has all it can take
 const LEAST = 0.25; // nearer the straight line than this it is not drawn at all

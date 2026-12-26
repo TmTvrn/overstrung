@@ -5,7 +5,6 @@ import { FLOOR, KEY } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { armedAt, light, sling, stands, strike, toss } from './bodies.js';
 
-export const KEYS = 5;
 const EDGE = 0.25; // a body whose middle is this near the crack is on neither
 const FAR = 2.1; // units past the edge of the key that they come down
 const UP = 0.5; // seconds it takes to stop shaking

@@ -1,4 +1,4 @@
-// Every kind of creature by name. Filled in by enemies.js; kept apart so that the rules of a blow need not know who they land on.
+// Every kind of creature by name. Filled in by index.js; kept apart so that the rules of a blow need not know who they land on.
 //   r, hp       its size and how much it takes
 //   weight      for when two of them meet
 //   init(W, f)  what only this kind has

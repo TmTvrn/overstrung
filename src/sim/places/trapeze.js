@@ -4,7 +4,7 @@ import { hyp } from '../../shared/math.js';
 import { DT } from '../tuning.js';
 import { adrift, carry, carryLoose, carryYou, light, stands, strike } from './bodies.js';
 
-export const SWAY = 1.65; // seconds each way
+const SWAY = 1.65; // seconds each way
 const SLIDE = 9.5; // units a second at the steepest
 const HARD = 5.5; // coming up against something faster than this hurts
 

@@ -70,7 +70,7 @@ export const koa = {
   },
 };
 /** How far up the wood it is, so many seconds in. */
-export function frontAt(P, t) {
+function frontAt(P, t) {
   const { from } = SHEET;
   if (t < SHEET.in) return from + (P.far - from) * (1 - (1 - t / SHEET.in) ** 2.2);
   const k = Math.max(0, (t - SHEET.in - SHEET.hang) / SHEET.out);

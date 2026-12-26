@@ -33,9 +33,9 @@ const LEAP = 1;
 const ENDS = [-7.5, 5.5];
 const GUEST = 9; // seconds between two of its friends
 const GUESTS = ['icicle', 'mitten', 'nutcracker', 'snowman'];
-export const TWELVE = { n: 12, first: 1, last: 0.6, speed: 6.8, hours: 15, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
+const TWELVE = { n: 12, first: 1, last: 0.6, speed: 6.8, hours: 15, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
 const SPENT = 7; // seconds with its springs out
-export const FAREWELL = 6.6; // seconds of its last hour
+const FAREWELL = 6.6; // seconds of its last hour
 
 export const cuckoo = {
   r: 1.9,
