@@ -20,6 +20,9 @@ const NEVER = -9;
 const SOME_NOTE = 50;
 const DAMP = 0.02; // time constant of a note taken over by the next
 
+/** Nylon and silk are gone sooner than steel, so for the same company they are played harder. */
+const CARRY = [1, 2.2, 2.6, 1];
+
 export class AudioEngine {
   constructor(ctx, dest = ctx.destination) {
     this.ctx = ctx;
@@ -123,6 +126,7 @@ export class AudioEngine {
     if (kind === 'felt' && this.instrument && this.bank.get(`pluck${this.instrument}`, 50)) {
       kind = `pluck${this.instrument}`;
       if (options.lp) options.lp *= 2.4; // fingers are brighter than felt
+      options.vol = (options.vol ?? 1) * CARRY[this.instrument];
     }
     const sung = kind === 'wire' && options.lane === 'wire' && !options.silent && this.wires.active;
     if (sung) options.silent = true;
