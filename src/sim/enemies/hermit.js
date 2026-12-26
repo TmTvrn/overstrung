@@ -7,7 +7,7 @@ import { clamp, hyp, turn } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
-import { AMMO } from './registry.js';
+import { AMMO } from '../ammo.js';
 import { leave } from './coconut.js';
 import { bounceAbout, bowlsOver } from './rolling.js';
 import { shoot } from '../shots.js';

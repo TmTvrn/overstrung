@@ -7,7 +7,7 @@ import { nearestOnSegment, sideOf } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
-import { AMMO } from './registry.js';
+import { AMMO } from '../ammo.js';
 import { stringOf } from '../strings/wire.js';
 import { inSmallSpace } from '../strings/chords.js';
 

@@ -1,9 +1,10 @@
 // Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
+import { AMMO } from './ammo.js';
 import { hitEnemy, hurtPlayer } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
-import { AMMO, ENEMIES } from './enemies/registry.js';
+import { ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
@@ -51,7 +52,7 @@ export function stepShots(W) {
   for (const q of W.shots) {
     q.age += DT;
     if (q.held) settle(W, q);
-    else if (q.lies) lie(W, q);
+    else if (q.lies) (AMMO[q.ammo].lie || lie)(W, q);
     else if (q.spent) skitter(q);
     else if (W.playing.fermata && !q.mine) continue;
     else fly(W, q);
@@ -225,8 +226,8 @@ function meetEnemy(W, q) {
   const ammo = AMMO[q.ammo];
   const damage = (q.heavy ? 4 : ammo?.power || 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
   strike(W, q, first, damage, dir);
-  ammo?.struck?.(W, q, first);
   if (q.ammo === 'bolt') discharge(W, q, first, dir);
+  ammo?.hit?.(W, q, first, dir);
   if (q.ammo === 'gear' && !q.struck && !ENEMIES[first.kind].fixed && skip(W, q, first)) return true;
   if (q.heavy || q.charged || ammo?.rolls) plough(q, first);
   else if (q.ammo) q.dead = true;

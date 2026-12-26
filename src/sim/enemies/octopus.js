@@ -8,7 +8,8 @@ import { dropString, nearestOnString, stringOf } from '../strings/wire.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
-import { AMMO, ENEMIES } from './registry.js';
+import { AMMO } from '../ammo.js';
+import { ENEMIES } from './registry.js';
 
 const DENS = [-9.4, 0, 9.4].flatMap(x => [
   [x, -1],
@@ -242,7 +243,7 @@ function pull(W, f) {
 const SPLAT = { reach: 2.7, for: 1.7 };
 AMMO.ink = {
   /** In the eyes, and not only of whoever it hits. */
-  struck(W, q, first) {
+  hit(W, q, first) {
     W.events.push({ type: 'inksplat', x: q.x, z: q.z });
     for (const f of W.enemies) {
       const kind = ENEMIES[f.kind];

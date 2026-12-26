@@ -69,6 +69,7 @@ export function createBot({ skill = 0.8, seed = 1, habits = {} } = {}) {
       G.fire = M.why !== 'corner' && M.why !== 'tap';
       G.look = M.aim;
     } else if (p.mode === 'hold' && E.S) decideDrawing(E, M, G);
+    E.ways?.hands?.(E, M, G);
     if (!M.can('move') && p.mode !== 'hold') G.gx = G.gz = 0;
     return hands(G);
   };

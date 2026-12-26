@@ -9,7 +9,8 @@ import { nearestOnString, stringOf } from '../strings/wire.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
-import { AMMO, ENEMIES } from './registry.js';
+import { AMMO } from '../ammo.js';
+import { ENEMIES } from './registry.js';
 import { bounceAbout, bowlsOver } from './rolling.js';
 import { spawnEnemy } from './spawn.js';
 
@@ -212,7 +213,7 @@ const UNDER = { most: 3, big: 1.3 }; // seconds under a bowl, and for something 
 AMMO.bowl = {
   bounces: 2,
   /** Clapped over: it can only blunder about underneath. */
-  struck(W, q, f) {
+  hit(W, q, f) {
     const kind = ENEMIES[f.kind];
     if (f.dead || kind.fixed) return;
     f.stun = Math.max(f.stun, kind.big ? UNDER.big : UNDER.most);

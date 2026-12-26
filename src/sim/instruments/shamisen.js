@@ -1,15 +1,77 @@
+// Japan, in three places. The drum has a room in each corner, and sends you tops, and then something that can't be kept down. The plectrum is one long
+// funnel, for wind and umbrellas to blow about in. The theatre has a walkway to be cornered in, lanterns to come down on it, and the Lion.
 import { marbles } from '../marbles.js';
+import { daruma } from '../enemies/daruma.js';
+import { fan } from '../enemies/fan.js';
+import { kasa } from '../enemies/kasa.js';
+import { lantern } from '../enemies/lantern.js';
+import { lion } from '../enemies/lion.js';
+import { top } from '../enemies/top.js';
 
-const plain = name => ({ name, groups: [['thimble', 'thimble']] });
+/** Whoever comes first to a new floor stands where its walls would hold it, so the first thing you see there is a door to string. */
+const CORNER = { kind: 'top', x: 10.6, z: -4.6 };
+const HANDLE = { kind: 'fan', x: -10, z: 0 };
+const WALKWAY = { kind: 'lantern', x: -7.5, z: 3.6 };
+
 export const shamisen = {
   champions: {},
-  enemies: {}, // kinds of its own, by name: see enemies/registry.js
-  // twelve: four to a stop
+  enemies: { top, daruma, fan, kasa, lantern, lion },
   waves: [
-    ...[1, 2, 3, 4, 5].map(n => plain('Wave ' + n)),
-    { name: 'Divide', territory: true, groups: marbles(2, 3) },
-    ...[7, 8, 9, 10, 11].map(n => plain('Wave ' + n)),
-    plain('Boss'),
+    // Drum. A top is a marble that wants waking up. The skin itself is there to be shared out, and then somebody falls on it.
+    { name: 'Top of the Bill', groups: [[CORNER], ['top', 'thimble', 'thimble']] },
+    {
+      name: 'Whip Round',
+      rail: [2, 0, 0.4],
+      groups: [
+        ['top', 'top', 'thimble'],
+        ['top', 'bobbin', 'bobbin'],
+      ],
+    },
+    { name: 'Skin in the Game', territory: true, groups: marbles(2, 4) },
+    { name: 'Seven Falls, Eight Rises', groups: [['daruma']] },
+
+    // Plectrum. Wind blows straight down a narrow place, and stops at a wire.
+    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble', 'thimble']] },
+    {
+      name: 'Second Wind',
+      rail: [1, 0, 0.25],
+      groups: [
+        ['fan', 'top', 'thimble'],
+        ['fan', 'cushion', 'top'],
+      ],
+    },
+    {
+      name: 'Paper Round',
+      groups: [
+        ['moth', 'top', 'fork'],
+        ['fan', 'fan', 'thimble'],
+      ],
+    },
+    { name: 'Rain, Heavy at Times', groups: [['kasa']] },
+
+    // Flower Path. Lights, then everybody at once, then the one they came to see.
+    { name: 'House Lights', groups: [[WALKWAY], ['lantern', 'lantern', 'thimble']] },
+    {
+      name: 'Understudies',
+      rail: [2, 0, -0.35],
+      groups: [
+        ['lantern', 'top', 'top'],
+        ['fan', 'lantern', 'bobbin'],
+      ],
+    },
+    {
+      name: 'Dress Rehearsal',
+      groups: [
+        ['top', 'top', 'top'],
+        ['lantern', 'fan', 'thimble'],
+        ['lantern', 'fan', 'bobbin'],
+      ],
+    },
+    { name: 'The Lion', groups: [['lion']] },
   ],
-  encore: { names: ['Da Capo', 'Crescendo', 'Stretto', 'Finale'], boss: 'metronome', cost: { thimble: 1, marble: 2 } },
+  encore: {
+    names: ['Da Capo', 'Crescendo', 'Stretto', 'The Lion'],
+    boss: 'lion',
+    cost: { thimble: 1, marble: 2, top: 2, bobbin: 2, fan: 3, lantern: 3, cushion: 2 },
+  },
 };

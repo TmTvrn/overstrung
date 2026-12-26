@@ -45,7 +45,7 @@ export const ukulele = {
     conch: { Act: Conch, ready: 1, build: conchModel, look: { edge: 0.26, front: 0.08 } },
   },
   /** What can be caught here and nowhere else. Drawn as the gears are: `rough` and `metal` as there, `size` and how it `spins`. */
-  ammo: {
+  oddments: {
     shell: { shape: shellShape, colour: new Color('#f2b98a'), metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
     bowl: { shape: bowlShape, colour: new Color('#7a4a26'), metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
     ink: { shape: inkShape, colour: new Color('#4b1a78'), metal: 0.1, rough: 0.12, size: 1, spins: 3, lies: 0.3 },

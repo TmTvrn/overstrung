@@ -59,7 +59,7 @@ export function coat(add, dice, many, [rx, ry, rz], long, thick, [shade, mid, pa
     add(fibre(points, thick, out), lit > 0.75 ? pale : lit > 0.15 ? mid : shade);
   }
 }
-/** A paint box: `paint` is [sRGB, roughness 0..255, metal 0..255 (none, if left out)][]. Returns `part(parent, name, x, y, z, build)`, which makes one
+/** A paint box: `paint` is [sRGB, roughness 0..255, metal 0..255 (none, if left out), glow (an sRGB of its own light, if it has any)][]. Returns `part(parent, name, x, y, z, build)`, which makes one
     named part. `build` is handed `add(geometry, colour, dx, dy, dz)`; a colour is its place in the box. */
 export function paintBox(paint) {
   const strip = (pixel, space = T.NoColorSpace) => {
@@ -71,6 +71,11 @@ export function paintBox(paint) {
   const map = strip(([c]) => [c >> 16, (c >> 8) & 255, c & 255, 255], T.SRGBColorSpace),
     rough = strip(([, r, metal = 0]) => [0, r, metal, 255]),
     material = new T.MeshStandardMaterial({ map, roughnessMap: rough, metalnessMap: rough, metalness: 1 });
+  if (paint.some(([, , , glow]) => glow))
+    material.emissiveMap = strip(
+      ([, , , glow = 0]) => [glow >> 16, (glow >> 8) & 255, glow & 255, 255],
+      T.SRGBColorSpace,
+    );
   return (parent, name, x, y, z, build) => {
     const pieces = [];
     build((g, colour, dx = 0, dy = 0, dz = 0) => {
