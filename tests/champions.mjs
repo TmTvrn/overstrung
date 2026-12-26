@@ -109,8 +109,13 @@ for (const level of ['gentle', 'true', 'fierce']) {
     wire.mode = 'set';
     trap.W.strings.push(wire);
     trap.W.dirty = true;
-    tick(trap.W);
-    assert(trap.W.events.some(e => e.type === 'die' && e.by === 'chord' && e.enemy === trap.f.id));
+    trap.W.tally.chords = 1;
+    const heard = [];
+    for (let i = 0; i < 9; i++) {
+      tick(trap.W);
+      heard.push(...trap.W.events);
+    }
+    assert(heard.some(e => e.type === 'die' && e.by === 'chord' && e.enemy === trap.f.id));
   }
 }
 

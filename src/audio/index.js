@@ -55,6 +55,8 @@ export class AudioEngine {
     for (const map of [this.pitches, this.enemies, this.ringing, this.brushed, this.last]) map.clear();
     this.reel = null; // the wire running out, while it does
     this.climb = 0; // chords in a row
+    this.waited = 0; // seconds a trap has been marked out, ready to be shut
+    this.beatAt = 0;
     this.tick = -1;
     this.lasting.reset();
     this.score.reset();
@@ -99,6 +101,17 @@ export class AudioEngine {
     this.score.hear(W, dt);
     this.show.hear(W, dt);
     this.wires.tell();
+  }
+  /** A trap is marked out round `many` of them, and only wants shutting: a heart beats, quicker the more there are. `offered`: how plainly,
+      0..1, as the chalk has it. */
+  expect(offered, many, dt) {
+    this.waited = offered > 0.5 && many ? this.waited + dt : 0;
+    if (this.waited < 0.12 || (this.live && this.ctx.state !== 'running') || this.now < this.beatAt) return;
+    const gap = Math.max(0.26, 0.56 - 0.08 * many - Math.min(0.1, this.waited * 0.06));
+    this.beatAt = this.now + gap;
+    const vol = Math.min(0.34, 0.13 + 0.05 * many);
+    this.one('thump', { vol, rate: 0.72, rank: 0 });
+    this.one('thump', { at: this.now + gap * 0.32, vol: vol * 0.6, rate: 0.62, rank: 0 });
   }
   /** On to another instrument: its own strings in the score, and a room without a piano's worth of them humming along. */
   travel(instrument) {

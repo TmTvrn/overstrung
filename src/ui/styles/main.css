@@ -129,6 +129,10 @@
   font-size: 2.5em;
   color: #ffc94f;
 }
+/* one you will tell people about */
+.ov-worth > .is-huge {
+  font-size: 3.9em;
+}
 .ov-trick {
   font-size: 0.62em;
 }

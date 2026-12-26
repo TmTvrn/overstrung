@@ -9,6 +9,7 @@ function floor(level = 'true') {
   const W = createWorld({ wave: 1, level });
   W.script.wait = 999;
   W.player.safe = 0;
+  W.tally.chords = 1; // not the first trap of the night, which is given longer
   return W;
 }
 
@@ -64,7 +65,10 @@ for (const level of ['gentle', 'true', 'fierce']) {
     W.player.x = -7;
     if (kind === 'bell') assert.equal(hitEnemy(W, f, 6, Math.PI, 'shot'), false);
     stand(W, -8.6);
-    assert(tick(W).some(e => e.type === 'chord' && e.cause === 'close'));
+    assert(tick(W).some(e => e.type === 'shut'));
+    const rang = [];
+    for (let i = 0; i < 9; i++) rang.push(...tick(W));
+    assert(rang.some(e => e.type === 'chord' && e.cause === 'close'));
     if (kind === 'bell') {
       assert.equal(f.hp, 1);
       for (let i = 0; i < 50; i++) tick(W);
@@ -101,8 +105,7 @@ for (const champion of [true, false]) {
   Object.assign(shears, { champion, face: Math.PI });
   Object.assign(W.player, { x: -4.3, z: 1 });
   const s = stand(W, -8.6);
-  tick(W);
-  tick(W);
+  for (let i = 0; i < 9; i++) tick(W);
   assert.equal(shears.forYou, !champion);
   W.player.x = 1;
   for (let i = 0; i < 210 && !s.cut; i++) tick(W);

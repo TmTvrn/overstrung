@@ -127,6 +127,7 @@ export class Session {
     this.stage.pose(F, dt);
     F.offered = this.stage.effects.chalk.offer; // how plainly a trap is marked out in front of you: a hint speaks of it
     F.forecast = this.stage.effects.chalk.trap?.forecast;
+    this.sound?.expect(F.offered, this.stage.effects.chalk.trap?.pocket.inside.length, dt);
     this.ui.update(F, dt);
     this.interpolation.done();
   }

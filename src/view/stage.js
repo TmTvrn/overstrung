@@ -265,7 +265,9 @@ export class Stage {
     strings.hands = characters.hands();
     strings.pose(W, slow, camera.lens);
     this.carried.pose(W, strings);
-    characters.poseOthers(W, slow, effects);
+    characters.plan.on = effects.chalk.offer > 0.5;
+    characters.plan.poly = effects.chalk.trap.pocket.poly;
+    characters.poseOthers(W, slow, effects, dt);
     bodies.feel(W);
     bodies.keep = W.mode === 'won' ? 60 : 8;
     bodies.step(slow);

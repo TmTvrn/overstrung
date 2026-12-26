@@ -66,7 +66,8 @@ for (const level of ['gentle', 'true', 'fierce']) {
     assert(!f.dead);
     const heard = [];
     s.amp = 0.8;
-    for (let i = 0; i < 12; i++) heard.push(...tick(W).map(e => e.type));
+    W.tally.chords = 1;
+    for (let i = 0; i < 24; i++) heard.push(...tick(W).map(e => e.type));
     assert(f.x > 8, 'it falls inside');
     assert(s.mode === 'set');
     assert(heard.includes('chord') && f.dead, 'and that shuts it in');

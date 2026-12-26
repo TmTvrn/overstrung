@@ -15,8 +15,9 @@ export function createHarness({ session, stage, ui, fit }) {
       else session.start({ seed, wave, encore, instrument, road });
       bot = createBot({ skill, seed });
     },
-    tick() {
-      session.tick(session.W.mode === 'title' ? null : bot(session.W));
+    /** `given`: hands to use in place of the bot's. */
+    tick(given) {
+      session.tick(given || (session.W.mode === 'title' ? null : bot(session.W)));
       return session.W.events;
     },
     pose(dt) {

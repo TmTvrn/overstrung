@@ -3,6 +3,7 @@ const KNOCKS = {
   bite: [0, 0.25, 40],
   catch: [0.1, 0.35, 50],
   twang: [0.25, 0.5, 70],
+  shut: [0, 0.35, 70],
   chord: [0.5, 0.5, 220],
   dash: [0.2, 0.3, 60],
   hurt: [1, 0.8, 260],
@@ -39,6 +40,7 @@ export class Rumble {
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
       const k = e.type === 'loose' ? [0.8 * e.power, 0.5 * e.power, 60 + 90 * e.power] : KNOCKS[e.type];
+      if (e.type === 'chord' && e.enemies.length > 1) ms = Math.min(520, 220 + 75 * e.enemies.length);
       if (!k || (e.type === 'twang' && !e.parry && e.speed < 6)) continue;
       strong = Math.max(strong, k[0]);
       weak = Math.max(weak, k[1]);

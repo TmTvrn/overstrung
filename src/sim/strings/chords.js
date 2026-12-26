@@ -17,6 +17,9 @@ const RING = 0.9; // seconds a chord leaves whatever it shook reeling
 const CLOSING = 2; // a trap closing: what breaks a thimble or a marble outright,
 const AGAIN = 1; // and what ringing it again is worth
 const LAST = 1.6; // seconds the old string outlives the first trap it is part of
+/** The held breath: a trap has shut, everybody in it has noticed, and nothing moves. Seconds, by how many are in, one more for each. The
+    first trap of a night has a longer one: whoever has never seen this ought to be given the time to. */
+const BREATH = { one: 0.1, more: 0.085, most: 0.46, first: 0.42 };
 const ON = 0.6; // this close to a wire around it, you are on the line and not inside: where you stand when you string
 
 /** The floor, cut along every standing string. */
@@ -33,6 +36,7 @@ export function findSpaces(W) {
     sprung: false, // it has closed on whoever was in it
     ring: 0,
     rest: 0,
+    due: false, // shut, and about to ring
   }));
 }
 /** One piece cut along one string: two pieces, or the same one if the string only grazes it. */
@@ -170,6 +174,30 @@ export function stepSpaces(W) {
     // falling or being thrown. Walkers never get in.
     if (!c.tuned || c.sprung || !c.enemies.length) continue;
     c.sprung = true;
+    shut(W, c);
+  }
+}
+
+/** It is shut. What that does to them comes as soon as the breath is let go (`letGo`). */
+function shut(W, c) {
+  const n = c.enemies.length;
+  let x = 0;
+  let z = 0;
+  for (const f of W.enemies)
+    if (c.enemies.includes(f.id)) {
+      x += f.x / n;
+      z += f.z / n;
+    }
+  const breath = Math.max(W.tally.chords ? 0 : BREATH.first, Math.min(BREATH.most, BREATH.one + BREATH.more * (n - 1)));
+  c.due = true;
+  W.hitstop = Math.max(W.hitstop, breath);
+  W.events.push({ type: 'shut', cell: W.cells.indexOf(c), enemies: c.enemies.slice(), x, z, breath });
+}
+/** Before anybody has moved again: they were all in it when it shut, so it has all of them. */
+export function letGo(W) {
+  for (const c of W.cells) {
+    if (!c.due) continue;
+    c.due = false;
     chord(W, c, CLOSING, 'close');
   }
 }

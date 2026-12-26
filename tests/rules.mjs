@@ -18,6 +18,7 @@ function alone(x = 0, z = 3, o = {}) {
   const W = createWorld({ seed: 1, ...o });
   W.script.wait = 1e9;
   Object.assign(W.player, { x, z, safe: 0 });
+  W.tally.chords = 1; // not the first trap of the night, which is given longer
   return W;
 }
 /** Steps until `when` or the ticks run out, and returns every event on the way. */
@@ -234,6 +235,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
       // A caught marble may return to the same spot after a long flight.
       // Only consecutive ticks on the floor can be a jam.
       for (const f of W.enemies) if (f.ghost) rest.delete(f.id);
+      if (W.hitstop > 0) continue; // held, nobody can get out of anybody's way
       const enemies = W.enemies.filter(f => !f.ghost);
       for (const f of enemies) {
         const at = `${f.kind} ${f.id}, seed ${seed}`;
@@ -296,7 +298,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
   const first = run(W, 40, { fire: true, aim });
   run(W, 60, { fire: true, aim, mx: 1, mz: -1 });
   const open = W.strings.some(s => s.drawn) && !W.cells.some(c => c.enemies.length && c.area < TUNE.tuned);
-  const again = run(W, 3, { aim });
+  const again = run(W, 14, { aim });
   ok('drawn, a string is open; let go, it shuts', has(first, 'chord') && open && has(again, 'chord'));
 }
 {

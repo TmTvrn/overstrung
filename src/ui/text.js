@@ -227,7 +227,8 @@ export const TEXT = {
     three: 'Three at a stroke',
     house: 'Bring the house down',
     pair: 'A pair',
-    crowd: 'Full house',
+    crowd: 'Three’s a crowd',
+    packed: 'Full house',
   },
   /** What a charm is called, and what it is doing while it does it. */
   charms: {

@@ -41,10 +41,24 @@ export const STAGE_REACTIONS = {
     camera.shove(0, 1.5);
     camera.rattle(0.22);
   },
+  /** It has shut, and nothing moves: in goes the camera, down goes the room, as long as the breath is held. */
+  shut(stage, e) {
+    const n = e.enemies.length;
+    stage.hush = 1 + e.breath;
+    stage.lights.flash(e.x, 2.4, e.z, 1.6 + 0.5 * n, 0.16, GOLD); // it lasts as long as nothing moves
+    stage.camera.lean(e.x, e.z, Math.min(1, 0.22 + 0.2 * n + (e.breath > 0.4 ? 0.3 : 0)), e.breath);
+  },
   chord(stage, e, W) {
     const { lights, camera } = stage;
+    const close = e.cause === 'close' || e.cause === undefined;
+    const n = close ? e.enemies.length : 0;
     camera.breath.v += 0.9;
-    if (e.cause === 'close' || e.cause === undefined) stage.hush = 1;
+    if (close) stage.hush = 1;
+    // One is a knock on the door. Five bring the house down.
+    if (n) {
+      camera.shove(DOWN, 1 + n * 1.3);
+      camera.rattle(0.12 + 0.13 * n);
+    }
     const c = W.cells[e.cell];
     if (!c) return;
     let x = 0,
@@ -53,7 +67,7 @@ export const STAGE_REACTIONS = {
       x += p[0] / c.poly.length;
       z += p[1] / c.poly.length;
     }
-    lights.flash(x, 1.2, z, 3.2, 0.6, RINGING);
+    lights.flash(x, 1.2, z, 2.6 + n * 1.3, 0.5 + 0.12 * n, RINGING);
   },
   dash({ camera }, e) {
     camera.shove(e.dir, 2);

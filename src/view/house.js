@@ -26,7 +26,7 @@ export class House {
     if (e.type === 'chord') {
       // Closing a trap is what they cheer, not brushing past one that is already shut.
       const n = e.cause === 'close' ? e.enemies.length : 0;
-      if (n) this.cheer(Math.min(1, 0.3 + 0.25 * n), player.x, player.z, BREATH);
+      if (n) this.cheer(Math.min(1.4, 0.15 + 0.3 * n), player.x, player.z, BREATH);
     } else if (e.type === 'claimed') this.cheer(e.round === e.rounds ? 1.3 : 0.9, e.x, e.z, BREATH);
     else if (e.type === 'die' && e.champion) this.cheer(1.2, e.x, e.z, BREATH);
     // A night won is cheered when the show says so (show.js): first they hold their breath.

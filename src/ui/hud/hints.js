@@ -53,7 +53,7 @@ const LESSONS = [
   {
     name: 'ring',
     soon: true,
-    due: F => F.cells.some(c => c.tuned && c.sprung && c.enemies.length),
+    due: F => F.cells.some(c => c.tuned && c.sprung && !c.due && c.enemies.length),
     done: e => e.type === 'chord' && e.cause === 'dash',
   },
   { name: 'claim', floor: true, always: true, due: F => !F.secured, done: e => e.type === 'claimed' },
