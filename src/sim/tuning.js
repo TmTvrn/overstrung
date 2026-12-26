@@ -18,6 +18,14 @@ export const LEVELS = {
 //   shot    how fast lead flies, against the usual
 //   assist  how far a throw that would barely miss is nudged, radians
 
+/** And how much harder the road makes it, by instrument: you have learnt a thing or two since the piano, and so have they. */
+export const ROAD = [
+  { tell: 1, rest: 1, shot: 1 },
+  { tell: 0.95, rest: 0.8, shot: 1.06 },
+  { tell: 0.9, rest: 0.75, shot: 1.1 },
+  { tell: 0.86, rest: 0.62, shot: 1.15 },
+];
+
 export const TUNE = {
   speed: 7.8,
   accel: 60,

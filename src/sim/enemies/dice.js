@@ -1,0 +1,220 @@
+// Snake Eyes, the mini boss of the Cutaway: two fuzzy dice off a rear-view mirror, on one cord. They take turns. One rattles, rolls at you,
+// comes up with a number, and throws you that many. The other gets dragged along. Shut one in and its twin hauls it out over the wire by
+// the cord. But lay a wire between the two and the cord catches on it: both sit down hard, one on either side, and nobody hauls anybody.
+import { hurtPlayer } from '../combat.js';
+import { keepIn, sees, wayTo } from '../../shared/arena.js';
+import { hyp } from '../../shared/math.js';
+import { segmentCrossing } from '../geometry.js';
+import { shoot } from '../shots.js';
+import { DT } from '../tuning.js';
+import { TELL, become, face, go, mayStrike } from './behaviour.js';
+
+export const CORD = 6.2; // units of it
+const RATTLE = 1.25; // the warning is this many times the usual one
+const ROLL = { speed: 11.4, for: 0.72 };
+const SHOW = 0.75; // seconds a number is up before it is paid out
+const PAY = { speed: 7.8, one: 11, gap: 0.26 }; // units a second; radians between two of them
+const HOP = { speed: 3.6, beat: 0.5 };
+const REST = [1.2, 1.9];
+const SNAG = 3; // seconds the cord is caught
+const WISE = 4.5; // seconds before it will catch again
+const OVER = 2.4; // ...and after a trip over one
+const HAUL = 0.7; // seconds over the wire
+const LUCK = [1, 6, 3, 5, 2, 4]; // one of each before any comes round again, wherever it begins
+
+const HERE = [0, 0], // the two ends of the cord, this tick
+  THERE = [0, 0];
+
+export const dice = {
+  r: 1.15,
+  hp: 5,
+  weight: 1.5,
+  trapOnly: true,
+  flies: f => f.mode === 'haul',
+  init(W, f) {
+    f.pips = 1; // what is up
+    f.luck = Math.floor(W.rand(0, 6));
+    f.spin = 0; // radians rolled, the way it is facing
+    f.wind = 0; // 0..1
+    f.leap = 0; // 0..1, over the wire
+    f.mate = 0;
+    f.stuck = 0; // seconds the cord will still be caught
+    f.free = 0; // seconds until the cord can catch again
+    f.fromX = f.toX = f.x;
+    f.fromZ = f.toZ = f.z;
+    f.turn = W.rand() < 0.5 ? -1 : 1;
+    f.wait = W.rand(0.8, 1.2);
+    for (const o of W.enemies)
+      if (o.kind === 'dice' && !o.mate) {
+        o.mate = f.id;
+        f.mate = o.id;
+        f.wait += 1.4;
+      }
+  },
+  hit(W, f, dmg, dir, by) {
+    if (f.ghost) return 0;
+    const o = twin(W, f);
+    if (by === 'chord') {
+      // Nobody to pull: nobody comes out, and it takes what anybody would.
+      if (!o || f.stuck > 0) return dmg;
+      if (f.hauled) return 0; // on its way already
+      f.hauled = f.hp > 1;
+      return 1;
+    }
+    if (f.mode !== 'snag') become(f, 'reel');
+    f.wind = 0;
+    f.vx = Math.cos(dir) * 8;
+    f.vz = Math.sin(dir) * 8;
+    W.events.push({ type: 'dicethud', x: f.x, z: f.z });
+    return 0;
+  },
+  step(W, f) {
+    const p = W.player,
+      dx = p.x - f.x,
+      dz = p.z - f.z,
+      at = Math.atan2(dz, dx);
+    f.free = Math.max(0, f.free - DT);
+    f.stuck = Math.max(0, f.stuck - DT);
+    if (f.hauled && twin(W, f)) return haul(W, f);
+    f.hauled = false;
+    if (f.mode === 'haul') return over(W, f);
+    if (f.mode === 'walk') {
+      const d = hyp(dx, dz),
+        seen = sees(f.x, f.z, p.x, p.z),
+        way = seen ? at + f.turn * (d < 5 ? 2.2 : d > 8 ? 0.4 : 1.4) : wayTo(f.x, f.z, p.x, p.z);
+      f.wind = 0;
+      face(f, at, 4);
+      go(f, way, HOP.speed * Math.max(0, Math.sin((f.modeT / HOP.beat) * Math.PI)), 0.25);
+      f.wait -= DT;
+      if (f.wait <= 0 && seen && mayStrike(W, twin(W, f) ? 1.5 : 1.1)) become(f, 'aim');
+    } else if (f.mode === 'aim') {
+      const wind = TELL * RATTLE * W.rules.tell;
+      go(f, 0, 0, 0.3);
+      f.wind = Math.min(1, f.modeT / wind);
+      if (f.modeT < wind - 0.2) face(f, at, 9);
+      if (f.modeT < wind) return;
+      become(f, 'roll');
+      f.wind = 0;
+      f.did = false;
+      f.pips = LUCK[f.luck++ % LUCK.length];
+      W.events.push({ type: 'diceroll', enemy: f.id, x: f.x, z: f.z, dir: f.face });
+    } else if (f.mode === 'roll') {
+      const v = ROLL.speed * W.rules.shot * Math.min(1, 2.4 * (1.08 - f.modeT / ROLL.for));
+      f.vx = Math.cos(f.face) * v;
+      f.vz = Math.sin(f.face) * v;
+      f.spin += (v * DT) / f.r;
+      if (!f.did && p.mode !== 'dash' && hyp(dx, dz) < f.r + p.r * 0.9) f.did = hurtPlayer(W, f.x, f.z);
+      if (f.modeT < ROLL.for) return;
+      become(f, 'show');
+      W.events.push({ type: 'diceshow', enemy: f.id, x: f.x, z: f.z, n: f.pips });
+    } else if (f.mode === 'show') {
+      const wait = SHOW * W.rules.tell;
+      go(f, 0, 0, 0.3);
+      face(f, at, 6);
+      f.wind = Math.min(1, f.modeT / wait);
+      if (f.modeT < wait) return;
+      pay(W, f);
+      f.wind = 0;
+      f.turn *= -1;
+      f.wait = W.rand(REST[0], REST[1]) * W.rules.rest * (twin(W, f) ? 1 : 0.7);
+      become(f, 'walk');
+    } else {
+      // Caught by the cord, or bowled over.
+      f.wind = 0;
+      go(f, 0, 0, 0.1);
+      if (f.stuck > 0 || f.modeT < 0.9) return;
+      f.wait = Math.max(f.wait, 0.8);
+      become(f, 'walk');
+    }
+  },
+  after(W, f) {
+    const o = twin(W, f);
+    if (!o || o.id < f.id || o.enter > 0 || f.ghost || o.ghost) return; // once for the pair
+    const dx = o.x - f.x,
+      dz = o.z - f.z,
+      d = hyp(dx, dz) || 1;
+    if (!f.free && !o.free) {
+      HERE[0] = f.x;
+      HERE[1] = f.z;
+      THERE[0] = o.x;
+      THERE[1] = o.z;
+      for (const s of W.strings) {
+        if (s.mode !== 'set') continue;
+        const at = segmentCrossing(HERE, THERE, s.a, s.b);
+        if (!at) continue;
+        const [x, z] = at;
+        for (const [die, k] of [
+          [f, 1],
+          [o, -1],
+        ]) {
+          const pull = Math.min(8, 2.2 * hyp(x - die.x, z - die.z));
+          die.vx = (dx / d) * pull * k;
+          die.vz = (dz / d) * pull * k;
+          die.stuck = SNAG * W.rules.tell;
+          die.free = die.stuck + WISE;
+          become(die, 'snag');
+        }
+        s.amp = 1;
+        W.events.push({ type: 'dicesnag', string: s.id, x, z });
+        return;
+      }
+    }
+    // The cord only stretches so far, and whoever is rolling does the pulling.
+    if (d <= CORD) return;
+    const mine = f.mode === 'roll' ? 0.15 : o.mode === 'roll' ? 0.85 : 0.5,
+      k = Math.min(0.35, d - CORD) / d;
+    f.x += dx * k * mine;
+    f.z += dz * k * mine;
+    o.x -= dx * k * (1 - mine);
+    o.z -= dz * k * (1 - mine);
+    keepIn(f);
+    keepIn(o);
+  },
+};
+
+const twin = (W, f) => {
+  for (const o of W.enemies) if (o.id === f.mate && !o.dead) return o;
+  return null;
+};
+
+/** That many, abreast. A one is a single hard one, straight at you. */
+function pay(W, f) {
+  const n = f.pips,
+    v = (n === 1 ? PAY.one : PAY.speed) * W.rules.shot;
+  for (let i = 0; i < n; i++) {
+    const a = f.face + (i - (n - 1) / 2) * PAY.gap;
+    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, v, { from: f.id });
+  }
+  W.events.push({ type: 'spit', enemy: f.id, kind: 'dice', ammo: 'lead', x: f.x, z: f.z, dir: f.face });
+}
+
+/** Out by the cord, to the far side of its twin. */
+function haul(W, f) {
+  f.hauled = false;
+  const o = twin(W, f),
+    d = hyp(o.x - f.x, o.z - f.z) || 1,
+    spot = { x: o.x + ((o.x - f.x) / d) * 3.6, z: o.z + ((o.z - f.z) / d) * 3.6, r: f.r + 0.3 };
+  keepIn(spot);
+  f.fromX = f.x;
+  f.fromZ = f.z;
+  f.toX = spot.x;
+  f.toZ = spot.z;
+  f.vx = f.vz = 0;
+  f.ghost = true;
+  become(f, 'haul');
+  W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+}
+function over(W, f) {
+  f.leap = Math.min(1, f.modeT / HAUL);
+  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
+  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
+  f.vx = f.vz = 0;
+  if (f.leap < 1) return;
+  f.leap = 0;
+  f.ghost = false;
+  f.wait = 1.4;
+  // The cord went over with it. It takes a new wire to catch it, or a while.
+  f.free = OVER;
+  become(f, 'reel');
+  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
+}

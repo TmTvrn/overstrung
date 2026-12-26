@@ -11,7 +11,7 @@ import { lendHand } from './strings/old.js';
 import { stepStrings } from './strings/weapon.js';
 import { CHARMS, stepCharms } from './charms.js';
 import { countEvents, createTally } from './tally.js';
-import { DT, LEVELS } from './tuning.js';
+import { DT, LEVELS, ROAD } from './tuning.js';
 import { areaOf, openLane, stepWaves } from './waves.js';
 
 const FADE = 1.2; // seconds a fallen string is kept, for whoever is drawing it
@@ -19,7 +19,9 @@ const FADE = 1.2; // seconds a fallen string is kept, for whoever is drawing it
 /** level: 'gentle', 'true' or 'fierce'. wave: begin after that many of them. encore: no boss to beat, no end, and harder every wave,
     on whichever `instrument` you like. */
 export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false, instrument = 0 } = {}) {
+  const night = encore ? instrument : instrumentAt(wave + 1);
   const rules = { ...(LEVELS[level] || LEVELS.true) }; // a copy: an encore tightens its own
+  for (const name in ROAD[night]) rules[name] *= ROAD[night][name];
   const W = {
     t: 0,
     tick: 0,
@@ -27,7 +29,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     wave,
     startWave: wave,
     finale: !encore && (wave + 1) % STOP_LENGTH === 0,
-    instrument: encore ? instrument : instrumentAt(wave + 1),
+    instrument: night,
     area: TOUR[0].id,
     claimed: [],
     percent: 0,

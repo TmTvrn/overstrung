@@ -34,7 +34,7 @@ export const ukulele = {
     tug: 'It is pulling your wire down. Shake the wire',
     live: 'That wire is live. Throw through it, or dash it dead',
     horn: 'Stand behind a wire while it blows. Trap it out of breath',
-    top: 'Catch it on a held string, then throw it at a wall',
+    conchSpin: 'Catch it on a held string, then throw it at a wall',
     hat: 'Knock its hat off. Trap it before it finds another',
   },
   lessons: [
@@ -45,7 +45,12 @@ export const ukulele = {
       due: F => F.strings.some(s => s.live > F.t),
       done: e => e.type === 'jellyspark' || e.type === 'jellyearth',
     },
-    { name: 'top', soon: true, due: conch(2, f => f.mode === 'wind' || f.mode === 'spin'), done: heard('conchcrack') },
+    {
+      name: 'conchSpin',
+      soon: true,
+      due: conch(2, f => f.mode === 'wind' || f.mode === 'spin'),
+      done: heard('conchcrack'),
+    },
     { name: 'hat', soon: true, due: conch(3), done: beaten('conch') },
     { name: 'horn', due: conch(1), done: heard('vault') },
     { name: 'octopus', due: any(is('octopus')), done: heard('vault') },

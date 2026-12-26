@@ -4,5 +4,7 @@
 //   rolls       goes on through whoever it hits
 //   bounces     times it comes back off a wall
 //   hit(W, q, f, dir)   a thrown one has struck f
+//   land(W, q, f)       a thrown one has met f, or the rim if f is null, and is spent: instead of `hit`, and of coming back off a wall
+//   held(W, q)          one tick of sitting on your wire
 //   lie(W, q)           one tick of one that lies on the floor (q.lies). Without it, it waits there for anybody's string to pick up
 export const AMMO = {};

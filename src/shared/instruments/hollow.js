@@ -65,5 +65,5 @@ export const hollow = {
     { id: 'trapeze', name: 'Trapeze', outline: trapeze(), home: [0, -1.5] },
     { id: 'shag', name: 'Shag', outline: daisy() },
   ],
-  sizes: {},
+  sizes: { valve: 1, dice: 1, jack: 1, wah: 1, fuzz: 1, amp: 1 },
 };

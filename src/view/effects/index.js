@@ -7,13 +7,20 @@ import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
 import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
 import { CHARM_SHAPES, poseCharms } from './charms.js';
+import { TAU } from '../../shared/math.js';
+import { soundRun } from '../../shared/shelter.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
 import { Shocks } from './shock.js';
 import { ODDMENTS } from '../instruments/index.js';
 
 const MOTES = 230,
+  TEETH = 34, // round a ring of torn sound
   GLINT = new THREE.Color(1, 0.86, 0.66),
+  TORN = new THREE.Color(1.7, 0.5, 0.2),
+  LOUD = new THREE.Color(1, 0.32, 0.12),
+  lying = new THREE.Quaternion(),
+  way = new THREE.Euler(),
   BLACK = new THREE.Color(0, 0, 0);
 
 export class Effects extends Particles {
@@ -39,7 +46,11 @@ export class Effects extends Particles {
     this.floor = new Sprites(scene, look, 2, { each: 80 });
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
     this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
-    this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 });
+    this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 + TEETH * 2 });
+    // One turn of a curly cable; view/characters/cable.js threads them.
+    this.coils = new Chunks(scene, new THREE.TorusGeometry(0.15, 0.052, 6, 12).rotateY(Math.PI / 2), solid, {
+      each: 420,
+    });
     // A broken brass hoop travels with the reel until it takes a hit.
     const hoop = new THREE.TorusGeometry(1.13, 0.065, 6, 20, Math.PI * 0.55).rotateX(-Math.PI / 2);
     this.guard = new Chunks(scene, hoop, solid, { each: 3 });
@@ -56,6 +67,7 @@ export class Effects extends Particles {
       this.chips,
       this.gears,
       this.bolts,
+      this.coils,
       this.guard,
       this.shocks,
       ...Object.values(this.charms),
@@ -102,6 +114,23 @@ export class Effects extends Particles {
   gleam(p, r, k) {
     this.air.put(GLEAM, p.x, p.y, p.z, 0, 0, 0, GLINT, 2.2 * k, r, 1);
     this.air.put(GLEAM, p.x, p.y, p.z, 0, 0, 0, GLINT, 0.1 * k, r * 4, 1);
+  }
+
+  /** A light that sits on a wire which is about to say something. */
+  howl(p, r, k, color = LOUD) {
+    this.air.put(GLEAM, p.x, p.y, p.z, 0, 0, 0, color, 2.4 * k, r, 1);
+  }
+  /** Teeth on the front of a ring of sound, wherever the ring still runs. */
+  teeth(x, z, r, k, strings, turn, t) {
+    for (let i = 0; i < TEETH; i++) {
+      const a = turn + (i / TEETH) * TAU,
+        ux = Math.cos(a),
+        uz = Math.sin(a);
+      if (soundRun(strings, x, z, ux, uz, r) < r) continue;
+      const size = (0.75 + 0.3 * Math.sin(t * 40 + i * 2.4)) * Math.min(1, k * 1.4);
+      lying.setFromEuler(way.set(0, -a, 0));
+      this.bolts.put(x + ux * r, 0.3 + 0.16 * (i % 2), z + uz * r, size, size, size, lying, TORN, 0, 0.5);
+    }
   }
 
   on(e, W) {

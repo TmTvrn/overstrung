@@ -146,6 +146,7 @@ function takeOrFire(W) {
   if (!s) return fireString(W);
   s.mode = p.mode = 'hold';
   p.string = s.id;
+  s.howl = 0;
   W.events.push({ type: 'pluck', string: s.id, x: p.x, z: p.z, amp: 0.12 });
 }
 
@@ -187,6 +188,7 @@ function brush(W, ox, oz) {
     if (n.side === sideOf(ox, oz, s.a, s.b)) continue;
     s.amp = Math.max(s.amp, amp);
     s.at = n.t;
+    s.buzz = s.howl = 0; // a touch quiets it
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp });
     if (hard) ringSpaces(W, s);
   }

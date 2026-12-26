@@ -61,6 +61,8 @@ export function createString(W, x, z, aim) {
     note: noteFor(L),
     loads: 0,
     wear: 0,
+    buzz: 0, // seconds it has left to rattle: it throws harder, and then it parts (enemies/fuzz.js)
+    howl: 0, // 0..1, how near it is to feeding back (enemies/amp.js)
     age: 0,
     gone: 0,
     cut: null,

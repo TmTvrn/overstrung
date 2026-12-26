@@ -201,8 +201,8 @@ for (let k = 0; k < 12; k++) {
 console.log('PASS standing still never wins');
 
 for (const [skill, atLeast] of [
-  [0.85, 5],
-  [0.35, 2],
+  [0.85, 4],
+  [0.35, 1],
 ]) {
   let won = 0;
   for (let seed = 1; seed <= 6; seed++) {

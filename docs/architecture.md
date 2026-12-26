@@ -24,6 +24,7 @@ src/
     tuning.js            every number you would change to change how it feels
     player.js  shots.js  combat.js  waves.js  tally.js  geometry.js
     strings/             wire.js (one string), weapon.js (yours), chords.js (closed spaces)
+    ammo.js              what a caught thing that is not lead does where it lands
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
   view/                three.js
