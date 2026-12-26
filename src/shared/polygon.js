@@ -2,10 +2,11 @@
 
 export function polygonArea(poly) {
   let sum = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const v = poly[i];
-    const w = poly[(i + 1) % poly.length];
+  let v = poly[0];
+  for (let i = 1; i <= poly.length; i++) {
+    const w = i === poly.length ? poly[0] : poly[i];
     sum = sum + v[0] * w[1] - w[0] * v[1];
+    v = w;
   }
   return Math.abs(sum) / 2;
 }

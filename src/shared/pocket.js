@@ -33,12 +33,13 @@ function copy(to, from) {
 }
 function crossed(poly, x, z, c, s) {
   let n = 0;
+  let there = (poly[0][0] - x) * c + (poly[0][1] - z) * s;
   for (let i = 0; i < poly.length; i++) {
-    const v = poly[i];
     const w = poly[i + 1 === poly.length ? 0 : i + 1];
-    const here = (v[0] - x) * c + (v[1] - z) * s;
-    const there = (w[0] - x) * c + (w[1] - z) * s;
+    const here = there;
+    there = (w[0] - x) * c + (w[1] - z) * s;
     if (here > 0 === there > 0) continue;
+    const v = poly[i];
     const t = here / (here - there);
     const o = (CROSSINGS[n++] ||= { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true });
     o.i = i;
