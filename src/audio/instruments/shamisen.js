@@ -370,6 +370,11 @@ export const shamisen = {
         going(a, f.id, 0.33, () => a.one('pin', { vol: 0.1, rate: a.vary(0.15) * 1.6, x: f.x, z: f.z, rank: 0 }));
     },
   },
+  stings: {
+    daruma: { from: 45, steps: [0, 5, 0], gap: 0.2 }, // down, and up again
+    kasa: { from: 57, steps: [6, 4, 3, 1, 0], gap: 0.06 }, // drops
+    lion: { from: 43, steps: [0, 2, 3, 5, 7], gap: 0.09 },
+  },
   // Its own scale on D: D, E flat, G, A, B flat. The tune leans on the half step and lets it down again.
   score: {
     roots: [26, 26, 31, 31, 34, 33, 27, 26], // D, G, B flat, A, E flat, home
@@ -378,5 +383,7 @@ export const shamisen = {
       74, 0, 0, 75, 74, 0, 70, 69, 67, 0, 69, 0, 0, 0, 62, 0, 67, 69, 70, 0, 74, 0, 70, 69, 63, 0, 62, 0, 0, 0, 0, 0,
     ],
     tempo: [60, 74, 94, 108],
+    roll: { with: ['knock', 'biteWood'], rate: 1.8, vol: 0.26, gap: 0.3, quicken: 0.17 }, // the two sticks that call a theatre to order
+    carry: { note: 2.6, bows: 2.6, last: 5.5 }, // gone before it has crossed the room
   },
 };

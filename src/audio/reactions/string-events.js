@@ -5,9 +5,8 @@
 import { nearestEdge } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { SHOT_PLUCK } from '../../sim/tuning.js';
-import { above, LOWEST, HIGHEST } from '../scale.js';
+import { above, LOWEST, HIGHEST, TIGHTEN } from '../scale.js';
 
-const TIGHTEN = 5; // semitones a string climbs when drawn all the way back
 const lane = 'wire';
 /** Time constants for letting a ring go: a hand laid on it, a string taken down, and a chord making way for the next. */
 const HAND = 0.08;
@@ -157,9 +156,6 @@ export const STRING_EVENTS = {
     a.forget(string);
     if (a.apart('gone', 0.08)) a.one('whip', { at: a.now + (old ? 0.35 : 0), vol: 0.3, rate: a.vary(), lane, rank: 0 });
   },
-  /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. A trap
-      closing is always given in full. Ringing it again with a dash is shorter and drier. Close on another's heels a chord is turned one
-      inversion higher: a run of them climbs instead of piling up. */
   /** Shut. One rising note for each of them that is in it, while nothing moves, and then the chord. */
   shut(a, { enemies, x, z, breath }) {
     const n = enemies.length;
@@ -172,6 +168,9 @@ export const STRING_EVENTS = {
     }
     a.mixer.dip(0.35, breath + 0.1);
   },
+  /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. A trap
+      closing is always given in full. Ringing it again with a dash is shorter and drier. Close on another's heels a chord is turned one
+      inversion higher: a run of them climbs instead of piling up. */
   chord(a, { notes = [], cause, enemies = [] }) {
     const quiet = a.since('chord');
     if (!notes.length || !a.apart('chord', 0.09)) return;

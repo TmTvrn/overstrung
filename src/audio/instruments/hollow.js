@@ -321,6 +321,11 @@ export const hollow = {
       if (mode === 'flee' && a.apart('ampflee', 0.33)) a.one('clunk', { vol: 0.2, rate: 1.4 * a.vary(), x, z });
     },
   },
+  stings: {
+    dice: { from: 50, steps: [0, 3], gap: 0.17 }, // one each
+    wah: { from: 50, steps: [0, 4, 0], gap: 0.16 },
+    amp: { from: 38, steps: [0, 3, 5], gap: 0 }, // to see whether it is on
+  },
   /** A slow blues at two in the morning: the bass comes round to a flat fifth before every return, and the tune bends the flat fifth on the way by. */
   score: {
     roots: [26, 26, 31, 31, 29, 29, 36, 32],
@@ -330,5 +335,7 @@ export const hollow = {
       0,
     ],
     tempo: [66, 80, 98, 112],
+    roll: { with: ['shear', 'pin'], rate: 1.5, vol: 0.1, gap: 0.12, quicken: 0.05, hold: 0.07 }, // brushes on a ride
+    carry: { note: 1, bows: 1, last: 1.2 },
   },
 };

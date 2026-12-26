@@ -12,16 +12,13 @@ import { STRING_EVENTS } from './reactions/string-events.js';
 import { WORLD_EVENTS } from './reactions/world-events.js';
 import { ROAD_EVENTS } from './reactions/road-events.js';
 import { MENU_EVENTS } from './reactions/menu-events.js';
-import { EVENTS } from './instruments/index.js';
+import { EVENTS, MEETS, SCORES } from './instruments/index.js';
 export { prepare } from './samples.js';
 
 const SAYS = { ...STRING_EVENTS, ...WORLD_EVENTS, ...ROAD_EVENTS, ...EVENTS };
 const NEVER = -9;
 const SOME_NOTE = 50;
 const DAMP = 0.02; // time constant of a note taken over by the next
-
-/** Nylon and silk are gone sooner than steel, so for the same company they are played harder. */
-const CARRY = [1, 2.2, 2.6, 1, 0.55];
 
 export class AudioEngine {
   constructor(ctx, dest = ctx.destination) {
@@ -134,8 +131,8 @@ export class AudioEngine {
     this.mixer.travel(instrument);
   }
   meet({ id, kind, x, z, mode, enter }) {
-    this.enemies.set(id, { kind, x, z, mode, enter, gone: 0, cocked: false });
-    if (kind === 'metronome') this.one('gears', { vol: 0.3, rate: 0.7, x, z });
+    this.enemies.set(id, { kind, x, z, mode, enter, went: 0, gone: 0 });
+    MEETS[kind]?.(this, x, z);
   }
 
   // ── for the sounds themselves ─────────────────────────────────────────────
@@ -150,7 +147,7 @@ export class AudioEngine {
     if (kind === 'felt' && this.instrument && this.bank.get(`pluck${this.instrument}`, 50)) {
       kind = `pluck${this.instrument}`;
       if (options.lp) options.lp *= 2.4; // fingers are brighter than felt
-      options.vol = (options.vol ?? 1) * CARRY[this.instrument];
+      options.vol = (options.vol ?? 1) * SCORES[this.instrument].carry.note;
     }
     const sung = kind === 'wire' && options.lane === 'wire' && !options.silent && this.wires.active;
     if (sung) options.silent = true;

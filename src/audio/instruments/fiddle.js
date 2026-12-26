@@ -498,6 +498,11 @@ export const fiddle = {
         a.one('pin', { vol: 0.16, rate: 1.5 * a.vary(), x, z, rank: 0 });
     },
   },
+  stings: {
+    globe: { from: 57, steps: [7, 5, 6, 4, 5, 3], gap: 0.11 }, // it has been wound up
+    skates: { from: 50, steps: [0, 2, 1, 3, 2, 5], gap: 0.09 }, // a run at it, and round
+    cuckoo: { from: 57, steps: [4, 2, 4, 2], gap: 0.22 }, // what else
+  },
   /** By the window, and then on the table. A slow air that keeps reaching for a note above the one it wants, over two open strings; and when things
       get out of hand the same air, twice as fast and with its boots on. */
   score: {
@@ -514,5 +519,7 @@ export const fiddle = {
     ],
     drone: [50, 45], // on the one, and on the three
     tempo: [66, 84, 104, 124],
+    roll: { with: ['step', 'thup'], rate: 0.7, vol: 0.24, gap: 0.24, quicken: 0.09 }, // boots on cabin boards
+    carry: { note: 0.55, bows: 1, last: 1.1 },
   },
 };
