@@ -1,5 +1,5 @@
 /** Wire: one piano note, a string under load, a bowed one, a coin dragged along a winding, and the whole instrument ringing in sympathy. */
-import { hz } from '../scale.js';
+import { hz } from '../pitch.js';
 import { seededRandom } from '../../shared/random.js';
 import { mode, noise, level, tidy, struck, MODES } from './modal.js';
 

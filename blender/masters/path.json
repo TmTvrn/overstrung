@@ -1,0 +1,162 @@
+{
+ "about": "Game space, y up. set.webp was taken by the game camera with its frustum widened: tan(fov/2) * over, both ways. Project with a camera at/to and fov=photoFov, or take normal screen uv and use (uv - 0.5) / over + 0.5.",
+ "camera": {
+  "at": [
+   0.0,
+   29.04,
+   24.13
+  ],
+  "to": [
+   0.0,
+   0.7,
+   0.35
+  ],
+  "fov": 26.0,
+  "aspect": 1.7777777777777777
+ },
+ "over": 1.12,
+ "photoFov": 28.995144008551023,
+ "size": [
+  960,
+  540
+ ],
+ "photo": {
+  "file": "path.webp",
+  "top": 4.0,
+  "gamma": 2.6,
+  "decode": "linear = pow(texel, gamma) * top; load as NoColorSpace"
+ },
+ "paint": {
+  "file": "path-paint.webp",
+  "gamma": 2.2,
+  "decode": "linear = pow(texel, 2.2); or load as sRGB"
+ },
+ "env": {
+  "file": "path-env.webp",
+  "top": 60.0,
+  "gamma": 4.0,
+  "at": [
+   0,
+   0.8,
+   0
+  ],
+  "decode": "linear = pow(texel, gamma) * top; equirect in three's own orientation"
+ },
+ "key": {
+  "cone": 29,
+  "blend": 1.0,
+  "radius": 0.9,
+  "at": [
+   -12.0,
+   21,
+   -13.0
+  ],
+  "to": [
+   1.6,
+   0,
+   -1.0
+  ],
+  "color": [
+   1.0,
+   0.76,
+   0.46
+  ],
+  "watts": 33000
+ },
+ "cold": {
+  "at": [
+   27,
+   20,
+   -20
+  ],
+  "to": [
+   4,
+   0,
+   -1
+  ],
+  "color": [
+   0.38,
+   0.44,
+   1.0
+  ],
+  "watts": 6500,
+  "size": 10.0
+ },
+ "fill": {
+  "at": [
+   4,
+   26,
+   22
+  ],
+  "color": [
+   0.6,
+   0.58,
+   1.0
+  ],
+  "watts": 1700,
+  "size": 18.0
+ },
+ "floor": [
+  [
+   -12.2,
+   7.2
+  ],
+  [
+   12.2,
+   7.2
+  ],
+  [
+   12.9,
+   6.5
+  ],
+  [
+   12.9,
+   -6.5
+  ],
+  [
+   12.2,
+   -7.2
+  ],
+  [
+   -4.7,
+   -7.2
+  ],
+  [
+   -5.4,
+   -6.5
+  ],
+  [
+   -5.4,
+   -0.7
+  ],
+  [
+   -5.9,
+   -0.2
+  ],
+  [
+   -12.2,
+   -0.2
+  ],
+  [
+   -12.9,
+   0.49999999999999994
+  ],
+  [
+   -12.9,
+   6.5
+  ]
+ ],
+ "rim": {
+  "felt": [
+   0,
+   0.4,
+   0.35
+  ],
+  "iron": [
+   0.34,
+   1.26,
+   0.85
+  ],
+  "about": "[starts, ends (outside the floor outline), height]"
+ }
+}

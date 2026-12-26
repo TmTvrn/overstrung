@@ -1,0 +1,250 @@
+{
+ "about": "Game space, y up. set.webp was taken by the game camera with its frustum widened: tan(fov/2) * over, both ways. Project with a camera at/to and fov=photoFov, or take normal screen uv and use (uv - 0.5) / over + 0.5.",
+ "camera": {
+  "at": [
+   0.0,
+   29.04,
+   24.13
+  ],
+  "to": [
+   0.0,
+   0.7,
+   0.35
+  ],
+  "fov": 26.0,
+  "aspect": 1.7777777777777777
+ },
+ "over": 1.12,
+ "photoFov": 28.995144008551023,
+ "size": [
+  960,
+  540
+ ],
+ "photo": {
+  "file": "plectrum.webp",
+  "top": 4.0,
+  "gamma": 2.6,
+  "decode": "linear = pow(texel, gamma) * top; load as NoColorSpace"
+ },
+ "paint": {
+  "file": "plectrum-paint.webp",
+  "gamma": 2.2,
+  "decode": "linear = pow(texel, 2.2); or load as sRGB"
+ },
+ "env": {
+  "file": "plectrum-env.webp",
+  "top": 60.0,
+  "gamma": 4.0,
+  "at": [
+   0,
+   0.8,
+   0
+  ],
+  "decode": "linear = pow(texel, gamma) * top; equirect in three's own orientation"
+ },
+ "key": {
+  "cone": 29,
+  "blend": 1.0,
+  "radius": 0.9,
+  "at": [
+   -14.0,
+   21,
+   -15.0
+  ],
+  "to": [
+   0.8,
+   0,
+   -0.2
+  ],
+  "color": [
+   1.0,
+   0.91,
+   0.76
+  ],
+  "watts": 34000
+ },
+ "cold": {
+  "at": [
+   26,
+   22,
+   -18
+  ],
+  "to": [
+   4,
+   0,
+   -1
+  ],
+  "color": [
+   0.55,
+   0.74,
+   1.0
+  ],
+  "watts": 7500,
+  "size": 14.0
+ },
+ "fill": {
+  "at": [
+   4,
+   28,
+   22
+  ],
+  "color": [
+   0.94,
+   0.95,
+   1.0
+  ],
+  "watts": 3800,
+  "size": 20.0
+ },
+ "floor": [
+  [
+   -12.9,
+   3.9
+  ],
+  [
+   -12.1,
+   4.75
+  ],
+  [
+   -4.6,
+   4.75
+  ],
+  [
+   -3,
+   4.836
+  ],
+  [
+   -1.4,
+   5.066
+  ],
+  [
+   0.2,
+   5.398
+  ],
+  [
+   1.8,
+   5.793
+  ],
+  [
+   3.4,
+   6.207
+  ],
+  [
+   5,
+   6.602
+  ],
+  [
+   6.6,
+   6.934
+  ],
+  [
+   8.2,
+   7.164
+  ],
+  [
+   9.8,
+   7.25
+  ],
+  [
+   12.3,
+   7.25
+  ],
+  [
+   12.9,
+   5.8
+  ],
+  [
+   12.556,
+   4.35
+  ],
+  [
+   12.264,
+   2.9
+  ],
+  [
+   12.069,
+   1.45
+  ],
+  [
+   12.069,
+   -1.45
+  ],
+  [
+   12.264,
+   -2.9
+  ],
+  [
+   12.556,
+   -4.35
+  ],
+  [
+   12.9,
+   -5.8
+  ],
+  [
+   12.3,
+   -7.25
+  ],
+  [
+   9.8,
+   -7.25
+  ],
+  [
+   8.2,
+   -7.164
+  ],
+  [
+   6.6,
+   -6.934
+  ],
+  [
+   5,
+   -6.602
+  ],
+  [
+   3.4,
+   -6.207
+  ],
+  [
+   1.8,
+   -5.793
+  ],
+  [
+   0.2,
+   -5.398
+  ],
+  [
+   -1.4,
+   -5.066
+  ],
+  [
+   -3,
+   -4.836
+  ],
+  [
+   -4.6,
+   -4.75
+  ],
+  [
+   -12.1,
+   -4.75
+  ],
+  [
+   -12.9,
+   -3.9
+  ]
+ ],
+ "rim": {
+  "felt": [
+   0,
+   0.4,
+   0.35
+  ],
+  "iron": [
+   0.34,
+   1.26,
+   0.85
+  ],
+  "about": "[starts, ends (outside the floor outline), height]"
+ }
+}

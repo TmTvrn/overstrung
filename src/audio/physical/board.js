@@ -27,6 +27,8 @@ const modes = [
 
 export class Soundboard {
   constructor(sr, low) {
+    this.sr = sr;
+    this.low = low;
     const n = low ? 8 : modes.length;
     this.tail = Math.ceil(sr * 0.45);
     this.a = new Float64Array(n);
@@ -37,16 +39,22 @@ export class Soundboard {
     this.y2 = new Float64Array(n);
     this.rim = 1 - Math.exp((-TAU * 62) / sr);
     this.skin = 1 - Math.exp((-TAU * (low ? 2300 : 3100)) / sr);
-    for (let i = 0; i < n; i++) {
+    this.build();
+  }
+  /** `size`: how much higher its notes are than a piano's. `skin`: how much sooner it is quiet. */
+  build(size = 1, skin = 1) {
+    const { sr, low } = this;
+    this.gain.fill(0);
+    for (let i = 0; i < this.a.length; i++) {
       const [m, k] = modes[i];
       const x = 65 * m * m;
       const y = 29 * k * k;
-      const hz = Math.sqrt(x * x + 0.86 * x * y + y * y);
+      const hz = size * Math.sqrt(x * x + 0.86 * x * y + y * y);
       if (hz >= sr * 0.45) continue;
       // Peak-normalized velocity response. Increasing bandwidth represents
       // greater radiation losses and overlapping modes above the rib cutoff.
       const w = (TAU * hz) / sr;
-      const bandwidth = 15 + hz * (low ? 0.18 : 0.105);
+      const bandwidth = skin * (15 + hz * (low ? 0.18 : 0.105));
       const alpha = (Math.sin(w) * bandwidth) / (2 * hz);
       this.a[i] = (2 * Math.cos(w)) / (1 + alpha);
       this.b[i] = (alpha - 1) / (1 + alpha);

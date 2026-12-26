@@ -4,6 +4,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import { TOUR } from '../../src/shared/tour.js';
 import path from 'node:path';
 import { readGlb } from './glb.mjs';
 import { simplify, triangles } from './mesh.mjs';
@@ -128,8 +129,9 @@ for (const [who, how] of Object.entries(CAST))
 models.set = only.length && !only.includes('set') && old.set ? old.set : room('set', info);
 fs.writeFileSync(file, JSON.stringify(models));
 // The last fight of a stop is in the same place by another light: its shapes are packed already.
-for (const area of ['hammers', 'keys', 'pedals', 'concert', 'keys-finale', 'concert-finale']) {
+for (const area of TOUR.flatMap(({ id }) => [id, `${id}-finale`])) {
   if (only.length && !only.includes(area)) continue;
+  if (!fs.existsSync(path.join(MASTERS, `${area}.json`))) continue; // the first stop was packed by hand above, and few have a second light
   const info = JSON.parse(fs.readFileSync(path.join(MASTERS, `${area}.json`)));
   const to = path.join(ASSETS, `${area}.json`);
   fs.writeFileSync(to, JSON.stringify(area.endsWith('-finale') ? { info } : { info, set: room(area, info) }));

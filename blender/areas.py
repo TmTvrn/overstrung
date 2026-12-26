@@ -255,6 +255,13 @@ def font():
     except Exception: return None
 
 BUILD = {'hammers': hammers, 'keys': keys, 'pedals': pedals, 'concert': concert}
+# The rest of the tour, a file to an instrument.
+for abroad in ('ukulele', 'shamisen', 'hollow'):
+    try: module = __import__(abroad)
+    except ModuleNotFoundError as e:
+        if e.name != abroad: raise
+        continue
+    BUILD.update(module.BUILD); LIGHT.update(module.LIGHT)
 def build(name, lod=1.0):
     global HOUSE
     room_tools.LOD = lod; B.OUT = B.outline(name.split('-')[0]); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()

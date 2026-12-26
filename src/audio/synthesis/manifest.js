@@ -3,6 +3,7 @@
 import { piano, box, hum, strain, bowed, slap, scrape } from './string-sounds.js';
 import { PLAYER_SOUNDS } from './player-sounds.js';
 import { OBJECT_SOUNDS, roll } from './object-sounds.js';
+import { PLUCKED } from './plucked.js';
 import { voiced } from './modal.js';
 
 /** Notes recorded; the ones between are borrowed from the nearest. */
@@ -31,4 +32,12 @@ export const MANIFEST = [
   { group: 'rollLead', make: sr => [voiced(roll(sr, false), sr)] },
   { group: 'rollGlass', make: sr => [voiced(roll(sr, true), sr)] },
   ...shelf({ ...OBJECT_SOUNDS, scrape }),
+];
+
+/** What the score is played on at each stop after the piano, by instrument: made when you set out for it, and `pluck1` is the ukulele's. */
+export const ABROAD = [
+  [],
+  ...PLUCKED.map((make, i) =>
+    FELT.map(m => ({ group: `pluck${i + 1}`, slot: m, make: sr => [voiced(make(m, sr), sr)] })),
+  ),
 ];

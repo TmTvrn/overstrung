@@ -4,6 +4,7 @@ import { clamp } from '../../shared/math.js';
 import { Soundboard } from './board.js';
 import { REFINED, Wire } from './wire.js';
 import { Song } from './song.js';
+import { TONES } from './tones.js';
 
 // Positive solos select a wire id. Negative solos isolate a physical contribution in the lab.
 export const BOARD = -1,
@@ -16,10 +17,10 @@ export class Frame {
   constructor(sr, { quality = 'high', piano = REFINED, seed = 4242 } = {}) {
     this.sr = sr;
     this.seed = seed;
+    piano = { ...piano, tone: null }; // shared by every wire, so one change does for all of them
+    this.piano = piano;
     this.board = new Soundboard(sr, quality === 'low');
-    this.body = piano.body;
-    this.ceiling = piano.refined ? 1.8 : 0.8;
-    this.level = piano.level ?? 1;
+    this.tune(0);
     this.bridge = clamp(piano.bridge, 0, 4);
     this.bite = 0.23 / (piano.strike ?? 1); // an end going home is as it was, however hard the lead comes
     this.wires = Array.from({ length: 8 }, () => new Wire(sr, quality === 'low', piano));
@@ -43,6 +44,15 @@ export class Frame {
     this.fault = false;
   }
 
+  /** Another instrument: those begun from here on are its. What still rings goes on as it was, but in the new box. */
+  tune(n) {
+    const { piano } = this;
+    const tone = (piano.tone = TONES[n] || null);
+    this.body = tone ? tone.body : piano.body;
+    this.ceiling = (piano.refined ? 1.8 : 0.8) * (tone ? tone.drive : 1);
+    this.level = (piano.level ?? 1) * (tone ? tone.level : 1);
+    this.board.build(tone ? tone.size : 1, tone ? tone.skin : 1);
+  }
   /** The game they belonged to is over. They ring out under a hand while the next one's begin beside them. */
   leave() {
     for (let i = 0; i < this.wires.length; i++) {
@@ -109,6 +119,7 @@ export class Frame {
   send(e) {
     if (e.type === 'reset') return this.reset();
     if (e.type === 'leave') return this.leave();
+    if (e.type === 'tone') return this.tune(e.n);
     if (e.after > 0 && this.later(e)) return;
     this.say(e);
   }

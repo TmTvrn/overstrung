@@ -27,6 +27,7 @@ export class Wires {
     this.asked = ''; // what the settings last wanted
     this.heard = NEVER; // the last tick it was told of
     this.batch = []; // what there is to tell it this tick
+    this.tone = 0; // whose wires it was last told they are
     this.songs = 0; // counts them, so that each can be let go by name
     this.notes = null; // offline, everything it is told and when: see write()
   }
@@ -64,6 +65,7 @@ export class Wires {
       return false;
     }
     this.route = route;
+    this.tone = 0;
     this.active = !live;
     return true;
   }
@@ -107,17 +109,27 @@ export class Wires {
   /** Once a tick, before anything else hears of it, so that both engines agree whose tick it is. */
   tick(W) {
     this.batch.length = 0;
-    if (this.notes) commands(W, this.batch);
+    if (this.notes) {
+      this.strung(W);
+      commands(W, this.batch);
+    }
     if (!this.route || !this.audio.live || W.tick === this.heard) return;
     if (!this.active) {
       if (!this.route.ready || !settled(W)) return;
       this.active = true;
       this.heard = NEVER;
     }
+    this.strung(W);
     // Another game, or it missed some of this one (a sleeping tab): it can't know what has come down since, and starts from what stands.
     if (W.tick !== this.heard + 1) this.batch.push({ type: 'leave' }, ...this.standing(W));
     this.heard = W.tick;
     commands(W, this.batch);
+  }
+  /** Which instrument they are on (tones.js), when that changes. */
+  strung({ instrument = 0 }) {
+    if (instrument === this.tone) return;
+    this.tone = instrument;
+    this.batch.push({ type: 'tone', n: instrument });
   }
   /** And once after everything else, with whatever that asked to be sung. */
   tell() {
@@ -143,6 +155,7 @@ export class Wires {
       back is the `timeline` that start() wants. */
   write() {
     this.active = true;
+    this.tone = 0;
     return (this.notes = []);
   }
   standing(W) {

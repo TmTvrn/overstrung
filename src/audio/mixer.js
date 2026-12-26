@@ -107,7 +107,7 @@ export class Mixer {
     after.connect(later);
     later.connect(ears, 0, 1);
     ears.connect(this.wet);
-    this.light = false;
+    this.light = this.low = this.abroad = false;
   }
   overtones(drive, lean, centre, Q, to) {
     const bend = this.ctx.createWaveShaper();
@@ -153,7 +153,16 @@ export class Mixer {
       lane.volume.setTargetAtTime(lane.level * v, t, 0.03);
     }
     // On a slow machine the strings stop singing along, and only the wood is left.
-    const light = quality === 'low';
+    this.low = quality === 'low';
+    this.furnish();
+  }
+  /** Only a piano has two hundred other strings to sing along. */
+  travel(instrument) {
+    this.abroad = instrument > 0;
+    this.furnish();
+  }
+  furnish() {
+    const light = this.low || this.abroad;
     if (light === this.light) return;
     this.light = light;
     if (light) this.room.disconnect(this.hum);
