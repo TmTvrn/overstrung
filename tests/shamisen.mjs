@@ -100,6 +100,11 @@ const UP = 0; // the way you face to string a wire up and down the page
   run(a.W, 40);
   assert(a.W.player.x > 1.8, `blown to ${a.W.player.x.toFixed(1)}`);
   assert(!q.mine, 'your own lead comes home');
+  // Theirs hurries in on it.
+  const c = floor(PLECTRUM, 'fan', -4, 0, gale, [9, 4]);
+  const r = shoot(c.W, -2, 0, 0, 5, {});
+  run(c.W, 12);
+  assert(r.vx > 5.5, `${r.vx}`);
   const b = floor(PLECTRUM, 'fan', -4, 0, gale, [1, 0]);
   lay(b.W, -1.5, 0, UP);
   run(b.W, 40);

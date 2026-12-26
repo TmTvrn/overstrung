@@ -21,9 +21,9 @@ const RIDE = { tell: 0.48, speed: 14, for: 1.8 };
 const OUT = { blade: 2.7, handle: 4.2 }; // seconds inside out: in the open, and in the narrow end
 const HANDLE = -4.6; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
-const REST = [0.9, 1.4];
+const REST = [1.15, 1.7];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
-const FLOAT = { up: 0.55, for: 2.9, speed: 4, every: 0.5, hang: 0.7, fall: 0.22, drops: 6 }; // seconds; units a second
+const FLOAT = { up: 0.55, for: 2.9, speed: 4, every: 0.5, hang: 0.7, fall: 0.22, drops: 5 }; // seconds; units a second
 const SPLASH = { shove: 13, reach: 2.2 };
 
 export const kasa = {

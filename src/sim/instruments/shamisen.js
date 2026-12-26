@@ -31,7 +31,7 @@ export const shamisen = {
     { name: 'Seven Falls, Eight Rises', groups: [['daruma']] },
 
     // Plectrum. Wind blows straight down a narrow place, and stops at a wire.
-    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble', 'thimble'], ['fan', 'cushion']] },
+    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble'], ['fan', 'bobbin']] },
     {
       name: 'Second Wind',
       rail: [1, 0, 0.25],
@@ -56,7 +56,7 @@ export const shamisen = {
       rail: [2, 0, -0.35],
       groups: [
         ['lantern', 'top', 'top'],
-        ['fan', 'lantern', 'bobbin'],
+        ['fan', 'lantern'],
         ['lady', 'thimble'],
       ],
     },
@@ -64,8 +64,8 @@ export const shamisen = {
       name: 'Dress Rehearsal',
       groups: [
         ['top', 'top', 'top'],
+        ['lantern', 'thimble', 'bobbin'],
         ['lantern', 'fan'],
-        ['lantern', 'fan', 'bobbin'],
       ],
     },
     { name: 'The Lion', groups: [['lion']] },

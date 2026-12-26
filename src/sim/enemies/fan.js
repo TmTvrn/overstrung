@@ -18,8 +18,8 @@ export const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34,
 //   you          units a second it blows you, close to
 //   turn         what a shot keeps of its speed, turned round
 //   sway         how wide it sets a wire swinging
-const RIDE = { push: 13, most: 10 }; // what she puts behind somebody else's shot: units a second, a second; and as fast as that gets
-const PINS = { many: 3, apart: 0.2, speed: 10.5 };
+const RIDE = { push: 9, most: 9 }; // what she puts behind somebody else's shot: units a second, a second; and as fast as that gets
+const PINS = { many: 3, apart: 0.24, speed: 9 };
 const STRUT = 3.7;
 const NEAR = 4.4; // closer than this it stabs
 const STAB = { speed: 19, for: 0.34, tell: 0.72 };
