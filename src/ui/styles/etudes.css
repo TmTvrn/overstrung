@@ -18,7 +18,7 @@
 
 /* the book: two facing pages, and the fold between them */
 .ov-card.ov-etudes {
-  --wide: calc(28em + 24em * var(--text, 1));
+  --wide: calc(24em + 29em * var(--text, 1));
   gap: var(--space-100);
 }
 .ov-etudes > .ov-under {
@@ -43,6 +43,7 @@
 .ov-pips {
   display: flex;
   gap: 0.1em;
+  margin-left: var(--space-50);
   font-size: var(--size-small);
 }
 .ov-reel .ov-label {
@@ -69,6 +70,7 @@
   text-align: center;
 }
 .ov-asked {
+  text-wrap: balance;
   margin: 0;
   font-size: var(--size-line);
   line-height: 1.3;
