@@ -106,7 +106,7 @@ function skitter(q) {
 
 const LEFT = { drag: 3.2, life: 24, reach: 0.35 }; // what is left lying slides to a stop, and is there for a while
 /** Somebody's shell, or half of one. Draw a wire across it and it is in your sling. */
-function lie(W, q) {
+export function lie(W, q) {
   const slow = Math.exp(-LEFT.drag * DT);
   q.vx *= slow;
   q.vz *= slow;
