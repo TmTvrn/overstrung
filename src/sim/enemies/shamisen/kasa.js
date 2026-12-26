@@ -30,6 +30,7 @@ export const kasa = {
   r: SIZE[0],
   hp: 3,
   weight: 1.6,
+  rooted: true,
   trapOnly: true,
   flies: f => f.mode === 'hop' || f.mode === 'vault' || f.high > 0,
   init(W, f) {

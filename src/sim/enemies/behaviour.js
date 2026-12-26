@@ -31,8 +31,6 @@ export function kindOf(W, kind) {
 export function mayStrike(W, gap = 0.7) {
   if (W.t < W.strikeAt) return false;
   for (const f of W.enemies) if (ENEMIES[f.kind].alone?.(f)) return false;
-  const boss = kindOf(W, 'metronome');
-  if (boss && boss.mode !== 'open' && !(boss.mode === 'sweep' && boss.resting && boss.rest < 0.2)) return false;
   W.strikeAt = W.t + gap;
   return true;
 }

@@ -35,6 +35,9 @@ export const metronome = {
   hp: SHARE * PHASES,
   weight: Infinity,
   fixed: true,
+  shut: f => f.mode !== 'open',
+  /** All but the moment its rod has come to rest. */
+  alone: f => f.mode !== 'open' && !(f.mode === 'sweep' && f.resting && f.rest < 0.2),
   init(W, f) {
     const phase = W.encore ? 2 : 1; // you have met; it does not start from the beginning
     Object.assign(f, {

@@ -36,6 +36,7 @@ export const jack = {
   r: 0.85,
   hp: 3,
   weight: 0.7,
+  tied: true,
   flies: f => f.mode === 'live' || f.mode === 'vault',
   init(W, f) {
     f.wind = 0; // 0..1, about to run, or to spit

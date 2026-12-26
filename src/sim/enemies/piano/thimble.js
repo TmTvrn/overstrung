@@ -29,6 +29,7 @@ export const thimble = {
   r: 0.95,
   hp: 4,
   weight: 1,
+  tinny: true,
   init(W, f) {
     f.tilt = 0;
     f.wait = W.rand(0.5, 1.2);
@@ -37,6 +38,9 @@ export const thimble = {
     f.left = 0;
     f.nest = 0; // how many more there are inside it
     f.dazed = 0; // seconds of going round in circles, before it knows you are there
+  },
+  shaken(f) {
+    f.tilt = 0;
   },
   /** The first of the three. */
   crown(W, f) {

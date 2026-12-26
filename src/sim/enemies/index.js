@@ -39,7 +39,7 @@ function falling(W, f) {
   f.enter = 0;
   f.ghost = false;
   f.modeT = 0;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: f.kind !== 'thimble' });
+  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: !ENEMIES[f.kind].tinny });
   return false;
 }
 
@@ -63,7 +63,7 @@ function shaken(f, kind) {
   if (f.mode === 'reel') return;
   if (kind.rolls) become(f, 'roll');
   else if (f.mode !== 'stuck' && f.mode !== 'snip') become(f, 'reel');
-  if (f.kind === 'thimble') f.tilt = 0;
+  kind.shaken?.(f);
 }
 
 /** A rolling marble hurts; anything else only shoulders you aside. */

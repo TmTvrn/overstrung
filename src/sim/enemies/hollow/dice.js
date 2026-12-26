@@ -36,6 +36,7 @@ export const dice = {
   r: 1.15,
   hp: 5,
   weight: 1.5,
+  rooted: true,
   trapOnly: true,
   flies: f => f.mode === 'haul',
   init(W, f) {

@@ -1,5 +1,6 @@
 // Your weapon: fire a string, hold it, draw it, let it loose.
 import { hitEnemy, lands } from '../combat.js';
+import { ENEMIES } from '../enemies/registry.js';
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { insidePolygon, nearestOnSegment } from '../geometry.js';
 import { DT, TUNE } from '../tuning.js';
@@ -164,7 +165,7 @@ function steady(W, x, z, dir, speed) {
   let least = W.rules.assist;
   let nudge = 0;
   for (const f of W.enemies) {
-    if (f.ghost || (f.kind === 'metronome' && f.mode !== 'open')) continue;
+    if (f.ghost || ENEMIES[f.kind].shut?.(f)) continue;
     const d = hyp(f.x - x, f.z - z) || 1;
     const t = d / speed;
     const off = turn(dir, Math.atan2(f.z + f.vz * t - z, f.x + f.vx * t - x));

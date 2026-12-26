@@ -4,6 +4,7 @@ import { hyp } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, polygonArea } from '../../sim/geometry.js';
 import { closesOff, nearestOnString } from '../../sim/strings/wire.js';
+import { ENEMIES } from '../../sim/enemies/registry.js';
 import { TUNE } from '../../sim/tuning.js';
 
 const POCKET = createPocket();
@@ -27,7 +28,7 @@ export function plan(h, marks, { near = 8, most = TUNE.tuned - 3, clear = [], wa
     const side = (first.x - x) * c + (first.z - z) * n > 0 ? 1 : -1;
     poly = cutBeyond(poly, x, z, c * side, n * side, POCKET).poly.map(v => v.slice());
   }
-  const bodies = W.enemies.filter(f => !f.dead && f.kind !== 'metronome');
+  const bodies = W.enemies.filter(f => !f.dead && !ENEMIES[f.kind].fixed);
   let best = null;
   const weigh = (x, z, a) => {
     const c = Math.cos(a);
