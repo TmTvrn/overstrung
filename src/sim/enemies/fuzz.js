@@ -113,7 +113,7 @@ export const fuzz = {
       // Only if nothing nearer has had it.
       const gap = Math.max(0, n.d - 0.1);
       if (soundRun(W.strings, f.ringX, f.ringZ, (n.x - f.ringX) / n.d, (n.z - f.ringZ) / n.d, gap) < gap) continue;
-      s.buzz = BUZZ;
+      s.buzz ||= BUZZ; // another wave is no reprieve
       s.amp = Math.max(s.amp, 0.7);
       s.at = n.t;
       W.events.push({ type: 'fuzzbuzz', string: s.id, x: n.x, z: n.z });
