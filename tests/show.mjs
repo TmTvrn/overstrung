@@ -149,7 +149,7 @@ assert(isBoss(LINES.at(-1).who[0]));
     act.step();
     if (act.W.bows.named) for (const f of act.W.enemies) if (f.bow > 0.9) seen.add(f.kind);
   }
-  assert(act.W.bows.over && ticks < 60 * 65, 'it ends');
+  assert(act.W.bows.over && ticks < 60 * 75, 'it ends');
   for (const kind of called) assert(seen.has(kind), `${kind} never bows`);
 }
 for (let stop = 0; stop < TOUR.length; stop++) {

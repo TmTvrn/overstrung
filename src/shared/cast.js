@@ -1,4 +1,4 @@
-/** Everybody, in the order they take their bow, a line of them at a time. Whoever is only a part of somebody else (a key, a husk) isn't here. */
+/** Everybody, in the order they take their bow, a line of them at a time. Whoever is only a part of somebody else (a key, a husk, a bird in a clock) isn't here. */
 export const LINES = [
   { instrument: 0, who: ['thimble', 'marble', 'bobbin', 'bunny'] },
   { instrument: 0, who: ['moth', 'cushion', 'fork', 'bell'] },
@@ -11,9 +11,11 @@ export const LINES = [
   { instrument: 3, who: ['valve', 'fuzz', 'jack'] },
   { instrument: 3, who: ['dice', 'dice', 'wah'] },
   { instrument: 3, who: ['amp'] },
+  { instrument: 4, who: ['nutcracker', 'mitten', 'icicle', 'snowman'] },
+  { instrument: 4, who: ['globe', 'skates'] },
   { instrument: 4, who: ['cuckoo'] },
 ];
-export const PARTS = ['key', 'husk'];
+export const PARTS = ['key', 'husk', 'bird'];
 
 /** Who is about behind the title, by stop: two who get on. */
 export const PLAYMATES = {
@@ -31,7 +33,7 @@ export const PLAYMATES = {
   cutaway: ['valve', 'thimble'],
   trapeze: ['jack', 'valve'],
   shag: ['fuzz', 'valve'],
-  bouts: ['bobbin', 'top'],
-  scroll: ['marble', 'fork'],
-  case: ['bunny', 'moth'],
+  bouts: ['nutcracker', 'mitten'],
+  scroll: ['icicle', 'mitten'],
+  case: ['snowman', 'nutcracker'],
 };

@@ -36,7 +36,7 @@ export const top = {
     f.held = 0;
     f.calm = CALM;
     f.yours = 0; // seconds it goes on bowling for you
-    f.bowled = null; // who it has been through meanwhile
+    f.through = null; // who it has been through meanwhile
     f.knocks = 0;
     f.turn = W.rand() < 0.5 ? -1 : 1;
     f.wait = W.rand(1.2, 2);
@@ -107,7 +107,7 @@ export const top = {
     f.rev = thrown ? 1 : 0.5;
     if (!thrown) return;
     f.yours = f.calm = YOURS.for;
-    f.bowled = [];
+    f.through = [];
     const a = Math.atan2(-f.z, -f.x);
     f.vx = Math.cos(a) * YOURS.speed;
     f.vz = Math.sin(a) * YOURS.speed;
@@ -164,10 +164,10 @@ function bowl(W, f) {
   let next = null,
     least = Infinity;
   for (const o of W.enemies) {
-    if (o === f || o.dead || o.ghost || f.bowled.includes(o.id)) continue;
+    if (o === f || o.dead || o.ghost || f.through.includes(o.id)) continue;
     const d = hyp(o.x - f.x, o.z - f.z);
     if (d < f.r + o.r + 0.25) {
-      f.bowled.push(o.id);
+      f.through.push(o.id);
       const dir = Math.atan2(o.z - f.z, o.x - f.x);
       hitEnemy(W, o, YOURS.dmg, dir, 'shot');
       if (!ENEMIES[o.kind].fixed) {
@@ -185,7 +185,7 @@ function bowl(W, f) {
   f.face = Math.atan2(f.vz, f.vx);
   if (f.yours > 0) return;
   f.yours = 0;
-  f.bowled = null;
+  f.through = null;
   f.rev = 0;
   if (--f.hp <= 0) killEnemy(W, f, f.face, 'throw');
   else {

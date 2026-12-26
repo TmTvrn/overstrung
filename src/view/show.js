@@ -13,6 +13,7 @@ const GELS = [
   of('#ffb04a', '#ff6f91', '#5fd0ff'),
   of('#ff8a4a', '#ff86a8', '#8f9cff'),
   of('#ff7a2a', '#ff4fae', '#38d6c4', '#a45cff'),
+  of('#5fffb4', '#5fa8ff', '#b48cff', '#ffd68a'), // the sky's own, and a lamp left on
 ];
 // seconds after the last blow
 const HOLD = 1.45; // nobody breathes. The Tuner stops and stares for as long (characters/player-moods.js)

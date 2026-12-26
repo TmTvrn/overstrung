@@ -15,6 +15,10 @@ export const COST = {
   fork: { cost: 2, from: 2 },
   moth: { cost: 2, from: 1 },
   coconut: { cost: 3, from: 1, most: 1 },
+  snowman: { cost: 2, from: 1 },
+  mitten: { cost: 2, from: 2 }, // a pair of them, sooner or later
+  icicle: { cost: 2, from: 2 },
+  nutcracker: { cost: 3, from: 3 },
   fan: { cost: 3, from: 2 },
   jelly: { cost: 3, from: 2 },
   lantern: { cost: 3, from: 3 },
@@ -57,6 +61,16 @@ export const ACTS = [
   ['Shell Shock', 'cymbal', 'hermit'],
   ['Cut the Cord', 'scissors', 'jack'],
   ['Paper Cuts', 'scissors', 'fan'],
+  ['Snowball Fight', 'snowman', 'thimble'],
+  ['Slippery Slope', 'icicle', 'top'], // it was never easy to stop one
+  ['On the Rocks', 'icicle', 'marble'],
+  ['Hand Warmers', 'mitten', 'valve'], // what one throws hot the other throws back
+  ['Butterfingers', 'mitten', 'icicle'], // everybody slides, and one of them has hold of the other's shot
+  ['Mind Your Step', 'nutcracker', 'icicle'],
+  ['In a Nutshell', 'nutcracker', 'coconut'],
+  ['Bite Marks', 'nutcracker', 'gecko'], // one cracks the wire that the other is running along
+  ['Meltdown', 'snowman', 'valve'],
+  ['Cold Hands', 'snowman', 'mitten'],
   ['Running with Scissors', 'scissors', 'top'],
 ];
 
@@ -69,6 +83,9 @@ const APART = [
   ['cushion', 'scissors'], // she needs a trap, he opens it
   ['cushion', 'bunny'],
   ['lantern', 'cymbal'],
+  ['nutcracker', 'moth'], // between them nothing you put up would see the minute out
+  ['nutcracker', 'scissors'],
+  ['nutcracker', 'cushion'], // she needs a trap, and he eats those
   ['fuzz', 'jelly'], // every wire you own would be somebody else's
 ];
 const quarrel = (a, b) => APART.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
@@ -118,6 +135,9 @@ export const HEADLINERS = [
     { name: 'The Conductor', groups: [['conductor', 'marble']] },
     { name: 'Full of Air', groups: [['puffer']] },
     { name: 'Seven Falls, Eight Rises', groups: [['daruma']] },
+    { name: 'The Drum Major', groups: [['major', 'thimble']] },
+    { name: 'Big Snow', groups: [['bigsnow', 'thimble']] },
+    { name: 'Shake Well', groups: [['globe']] },
     { name: 'Snake Eyes', groups: [['dice', 'dice']] },
   ],
   [
@@ -125,6 +145,7 @@ export const HEADLINERS = [
     { name: 'Bell & Blades', groups: [['shears', 'bell']] },
     { name: 'Rain, Heavy at Times', groups: [['kasa', 'thimble']] },
     { name: 'Waa and Wow', groups: [['wah', 'valve', 'thimble']] },
+    { name: 'Figure of Eight', groups: [['skates', 'thimble']] },
     { name: 'Duet', groups: [['captain', 'conductor']] },
     { name: 'All Hands', groups: [['octopus']], only: 'pegs' }, // she lives over the edge, beside a peg
   ],
