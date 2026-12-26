@@ -5,8 +5,8 @@ import { block, eyes, litBox, pipe, tin } from './lit.js';
 
 export const RADIUS = 1.75; // as modelled
 const PAINT = [
-  [0x1f9d94, 95, 40], // hammered enamel
-  [0x59d2c2, 85, 40],
+  [0xe2571e, 95, 30], // hammered enamel
+  [0xffa03c, 85, 30],
   [0xe6ecf0, 60, 235], // chrome trim
   [0x241d2b, 215], // rubber
   [0x453a52, 205],
