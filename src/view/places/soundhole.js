@@ -28,7 +28,8 @@ export const soundhole = {
     const r = effects.rand;
     for (let i = 0; i < 2; i++) {
       const a = r() * TAU;
-      const [ux, uz] = [Math.cos(a), Math.sin(a)];
+      const ux = Math.cos(a);
+      const uz = Math.sin(a);
       const from = wind > 0 ? 1.2 + r() * 2 : 6 + r() * (FLOOR.half - 7);
       if (r() < Math.abs(wind))
         effects.drawn(ux * from, uz * from * 0.75, ux * wind, uz * wind, wind > 0 ? 6 : from - 1);

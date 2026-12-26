@@ -28,6 +28,7 @@ src/
     charms.js            the signs a trap shakes loose
     tricks.js            a kill with style, and what it pays
     instruments/         after the piano: each one's waves, creatures and encore
+    places/              what the floor of each stop does: one file each, index.js for when, bodies.js for being thrown about
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
     theatre.js           what goes on when nobody plays: the title's two creatures, and the curtain call. It makes a `W` of its own; no rules run
@@ -41,6 +42,7 @@ src/
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
     characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share. soft.js makes fur and felt for the ones built in code
+    places/              what the floors do, to look at: floor.js bends and wets the photograph, the rest are what stands on it
     strings/             wire on the graphics chip, and how caught things sit on it and leave
     effects/             sparks, dust, chips; event-effects.js says what each event throws
       trap-plan.js         the trap you could close this instant: aim-guide.js chalks it, dust-figures.js lights it
@@ -67,6 +69,7 @@ tests/  tools/  vendor/
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
 | add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/text.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/show.mjs` says what is missing |
 | add a stop | besides its set: a card in `ui/post/words.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
+| change what a floor does | its file in `sim/places/` and in `view/places/`; its sounds in `audio/instruments/places.js`, its hint in `ui/hud/places.js`, and how the bot copes in `dev/bot/places.js`. `node tests/places.mjs` |
 | add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
 | add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, a line in `LOOK` in `view/areas.js`, and its id in `shared/tour.js` |
 | change a word | `ui/text.js` |
@@ -102,6 +105,13 @@ Four instruments, each in its own part of the world and a night of its own: the 
 What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, score), `ui/instruments` (words, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/tour.mjs` watches that.
 
 `ROAD` in `sim/tuning.js` is how much harder each is than the piano: shorter warnings, shorter rests, faster lead. The string voices are in `audio/physical/tones.js`: one engine, and four sets of numbers for steel, nylon, silk and a pickup. A bot of .85 should win a night about nine times in ten, and one of .35 between a third and two thirds.
+
+## What the floors do
+Every stop has one thing of its own that the place itself gets up to: a castor rolls in, hammers come down, the tide does, a wind blows out of the soundhole. `src/sim/places/index.js` keeps them all to the same manners: quiet, then at least a second of warning, then the thing, then quiet again. It has a first showing on an empty floor, and through the first encounter it only shoves you. It keeps still while a floor is being divided, and at a crossroads on the road.
+
+It is all in `W.place`, and it speaks in four events, `placetell`, `placeon`, `placehit` and `placeoff`, each with `place` for whose. Every one of them has to do something to your wire, your traps or your throws, and to them as much as to you. What the bot does about each is in `dev/bot/places.js`. After a change, run the balance again: a floor can cost a night more than a boss does.
+
+The floors are one photograph, so a floor that moves is that photograph seen from elsewhere: `view/places/floor.js` is a hook in the backdrop's shader, one program for all of them.
 
 ## Touring the piano
 

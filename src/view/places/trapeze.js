@@ -36,7 +36,8 @@ export const trapeze = {
     kit.lean = tilt * TIPS;
     const way = P.way;
     const a = -tilt * 0.34;
-    const [x, z] = [0, -7.6];
+    const x = 0;
+    const z = -7.6;
     // Its foot is in the middle of the back edge, and it reaches out over whichever side goes down first.
     kit.put(
       'bar',

@@ -212,8 +212,9 @@ function chord(W, c, dmg, cause, place = false) {
     cause,
     place,
   });
+  // Whoever a chord a moment ago sent up in the air is no longer in there, though the space hasn't been counted again yet.
   for (const f of W.enemies)
-    if (c.enemies.includes(f.id)) {
+    if (!f.ghost && c.enemies.includes(f.id)) {
       f.stun = Math.max(f.stun, RING);
       hitEnemy(W, f, dmg, Math.atan2(f.z, f.x), 'chord');
       if (!f.dead) continue;

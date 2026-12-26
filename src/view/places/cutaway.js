@@ -18,7 +18,8 @@ export const cutaway = {
     for (const [x, z] of HOLES) {
       if (r() > P.open * 0.3) continue;
       const a = r() * 6.28;
-      const [ux, uz] = [Math.cos(a), Math.sin(a) * 0.7];
+      const ux = Math.cos(a);
+      const uz = Math.sin(a) * 0.7;
       effects.drawn(x + ux * 4, z + uz * 4 * (Math.sign(uz) === Math.sign(z) ? 0.4 : 1), -ux, -uz, 2.6);
     }
   },

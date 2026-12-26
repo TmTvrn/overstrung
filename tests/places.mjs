@@ -240,6 +240,24 @@ for (const { id } of TOUR) {
   const heard = through(W, hold([-10.8, 0]));
   assert(says(heard, 'chord').filter(e => e.place).length >= 4, 'nothing dies away');
 }
+{
+  // She has lost a layer and is in the air as it rings again. It must not bring her out of her jump half way: nothing could touch her after that.
+  const W = floor('pedals', [['mother', -10.8, 0]]);
+  Object.assign(W.player, { x: 5, z: 0 });
+  lay(W, -8.8, 0, 0);
+  begin(W);
+  let jumps = 0;
+  through(W, W => {
+    const [f] = W.enemies;
+    W.player.safe = 1;
+    if (f.ghost) jumps++;
+    assert(!f.ghost || f.mode === 'vault', 'she comes down again');
+    if (W.place.mode !== 'on' || W.place.t + 0.99 / 60 < 0.35 + W.place.swells * 1.15) return;
+    Object.assign(f, { x: -10.8, z: 0, hp: 3, stun: 0, mode: 'walk', ghost: false, lost: true });
+    for (const c of W.cells) c.rest = 0;
+  });
+  assert(jumps, 'and she did jump');
+}
 
 // Concert. Twice the pay in the light, and what you throw from it goes through people.
 {
