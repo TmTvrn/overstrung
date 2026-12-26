@@ -62,7 +62,7 @@ export class Hermit extends Character {
       run = this.trail.walked * 6,
       fat = clamp(this.squash.x - this.sunk * 0.2, -0.3, 0.3),
       jitter = bare * pace * 0.09 * Math.sin(this.age * 33),
-      { shell, crab, eyes, clawL, clawR } = this.part;
+      { shell, crab, trunks, eyes, clawL, clawR } = this.part;
     // Bare it is small to the rules, but the crab is the size it always was.
     this.root.scale.setScalar(bare ? 1.12 : f.r / RADIUS);
     this.root.position.y = this.up + hop * (bare ? 1.5 : 0.4);
@@ -73,6 +73,7 @@ export class Hermit extends Character {
       -this.bx * 0.35 + jitter,
     );
     shell.scale.setScalar(bare ? 1e-3 : 1);
+    trunks.scale.setScalar(bare ? 1 + 0.12 * hop : 1e-3);
     // It lifts its house to walk, and sets it down to slide.
     shell.set(
       -0.1 * (1 - tuck),

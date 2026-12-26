@@ -44,7 +44,7 @@ export const shamisen = {
       name: 'Paper Round',
       groups: [
         ['moth', 'top', 'fork'],
-        ['fan', 'fan', 'thimble'],
+        ['fan', 'fan'],
       ],
     },
     { name: 'Rain, Heavy at Times', groups: [['kasa']] },
