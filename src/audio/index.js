@@ -207,8 +207,4 @@ export class AudioEngine {
   vary(by = 0.06) {
     return 1 + (this.dice() * 2 - 1) * by;
   }
-  /** Voices sounding now, for the measuring tools. */
-  get busy() {
-    return this.voices.busy;
-  }
 }

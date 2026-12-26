@@ -1,7 +1,7 @@
-import { SCISSORS_START } from '../../src/shared/tour.js';
 // Exercise the optional effects without needing a recording or a network connection.
 import assert from 'node:assert/strict';
-import { createSoundCard } from './sound-card.mjs';
+import { createSoundCard } from '../kit/sound-card.mjs';
+import { SCISSORS_START } from '../../src/shared/tour.js';
 import { AudioEngine } from '../../src/audio/index.js';
 import { previewTake } from '../../src/dev/review-takes.js';
 import { prepareTake, targetFor, rate } from '../../src/dev/prepare-take.js';

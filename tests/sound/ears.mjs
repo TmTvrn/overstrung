@@ -1,6 +1,6 @@
 /* Two things at once are both heard: nobody's small habits get in the way of somebody else's. */
 import assert from 'node:assert/strict';
-import { createSoundCard } from './sound-card.mjs';
+import { createSoundCard } from '../kit/sound-card.mjs';
 import { AudioEngine } from '../../src/audio/index.js';
 
 const card = createSoundCard();

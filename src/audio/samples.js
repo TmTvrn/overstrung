@@ -30,22 +30,33 @@ class Bank {
     if (!ABROAD[away]?.length || this.been[away]) return;
     this.been[away] = true;
     const parts = ABROAD[away];
-    const here = () => parts.forEach((part, i) => this.shelve(part, part.make(this.sampleRate)));
-    if (this.now) return here();
-    this.begin().then(() => {
-      try {
-        const worker = new Worker(new URL('./synthesis/worker.js', import.meta.url), { type: 'module' });
-        let left = parts.length;
-        worker.onmessage = ({ data }) => {
-          this.shelve(parts[data.i], data.channels);
-          if (!--left) worker.terminate();
-        };
-        worker.onerror = () => worker.terminate();
-        worker.postMessage({ sampleRate: this.sampleRate, away });
-      } catch {
-        // then the piano plays there too
-      }
-    });
+    if (this.now) for (const part of parts) this.shelve(part, part.make(this.sampleRate));
+    else
+      this.begin().then(() =>
+        this.send(
+          { away },
+          parts.length,
+          (i, channels) => this.shelve(parts[i], channels),
+          () => {}, // then the piano plays there too
+        ),
+      );
+  }
+  /** Have a worker make `many` things. `put(i, channels)`: here is one. `fail`: there won't be any more, or there never was a worker. */
+  send(what, many, put, fail) {
+    try {
+      const worker = new Worker(new URL('./synthesis/worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        put(data.i, data.channels);
+        if (!--many) worker.terminate();
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        fail();
+      };
+      worker.postMessage({ sampleRate: this.sampleRate, ...what });
+    } catch {
+      fail();
+    }
   }
   put(i, channels) {
     const { group, slot } = MANIFEST[i];
@@ -78,20 +89,12 @@ class Bank {
     return (this.begun ||= new Promise(done => {
       if (!this.left) return done();
       this.waiting.push(done);
-      try {
-        const worker = new Worker(new URL('./synthesis/worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = ({ data }) => {
-          this.put(data.i, data.channels);
-          if (!this.left) worker.terminate();
-        };
-        worker.onerror = () => {
-          worker.terminate();
-          this.trickle();
-        };
-        worker.postMessage({ sampleRate: this.sampleRate });
-      } catch {
-        this.trickle();
-      }
+      this.send(
+        {},
+        MANIFEST.length,
+        (i, channels) => this.put(i, channels),
+        () => this.trickle(),
+      );
     }));
   }
   /** No workers here: do it on the page, one part between pictures. */

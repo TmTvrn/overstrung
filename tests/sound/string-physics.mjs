@@ -12,7 +12,7 @@ import { trials } from '../../tools/strings-lab/trials.js';
 import { hz } from '../../src/audio/scale.js';
 
 const sr = 48000;
-// The physics, on study II, which has fewer things going on at once. check-study.mjs listens to the game's.
+// The physics, on study II, which has fewer things going on at once. string-voice.mjs listens to the game's.
 class Frame extends Bench {
   constructor(rate, options = {}) {
     super(rate, { piano: GRAND, ...options });

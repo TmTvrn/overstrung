@@ -73,7 +73,6 @@ export class Voices {
     }
     this.lastTake = {};
     this.takes = new Takes();
-    this.stolen = 0;
   }
   /** A free strip in the lane, making room if it has to. Null if everything sounding matters more. */
   strip(name, rank) {
@@ -100,7 +99,6 @@ export class Voices {
     if (busy >= LANES[name] && free) {
       if (victim) this.fade(victim, now, YIELD);
       else free = null;
-      this.stolen++;
     }
     return free;
   }
@@ -200,12 +198,5 @@ export class Voices {
       if (name === 'ui' || name === but) continue;
       for (const strip of this.lanes[name]) this.fade(strip, now, 0.03);
     }
-  }
-  /** How many are sounding now, for the measuring tools. */
-  get busy() {
-    const now = this.ctx.currentTime;
-    let n = 0;
-    for (const name in this.lanes) for (const s of this.lanes[name]) if (s.end > now) n++;
-    return n;
   }
 }
