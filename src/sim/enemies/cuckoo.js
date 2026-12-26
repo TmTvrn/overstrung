@@ -20,9 +20,9 @@ import { leapTo, leaping } from './leap.js';
 import { spawnEnemy } from './spawn.js';
 
 const WALK = 2;
-const HANDS = { wind: 1.1, speed: 15.5, home: 15, bend: 5, r: 0.42, again: 0.42, wound: 2.4 }; // `home`: how hard it is pulled back, a second
+const HANDS = { wind: 1.25, speed: 12.4, home: 9.5, bend: 3.4, r: 0.4, again: 0.55, wound: 2.4 }; // `home`: how hard it is pulled back, a second
 const HOURS = 12;
-const STRIKE = { wind: 1.3, speed: 7.4, gap: 0.62 }; // `gap`: radians either side of the hand where there is no shot
+const STRIKE = { wind: 1.3, speed: 7.4, gap: 0.7 }; // `gap`: radians either side of the hand where there is no shot
 const SWING = { wind: 1.05, from: 2.4, to: 7.6, for: 3.3, speed: 3.7, r: 0.62 }; // the chain: from and to how far out, in seconds, radians a second
 const OPEN = 4.4; // seconds its doors are open
 const RATTLED = 3.2; // and if it was only shaken open
@@ -33,7 +33,7 @@ const LEAP = 1;
 const ENDS = [-7.5, 5.5];
 const GUEST = 9; // seconds between two of its friends
 const GUESTS = ['icicle', 'mitten', 'nutcracker', 'snowman'];
-export const TWELVE = { n: 12, first: 0.86, last: 0.44, speed: 7.8, hours: 16, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
+export const TWELVE = { n: 12, first: 0.92, last: 0.52, speed: 7, hours: 16, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
 const SPENT = 7; // seconds with its springs out
 export const FAREWELL = 6.6; // seconds of its last hour
 
@@ -166,7 +166,7 @@ function rested(W, f, k = 1) {
 /** It points at you, with the long one and then with the short one. */
 function aim(W, f, at) {
   const wind = TELL * HANDS.wind * W.rules.tell,
-    many = f.phase === 1 && f.hp === f.maxHp && !f.nights && f.born + 14 > W.t ? 1 : 2;
+    many = f.phase === 1 ? 1 : 2;
   go(f, 0, 0, 0.2);
   f.wind = Math.min(1, f.modeT / wind);
   if (f.modeT < wind - 0.2) {

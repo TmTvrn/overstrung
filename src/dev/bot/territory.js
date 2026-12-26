@@ -1,6 +1,6 @@
 // On the dividing floor a tap leaves a wall. Look for a cut that gives up
 // the least occupied ground, allowing time to walk over and turn to face it.
-import { depthInside, toRim } from '../../shared/arena.js';
+import { FLOOR, depthInside, toRim, wayTo } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { TUNE } from '../../sim/tuning.js';
@@ -62,12 +62,31 @@ function choose({ W, enemies, p }, M) {
   return best;
 }
 
+const PATIENCE = [9, 13]; // seconds of getting nowhere before it walks off, and when it is ready to try again
+/** Round the back of the curl nothing it can reach is of any use, and it would stand there all night. Off to the open end, one or the other. */
+function stumped({ W, p }, M, G) {
+  if (M.share !== W.percent || M.round !== W.round) {
+    M.share = W.percent;
+    M.round = W.round;
+    M.since = W.t;
+  }
+  const idle = W.t - M.since;
+  if (idle > PATIENCE[1]) M.since = W.t;
+  if (idle < PATIENCE[0]) return false;
+  const way = wayTo(p.x, p.z, Math.floor(W.t / 20) % 2 ? 9 : -7, 4);
+  G.gx = Math.cos(way);
+  G.gz = Math.sin(way);
+  M.cut = null;
+  return true;
+}
+
 export function divide(E, M, G) {
   const { W, p, enemies, roller } = E;
   if (p.mode !== 'free' || !enemies.length || W.secured) {
     M.cut = null;
     return;
   }
+  if (FLOOR.hook && stumped(E, M, G)) return;
   if (!M.cut || M.thinkT <= 0) {
     M.cut = choose(E, M);
     M.thinkT = M.react;

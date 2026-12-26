@@ -24,7 +24,7 @@ export const ROAD = [
   { tell: 0.87, rest: 0.66, shot: 1.17 },
   { tell: 0.94, rest: 0.8, shot: 1.06 },
   { tell: 0.88, rest: 0.66, shot: 1.13 },
-  { tell: 0.86, rest: 0.63, shot: 1.16 },
+  { tell: 0.94, rest: 0.76, shot: 1.08 },
 ];
 
 export const TUNE = {
