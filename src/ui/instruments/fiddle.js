@@ -45,7 +45,7 @@ export const fiddle = {
     globebare: 'No glass on it. Trap it before it is dressed',
     skates: 'They cut an eight. Put a wire across it, on the line',
     skatesover: 'They are on their backs. Trap them',
-    cuckoohand: 'Its hands come home. Send one back while its face is bare',
+    cuckoohand: 'It throws its hands. Catch one and send it back',
     cuckoostrike: 'It strikes every hour but one. Stand where its hand points',
     cuckooswing: 'Let the chain wind itself round a wire',
     cuckooopen: 'Its doors are open. Trap it',
