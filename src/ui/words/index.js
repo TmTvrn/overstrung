@@ -167,6 +167,7 @@ export const TEXT = {
     farthest: 'Best wave',
     fresh: 'New best',
     again: 'Start again',
+    retry: 'Retry',
     encore: 'Encore',
     next: 'On to the',
     lap: 'Round again, harder',

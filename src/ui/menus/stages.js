@@ -2,11 +2,11 @@
 import { INSTRUMENTS, STOP_LENGTH, firstStop } from '../../shared/tour.js';
 import { encoreRecord } from '../records.js';
 import { createElement } from '../dom.js';
-import { Action, Tabs } from './menu-items.js';
+import { Action } from './menu-items.js';
 import { TEXT } from '../words/index.js';
 import { RANKS, medal } from '../medals.js';
-import { clock } from './results.js';
-import { goal, lost } from './album.js';
+import { along, instrumentTabs, turnPage } from './turning.js';
+import { clock, goal, lost } from '../words/figures.js';
 
 const words = TEXT.stages;
 
@@ -26,17 +26,7 @@ export class Stages {
     const box = createElement('div', 'ov-rows', paper);
     const rows = [];
     if (open.length > 1) {
-      const names = Object.fromEntries(open.map(({ id, name }) => [id, name]));
-      const pages = new Tabs(box, names, id =>
-        ui.turnTo(
-          new Stages(
-            ui,
-            INSTRUMENTS.findIndex(i => i.id === id),
-          ),
-        ),
-      );
-      pages.show(INSTRUMENTS[instrument].id);
-      rows.push(pages);
+      rows.push(instrumentTabs(box, open, instrument, to => ui.turnTo(new Stages(ui, to))));
     }
     createElement('p', 'ov-under', box, words.places[instrument]);
     const first = firstStop(instrument);
@@ -68,10 +58,7 @@ export class Stages {
   }
   turnPage(way) {
     const { ui, open } = this;
-    const to = (this.instrument + way + open.length) % open.length;
-    const among = ui.menu.at > 0;
-    ui.turnTo(new Stages(ui, to));
-    if (among) ui.menu.focus(ui.menu.rows[1], true);
-    ui.hear('move', open.length > 1 ? to / (open.length - 1) : 0);
+    const to = along(this.instrument, way, open.length);
+    turnPage(ui, new Stages(ui, to), to, open.length);
   }
 }

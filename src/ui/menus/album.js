@@ -1,11 +1,12 @@
 /** The cards you have collected, one to a page, and under each what you have done there. */
 import { STOP_LENGTH, TOUR } from '../../shared/tour.js';
 import { createElement } from '../dom.js';
-import { PAR, RANKS, medal } from '../medals.js';
+import { RANKS, medal } from '../medals.js';
 import { postcard } from '../post/postcard.js';
+import { clock, goal, lost } from '../words/figures.js';
 import { TEXT } from '../words/index.js';
 import { Action } from './menu-items.js';
-import { clock } from './results.js';
+import { along } from './turning.js';
 
 const words = TEXT.cards;
 
@@ -52,11 +53,7 @@ export class Album {
     const { ui } = this;
     const many = ui.records.cards.length;
     if (many < 2) return;
-    const to = (this.at + way + many) % many;
-    ui.turnTo(new Album(ui, to));
+    ui.turnTo(new Album(ui, along(this.at, way, many)));
     ui.hear('card');
   }
 }
-/** How gold is come by. */
-export const goal = id => `${words.gold} ${clock(PAR[id])}`;
-export const lost = n => (n ? `${n} ${n === 1 ? words.turn : words.turns}` : words.clean);

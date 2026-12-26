@@ -5,7 +5,7 @@ import { Menu } from './menu.js';
 import { Action, Choice } from './menu-items.js';
 import { TEXT } from '../words/index.js';
 import { tourRecord } from '../records.js';
-import { clock } from './results.js';
+import { clock } from '../words/figures.js';
 import { INSTRUMENTS, startOf } from '../../shared/tour.js';
 
 const words = TEXT.title;
