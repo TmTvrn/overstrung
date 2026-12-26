@@ -29,7 +29,7 @@ function pack(output, ...files) {
     const filename = basename(file);
     const name = /^([a-z]+)-[12]-[1-9]\d*\.wav$/.exec(filename)?.[1];
     if (!Object.hasOwn(TAKE_LIMITS, name) || entries.filter(e => e.name === name).length >= TAKE_LIMITS[name])
-      throw Error(`Invalid or excess P1 take: ${filename}`);
+      throw Error(`Invalid or excess take: ${filename}`);
     const path = realpathSync(file);
     if (seen.has(filename) || seen.has(path)) throw Error(`Duplicate take: ${filename}`);
     seen.add(filename);

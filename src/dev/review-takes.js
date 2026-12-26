@@ -28,8 +28,7 @@ async function groupsFor(files) {
     if (!files.length || files.length > 96) throw Error('Choose up to 96 takes or one pack.');
     for (const file of files) {
       const name = /^([a-z]+)-[12]-[1-9]\d*\.wav$/i.exec(file.name)?.[1].toLowerCase();
-      if (!Object.hasOwn(TAKE_LIMITS, name) || file.size > 8e6)
-        throw Error('Use priority 1 WAV names such as crack-1-1.wav.');
+      if (!Object.hasOwn(TAKE_LIMITS, name) || file.size > 8e6) throw Error('Use WAV names such as crack-1-1.wav.');
       const decoded = await ctx.decodeAudioData(await file.arrayBuffer());
       const takes = (groups[name] ??= []);
       if (takes.length >= 25) throw Error('Compare at most 25 takes per effect.');
@@ -83,7 +82,7 @@ export function review(session) {
     solo = null;
     if (run && session.W === run.world) session.quit();
     run = null;
-    session.sound?.installPriorityOne(null);
+    session.sound?.installTakes(null);
     $('now').textContent = '';
   };
   function start(all) {
@@ -99,7 +98,7 @@ export function review(session) {
       for (const [k, list] of Object.entries(groups))
         bank[k] = list.filter(t => t.label !== 'Current game').map(t => t.buffer);
     } else bank[name] = [groups[name][choice].buffer];
-    session.sound.installPriorityOne(bank);
+    session.sound.installTakes(bank);
     const seed = 2,
       wave = all || ['snip', 'blades'].includes(name) ? SCISSORS_START : BOSS_START;
     session.start({ seed, wave });

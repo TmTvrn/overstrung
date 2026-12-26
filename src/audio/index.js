@@ -47,13 +47,13 @@ export class AudioEngine {
     this.show = new Show(this);
     this.reset();
   }
-  /** Install decoded takes for future events on this engine only. Pass null to clear. */
-  installPriorityOne(bank) {
-    this.voices.priorityOne.install(bank);
+  /** Recorded takes, from here on and on this engine only. Null: its own sounds again. */
+  installTakes(bank) {
+    this.voices.takes.install(bank);
   }
   reset() {
     this.voices.stopAll();
-    this.voices.priorityOne.reset();
+    this.voices.takes.reset();
     this.dice = seededRandom(4242);
     for (const map of [this.pitches, this.enemies, this.ringing, this.brushed, this.last]) map.clear();
     this.reel = null; // the wire running out, while it does

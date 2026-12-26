@@ -14,7 +14,7 @@ import { floorStarts } from './sim/index.js';
 const ask = new URLSearchParams(location.search);
 const filming = ask.has('film');
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-const practice = local && ask.has('practice') && !ask.has('reviewP1') ? floorStarts : null;
+const practice = local && ask.has('practice') && !ask.has('takes') ? floorStarts : null;
 const $ = id => document.getElementById(id);
 const box = $('stage');
 const fixed = filming ? { quality: 'high' } : {};
@@ -134,7 +134,7 @@ if (filming) {
   await stage.areas.travel(Number(ask.get('instrument')) || 0); // a film can't be kept waiting for one
   window.film = createHarness({ session, stage, ui, fit });
 } else {
-  const review = ask.has('reviewP1') && local ? (await import('./dev/review-takes.js')).review(session) : null;
+  const review = ask.has('takes') && local ? (await import('./dev/review-takes.js')).review(session) : null;
   const loop = new GameLoop(
     () => session.paused || session.tick(review?.()),
     (k, dt) => {

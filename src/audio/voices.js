@@ -2,7 +2,8 @@
     itself is new each time, because Web Audio allows no other way. When a lane is full, the least important voice, and of those the one
     that has rung out furthest, is faded over a few milliseconds, never cut. */
 import { clamp } from '../shared/math.js';
-import { NEAREST, PriorityOne } from './samples.js';
+import { NEAREST } from './samples.js';
+import { Takes } from './takes.js';
 
 /** Voices at once, and strips kept spare so that some can fade while others begin. The wire has many, because its rings are let go
     slowly. A strip costs nothing while it is silent. */
@@ -71,7 +72,7 @@ export class Voices {
       );
     }
     this.lastTake = {};
-    this.priorityOne = new PriorityOne();
+    this.takes = new Takes();
     this.stolen = 0;
   }
   /** A free strip in the lane, making room if it has to. Null if everything sounding matters more. */
@@ -157,8 +158,8 @@ export class Voices {
     return { strip, turn: ++strip.turn };
   }
   one(name, options) {
-    // These six were single buffers. Keep their variations off the shared dice.
-    let sound = this.priorityOne.get(name) ?? this.bank.get(name);
+    // Recorded takes go round in turn: the dice are for the sounds that were always there.
+    let sound = this.takes.get(name) ?? this.bank.get(name);
     if (Array.isArray(sound)) {
       // never the same take twice running
       let i = (this.dice() * sound.length) | 0;
