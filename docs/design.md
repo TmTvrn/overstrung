@@ -60,13 +60,12 @@ Ask them of any screen before adding to it.
 The picture is always 16:9 and everything scales with it, so there are no pixels and no breakpoints. **1 unit (`--u`) is a 45th of the picture's height**: 16px at 720p, 24px at 1080p. A gap is counted in units, never in a line's own `em`, or it would change with the lettering.
 
 ## Space
-Eight steps, in three ranges. Pick the range by what the gap separates, then the step by eye.
+Seven steps, in two ranges. Pick the range by what the gap separates, then the step by eye.
 
 | Between | Steps | Such as |
 |---|---|---|
 | parts of one thing | 0.25, 0.5, 0.75, 1 | a word and its wire, a picture and its name |
 | things | 1.5, 2, 3 | two lessons, the lines and the note under them, the card's edge and its print |
-| parts of a page | 4 | the picture's edge and anything you must read |
 
 - **Outside beats inside, by about two to one.** The gap around a group is at least twice the gap within it.
 - **Groups are made with space**, not rules or boxes.
@@ -147,7 +146,7 @@ Nothing you must read comes within 2.25 units of the top or bottom of the pictur
 - A limit on trap size above 55 (the floor is about 320): traps already do most of the breaking.
 - Simulating how caught balls sit and slide, or aiming from the crook: the picture handles the first, and the second misses the cursor.
 - Letting enough lead beat the pincushion: it would teach that trapping is optional. Eight only slow its puffing by half.
-- Extra boss phases. The longer tour builds toward the original three.
+- More health for whoever goes down too soon. They get a second idea instead.
 
 ## Where it comes from
 | | What we took |

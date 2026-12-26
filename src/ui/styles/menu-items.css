@@ -21,10 +21,7 @@
   outline: none;
   color: inherit;
   text-align: left;
-  font:
-    var(--size-line) / 1 'Overstrung Text',
-    'Gill Sans',
-    sans-serif;
+  font: var(--size-line) / 1 var(--plain);
   letter-spacing: 0.01em;
   pointer-events: auto;
   cursor: pointer;

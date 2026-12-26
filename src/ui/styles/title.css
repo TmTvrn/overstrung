@@ -17,9 +17,9 @@
   font-size: var(--size-list);
   color: #d9b878;
   text-shadow:
-    0 0 0.1em #160a04,
-    0 0 0.1em #160a04,
-    0 0.05em 0.22em #160a04,
+    0 0 0.1em var(--keyline),
+    0 0 0.1em var(--keyline),
+    0 0.05em 0.22em var(--keyline),
     0 0 0.6em rgba(22, 10, 4, 0.85);
 }
 .ov-list.is-long .ov-row {
@@ -39,7 +39,7 @@
   margin-left: var(--apart);
   /* the arrows are cut shapes and have no text-shadow, so the whole of it is shaded at once */
   text-shadow: none;
-  filter: drop-shadow(0 0 0.06em #160a04) drop-shadow(0 0.05em 0.14em #160a04);
+  filter: drop-shadow(0 0 0.06em var(--keyline)) drop-shadow(0 0.05em 0.14em var(--keyline));
 }
 .ov-list .is-end {
   color: rgba(217, 184, 120, 0.45);
@@ -53,9 +53,32 @@
   white-space: nowrap;
   /* it lies where the lamp is brightest, and is small, so it is shaded closer than a line is */
   text-shadow:
-    0 0 0.12em #160a04,
-    0 0 0.12em #160a04,
-    0 0 0.12em #160a04,
-    0 0 0.4em #160a04,
+    0 0 0.12em var(--keyline),
+    0 0 0.12em var(--keyline),
+    0 0 0.12em var(--keyline),
+    0 0 0.4em var(--keyline),
     0 0 0.8em rgba(22, 10, 4, 0.8);
+}
+
+.ov-night,
+.ov-dusk {
+  position: absolute;
+  inset: 0;
+}
+.ov-night {
+  /* dark only where there is something to read: under the name, and under the list */
+  background:
+    radial-gradient(ellipse 36% 24% at 52% 33%, rgba(8, 4, 2, 0.5), transparent),
+    radial-gradient(ellipse 27% 32% at 52% 66%, rgba(8, 4, 2, 0.62), transparent),
+    radial-gradient(ellipse 90% 95% at 42% 50%, transparent 45%, rgba(6, 3, 2, 0.5));
+}
+/* the other floors are paler than the first */
+.ov-night.is-abroad {
+  background:
+    radial-gradient(ellipse 34% 22% at 56% 32%, rgba(8, 4, 2, 0.5), transparent),
+    radial-gradient(ellipse 24% 38% at 51% 62%, rgba(8, 4, 2, 0.95), rgba(8, 4, 2, 0.6) 45%, transparent),
+    radial-gradient(ellipse 90% 95% at 42% 50%, transparent 45%, rgba(6, 3, 2, 0.5));
+}
+.ov-dusk {
+  background: rgba(7, 4, 2, 0.6);
 }

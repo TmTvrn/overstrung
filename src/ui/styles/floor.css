@@ -1,0 +1,168 @@
+/* Lettering as a piano maker does it: gold leaf with a black keyline, laid straight on the soundboard, so it lies in the same
+   perspective as the floor. */
+.ov-floor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.ov-line {
+  position: absolute;
+  white-space: nowrap;
+  text-align: center;
+  will-change: opacity;
+}
+/* what was written on the floor when the card came down would show round its edges */
+.is-carded .ov-line > * {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ov-leaf {
+  position: relative;
+  display: block;
+  font-family: var(--display);
+  line-height: 1.15;
+  color: transparent;
+}
+.ov-leaf::before,
+.ov-leaf::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+}
+.ov-leaf::before {
+  color: var(--keyline);
+  -webkit-text-stroke: 0.075em var(--keyline);
+  text-shadow: 0 0.02em 0.16em rgba(20, 8, 2, 0.75);
+}
+.ov-leaf::after {
+  background: linear-gradient(174deg, #f9e2a0 18%, #dfae52 44%, #a8702a 60%, #e9c472 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* where the leaf has worn through, some of it stays: a stroke bitten right across turns an l into an i */
+  --left: linear-gradient(rgb(0 0 0 / 0.4) 0 0);
+  -webkit-mask:
+    var(--left),
+    var(--wear) 0 0 / 17em 17em;
+  mask:
+    var(--left),
+    var(--wear) 0 0 / 17em 17em;
+}
+/* the glint: a slot that slides, and in it a brighter copy that doesn't */
+.ov-glint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.1em;
+  height: 100%;
+  overflow: hidden;
+  opacity: 0.85;
+  will-change: transform;
+}
+.ov-glint .ov-leaf {
+  position: absolute;
+  will-change: transform;
+}
+.ov-bright::before {
+  display: none;
+}
+.ov-bright::after {
+  background: #fffbe2;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* The gold sizes. They are outside those in scale.css, and --text leaves them alone: these are signs, a word or two seen for a
+   moment, already larger than anything else in the picture. */
+.ov-title {
+  font-size: 7.4em;
+  letter-spacing: 0.035em;
+}
+.ov-end {
+  font-size: 9em;
+  letter-spacing: 0.02em;
+}
+.ov-why {
+  font-size: 6.4em;
+  letter-spacing: 0.02em;
+}
+.ov-wave {
+  font-size: 4.4em;
+  letter-spacing: 0.03em;
+}
+
+/* what a thing was worth: a point on the floor, and what is in it is hung from its own middle */
+.ov-worth {
+  position: absolute;
+}
+.ov-worth > div {
+  width: max-content;
+  display: grid;
+  justify-items: center;
+  font: 1.9em/1 var(--display);
+  color: #ffe2a0;
+  text-shadow:
+    0 0 0.08em var(--keyline),
+    0 0 0.08em var(--keyline),
+    0 0.06em 0.3em rgba(20, 8, 2, 0.9);
+  will-change: transform, opacity;
+}
+.ov-worth > .is-trick {
+  font-size: 2.5em;
+  color: #ffc94f;
+}
+/* one you will tell people about */
+.ov-worth > .is-huge {
+  font-size: 3.9em;
+}
+.ov-trick {
+  font-size: 0.62em;
+}
+
+/* a name on a poster: it is slapped down, so it lands from a little above the floor */
+.ov-star {
+  font-size: 7.2em;
+  letter-spacing: 0.02em;
+}
+.ov-billing {
+  font: var(--size-name) / 1.2 var(--plain);
+  letter-spacing: 0.09em;
+  color: #fbe6b4;
+  text-shadow:
+    0 0 0.09em var(--keyline),
+    0 0 0.16em var(--keyline),
+    0 0.06em 0.3em var(--keyline);
+}
+
+/* at the feet of whoever is taking a bow */
+.ov-name {
+  position: absolute;
+  font: 2.1em / 1 var(--display);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffe6ab;
+  text-shadow:
+    0 0 0.08em var(--keyline),
+    0 0 0.12em var(--keyline),
+    0 0.05em 0.25em var(--keyline),
+    0 0 0.6em rgba(22, 10, 4, 0.8);
+  transform: translate(-50%, -50%);
+}
+
+.ov-hint {
+  width: max-content;
+  max-width: calc(44 * var(--u)); /* the floor brings it nearer: seen, three fifths of the picture */
+  white-space: normal;
+  text-wrap: balance;
+  font: var(--size-name) / 1.35 var(--plain);
+  letter-spacing: 0.015em;
+  color: #fbe6b4;
+  /* close and dark first: it has to be read over a lit wire */
+  text-shadow:
+    0 0 0.09em var(--keyline),
+    0 0 0.09em var(--keyline),
+    0 0 0.16em var(--keyline),
+    0 0.06em 0.3em var(--keyline),
+    0 0 0.7em rgba(22, 10, 4, 0.8);
+}

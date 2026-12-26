@@ -1,4 +1,4 @@
-/* The études: the book, the card at the end of a piece, and what is over the picture while one is played. */
+/* The études: the book, and the card at the end of a piece. */
 .ov-pip {
   width: 1.3em;
   height: 1.3em;
@@ -35,7 +35,7 @@
   content: attr(data-n);
   width: 1.5em;
   color: var(--ink-quiet);
-  font-family: 'Overstrung Display', Georgia, serif;
+  font-family: var(--display);
 }
 .ov-spread .is-boss::before {
   color: var(--ink-red);
@@ -144,40 +144,6 @@
   display: block;
 }
 
-/* over the picture */
-/* a little shade to read it by: some rooms have lanterns up there */
-.ov-etude .ov-pip {
-  width: 1.7em;
-  height: 1.7em;
-  margin-left: 0.15em;
-}
-.ov-etude .ov-pip polygon {
-  fill: #ffcf5e;
-  stroke: #1b0c05;
-  stroke-width: 2.4;
-}
-.ov-etude .ov-pip.is-out polygon {
-  fill: rgba(20, 8, 3, 0.55);
-  stroke: #a87f47;
-  stroke-width: 1.5;
-}
-.ov-etude .ov-task {
-  font-size: var(--size-name);
-}
-.ov-etude .ov-left {
-  left: 50%;
-  top: calc(3.5 * var(--u));
-  transform: translateX(-50%);
-  font-family: 'Overstrung Text', Georgia, serif;
-  color: #ffdf9b;
-}
-.ov-etude .ov-left.is-last {
-  color: #ff9d6b;
-}
-.ov-why {
-  font-size: 6.4em;
-  letter-spacing: 0.02em;
-}
 @media (prefers-reduced-motion: reduce) {
   .ov-given .ov-pip {
     animation: none;

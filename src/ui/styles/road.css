@@ -9,7 +9,7 @@
 }
 .ov-part-plate {
   fill-rule: evenodd;
-  stroke: #2a1609;
+  stroke: var(--ink-print);
   stroke-width: 0.022;
   stroke-linejoin: round;
 }
@@ -67,13 +67,13 @@
   transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1);
   color: var(--ink);
   text-align: center;
-  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
+  font-family: var(--plain);
   /* corners cut like a parcel tag */
   clip-path: polygon(1.1em 0, calc(100% - 1.1em) 0, 100% 1.1em, 100% 100%, 0 100%, 0 1.1em);
   background:
     linear-gradient(170deg, rgba(255, 244, 214, 0.6), transparent 40%, rgba(92, 52, 20, 0.3)),
     var(--paper) 0 0 / 30em 30em,
-    #dcc597;
+    var(--stock);
 }
 .ov-tag[hidden] {
   display: none;
@@ -83,10 +83,7 @@
 }
 .ov-tag b {
   display: block;
-  font:
-    var(--size-name) / 1.1 'Overstrung Display',
-    Georgia,
-    serif;
+  font: var(--size-name) / 1.1 var(--display);
 }
 .ov-tag span {
   display: block;

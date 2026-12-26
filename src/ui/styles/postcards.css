@@ -1,4 +1,4 @@
-/* Postcards and medals. A card is drawn in its own em: whoever holds it sets the font size and the rest follows. */
+/* Postcards, on the way and in the album. A card is drawn in its own em: whoever holds it sets the font size and the rest follows. */
 .ov-postcard {
   position: relative;
   box-sizing: border-box;
@@ -48,7 +48,7 @@
   left: 1.1em;
   bottom: 0.7em;
   color: #fff3d2;
-  font-family: 'Overstrung Display', Georgia, serif;
+  font-family: var(--display);
   text-shadow:
     0 0.05em 0 #7a2a14,
     0.05em 0.1em 0 #7a2a14,
@@ -77,10 +77,7 @@
   filter: drop-shadow(0.05em 0.1em 0.1em rgba(30, 12, 4, 0.6));
 }
 .ov-postage text {
-  font:
-    5.6px 'Overstrung Display',
-    Georgia,
-    serif;
+  font: 5.6px var(--display);
   fill: #f4ead2;
 }
 .ov-art {
@@ -121,15 +118,10 @@
 }
 .ov-postmark text {
   fill: currentColor;
-  font:
-    5.4px 'Overstrung Text',
-    sans-serif;
+  font: 5.4px var(--plain);
 }
 .ov-postmark .ov-day {
-  font:
-    8.6px 'Overstrung Display',
-    Georgia,
-    serif;
+  font: 8.6px var(--display);
 }
 .ov-dear {
   display: flex;
@@ -196,9 +188,7 @@
   right: var(--space-300);
   bottom: var(--space-150);
   margin: 0;
-  font:
-    var(--size-small) / 1.35 'Overstrung Text',
-    sans-serif;
+  font: var(--size-small) / 1.35 var(--plain);
   color: #d9b878;
 }
 
@@ -238,7 +228,7 @@
   line-height: 1.3;
 }
 .ov-kept b {
-  font-family: 'Overstrung Display', Georgia, serif;
+  font-family: var(--display);
   font-size: var(--size-name);
   font-weight: normal;
 }
@@ -249,149 +239,4 @@
 }
 .ov-kept .ov-page {
   align-self: flex-end;
-}
-
-/* ── medals ─────────────────────────────────────────────────────────────── */
-.ov-medal {
-  --light: #f7d2ae;
-  --metal: #b86c3c;
-  --dark: #5e2c12;
-  --cloth: #6c190d;
-  display: block;
-  flex: none;
-  overflow: visible;
-  filter: drop-shadow(0.06em 0.12em 0.12em rgba(30, 12, 4, 0.5));
-}
-.ov-medal.is-silver {
-  --light: #ffffff;
-  --metal: #b9bcc0;
-  --dark: #55585f;
-  --cloth: #27394f;
-}
-.ov-medal.is-gold {
-  --light: #fff6c8;
-  --metal: #e2ae45;
-  --dark: #7a4c14;
-  --cloth: #14523f;
-}
-.ov-medal .ribbon {
-  fill: var(--cloth);
-}
-.ov-medal .stripe {
-  fill: var(--light);
-  opacity: 0.75;
-}
-.ov-medal .rim {
-  fill: var(--metal);
-  stroke: var(--dark);
-  stroke-width: 1;
-}
-.ov-medal .face {
-  fill: var(--metal);
-  stroke: var(--light);
-  stroke-width: 1.1;
-}
-.ov-medal .fork {
-  fill: none;
-  stroke: var(--dark);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-.ov-medal .shine {
-  fill: none;
-  stroke: var(--light);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-.ov-medal text {
-  font:
-    6.6px 'Overstrung Display',
-    Georgia,
-    serif;
-  fill: var(--dark);
-}
-/* nothing has hung here yet: only the nail and where it would be */
-.ov-medal.is-none {
-  opacity: 0.32;
-  filter: none;
-}
-.ov-medal.is-none .ribbon,
-.ov-medal.is-none .stripe,
-.ov-medal.is-none .shine,
-.ov-medal.is-none .face {
-  display: none;
-}
-.ov-medal.is-none .rim {
-  fill: none;
-  stroke-dasharray: 2.4 2.4;
-}
-/* on a line of the stage page */
-.ov-row .ov-medal {
-  height: calc(var(--mark) * 1.12);
-}
-/* hung up in the report, one after another */
-.ov-medals {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-200);
-}
-.ov-medals figure {
-  margin: 0;
-  text-align: center;
-  animation: ov-hang 0.32s cubic-bezier(0.3, 1.7, 0.5, 1) var(--late) backwards;
-}
-.ov-medals .ov-medal {
-  width: calc(3.9 * var(--u));
-  margin: 0 auto;
-}
-.ov-medals figcaption {
-  font-size: var(--size-small);
-  line-height: 1.5;
-}
-.ov-medals .is-better figcaption {
-  color: var(--ink-red);
-}
-@keyframes ov-hang {
-  from {
-    opacity: 0;
-    transform: translateY(-1.6em) rotate(-14deg);
-  }
-}
-/* and over the floor, as a stop is got through */
-.ov-prize {
-  position: absolute;
-  left: 50%;
-  top: calc(4.2 * var(--u));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--space-100);
-  white-space: nowrap;
-  color: #fbe6b4;
-  text-shadow:
-    0 0 0.1em #160a04,
-    0 0 0.16em #160a04,
-    0 0.06em 0.3em #160a04;
-}
-.ov-prize .ov-medal {
-  width: calc(4.4 * var(--u));
-  animation: ov-hang 0.32s cubic-bezier(0.3, 1.7, 0.5, 1) 0.1s backwards;
-}
-.ov-prize b {
-  display: block;
-  font:
-    var(--size-list) / 1.2 'Overstrung Display',
-    Georgia,
-    serif;
-}
-.ov-prize span {
-  font:
-    var(--size-line) / 1.2 'Overstrung Text',
-    sans-serif;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ov-medals figure,
-  .ov-prize .ov-medal {
-    animation: none;
-  }
 }

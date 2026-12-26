@@ -42,8 +42,8 @@
   flex-direction: column;
   gap: var(--space-150);
   padding: var(--space-300) var(--space-300) var(--space-200);
-  color: #2a1609;
-  font-family: 'Overstrung Text', 'Gill Sans', sans-serif;
+  color: var(--ink-print);
+  font-family: var(--plain);
   pointer-events: auto;
   cursor: default;
   /* corners cut like a parcel tag */
@@ -51,7 +51,7 @@
   background:
     linear-gradient(160deg, rgba(255, 244, 214, 0.55), transparent 32%, rgba(92, 52, 20, 0.34) 100%),
     var(--paper) 0 0 / 30em 30em,
-    #dcc597;
+    var(--stock);
 }
 /* printed rules, cut corners and all */
 .ov-card::before,
@@ -100,10 +100,7 @@
   margin: 0;
 }
 .ov-head {
-  font:
-    var(--size-head) / 1.1 'Overstrung Display',
-    Georgia,
-    serif;
+  font: var(--size-head) / 1.1 var(--display);
   text-align: center;
   letter-spacing: 0.02em;
 }

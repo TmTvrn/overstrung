@@ -34,13 +34,13 @@
   /* larger lettering takes its room from the pictures, not from the paper */
   height: max(3em, 7.7em - 2.62em * var(--text, 1));
   fill: none;
-  stroke: #2a1609;
+  stroke: var(--ink-print);
   stroke-width: 0.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .ov-plate .r {
-  fill: #2a1609;
+  fill: var(--ink-print);
   opacity: 0.75;
 }
 .ov-plate .w {
@@ -49,10 +49,10 @@
 }
 .ov-plate .f,
 .ov-plate .s {
-  fill: #2a1609;
+  fill: var(--ink-print);
 }
 .ov-plate .f + circle {
-  fill: #dcc597;
+  fill: var(--stock);
 }
 .ov-plate .g {
   opacity: 0.3;
@@ -65,10 +65,7 @@
   stroke-width: 1;
 }
 .ov-plates b {
-  font:
-    var(--size-name) / 1.1 'Overstrung Display',
-    Georgia,
-    serif;
+  font: var(--size-name) / 1.1 var(--display);
 }
 .ov-plates span {
   font-size: var(--size-small);
@@ -102,7 +99,7 @@
   padding-left: var(--space-100);
   white-space: nowrap;
   text-align: right;
-  font-family: 'Overstrung Display', Georgia, serif;
+  font-family: var(--display);
   font-size: var(--size-name);
 }
 .ov-old,
@@ -134,10 +131,7 @@
   border: 0.09em solid;
   outline: 0.035em solid;
   outline-offset: 0.09em;
-  font:
-    var(--size-head) / 1.1 'Overstrung Display',
-    Georgia,
-    serif;
+  font: var(--size-head) / 1.1 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   -webkit-mask: var(--wear) 3em 2em / 9em 9em;
