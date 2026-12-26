@@ -1,5 +1,4 @@
 /** An étude, from this side of the glass: which piece it is, how many goes you have had at it, and what a press means while it is on. */
-import { cameTo } from '../sim/etudes/index.js';
 import { FINISHES } from '../shared/finishes.js';
 
 const OFFERED = 3; // goes at one before the composer is offered
@@ -62,7 +61,6 @@ export class Recital {
       stars: E.stars,
       before,
       fresh: FINISHES.find(one => one.stars > had && one.stars <= records.stars)?.id || '',
-      came: [1, 2].map(star => cameTo(E, star)),
     };
   }
 }

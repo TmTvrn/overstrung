@@ -3,7 +3,7 @@
 import { createElement, Fade } from './dom.js';
 import { EYE } from './hud/perspective.js';
 import { INSTRUMENTS, firstStop, stopAt } from '../shared/tour.js';
-import { etudeOf } from '../sim/etudes/index.js';
+import { cameTo, etudeOf } from '../sim/etudes/index.js';
 import { layFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
 import { Announcements } from './hud/announcements.js';
 import { Billing } from './hud/billing.js';
@@ -402,7 +402,7 @@ export class UserInterface {
     const stars = starsIn(E.stars);
     this.end.write(ETUDES.well[stars]);
     this.hear('medal', stars / 3);
-    this.report = this.recital.report(E);
+    this.report = { ...this.recital.report(E), came: [1, 2].map(star => cameTo(E, star)) };
   }
   after(dt) {
     const { piece, heard } = this.recital;
