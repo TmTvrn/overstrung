@@ -12,19 +12,25 @@ import { Action, Choice, Tabs } from './menu-items.js';
 
 const PAGE = 4; // pieces
 
+/** The furthest one of those you have been to that there is any music for. */
+const lastBook = instrument => {
+  while (!BOOKS[instrument].length) instrument--;
+  return instrument;
+};
+
 export class Etudes {
   /** `at`: the piece whose line you begin on. */
-  constructor(ui, instrument = ui.records.instrument, at = '') {
+  constructor(ui, instrument = lastBook(ui.records.instrument), at = '') {
     Object.assign(this, { ui, instrument, at });
   }
   get open() {
-    return INSTRUMENTS.slice(0, this.ui.records.instrument + 1);
+    return INSTRUMENTS.slice(0, this.ui.records.instrument + 1).filter((_, i) => BOOKS[i].length);
   }
   build(paper) {
     const { ui, instrument, open } = this;
     const { records } = ui;
     createElement('h2', 'ov-head', paper, ETUDES.head);
-    const all = BOOKS.length * BOOKS[0].length * 3;
+    const all = BOOKS.reduce((n, book) => n + book.length, 0) * 3;
     createElement('p', 'ov-under', paper, `${ETUDES.under}. ${records.stars} ${ETUDES.of} ${all} stars`);
     const box = createElement('div', 'ov-rows', paper);
     const rows = [];
@@ -190,6 +196,6 @@ export class EtudeDone {
     const { records } = this.ui;
     const book = BOOKS.findIndex(pieces => pieces.some(piece => piece.id === this.id));
     const at = BOOKS[book].findIndex(piece => piece.id === this.id);
-    return BOOKS[book][at + 1]?.id || (book < records.instrument && BOOKS[book + 1]?.[0].id) || '';
+    return BOOKS[book][at + 1]?.id || (book < records.instrument && BOOKS[book + 1]?.[0]?.id) || '';
   }
 }

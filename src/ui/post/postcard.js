@@ -32,6 +32,16 @@ const STAMPS = [
     '#5b2a77',
     '<path d="M4 18C5 8 25 8 26 18z"/><path d="M12 18h6l1 10h-8z"/><circle cx="11" cy="14" r="1.7" class="gap"/><circle cx="18" cy="12.4" r="2" class="gap"/><circle cx="21" cy="16" r="1.1" class="gap"/>',
   ],
+  // a snowflake, or six bows
+  [
+    '#1f4a72',
+    [0, 60, 120, 180, 240, 300]
+      .map(
+        a =>
+          `<path transform="rotate(${a} 15 17)" d="M15 17V5.5M15 9.5l-3-2.6M15 9.5l3-2.6M15 13l-2.2-1.9M15 13l2.2-1.9" class="thin"/>`,
+      )
+      .join('') + '<circle cx="15" cy="17" r="1.7"/>',
+  ],
 ];
 function stamp(instrument, n) {
   const [ink, art] = STAMPS[instrument];

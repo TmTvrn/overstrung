@@ -20,6 +20,9 @@ export const PAR = {
   cutaway: 95,
   trapeze: 130,
   shag: 120,
+  bouts: 110,
+  scroll: 130,
+  case: 150,
 };
 const FEW = 2; // turns lost, and it is silver still
 

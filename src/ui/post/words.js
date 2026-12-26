@@ -14,6 +14,15 @@ export const CARDS = {
   cutaway: 'Dear Dice, two again! What are the odds?',
   trapeze: 'Dear Wah, yes, I heard you the first time.',
   shag: 'Dear Amp, the neighbours say hello. Loudly.',
+  bouts: 'Dear Amp, it is so quiet here. I miss you.',
+  scroll: 'Dear Snowman, I have found your head. It is fine.',
+  case: 'Dear Cuckoo, what time do you call this?',
 };
 /** Round the postmark, by instrument. */
-export const MARKS = ['WORKSHOP · BY NIGHT', 'BEACH · HIGH TIDE', 'JAPAN · BY LANTERN', 'VAN · ON THE ROAD'];
+export const MARKS = [
+  'WORKSHOP · BY NIGHT',
+  'BEACH · HIGH TIDE',
+  'JAPAN · BY LANTERN',
+  'VAN · ON THE ROAD',
+  'CABIN · SNOWED IN',
+];

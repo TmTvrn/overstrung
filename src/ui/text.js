@@ -201,6 +201,7 @@ export const TEXT = {
     dice: 'Snake Eye',
     wah: 'Wah',
     amp: 'The Amp',
+    cuckoo: 'The Cuckoo',
   },
   tuner: 'The Tuner',
   thanks: 'Thank you for playing',
@@ -217,6 +218,7 @@ export const TEXT = {
     dice: ['Snake Eyes', 'Never alone'],
     wah: ['The Wah', 'Says its own name'],
     amp: ['The Amp', 'Everything was plugged into it'],
+    cuckoo: ['The Cuckoo', 'You know what time it is'],
   },
   trapped: 'Trapped',
   /** Something done with style, and paid for (sim/tricks.js). */

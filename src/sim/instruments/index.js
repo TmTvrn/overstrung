@@ -7,5 +7,6 @@ import { piano } from './piano.js';
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { fiddle } from './fiddle.js';
 
-export const NIGHTS = [piano, ukulele, shamisen, hollow];
+export const NIGHTS = [piano, ukulele, shamisen, hollow, fiddle];

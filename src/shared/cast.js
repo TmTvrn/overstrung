@@ -11,6 +11,7 @@ export const LINES = [
   { instrument: 3, who: ['valve', 'fuzz', 'jack'] },
   { instrument: 3, who: ['dice', 'dice', 'wah'] },
   { instrument: 3, who: ['amp'] },
+  { instrument: 4, who: ['cuckoo'] },
 ];
 export const PARTS = ['key', 'husk'];
 
@@ -30,4 +31,7 @@ export const PLAYMATES = {
   cutaway: ['valve', 'thimble'],
   trapeze: ['jack', 'valve'],
   shag: ['fuzz', 'valve'],
+  bouts: ['bobbin', 'top'],
+  scroll: ['marble', 'fork'],
+  case: ['bunny', 'moth'],
 };

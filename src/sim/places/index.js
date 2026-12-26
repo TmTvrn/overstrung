@@ -14,6 +14,8 @@
 import { STOP_LENGTH } from '../../shared/tour.js';
 import { DT } from '../tuning.js';
 import { atCrossroads } from '../road/index.js';
+import { bouts } from './bouts.js';
+import { velvet } from './case.js';
 import { concert } from './concert.js';
 import { cutaway } from './cutaway.js';
 import { drum } from './drum.js';
@@ -24,6 +26,7 @@ import { path } from './path.js';
 import { pedals } from './pedals.js';
 import { pegs } from './pegs.js';
 import { plectrum } from './plectrum.js';
+import { scroll } from './scroll.js';
 import { shag } from './shag.js';
 import { soundboard } from './soundboard.js';
 import { soundhole } from './soundhole.js';
@@ -55,6 +58,9 @@ export const PLACES = {
   cutaway,
   trapeze,
   shag,
+  bouts,
+  scroll,
+  case: velvet,
 };
 
 const FIRST = [3.5, 5.5]; // seconds into an encounter before anything stirs
