@@ -440,7 +440,7 @@ export const fiddle = {
     skates(a, { mode, x, z, figS }) {
       if (mode === 'glide' && a.apart('glide', 0.52))
         a.one('shear', { vol: 0.12, rate: 1.5 * a.vary(0.1), hold: 0.3, x, z, rank: 1 });
-      if (mode === 'cut' && a.apart('cut', 0.16))
+      if (mode === 'cut' && a.apart('skatescut', 0.16))
         a.one('scrape', { vol: 0.34, rate: 1 + 0.3 * figS, hold: 0.2, x, z, lane: 'tell', rank: 2 });
       if (mode === 'spill' && a.apart('spill', 0.3)) a.one('tick', { vol: 0.24, rate: 0.7 * a.vary(), x, z, rank: 0 });
     },
