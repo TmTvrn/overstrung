@@ -44,19 +44,19 @@ export const ukulele = {
     { name: 'All Hands', groups: [['octopus']] },
 
     // Soundhole. Nowhere to be cornered, so bring your own corners.
-    { name: 'Night Light', groups: [[MIDDLE], ['jelly', 'thimble']] },
+    { name: 'Night Light', groups: [[MIDDLE], ['jelly', 'hermit']] },
     {
       name: 'Live Wire',
       groups: [
-        ['jelly', 'gecko'],
-        ['jelly', 'coconut'],
+        ['jelly', 'gecko', 'thimble'],
+        ['jelly', 'jelly', 'coconut'],
       ],
     },
     {
       name: 'Everybody In',
       groups: [
-        ['hermit', 'jelly', 'thimble'],
-        ['coconut', 'gecko', 'hermit'],
+        ['hermit', 'jelly', 'gecko', 'thimble'],
+        ['coconut', 'jelly', 'hermit', 'gecko'],
       ],
     },
     { name: 'Old Conch', groups: [['conch']] },

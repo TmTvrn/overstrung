@@ -18,7 +18,7 @@ const OUT = 1.5; // units beyond the wall that it hides,
 const IN = 1.75; // and inside it, that it comes down
 const PEEP = 1.7; // seconds it looks over the edge
 const HOP = 0.55;
-const INK = { shots: 5, open: 0.36, speed: 7.4 };
+const INK = { shots: 5, open: 0.33, speed: 9.4 };
 const ABOUT = 3.4; // seconds it spends on the floor before it has had enough
 const GRAB = { reach: 3.4, for: 1.9, walk: 3 }; // units, seconds
 const SHAKEN = 0.45;
@@ -143,6 +143,7 @@ function over(W, f) {
   if (f.mode === 'out') return become(f, 'hide');
   f.ghost = false;
   f.about = 0;
+  f.again = false;
   keepIn(f);
   become(f, 'aim');
   W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
@@ -167,8 +168,9 @@ function goHome(W, f, trapped) {
 }
 
 function squirt(W, f) {
-  for (let i = 0; i < INK.shots; i++) {
-    const a = f.face + (i - (INK.shots - 1) / 2) * INK.open;
+  const shots = INK.shots + (octopus.hp - f.hp); // it has started to take this personally
+  for (let i = 0; i < shots; i++) {
+    const a = f.face + (i - (shots - 1) / 2) * INK.open;
     shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, INK.speed * W.rules.shot, {
       from: f.id,
       ammo: 'ink',
@@ -199,6 +201,11 @@ function prowl(W, f, at) {
     return;
   }
   if (f.about > ABOUT) return goHome(W, f, false);
+  // Half way through, whatever is left in its cheeks.
+  if (!f.again && f.about > ABOUT * 0.45 && mayStrike(W, 0.9)) {
+    f.again = true;
+    return become(f, 'aim');
+  }
   let way = at;
   if (best) {
     const n = nearestOnString(f.x, f.z, best);
@@ -240,7 +247,7 @@ AMMO.ink = {
     for (const f of W.enemies) {
       const kind = ENEMIES[f.kind];
       if (f.dead || f.ghost || kind.fixed || kind.rolls) continue;
-      if (f !== first && hyp(f.x - q.x, f.z - q.z) > SPLAT.reach) continue;
+      if (f !== first && hyp(f.x - first.x, f.z - first.z) > SPLAT.reach) continue;
       f.inked = W.t + SPLAT.for;
       if (f.kind === 'octopus') silly(f, SILLY);
       else f.stun = Math.max(f.stun, SPLAT.for);

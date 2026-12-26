@@ -15,14 +15,15 @@ const FULL = 2.05;
 const FLAT = 1.1;
 const BOB = 2.3;
 const FILL = 1.7; // the warning is this many times the usual one
-const SQUAT = 0.5; // seconds between two jumps: it is looking at where you are now
-const AIR = 0.78; // seconds in each
-const JUMPS = 3;
+const SQUAT = 0.42; // seconds between two jumps: it is looking at where you are now
+const AIR = 0.7; // seconds in each
+const LEAD = 0.38; // seconds ahead of you that it aims: keep running straight and you run under it
+const JUMPS = 3; // and one more for every patch
 const TIGHT = 2.1; // seconds it sits there full, wondering what to do about it
 const LOOSE = { for: 1.7, speed: [17, 7], curl: 5.5 }; // let go: seconds, units a second from and to, radians a second
 const LIE = 3.6; // seconds flat out
 const OVER = 1.15; // seconds going over the waist
-const PEBBLES = 5;
+const PEBBLES = 7;
 const REST = [1.6, 2.4];
 
 export const puffer = {
@@ -108,10 +109,10 @@ function swell(f, to, rate) {
   f.r = f.air < 0.35 ? lerp(FLAT, EMPTY, f.air / 0.35) : lerp(EMPTY, FULL, (f.air - 0.35) / 0.65);
 }
 
-/** Up, over any wire, and down on where you were standing. */
+/** Up, over any wire, and down on where you are going. */
 function jump(W, f) {
   const p = W.player,
-    spot = { x: p.x, z: p.z, r: FULL };
+    spot = { x: p.x + p.vx * LEAD, z: p.z + p.vz * LEAD, r: FULL };
   keepIn(spot);
   f.fromX = f.x;
   f.fromZ = f.z;
@@ -148,7 +149,7 @@ function fall(W, f) {
     return letGo(W, f, Math.atan2(f.z - n.z, f.x - n.x));
   }
   if (under) hurtPlayer(W, f.x, f.z);
-  if (f.jumps < JUMPS) return become(f, 'squat');
+  if (f.jumps < JUMPS + puffer.hp - f.hp) return become(f, 'squat');
   become(f, 'tight');
   // The last one shakes the sand up.
   const at = Math.atan2(p.z - f.z, p.x - f.x);

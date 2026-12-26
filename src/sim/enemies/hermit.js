@@ -15,7 +15,7 @@ import { shoot } from '../shots.js';
 const DRESSED = { r: 1.05, hp: 2 };
 const BARE = { r: 0.62, hp: 1, run: 5, flee: 3.6, near: 4.5 };
 const SCUTTLE = 3.4;
-const SLIDE = { speed: 13.5, slow: 0.45, spent: 5 };
+const SLIDE = { speed: 14.5, slow: 0.45, spent: 5 };
 const TUCK = 1; // seconds it stays in after a knock
 const DIZZY = 1.3; // and seconds it hangs out of the door after a slide
 const HARD = 2; // a blow that shakes it out of its shell

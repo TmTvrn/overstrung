@@ -22,11 +22,11 @@ const HEALTH = 7;
 const SECOND = 4; // with this much left the second quarrel begins,
 const THIRD = 2; // and with this much the third
 const WALK = 2.1;
-const HORN = { wind: 1.5, again: 0.8, pearls: 3, pant: 2.5 }; // the warning against the usual one, seconds, shots, seconds
+const HORN = { wind: 1.65, again: 0.8, pearls: 4, pant: 2.5 }; // the warning against the usual one, seconds, shots, seconds
 const SPIN = { wind: 1.5, speed: 13.5, for: 7.5, aim: 0.35, dizzy: 2.8 }; // aim: how much of each bounce is turned your way
 const WHISTLE = { wind: 1.05, many: 2, again: 0.62, pant: 1.5 };
 const RUN = { shell: 5.6, away: 4.2, idle: 2 };
-const SHELLS = { out: 2, wash: 3.2 }; // most lying about at once, and seconds before another washes in
+const SHELLS = { out: 2, wash: 3.2, dig: 6.5 }; // most lying about at once, seconds before another washes in, and before it digs one up
 const LEAP = 0.9;
 const REST = [1.1, 1.8];
 
@@ -260,11 +260,7 @@ function looking(W, f) {
   f.r = NAKED;
   if (home && hyp(home.x - f.x, home.z - f.z) < 1.1) {
     home.dead = true;
-    f.dress = 'hat';
-    f.wait = 0.7;
-    f.toots = 0;
-    W.events.push({ type: 'hermithome', enemy: f.id, x: f.x, z: f.z });
-    return;
+    return hatOn(W, f);
   }
   const near = hyp(p.x - f.x, p.z - f.z) < 5;
   const way = home ? Math.atan2(home.z - f.z, home.x - f.x) : runAway(W, f);
@@ -275,11 +271,23 @@ function looking(W, f) {
   let out = 0;
   for (const q of W.shots) if (q.ammo === 'shell' && !q.dead) out++;
   f.wash -= DT;
+  // None it can get to, for long enough: there is always something under the sand.
+  f.bereft = home ? 0 : (f.bereft || 0) + DT;
+  if (f.bereft > SHELLS.dig) {
+    f.bereft = 0;
+    return hatOn(W, f);
+  }
   if (f.wash > 0 || out >= SHELLS.out || home) return;
   f.wash = SHELLS.wash;
   washIn(W, (p.x > 0 ? -1 : 1) * FLOOR.half * W.rand(0.3, 0.72));
 }
 
+function hatOn(W, f) {
+  f.dress = 'hat';
+  f.wait = 0.7;
+  f.toots = 0;
+  W.events.push({ type: 'hermithome', enemy: f.id, x: f.x, z: f.z });
+}
 function bareheaded(W, f, dir) {
   f.dress = 'bare';
   f.ring = 0;

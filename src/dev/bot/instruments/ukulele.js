@@ -6,11 +6,14 @@ import { coming } from '../planning.js';
 const ROLLERS = { coconut: 'roll', hermit: 'slide', conch: 'spin', husk: 'walk' };
 const WINDS = { coconut: 'aim', hermit: 'aim', conch: 'wind' };
 
+/** Now and then a thing is simply not noticed, as in ../perception.js. */
+const seen = (W, M) => f => Math.floor(f.born * 7 + W.t / 3) % 10 >= M.lapse * 10;
+
 export const ukulele = {
   perceive(E, W, M) {
     const { p, enemies } = E,
-      { react, lapse } = M;
-    const noticed = f => Math.floor(f.born * 7 + W.t / 3) % 10 >= lapse * 10;
+      { react } = M,
+      noticed = seen(W, M);
     let soon = null;
     for (const f of enemies) {
       if (WINDS[f.kind] && f.mode === WINDS[f.kind] && f.modeT > react && noticed(f)) E.charge ||= f;
@@ -28,9 +31,10 @@ export const ukulele = {
     if (E.spitter?.kind === 'jelly' || E.spitter === E.charge || E.spitter === E.mum) E.spitter = undefined;
   },
   feet(E, M, G, push) {
-    const { W, p } = E;
+    const { W, p } = E,
+      noticed = seen(W, M);
     for (const f of W.enemies) {
-      if (f.dead) continue;
+      if (f.dead || f.modeT < M.react || !noticed(f)) continue;
       const dx = p.x - f.x,
         dz = p.z - f.z,
         d = hyp(dx, dz);
