@@ -51,7 +51,7 @@ export class Character {
     this.shadowX = this.shadowZ = this.shadow = 0;
     this.high = this.posed = false;
     this.startled = 9; // seconds since a trap shut on it: less than nothing while it waits its turn
-    this.stout = this.tall = 1; // how that has pulled it about
+    this.pulledWide = this.pulledTall = 1; // how that has pulled it about
     this.worry = 0; // 0..1, somebody has marked out a trap round it
     this.hail = 99; // seconds since it was last given a cue
   }
@@ -134,14 +134,14 @@ export class Character {
     const { position: at, scale } = this.root;
     at.y += hop * 0.62;
     at.x += Math.sin(W.t * 58 + id) * 0.03 * small;
-    this.stout = 1 - hop * 0.1 + small * 0.05;
-    this.tall = 1 + hop * 0.2 - small * 0.12;
-    scale.set(scale.x * this.stout, scale.y * this.tall, scale.z * this.stout);
+    this.pulledWide = 1 - hop * 0.1 + small * 0.05;
+    this.pulledTall = 1 + hop * 0.2 - small * 0.12;
+    scale.set(scale.x * this.pulledWide, scale.y * this.pulledTall, scale.z * this.pulledWide);
   }
   /** And out of it again, before the next pose: not everybody sets their own size every time. */
   calm() {
     const { scale } = this.root;
-    scale.set(scale.x / this.stout, scale.y / this.tall, scale.z / this.stout);
-    this.stout = this.tall = 1;
+    scale.set(scale.x / this.pulledWide, scale.y / this.pulledTall, scale.z / this.pulledWide);
+    this.pulledWide = this.pulledTall = 1;
   }
 }

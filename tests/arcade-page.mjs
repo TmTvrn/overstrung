@@ -29,7 +29,7 @@ try {
     game.W.player.safe = 0;
     return task;
   });
-  assert.match(result, /Floor 1\/2.*70%/);
+  assert.match(result, /Floor 1\/3.*70%/);
   await page.evaluate(async () => {
     const { hurtPlayer } = await import('/src/sim/combat.js');
     game.W.events.length = 0;
@@ -226,7 +226,7 @@ try {
   });
   assert.deepEqual(practice, {
     stages: [
-      [10, 2, true],
+      [10, 3, true],
       [9, 0],
       [17, 3, true],
       [16, 0],
