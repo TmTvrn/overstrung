@@ -24,6 +24,7 @@ import { lightThem } from './characters/materials.js';
 import { WonGround } from './won-ground.js';
 import { House } from './house.js';
 import { Show } from './show.js';
+import { Places } from './places/index.js';
 import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
@@ -64,6 +65,7 @@ export class Stage {
       paint: this.backdrop.uniforms.paint,
       view: this.backdrop.uniforms.view,
     });
+    this.places = new Places(this, this.scene, this.effects);
     this.strings = new Strings(this.scene, rand);
     this.effects.wire = s => this.strings.drawn(s);
     this.carried = new Carried();
@@ -241,6 +243,7 @@ export class Stage {
     this.ground.reset();
     this.house.reset();
     this.show.reset();
+    this.places.reset();
   }
 
   // ── One picture ───────────────────────────────────────────────────────────
@@ -260,6 +263,7 @@ export class Stage {
     lightThem(this.show.light, camera.lens);
     effects.begin();
     const heard = W.heard || W.events;
+    this.places.pose(W, slow);
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
     characters.poseYou(W, slow, effects);
     strings.hands = characters.hands();
@@ -288,6 +292,7 @@ export class Stage {
     this.strings.on(e, W);
     this.characters.on(e, W, this.effects);
     this.effects.on(e, W);
+    this.places.on(e, W);
     this.house.on(e, W);
     this.show.on(e);
     if (e.type === 'hurt') this.sour = 1;

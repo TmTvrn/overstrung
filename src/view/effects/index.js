@@ -45,6 +45,7 @@ export class Effects extends Particles {
     );
     this.u = u;
     this.flashes = 1;
+    this.under = false;
     this.floor = new Sprites(scene, look, 2, { each: 80 });
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
     this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
@@ -114,6 +115,7 @@ export class Effects extends Particles {
 
   /** The dark right under something. */
   shade(x, z, r) {
+    if (this.under) return; // whoever it belongs to is down below the boards
     this.floor.put(SHADE, x, 0.01, z, 0, 0, 0, BLACK, 0, r, 0.62);
   }
   /** Something small and polished catching the lamp, for this picture. */

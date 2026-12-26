@@ -69,6 +69,7 @@ export class Player extends Character {
   }
   begin(x, z, face) {
     super.begin(x, z, face);
+    this.below = 0;
     this.foot.stand(x, z);
     this.eye.begin();
     this.reel =
@@ -176,12 +177,23 @@ export class Player extends Character {
     if (W.mode === 'won') win(this, w, effects);
     if (W.mode === 'lost') lose(this, w, effects);
 
+    this.ride(W, w, effects, dt);
     this.bearing(dash, dt);
     this.stand(w, hold, pull, dash, dt, effects);
     this.strike(W, w, pull, dt);
     this.turnReel(w, hold, pull, dt);
     this.eye.pose(eyes.look, eyes.x, eyes.y, eyes.lively, dt, this.dice);
     this.shine(W, w, dash, hold, pull, v, dt, effects);
+    effects.under = false;
+  }
+  /** Down a hatch or through a hole in the floor, or off it for a moment because of what a drum does. */
+  ride(W, w, effects, dt) {
+    const P = W.place;
+    const under = !!P && (P.rider > 0.25 || P.under > 0);
+    this.below = damp(this.below, under ? 1 : 0, under ? 16 : 12, dt);
+    const since = W.t - (w.hop ?? -9);
+    this.lifted = -6 * this.below + (since < 0.36 ? 1.1 * Math.sin((since / 0.36) * Math.PI) : 0);
+    effects.under = this.below > 0.15;
   }
   stringInHand(W, w) {
     if (!w.string) return null;
@@ -285,7 +297,7 @@ export class Player extends Character {
       stood = 1 - this.fallen, // toppled, it no longer balances over its foot
       leanX = (-footZ / TALL) * 0.8 * stood + pitch * 0.55,
       leanZ = (footX / TALL) * 0.8 * stood + roll * 0.6;
-    this.root.position.set(w.x, 0, w.z);
+    this.root.position.set(w.x, this.lifted, w.z);
     this.root.rotation.set(0, HALF - this.face, 0);
     this.root.scale.set(size * (1 - stretch * 0.32), size * (1 - stretch * 0.32), size * (1 + stretch));
     model.position.set(footX, foot.up / size + this.hop, footZ);

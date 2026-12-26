@@ -49,6 +49,7 @@ export class Camera {
     this.breath = new Spring(40, 6);
     this.springs = [this.back, this.kickX, this.kickZ, this.breath];
     this.shake = 1;
+    this.roll = 0; // radians: the floor is going over, and the picture with it (places/)
     this.reset();
   }
   reset() {
@@ -138,7 +139,8 @@ export class Camera {
       breath = this.breath.x,
       rattle = this.trauma * this.trauma * this.shake,
       wide = Math.min(1, lens.aspect / CAMERA.aspect);
-    this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012) / wide;
+    // A picture that is turned has to be nearer, or its corners are off the photograph.
+    this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012 + Math.abs(this.roll) * 1.6) / wide;
     const x = this.x.x + kx + Math.sin(t * 0.31) * 0.05 + rattle * 0.16 * wander(t, 1),
       z = this.z.x + kz + rattle * 0.12 * wander(t, 2);
     lens.position.set(
@@ -148,6 +150,7 @@ export class Camera {
     );
     lens.up.set(kx * 0.008, 1, 0);
     lens.lookAt(CAMERA.to[0] + x, CAMERA.to[1], CAMERA.to[2] + z);
+    if (this.roll) lens.quaternion.multiply(turn.setFromEuler(tilt.set(0, 0, this.roll)));
     if (rattle > 0)
       lens.quaternion.multiply(
         turn.setFromEuler(
