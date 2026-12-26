@@ -5,11 +5,11 @@ import { createBot } from '../../src/dev/bot/index.js';
 import { hitEnemy } from '../../src/sim/combat.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
 import { stepEnemies } from '../../src/sim/enemies/index.js';
-import { carryMarble } from '../../src/sim/enemies/piano/marble.js';
+import { ride } from '../../src/sim/enemies/rolling.js';
 import { fireString, stepStrings } from '../../src/sim/strings/weapon.js';
 import { createString } from '../../src/sim/strings/wire.js';
-import { ringSpaces, stepSpaces } from '../../src/sim/strings/chords.js';
-import { territory } from '../../src/sim/territory.js';
+import { ringSpaces } from '../../src/sim/strings/chords.js';
+import { stepTerritory } from '../../src/sim/territory.js';
 import { TrapPlan } from '../../src/view/effects/trap-plan.js';
 import { GOAL } from '../../src/shared/tour.js';
 import { FLOOR } from '../../src/shared/arena.js';
@@ -30,8 +30,7 @@ function wall(W, x, z = 0, aim = 0) {
   Object.assign(s, { mode: 'set', la: 1, lb: 1 });
   W.strings.push(s);
   W.dirty = true;
-  stepSpaces(W);
-  territory(W);
+  stepTerritory(W);
   return s;
 }
 
@@ -46,7 +45,7 @@ function wall(W, x, z = 0, aim = 0) {
   assert.equal(s.wear, 0);
   for (const by of ['arrow', 'shot', 'whip', 'chord']) assert.equal(hitEnemy(W, f, 100, 0, by), false);
   Object.assign(f, { mode: 'thrown', ghost: true, shot: 99 });
-  carryMarble(W, f);
+  ride(W, f);
   assert.ok(!f.dead && !f.ghost && f.hp === f.maxHp, 'settling a spent throw cannot finish it');
 }
 {
@@ -148,7 +147,7 @@ console.log('PASS hook flight, no re-grab and interrupted fences');
   for (let i = 0; i < 20; i++) assert.equal(wall(W, 0).mode, 'gone');
   assert.equal(W.cells, cells, 'repeating a cut cannot build up walls or duplicate pockets');
   Object.assign(f, { x: -0.2, z: 0, vx: 5.4 });
-  stepSpaces(W);
+  stepTerritory(W);
   assert.ok(f.x <= -0.59 && f.vx < 0, 'the first wall still turns glass back after the wire fades');
 }
 console.log('PASS forecasts, pocket bonus, bounded wires and permanent edges');

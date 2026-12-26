@@ -4,7 +4,7 @@ import { hyp, lerp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
 import { ENEMIES } from '../../sim/enemies/registry.js';
-import { trapSize } from '../../sim/charms.js';
+import { trapSize } from '../../sim/strings/spaces.js';
 import { TUNE } from '../../sim/tuning.js';
 
 /** Where will this pass me, and when? Null if it won't come near. */

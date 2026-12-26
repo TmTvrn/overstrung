@@ -4,7 +4,7 @@ import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
 import { become, blocked, squeezed } from './behaviour.js';
 import { separateEnemies } from './collisions.js';
-import { marbleMeetsString, runDownPlayer, carryMarble } from './piano/marble.js';
+import { meetsYourWire, runDownPlayer, ride } from './rolling.js';
 import { tossed } from '../places/bodies.js';
 import { wading } from '../road/fittings.js';
 import { NIGHTS } from '../instruments/index.js';
@@ -23,7 +23,7 @@ export function stepEnemies(W) {
     if (kind.fixed) kind.step(W, f);
     else if (f.enter > 0 && falling(W, f)) continue;
     else if (f.toss && tossed(W, f)) continue;
-    else if (f.shot) carryMarble(W, f);
+    else if (f.shot) ride(W, f);
     else move(W, f, kind);
   }
   if (W.playing.fermata) return;
@@ -73,7 +73,7 @@ function jostle(W, f, kind) {
   const dz = p.z - f.z;
   const d = hyp(dx, dz) || 1;
   const gap = f.r + p.r * 0.7;
-  if (kind.rolls && d < gap + 0.1 && marbleMeetsString(W, f, dx, dz)) return;
+  if (kind.rolls && d < gap + 0.1 && meetsYourWire(W, f, dx, dz)) return;
   if (d >= gap || (kind.rolls && runDownPlayer(W, f, dx / d, dz / d))) return;
   p.x += (dx / d) * (gap - d);
   p.z += (dz / d) * (gap - d);

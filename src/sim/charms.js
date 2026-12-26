@@ -23,9 +23,6 @@ const LEAD = 6; // to a marcato
 const TURNS = 2.7; // how near a shot has to come before a da capo sends it back
 const BACK = 21; // and how fast
 
-/** The largest space that rings. */
-export const trapSize = W => TUNE.tuned * (W.playing.forte > 0 ? 1.7 : 1) * (W.fittings.longscale ? 1.6 : 1);
-
 export function stepCharms(W) {
   const { playing } = W;
   for (const name in playing) {

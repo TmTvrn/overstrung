@@ -7,9 +7,8 @@ import { hyp, lerp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
 import { TELL, become, mayStrike } from '../behaviour.js';
-import { offRim, offWire } from '../piano/marble.js';
+import { CALM, offRim, offWire } from '../rolling.js';
 
-const CALM = 0.8; // seconds after landing before it can hurt you
 const REV = { first: 0.72, wire: 0.2, wanes: 0.07, dart: 0.17, asleep: 0.14, fast: 0.5, lead: 0.3 };
 //    first   as it lands. All of these are shares of flat out
 //    wire    what a wire gives it

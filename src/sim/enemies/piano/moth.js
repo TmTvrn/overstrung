@@ -6,7 +6,7 @@ import { clamp, hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
-import { inSmallSpace } from '../../strings/chords.js';
+import { inSmallSpace } from '../../strings/spaces.js';
 
 const FLY = { speed: 4.6, first: [1.2, 2], rest: [1.6, 2.6], land: 0.4 };
 const CHEW = { for: 2.8, bite: 0.4 }; // seconds to get through one, and between mouthfuls

@@ -15,7 +15,7 @@ import { gift } from '../../charms.js';
 import { leave } from './coconut.js';
 import { leapTo, leaping } from '../leap.js';
 import { stringOf } from '../../strings/wire.js';
-import { inSmallSpace } from '../../strings/chords.js';
+import { inSmallSpace } from '../../strings/spaces.js';
 
 const RUN = 5; // units a second along a road,
 const CROSS = 3.6; // and over the open floor to the nearest one

@@ -12,7 +12,7 @@ import { depthInside, useFloor } from '../../src/shared/arena.js';
 import { INSTRUMENTS, TOUR } from '../../src/shared/tour.js';
 import { seededRandom } from '../../src/shared/random.js';
 import { NIGHTS } from '../../src/sim/instruments/index.js';
-import { trapSize } from '../../src/sim/charms.js';
+import { trapSize } from '../../src/sim/strings/spaces.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
 import { shoot } from '../../src/sim/shoot.js';
 import { createString } from '../../src/sim/strings/wire.js';

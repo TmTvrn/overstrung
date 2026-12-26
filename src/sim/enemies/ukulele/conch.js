@@ -17,8 +17,7 @@ import { TELL, become, face, go } from '../behaviour.js';
 import { leave } from './coconut.js';
 import { cymbal } from '../piano/cymbal.js';
 import { freeShell, runAway } from './hermit.js';
-import { catchMarble } from '../piano/marble.js';
-import { bounceAbout, bowlsOver } from '../rolling.js';
+import { bounceAbout, bowlsOver, catchIt } from '../rolling.js';
 
 const DRESSED = 1.9;
 const SPUN = 1.55;
@@ -193,7 +192,7 @@ export const conch = {
   /** Heavy as a marble, and in the sling like one. */
   caught(W, f, s) {
     if (f.mode !== 'spin') return;
-    catchMarble(W, f, s, true);
+    catchIt(W, f, s, true);
   },
   settled(W, f, thrown) {
     f.vx = f.vz = 0;
