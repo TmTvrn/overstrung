@@ -8,6 +8,7 @@ export const TEXT = {
   title: {
     play: 'Play',
     stages: 'Stages',
+    road: 'The Road',
     encore: 'Encore',
     how: 'How to play',
     options: 'Options',
@@ -22,6 +23,40 @@ export const TEXT = {
     pedals: 'Everything has to pass the pinch. Starve the Dust Mother.',
     concert: 'Shelter from the crash. Then face the Metronome.',
     encore: 'How many waves can you last?',
+  },
+  /** The other way to play, and the brass parts found on it: what each is called, and what it does, in a line. */
+  road: {
+    head: 'The Road',
+    under: 'Nine stops, never the same nine. Keep what you find.',
+    go: 'Set out',
+    about: 'Different every time. Pick up a part at every stop.',
+    today: 'Today’s road',
+    todayIs: 'The same road for everyone, until midnight.',
+    shelf: 'Parts',
+    unknown: 'Not found yet',
+    notYet: 'It is out there somewhere.',
+    stop: 'Stop',
+    choose: 'Take one',
+    parts: {
+      sparepeg: ['Spare Peg', 'One more wire can stand'],
+      longscale: ['Long Scale', 'Much bigger traps, but one wire fewer'],
+      silk: ['Silk Winding', 'Whoever touches your wire wades'],
+      bumper: ['Bumper', 'Standing wires kick, and wear out sooner'],
+      shortfuse: ['Short Fuse', 'Your wires go bang when they break'],
+      catgut: ['Catgut', 'A full draw goes through everyone, then the wire snaps'],
+      stitch: ['Running Stitch', 'A dash leaves a wire behind it'],
+      plectrum: ['Plectrum', 'Dash through your own wire and it spits lead'],
+      spur: ['Spur', 'Launch yourself, and every hit gives your dash back'],
+      nutcracker: ['Nutcracker', 'Each shot you throw becomes three small ones'],
+      lodestone: ['Lodestone', 'Loose shots bend toward the wire you hold'],
+      snail: ['Snail', 'While you draw a wire, their shots crawl'],
+      pigeon: ['Homing Pigeon', 'What you parry flies to someone, and through them'],
+      anchor: ['Anchor', 'A trap drags the neighbours against its wires'],
+      sustain: ['Clapper', 'A trap goes on ringing while it holds someone'],
+      twinbarrel: ['Twin Barrels', 'A trap can load Overdrive twice'],
+      plate: ['Collection Plate', 'Every second one trapped drops a charm'],
+      piggy: ['Piggy Bank', 'Trap two at once and win back a turn of wire'],
+    },
   },
   pause: {
     head: 'Rest',
@@ -90,6 +125,7 @@ export const TEXT = {
   results: {
     head: 'Tuner’s report',
     wave: 'Wave reached',
+    stops: 'Stop reached',
     score: 'Score',
     time: 'Time',
     trapped: 'Trapped',
@@ -102,9 +138,13 @@ export const TEXT = {
     again: 'Start again',
     encore: 'Encore',
     next: 'On to the',
+    lap: 'Round again, harder',
+    setOut: 'Set out again',
     /** Stamped on the card. Won: by how little you were hurt. Lost: by how far you got. */
     won: { 0: 'Grand', 2: 'Tempered', 4: 'Upright', 99: 'Honky-tonk' },
     lost: { 2: 'Flat', 4: 'Muted', 99: 'Suspended' },
+    /** How many stops of the road are behind you. */
+    travelled: { 1: 'Stray', 4: 'Busker', 7: 'Roadie', 8: 'So close', 9: 'Headliner', 17: 'Old hand', 999: 'Legend' },
     /** An encore only ever ends one way, so it is judged by how long it went on. */
     encored: { 2: 'Piano', 4: 'Mezzo', 7: 'Forte', 999: 'Fortissimo' },
   },
@@ -117,7 +157,7 @@ export const TEXT = {
     marcato: ['Marcato', 'Next string is loaded'],
     coda: ['Coda', ''],
   },
-  end: { won: 'In tune', lost: 'Unstrung', encore: 'Bravo' },
+  end: { won: 'In tune', lost: 'Unstrung', encore: 'Bravo', road: 'Home again' },
   health: '{n} of {of} turns of wire left',
 
   hints: {
@@ -137,6 +177,7 @@ export const TEXT = {
     captain: 'Catch the sweep. Trap the Captain when it tumbles',
     conductor: 'Dodge the third bolt',
     charm: 'A trap shook a charm loose. Walk over it',
+    part: 'Walk over one of the three to fit it to your reel',
     charged: 'Trap bonus! Catch a shot. Your next throw pierces',
     gear: 'Catch a gear. Throw it to skip between two targets',
     bolt: 'Catch a bolt. Throw it into a crowd to hit them all',

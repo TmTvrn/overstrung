@@ -3,6 +3,12 @@ import { TEXT } from '../text.js';
 import { AMMO } from '../instruments/index.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
+const whereabouts = ({ lap, stop, stops }) =>
+  TEXT.road.head + (lap ? ' ' + (lap + 1) : '') + ' · ' + (stop + 1) + '/' + stops.length + '   ' + stops[stop].name;
+/** Which of the encounters at this stop. */
+const leg = ({ wave, road: { stops, stop, bill } }) =>
+  wave - stops[stop].wave + '/' + ((stops[stop + 1]?.wave ?? bill.length) - stops[stop].wave);
+
 function write(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
@@ -19,18 +25,29 @@ export class Arcade {
     this.load = createElement('span', 'ov-load', strip);
   }
   update(F) {
-    const visible = F.mode === 'play' && F.wave > F.startWave;
+    const visible = F.mode === 'play' && (F.wave > F.startWave || !!F.road?.parts.length);
     if (this.strip.hidden === visible) this.strip.hidden = !visible;
     if (!visible) return;
     const i = stopAt(F.wave);
     const { score, streak } = F.tally;
-    const stage = F.encore ? 'Encore · ' + F.wave : TOUR[i].instrument + 1 + '–' + TOUR[i].n + '   ' + TOUR[i].name;
-    const round = F.encore ? '' : '   ' + (((F.wave - 1) % STOP_LENGTH) + 1) + '/' + STOP_LENGTH;
+    const stage = F.road
+      ? whereabouts(F.road)
+      : F.encore
+        ? 'Encore · ' + F.wave
+        : TOUR[i].instrument + 1 + '–' + TOUR[i].n + '   ' + TOUR[i].name;
+    const round = F.road
+      ? F.road.parts.length
+        ? ''
+        : '   ' + leg(F)
+      : F.encore
+        ? ''
+        : '   ' + (((F.wave - 1) % STOP_LENGTH) + 1) + '/' + STOP_LENGTH;
     write(this.place, stage + round + (F.shield ? '   ·   Shield' : ''));
     write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));
     const bell = F.enemies.find(f => f.kind === 'bell');
     let task = '';
-    if (F.territory && !F.secured) {
+    if (F.road?.parts.length) task = TEXT.road.choose;
+    else if (F.territory && !F.secured) {
       const preview = F.forecast == null || F.percent === F.forecast ? '' : ' → ' + F.forecast + '%';
       task = 'Floor ' + F.round + '/' + F.rounds + '   ·   ' + F.percent + '%' + preview + ' / ' + GOAL + '%';
     } else if (F.territory) {

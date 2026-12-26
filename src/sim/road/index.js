@@ -2,6 +2,7 @@
 // every seed. Two or three encounters at each, somebody larger at the third and the sixth, and one of the four great ones at the end. Between
 // stops the floor goes quiet, three brass parts lie on it, and you walk over to one of them (fittings.js).
 // All that is only true on the road is in W.road, which on the tour is null.
+//   seed       what it was drawn from
 //   lap        0, and one more each time round
 //   stops      nine of { id, instrument, n, wave }: its floor, whose it is, which it is from 1, and the wave its first encounter is
 //   bill       the encounters, one after another: { name, groups, stop, territory?, finale? }
@@ -43,6 +44,7 @@ export function drawRoad(seed, { lap = 0, order = [] } = {}) {
   const chance = seededRandom((seed ^ 0x70ad) + lap * 7919);
   const stops = drawStops(chance);
   const road = {
+    seed,
     lap,
     stops,
     bill: [],
@@ -137,10 +139,8 @@ export function readBill(W) {
   const { road } = W;
   const wave = road.bill[W.wave];
   if (!wave) return null;
-  if (wave.stop !== road.stop) {
-    road.stop = wave.stop;
-    road.chosen = false;
-  }
+  road.stop = wave.stop;
+  road.chosen = false;
   return wave;
 }
 /** Is there a choice to be made before anybody else comes? */

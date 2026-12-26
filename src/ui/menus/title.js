@@ -55,6 +55,7 @@ export class Title {
       rows.push(play);
       if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));
     }
+    if (!ui.practice && records.beaten(0)) rows.push(new Action(list, words.road, () => ui.show('road')));
     rows.push(this.level);
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));

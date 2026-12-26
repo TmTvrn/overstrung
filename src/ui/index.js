@@ -7,13 +7,15 @@ import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
-import { Records, encoreRecord, tourRecord } from './records.js';
+import { Records, encoreRecord, roadRecord, tourRecord } from './records.js';
 import { Card } from './menus/card.js';
 import { Menu } from './menus/menu.js';
 import { Title } from './menus/title.js';
 import { firstStop, stopAt } from '../shared/tour.js';
 import { Stages } from './menus/stages.js';
 import { Pause } from './menus/pause.js';
+import { Road } from './menus/road.js';
+import { Tags } from './hud/tags.js';
 import { Options } from './menus/options.js';
 import { HowToPlay } from './menus/how-to-play.js';
 import { Results, runOf } from './menus/results.js';
@@ -31,7 +33,7 @@ const LEAST = 13; // px it may shrink to with the window
 const LARGEST = 1.4; // times the usual size, however small the window
 const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
 const HEADING = 'ov-heading';
-const CARDS = { stages: Stages, pause: Pause, options: Options, how: HowToPlay };
+const CARDS = { stages: Stages, road: Road, pause: Pause, options: Options, how: HowToPlay };
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
   constructor(root, { settings, act, practice = null }) {
@@ -56,6 +58,7 @@ export class UserInterface {
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
     this.arcade = new Arcade(root);
+    this.tags = new Tags(root);
     this.health = new Health(root);
     this.health.changed = (n, of) => (this.health.element.ariaLabel = fillIn(TEXT.health, { n, of }));
     this.titles = new Title(this, floor);
@@ -262,10 +265,11 @@ export class UserInterface {
   }
   fight(F, dt) {
     this.arcade.update(F);
+    this.tags.update(F, this.project, dt);
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
       if (e.type === 'wave') {
-        if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
+        if (!F.encore && !F.road && !F.review) this.records.reach(stopAt(e.n));
         layOnFloor(this.wave.element, FLOOR.title);
         this.wave.write(e.name);
         this.wave.want = 1;
@@ -274,6 +278,11 @@ export class UserInterface {
         this.wave.write(e.round < e.rounds ? 'Round won' : 'Floor won');
         this.wave.want = 1;
         this.named = TOLD;
+      } else if (e.type === 'fitted') {
+        this.records.find(e.kind);
+        this.wave.write(TEXT.road.parts[e.kind][0]);
+        this.wave.want = 1;
+        this.named = PLAYED;
       } else if (e.type === 'charmPlayed' && F.mode === 'play') {
         this.wave.write(TEXT.charms[e.kind][0]);
         this.wave.want = 1;
@@ -305,18 +314,22 @@ export class UserInterface {
     this.over = 1e-3;
     this.wave.want = 0;
     this.named = 0;
-    this.end.write(TEXT.end[F.encore ? 'encore' : how]);
+    this.end.write(TEXT.end[F.encore ? 'encore' : F.road && how === 'won' ? 'road' : how]);
     const won = how === 'won';
     const run = runOf(F);
-    if (won && !F.encore && !F.review) this.records.reach(firstStop(F.instrument + 1));
+    if (won && !F.encore && !F.road && !F.review) this.records.reach(firstStop(F.instrument + 1));
     // Checkpoint attempts have their own times and scores.
-    const level = F.encore
-      ? encoreRecord(this.settings.level, F.instrument)
-      : tourRecord(this.settings.level, F.startWave);
+    const level = F.road
+      ? roadRecord(this.settings.level, F.day)
+      : F.encore
+        ? encoreRecord(this.settings.level, F.instrument)
+        : tourRecord(this.settings.level, F.startWave);
     this.report = {
       won,
       run,
       encore: !!F.encore,
+      road: F.road,
+      day: F.day,
       wave: F.wave,
       instrument: F.instrument,
       ...(F.review ? { before: {}, fresh: [] } : this.records.add(level, won, run)),

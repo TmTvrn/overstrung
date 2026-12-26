@@ -358,7 +358,9 @@ export const WORLD_EVENTS = {
     a.one('knock', { vol: 0.2, rate: 1.4, x, z });
   },
   wave(a, { n = 1 }, W) {
-    if (!W.encore) n -= startOf(W.instrument || 0); // each night warms up from cold
+    if (W.road)
+      n = 1 + (n - 1) / 2; // it goes on for longer than a night, so it warms more slowly
+    else if (!W.encore) n -= startOf(W.instrument || 0); // each night warms up from cold
     a.score.wave(n - 1);
     const at = a.now;
     a.note('felt', 26, { at, vol: 0.62, lp: 1400, lane: 'score', grit: 0.8, rank: 3 });

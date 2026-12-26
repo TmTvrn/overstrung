@@ -11,13 +11,13 @@
 //   spur         as the arrow, every hit gives you the dash back
 //   nutcracker   what you throw leaves in three small pieces
 //   lodestone    their lead bends toward the wire in your hands
-//   damper       while you draw, what they have thrown crawls
-//   pitchpipe    what you parry goes straight to somebody, and out the other side
-//   undertow     a trap drags the neighbours against its wires
+//   snail        while you draw, what they have thrown crawls
+//   pigeon    what you parry goes straight to somebody, and out the other side
+//   anchor     a trap drags the neighbours against its wires
 //   sustain      a trap goes on ringing while it holds anybody
 //   twinbarrel   a trap loads overdrive twice
 //   plate        every second one trapped leaves a charm
-//   thrift       two in one trap is worth a turn of wire
+//   piggy       two in one trap is worth a turn of wire
 import { hitEnemy, mend } from '../combat.js';
 import { depthInside } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
@@ -41,13 +41,13 @@ export const FITTINGS = {
   spur: {},
   nutcracker: {},
   lodestone: {},
-  damper: {},
-  pitchpipe: {},
-  undertow: {},
+  snail: {},
+  pigeon: {},
+  anchor: {},
   sustain: { rare: true },
   twinbarrel: {},
   plate: { rare: true },
-  thrift: { rare: true },
+  piggy: { rare: true },
 };
 const RARE = 0.4; // how often a rare one is laid out, against the others
 
@@ -90,10 +90,10 @@ export function stepFittings(W) {
   for (let i = 0; i < W.events.length; i++) {
     const e = W.events[i];
     if (e.type === 'cut' && fittings.shortfuse) goOff(W, e);
-    else if (e.type === 'chord' && e.cause === 'close' && fittings.undertow) drag(W, e);
+    else if (e.type === 'chord' && e.cause === 'close' && fittings.anchor) drag(W, e);
     else if (e.type === 'die' && e.by === 'chord') trapped++;
   }
-  if (trapped > 1 && fittings.thrift) mend(W);
+  if (trapped > 1 && fittings.piggy) mend(W);
 }
 
 /** All along it, if it had landed: one cut on its way out was never made fast to anything. */
@@ -133,13 +133,13 @@ function drag(W, e) {
     const d = hyp(x - f.x, z - f.z) || 1;
     if (d > DRAG.reach + f.r) continue;
     const dir = Math.atan2(z - f.z, x - f.x);
-    hitEnemy(W, f, 1, dir, 'undertow');
+    hitEnemy(W, f, 1, dir, 'dragged');
     f.vx = Math.cos(dir) * DRAG.speed;
     f.vz = Math.sin(dir) * DRAG.speed;
     f.stun = Math.max(f.stun, DRAG.stun);
     many++;
   }
-  if (many) W.events.push({ type: 'undertow', x, z });
+  if (many) W.events.push({ type: 'dragged', x, z });
 }
 
 /** The line a dash took, made fast at both ends. It counts as one of yours. */

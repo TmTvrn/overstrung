@@ -52,6 +52,7 @@ let session = null;
 const act = {
   start: how => session.start(how),
   restart: () => session.restart(),
+  goOn: () => session.goOn(),
   resume: () => session.pause(false),
   quit: () => session.quit(),
   set: (key, value) => settings.set(key, value),

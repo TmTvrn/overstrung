@@ -7,6 +7,7 @@ import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
 import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
 import { CHARM_SHAPES, poseCharms } from './charms.js';
+import { Fittings } from './fittings.js';
 import { TAU } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
@@ -73,6 +74,7 @@ export class Effects extends Particles {
       ...Object.values(this.charms),
     ];
     this.families.push(...Object.values(this.oddments));
+    this.fittings = new Fittings(scene, solid); // it adds to its own list as it goes
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();
@@ -91,6 +93,7 @@ export class Effects extends Particles {
     this.clock.value = this.wait = 0;
     this.owed.clear();
     for (const f of this.families) f.clear();
+    for (const f of this.fittings.list) f.clear();
     this.figures.clear();
     this.chalk.clear();
   }
@@ -143,6 +146,7 @@ export class Effects extends Particles {
   }
   begin() {
     for (const f of this.families) f.begin();
+    for (const f of this.fittings.list) f.begin();
   }
   pose(W, dt, camera, lamp) {
     this.u.lamp.value.copy(lamp);
@@ -150,9 +154,11 @@ export class Effects extends Particles {
     this.chalk.pose(W, dt, this.floor);
     poseProjectiles(W, this);
     if (W.charms) poseCharms(W, this);
+    this.fittings.pose(W, this);
     this.figures.mark(this.chalk.trap.pocket, this.chalk.offer);
     this.figures.pose(W, dt, this.air, this.clock.value, this.detail);
     this.tired(W, dt);
     for (const f of this.families) f.flush(this.clock.value);
+    for (const f of this.fittings.list) f.flush(this.clock.value);
   }
 }

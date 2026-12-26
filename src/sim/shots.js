@@ -52,7 +52,7 @@ const TO = [0.5, 0.5];
 
 export function stepShots(W) {
   const hand = W.player.mode === 'hold' ? stringOf(W, W.player.string) : null;
-  const crawl = W.fittings.damper && hand?.drawn ? CRAWL : 1;
+  const crawl = W.fittings.snail && hand?.drawn ? CRAWL : 1;
   for (const q of W.shots) {
     q.age += DT;
     if (q.held) settle(W, q);
@@ -65,7 +65,7 @@ export function stepShots(W) {
     }
   }
 }
-const CRAWL = 0.4; // what a damper leaves of the speed of what they throw
+const CRAWL = 0.4; // what a snail leaves of the speed of what they throw
 /** A lodestone in the crook. It turns them; it never hurries them. */
 function bendTo(q, s) {
   const dx = s.bend[0] - q.x;
@@ -193,13 +193,13 @@ function bat(W, q, s, a, b, n) {
     q.vx *= TUNE.parry;
     q.vz *= TUNE.parry;
     q.fierce = true;
-    if (W.fittings.pitchpipe) sendHome(W, q);
+    if (W.fittings.pigeon) sendHome(W, q);
     W.hitstop = Math.max(W.hitstop, 0.03);
   } else if (!s.old) s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
 }
 
-/** In tune, it knows where it is going. */
+/** A pigeon knows where it is going. */
 function sendHome(W, q) {
   const f = nearestTo(W, q.x, q.z);
   q.charged = true;
