@@ -68,7 +68,7 @@ export class Particles {
   /** Hot bits thrown every way, leaning along (dx, dz). */
   sparks(x, z, n, power, dx = 0, dz = 0, y = HEIGHT) {
     const r = this.rand;
-    for (let i = this.many(n); i--;) {
+    for (let i = this.many(n); i--; ) {
       const a = r() * TAU,
         v = power * (0.25 + r() * 0.75),
         up = (0.2 + r()) * power * 0.55,
@@ -88,7 +88,7 @@ export class Particles {
   /** Hot bits struck off one way, like a grinder's: few, fast, and all depthInside `spread` of `dir`. */
   fan(x, y, z, dir, spread, n, power, life = 0.3) {
     const r = this.rand;
-    for (let i = this.many(n); i--;) {
+    for (let i = this.many(n); i--; ) {
       const a = dir + (r() + r() - 1) * spread,
         v = power * (0.35 + r() * 0.65);
       this.spark(
@@ -130,7 +130,7 @@ export class Particles {
   /** Spruce and walnut. */
   splinters(x, z, n, power, dx = 0, dz = 0) {
     const r = this.rand;
-    for (let i = this.many(n); i--;) {
+    for (let i = this.many(n); i--; ) {
       const a = r() * TAU,
         v = power * (0.2 + r() * 0.8),
         long = 0.09 + r() ** 2 * 0.34,
@@ -157,7 +157,7 @@ export class Particles {
   /** Bright scraps of copper, brass or glass that catch the lamp as they turn over. */
   flecks(x, y, z, n, power, dir, spread, tones, metal = 1) {
     const r = this.rand;
-    for (let i = this.many(n); i--;) {
+    for (let i = this.many(n); i--; ) {
       const a = dir + (r() * 2 - 1) * spread,
         v = power * (0.2 + r() * 0.8),
         long = 0.03 + r() ** 2 * 0.09,
@@ -241,7 +241,7 @@ export class Particles {
     const r = this.rand,
       // a drawn wire, or one still running home, is not where its ends would put it
       bent = this.wire?.(s);
-    for (let i = this.many(n); i--;) {
+    for (let i = this.many(n); i--; ) {
       const t = 0.04 + r() * 0.92,
         a = r() * TAU,
         v = r() * power;

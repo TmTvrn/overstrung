@@ -5,6 +5,7 @@
       lies       by kind: seconds its wreck is left lying, as LIES there
       stage      by type of event: (stage, e, W), lights and camera, as ../event-reactions.js
       effects    by type of event: (effects, e, W), sparks and dust, as ../effects/event-effects.js
+      ammo       by name: (shot, x, z, fresh 0..1, effects), how one that isn't plain lead is drawn, as `special` in ../effects/projectiles.js
     Only for events its own creatures cause: no name is used twice. */
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
@@ -18,3 +19,4 @@ export const BREAKUPS = gather('breakups');
 export const LIES = gather('lies');
 export const STAGE = gather('stage');
 export const EFFECTS = gather('effects');
+export const AMMO = gather('ammo');

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { GLEAM, STREAK } from './sprites.js';
+import { AMMO } from '../instruments/index.js';
 import { LEAD } from '../strings/carried.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
@@ -89,7 +90,7 @@ export function poseProjectiles(W, effects) {
       lag = q.ammo ? 0 : Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
       x = q.x - q.vx * lag,
       z = q.z - q.vz * lag;
-    if (q.ammo) special(q, x, z, new_, effects);
+    if (q.ammo) (AMMO[q.ammo] || special)(q, x, z, new_, effects);
     else if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
     else if (!q.heavy) {
       const own = q.id * 1.7,

@@ -200,6 +200,10 @@ export class Strings {
     d[o + ROW.modes + 7] += s.pull ** 2 * 0.03 * Math.sin(W.t * 82);
     d[o + ROW.modes + 4] += worn * 0.022 * Math.sin(W.t * 71 + q.phase);
     d[o + ROW.modes + 8] += worn * 0.016 * Math.sin(W.t * 93);
+    // Torn at the edges: a toad has been at it, or it is about to howl.
+    const torn = Math.min(1, s.buzz || 0) + (s.howl || 0) ** 2;
+    d[o + ROW.modes + 5] += torn * 0.07 * Math.sin(W.t * 97 + q.phase);
+    d[o + ROW.modes + 8] += torn * 0.05 * Math.sin(W.t * 131);
     d[o + ROW.hum] = wide;
     d[o + ROW.hum + 1] = q.bellies;
     d[o + ROW.hum + 2] = Math.sin(W.t * TAU * HUM + q.phase);
@@ -209,7 +213,7 @@ export class Strings {
     d[o + ROW.dent] = q.dentAt;
     d[o + ROW.dent + 1] = q.dimple();
     d[o + ROW.dent + 2] = 0.5 + q.dentT * 6;
-    d[o + ROW.dent + 3] = q.flash + q.armed * (0.3 + 0.1 * Math.sin(W.t * 5.5));
+    d[o + ROW.dent + 3] = q.flash + 0.35 * torn + q.armed * (0.3 + 0.1 * Math.sin(W.t * 5.5));
     for (let k = 0; k < 3; k++) d[o + ROW.sore + k] = q.sore[k];
     d[o + ROW.sore + 3] = clamp(q.wear);
     d[o + ROW.fly + 3] = -1;
