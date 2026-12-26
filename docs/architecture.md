@@ -64,7 +64,7 @@ assets/                what players download, made by blender/
 tests/  tools/  vendor/
 ```
 
-**What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`.
+**What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. The picture of a creature or a floor may also read the size and the shape of that same one from its file in `sim`, so that the two can't disagree. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`. And no file needs itself in a roundabout way. `tests/rules/leaning.mjs` watches all of that, and has the few exceptions.
 
 **Where to go to...**
 | | |
