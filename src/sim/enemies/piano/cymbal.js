@@ -1,13 +1,11 @@
 // The Cymbals: two plates and a temper. They shuffle about shut, and shut, nothing you throw gets in. Then they open wide, crash, and a ring
 // of sound runs out across the floor. Any wire between you and it breaks the ring; so does going through it at a dash. The crash leaves them
 // gaping and seeing stars, and that is when they can be hurt. Something thrown into the open mouth stops the crash before it comes.
-import { hurtPlayer } from '../../combat.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { sees, wayTo } from '../../../shared/arena.js';
-import { soundRun } from '../../../shared/shelter.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
-import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { ringOn, sendRing } from '../sound.js';
 
 const RING = { speed: 11.5, reach: 13, sing: 0.75 }; // units a second, units, and how hard it sets a wire swinging
 const OPEN = 1.35; // the warning is this many times the usual one: long enough to string a wire
@@ -81,43 +79,20 @@ export const cymbal = {
   },
   /** The sound goes on by itself, whatever has become of the plates since. */
   after(W, f) {
-    if (!f.ring) return;
-    const was = f.ring,
-      p = W.player;
-    f.ring += RING.speed * W.rules.shot * DT;
-    for (const s of W.strings) {
-      if (!isTaut(s)) continue;
-      const n = nearestOnString(f.ringX, f.ringZ, s);
-      if (n.d <= was || n.d > f.ring) continue;
-      // It is stopped by the wire, and the wire has it: the whole floor answers, nearest first.
-      s.amp = Math.max(s.amp, RING.sing * clamp(1.2 - n.d / RING.reach));
-      s.at = n.t;
-      W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
-    }
-    if (!f.reached && hyp(p.x - f.ringX, p.z - f.ringZ) <= f.ring) {
-      f.reached = true;
-      if (p.mode !== 'dash' && reaches(W, f)) hurtPlayer(W, f.ringX, f.ringZ);
-    }
-    if (f.ring >= RING.reach) f.ring = 0;
+    ringOn(W, f, RING.speed, RING.reach, sing);
   },
 };
 
-/** Does it get to you? A wire behind you is no help, but one you have hold of lies right against you, and counts from either side. */
-function reaches(W, f) {
-  const p = W.player,
-    dx = p.x - f.ringX,
-    dz = p.z - f.ringZ,
-    d = hyp(dx, dz) || 1,
-    held = p.mode === 'hold' && isTaut(stringOf(W, p.string)) ? 0.4 : 0;
-  return soundRun(W.strings, f.ringX, f.ringZ, dx / d, dz / d, d + held) >= d + held;
+/** It is stopped by the wire, and the wire has it: the whole floor answers, nearest first. */
+function sing(W, f, s, n) {
+  s.amp = Math.max(s.amp, RING.sing * clamp(1.2 - n.d / RING.reach));
+  s.at = n.t;
+  W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
 }
 
 function crash(W, f) {
   become(f, 'crash');
   f.gape = 0;
-  f.ring = f.r;
-  f.ringX = f.x;
-  f.ringZ = f.z;
-  f.reached = false;
+  sendRing(f);
   W.events.push({ type: 'crash', enemy: f.id, x: f.x, z: f.z });
 }

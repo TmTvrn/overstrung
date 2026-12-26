@@ -10,7 +10,6 @@ import { curtain, hitEnemy, killEnemy, lands } from '../../combat.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { shoot, spread } from '../../shoot.js';
-import { isTaut, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
 import { TELL, become, face, go } from '../behaviour.js';
@@ -19,6 +18,7 @@ import { leapFor, leaping } from '../leap.js';
 import { cymbal } from '../piano/cymbal.js';
 import { freeShell, runAway } from './hermit.js';
 import { bounceAbout, bowlsOver, catchIt } from '../rolling.js';
+import { holdsOn, sendRing } from '../sound.js';
 
 const DRESSED = 1.9;
 const SPUN = 1.55;
@@ -216,10 +216,7 @@ function blow(W, f) {
   become(f, 'blow');
   f.toots++;
   f.wind = 0;
-  f.ring = f.r;
-  f.ringX = f.x;
-  f.ringZ = f.z;
-  f.reached = false;
+  sendRing(f);
   W.events.push({ type: 'conchblow', enemy: f.id, x: f.x, z: f.z, small: f.dress === 'hat' });
 }
 function blown(W, f, hat) {
@@ -252,7 +249,7 @@ function tide(W, f) {
   if (f.tide < 0) return;
   if (was < 0) rollIn(W, f, way);
   const front = way * (f.tide - FLOOR.half);
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string)))) carry(W, p, front, way);
+  if (p.mode !== 'dash' && !holdsOn(W)) carry(W, p, front, way);
   for (const o of W.enemies) if (o !== f && !o.ghost && !o.dead && !ENEMIES[o.kind].flies?.(o)) carry(W, o, front, way);
   for (const q of W.shots) if (q.lies) carry(W, q, front, way);
   if (f.tide > FLOOR.half * 2 + TIDE.deep) f.tideWay = 0;

@@ -7,11 +7,12 @@ import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { spread } from '../../shoot.js';
-import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { isTaut, nearestOnString } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { gift } from '../../charms.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
+import { holdsOn } from '../sound.js';
 
 const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34, for: 1.35 };
 //   wide, reach  radians either side of where it faces, and how far
@@ -149,7 +150,7 @@ function gale(W, f) {
   const p = W.player,
     c = Math.cos(f.face),
     n = Math.sin(f.face);
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string)))) {
+  if (p.mode !== 'dash' && !holdsOn(W)) {
     const k = inGale(W, f, p.x, p.z) * GALE.you * DT;
     p.x += c * k;
     p.z += n * k;

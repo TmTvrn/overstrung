@@ -6,13 +6,12 @@
 import { hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { soundRun } from '../../../shared/shelter.js';
 import { spread } from '../../shoot.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
-import { isTaut, stringOf } from '../../strings/wire.js';
+import { holdsOn, openAir } from '../sound.js';
 
 const WALK = 2;
 const LEAN = 1.45; // the warning is this many times the usual one
@@ -137,8 +136,6 @@ function calm(f, k) {
   f.swell = Math.max(0, f.swell - DT * k);
   f.rock -= clamp(f.rock, -DT * k, DT * k);
 }
-/** Is there nothing between them but air? */
-const open = (W, f, o, d) => soundRun(W.strings, f.x, f.z, (o.x - f.x) / d, (o.z - f.z) / d, d) >= d;
 const BITE = 0.25; // this near, it has you
 
 /** The tide, either way. True if it has got you. */
@@ -147,7 +144,7 @@ function blow(W, f) {
     into = f.pull > 0,
     { reach } = TIDE;
   const d = hyp(p.x - f.x, p.z - f.z) || 1;
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string))) && open(W, f, p, d)) {
+  if (p.mode !== 'dash' && !holdsOn(W) && openAir(W, f, p, d)) {
     const k = (into ? TIDE.in : TIDE.out) * f.pull * clamp(1.15 - d / reach) * DT;
     p.x -= ((p.x - f.x) / d) * k;
     p.z -= ((p.z - f.z) / d) * k;
@@ -167,7 +164,7 @@ function blow(W, f) {
       W.events.push({ type: 'wahgulp', enemy: f.id, x: o.x, z: o.z });
       continue;
     }
-    if ((into && far < f.r + o.r + 0.5) || !open(W, f, o, far)) continue;
+    if ((into && far < f.r + o.r + 0.5) || !openAir(W, f, o, far)) continue;
     const k = TIDE.them * f.pull * clamp(1.2 - far / reach) * DT;
     o.x -= ((o.x - f.x) / far) * k;
     o.z -= ((o.z - f.z) / far) * k;
@@ -176,7 +173,7 @@ function blow(W, f) {
   for (const q of W.shots) {
     if (q.held || q.spent || q.dead) continue;
     const far = hyp(q.x - f.x, q.z - f.z) || 1;
-    if (far > reach || !open(W, f, q, far)) continue;
+    if (far > reach || !openAir(W, f, q, far)) continue;
     const k = TIDE.shot * f.pull * clamp(1.2 - far / reach) * DT;
     q.vx -= ((q.x - f.x) / far) * k;
     q.vz -= ((q.z - f.z) / far) * k;
