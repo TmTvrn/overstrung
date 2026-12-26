@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { Hints } from '../src/ui/hud/hints.js';
 import { TEXT } from '../src/ui/text.js';
 
-function desk() {
-  const known = new Set();
+function desk(veteran = true) {
+  const known = new Set(veteran ? ['move', 'hold', 'dash'] : []);
   const line = { want: 0, shown: 0, words: '', write: words => (line.words = words) };
   const records = { taught: n => known.has(n), teach: n => known.add(n), forget: () => known.clear() };
   const hints = new Hints(line, records, () => ({ fire: '{fire}', dash: '{dash}', move: '{move}' }));
@@ -75,5 +75,30 @@ for (const [words, happens] of [
   );
   assert.equal(hints.told.bell, 0);
   assert.equal(hints.told.ring, 1);
+}
+// The first lessons come one after another, whatever else is going on, and nothing is said twice within the minute.
+{
+  const { F, hints, known, run } = desk(false);
+  Object.assign(F, { wave: 1, offered: 1, overdrive: true, charms: [{}] });
+  F.player.vx = 0;
+  F.enemies[0].kind = 'thimble';
+  const { move, hold, catch: caught } = TEXT.hints;
+  assert.deepEqual(run(20)[0][0], move, 'first of all, to move');
+  F.player.vx = 9;
+  run(90);
+  F.offered = 0;
+  assert.equal(run(400).at(-1)[0], hold);
+  known.add('hold');
+  known.add('trap');
+  F.shots.push({ x: 1, z: 0, held: 0, mine: false });
+  assert.equal(run(1200).at(-1)[0], caught, 'and neither the charm nor the loaded throw has got in between');
+  F.shots.length = 0;
+  run(400);
+  F.shots.push({ x: 1, z: 0, held: 0, mine: false });
+  assert.equal(run(60 * 20).length, 0, 'said once, it is not said again at once');
+  assert.equal(hints.told.charm, undefined);
+  known.add('catch');
+  known.add('loose');
+  assert.equal(run(400)[0][0], TEXT.hints.charm);
 }
 console.log('PASS what cannot wait is said at once');
