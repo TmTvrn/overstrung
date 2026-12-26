@@ -115,3 +115,11 @@ export function inReach(E, star) {
   for (const fact in most) if (E.n[fact] > most[fact]) return false;
   return true;
 }
+/** What you came to in whichever part of a star you fell short of, or '' if in none. */
+export function cameTo(E, star) {
+  const { most, least } = star === 1 ? E.piece.well : E.piece.best;
+  const fact =
+    Object.keys(most || {}).find(fact => E.n[fact] > most[fact]) ||
+    Object.keys(least || {}).find(fact => E.n[fact] < least[fact]);
+  return fact ? String(+E.n[fact].toFixed(1)) : '';
+}

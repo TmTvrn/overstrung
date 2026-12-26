@@ -140,11 +140,11 @@ export class Etudes {
 
 /** A piece finished: its stars, brought down one after another, and what to play next. */
 export class EtudeDone {
-  constructor(ui, { id, stars, before, fresh }) {
-    Object.assign(this, { ui, id, stars, before, fresh });
+  constructor(ui, { id, stars, before, fresh, came }) {
+    Object.assign(this, { ui, id, stars, before, fresh, came });
   }
   build(paper) {
-    const { ui, id, stars, fresh } = this;
+    const { ui, id, stars, before, fresh, came } = this;
     const { records } = ui;
     const words = PIECES[id];
     createElement('h2', 'ov-head', paper, words.name);
@@ -156,7 +156,9 @@ export class EtudeDone {
       const mark = createElement('dt', got ? 'is-got' : '', list);
       printStars(mark, got ? 7 : 0).forEach((star, k) => k && star.remove());
       mark.append(what);
-      createElement('dd', 'ov-old', list, !got && records.etude(id) & (1 << i) ? TEXT.results.yours : '');
+      // Missed this time: is it yours already, and if not, how near were you?
+      const old = before & (1 << i) ? ETUDES.had : fillIn(ETUDES.came, { n: came[i - 1] });
+      createElement('dd', 'ov-old', list, got ? '' : old);
     });
     const box = createElement('div', 'ov-rows', paper);
     const rows = [];

@@ -28,13 +28,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   column-gap: var(--space-200);
-  background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(74, 41, 19, 0.28) 46%,
-      rgba(255, 246, 220, 0.5) 56%,
-      transparent
-    )
+  background: linear-gradient(90deg, transparent, rgba(74, 41, 19, 0.28) 46%, rgba(255, 246, 220, 0.5) 56%, transparent)
     50% / calc(1.6 * var(--u)) 100% no-repeat;
 }
 .ov-spread .ov-row::before {
@@ -149,6 +143,14 @@
 }
 
 /* over the picture */
+/* a little shade to read it by: some rooms have lanterns up there */
+.ov-etude::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(7 * var(--u));
+  background: linear-gradient(rgba(19, 8, 5, 0.66), rgba(19, 8, 5, 0.42) 45%, transparent);
+}
 .ov-etude .ov-pip {
   width: 1.7em;
   height: 1.7em;

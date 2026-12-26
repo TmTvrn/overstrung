@@ -17,6 +17,9 @@ export const ETUDES = {
   yours: 'Now you',
   retry: '{again} for another go',
   heard: '{again} for another go, {hear} to hear it played',
+  /** Against a star you just missed. */
+  came: 'You: {n}',
+  had: 'Yours already',
   foot: { play: 'Play', hear: 'Hear it played' },
   /** By stars. */
   well: ['Done', 'Done', 'Well played', 'Bravo'],
@@ -204,6 +207,7 @@ export const PIECES = {
   },
   confuoco: {
     name: 'Con Fuoco',
+    goal: 'Alight',
     line: 'Pick up what the lantern drops. Set all five alight',
     well: 'Lose no turns',
     best: 'In one throw',

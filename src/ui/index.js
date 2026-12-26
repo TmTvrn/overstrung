@@ -26,7 +26,7 @@ import { Road } from './menus/road.js';
 import { EtudeDone, Etudes } from './menus/etudes.js';
 import { EtudeStrip } from './hud/etude.js';
 import { ETUDES, PIECES } from './etudes-text.js';
-import { etudeOf } from '../sim/etudes/index.js';
+import { cameTo, etudeOf } from '../sim/etudes/index.js';
 import { FINISHES } from '../shared/finishes.js';
 import { starsIn } from './star.js';
 import { Tags } from './hud/tags.js';
@@ -36,7 +36,8 @@ import { Results, clock, runOf } from './menus/results.js';
 import { inputNames } from './input-names.js';
 import { TEXT, fillIn } from './text.js';
 
-const NAMED = 2; // seconds a wave's name stays
+const NAMED = 2; // seconds a wave's name stays,
+const PIECE_NAMED = 1.2; // and an étude's: whoever you are up against is under it
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
 /** An étude's: it is over quickly, and lost it has no card at all, only another go. */
@@ -552,7 +553,7 @@ export class UserInterface {
     layOnFloor(this.wave.element, FLOOR.title - CLEAR); // what is wanted is written under it
     this.wave.write(PIECES[id].name);
     this.wave.want = 1;
-    this.named = NAMED;
+    this.named = PIECE_NAMED;
   }
   /** ...and is over. */
   judged(won, E) {
@@ -572,7 +573,15 @@ export class UserInterface {
     const fresh = FINISHES.find(one => one.stars > had && one.stars <= records.stars)?.id || '';
     this.end.write(ETUDES.well[starsIn(E.stars)]);
     this.hear('medal', starsIn(E.stars) / 3);
-    this.report = { etude: true, won, id: E.id, stars: E.stars, before, fresh };
+    this.report = {
+      etude: true,
+      won,
+      id: E.id,
+      stars: E.stars,
+      before,
+      fresh,
+      came: [1, 2].map(star => cameTo(E, star)),
+    };
   }
   after(dt) {
     const { word, card } = this.piece ? (this.heard ? ETUDE.won : ETUDE[this.ended]) : AFTER[this.ended];

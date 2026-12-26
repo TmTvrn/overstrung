@@ -28,8 +28,10 @@ src/
     charms.js            the signs a trap shakes loose
     tricks.js            a kill with style, and what it pays
     instruments/         after the piano: each one's waves, creatures and encore
+    etudes/              little pieces: a page of each instrument's eight, what is counted (facts.js), and who says it is over (index.js)
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
+    composer/            plays the études: a script to each, and hands that only send what a player's could
     theatre.js           what goes on when nobody plays: the title's two creatures, and the curtain call. It makes a `W` of its own; no rules run
   view/                three.js
     stage.js             who goes when
@@ -115,6 +117,11 @@ The other way to play, open once the piano is won. `createWorld({ road: true })`
 `casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/road.mjs`, which won't pass without all of them.
 
 After a win `nextLap(W)` is what to pass as `road` for another lap. Today's road is an ordinary one whose seed is the date; the rules never look at a clock.
+
+## The études
+Eight little pieces to an instrument, each about one thing, open once you have been to that instrument. `createWorld({ etude: id })` puts everybody in their places and keeps the going in `W.etude`; without it nothing in `sim/etudes/` runs. A piece is one entry in its instrument's file: where, who, `goal`, `most` (more than that and it is over), and what the second star and the third want, all in facts that `facts.js` counts from the events. The words are in `ui/etudes-text.js`. Stars are kept a bit each, so they add up from one go to another, and buy finishes for the reel (`shared/finishes.js`, a coat in the character shader and nothing else).
+
+Another go is a new world with the same seed, straight away: `session.play` lets go of the trigger but not of the feet, and `AudioEngine.again` leaves the score alone. `game/composer/` has a performance of each. The tests use it to prove a piece can be done, and the game loads it when you ask to hear one played. To add a piece: an entry, its words, a performance, and `tests/etudes.mjs`, which won't pass without all of them.
 
 ## The world
 An old concert grand, lid up, half restrung, at night in a restorer's workshop. One warm work lamp from the upper left, cold window light from behind right. Seen from a thumb's height scaled up: gilded cast iron, amber spruce with real grain, moth-eaten crimson felt, copper-wound bass strings, blued steel pins, brass, black lacquer, a century of dust.

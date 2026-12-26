@@ -58,7 +58,8 @@ export class EtudeStrip {
     const now = Math.min(many, Math.max(Math.floor(n[goal]), LIVE[goal] ? n[LIVE[goal]] : 0));
     if (now !== this.now) {
       this.now = now;
-      this.task.textContent = many > 1 ? `${FACTS[goal].goal}   ${now} / ${many}` : FACTS[goal].goal;
+      this.task.textContent =
+        many > 1 ? `${words.goal || FACTS[goal].goal}   ${now} / ${many}` : words.goal || FACTS[goal].goal;
     }
     if (this.limit) {
       const spare = Math.max(0, Math.ceil(piece.most[this.limit] - n[this.limit]));
