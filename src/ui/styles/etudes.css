@@ -1,0 +1,188 @@
+/* The études: the book, the card at the end of a piece, and what is over the picture while one is played. */
+.ov-pip {
+  width: 1.3em;
+  height: 1.3em;
+  overflow: visible;
+}
+.ov-pip polygon {
+  fill: #c98a22;
+  stroke: #4a2709;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.ov-pip.is-out polygon {
+  fill: none;
+  stroke: rgba(42, 22, 9, 0.5);
+  stroke-width: 1.4;
+}
+
+/* the book: two facing pages, and the fold between them */
+.ov-card.ov-etudes {
+  --wide: calc(28em + 24em * var(--text, 1));
+  gap: var(--space-100);
+}
+.ov-etudes > .ov-under {
+  margin-top: calc(var(--space-25) - var(--space-100));
+}
+.ov-spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-200);
+  background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(74, 41, 19, 0.28) 46%,
+      rgba(255, 246, 220, 0.5) 56%,
+      transparent
+    )
+    50% / calc(1.6 * var(--u)) 100% no-repeat;
+}
+.ov-spread .ov-row::before {
+  content: attr(data-n);
+  width: 1.5em;
+  color: var(--ink-quiet);
+  font-family: 'Overstrung Display', Georgia, serif;
+}
+.ov-spread .is-boss::before {
+  color: var(--ink-red);
+}
+.ov-pips {
+  display: flex;
+  gap: 0.1em;
+  font-size: var(--size-small);
+}
+.ov-reel .ov-label {
+  flex: none;
+  margin-right: var(--space-100);
+}
+.ov-reel .ov-choice {
+  margin-left: auto;
+  width: 13em;
+}
+.ov-reel-print {
+  height: var(--mark);
+  overflow: visible;
+}
+.ov-etudes .ov-note {
+  display: none;
+}
+/* as tall for one as for another, or the card would jump as you go down it */
+.ov-piece {
+  box-sizing: border-box;
+  height: calc(4.6 * var(--size-line));
+  padding-top: var(--space-75);
+  border-top: calc(0.07 * var(--u)) solid rgba(42, 22, 9, 0.4);
+  text-align: center;
+}
+.ov-asked {
+  margin: 0;
+  font-size: var(--size-line);
+  line-height: 1.3;
+}
+.ov-marks {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-200);
+  margin-top: var(--space-50);
+  font-size: var(--size-small);
+  color: var(--ink-quiet);
+}
+.ov-mark,
+.ov-asks dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+/* the end of a piece */
+.ov-given {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-100);
+}
+.ov-given .ov-pip {
+  width: 5.4em;
+  height: 5.4em;
+  animation: ov-given 0.24s var(--late) cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.ov-given .ov-pip:nth-child(2) {
+  transform: translateY(-0.7em);
+  --lift: -0.7em;
+}
+.ov-given .ov-pip polygon {
+  fill: #d59a2f;
+  stroke-width: 0.9;
+}
+.ov-given .is-out polygon {
+  fill: rgba(42, 22, 9, 0.09);
+  stroke-width: 0.6;
+}
+@keyframes ov-given {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lift, 0)) scale(2.1) rotate(-25deg);
+  }
+}
+.ov-asks {
+  grid-template-columns: 1fr auto;
+}
+.ov-asks dt {
+  color: var(--ink-quiet);
+}
+.ov-asks .is-got {
+  color: var(--ink);
+}
+.ov-results .is-worn {
+  color: var(--ink-red);
+}
+.ov-card.is-etude {
+  --wide: calc(20em + 15em * var(--text, 1));
+  gap: var(--space-150);
+}
+.is-etude .ov-rows {
+  align-self: stretch;
+  width: auto;
+  min-height: 0;
+}
+.ov-card.is-etude .ov-note {
+  display: block;
+}
+
+/* over the picture */
+.ov-etude .ov-pip {
+  width: 1.7em;
+  height: 1.7em;
+  margin-left: 0.15em;
+}
+.ov-etude .ov-pip polygon {
+  fill: #ffcf5e;
+  stroke: #1b0c05;
+  stroke-width: 2.4;
+}
+.ov-etude .ov-pip.is-out polygon {
+  fill: rgba(20, 8, 3, 0.55);
+  stroke: #a87f47;
+  stroke-width: 1.5;
+}
+.ov-etude .ov-task {
+  font-size: var(--size-name);
+}
+.ov-etude .ov-left {
+  left: 50%;
+  top: calc(3.5 * var(--u));
+  transform: translateX(-50%);
+  font-family: 'Overstrung Text', Georgia, serif;
+  color: #ffdf9b;
+}
+.ov-etude .ov-left.is-last {
+  color: #ff9d6b;
+}
+.ov-why {
+  font-size: 6.4em;
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-given .ov-pip {
+    animation: none;
+  }
+}

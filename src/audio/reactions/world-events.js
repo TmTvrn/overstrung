@@ -391,7 +391,13 @@ export const WORLD_EVENTS = {
     a.one('scrape', { vol: 0.14 + Math.min(n, 12) * 0.03, lane: 'score' });
   },
   /** Everything stops, the room is damped, and into the silence one soft note. */
-  won(a) {
+  /** An étude is no louder for being another go. It starts as warm as its place in the book. */
+  etude(a, { n }) {
+    a.score.heat = n < 4 ? 0 : n < 7 ? 1 : 2;
+  },
+  won(a, e, W) {
+    if (W.etude) return; // the medal says it
+
     const REST = 3.4;
     a.score.off = true;
     a.mixer.silence(0.08);
@@ -401,7 +407,8 @@ export const WORLD_EVENTS = {
     a.note('felt', 38, { at: at + 0.01, vol: 0.42, lp: 1800, lane: 'last', rank: 3 });
     a.note('felt', 57, { at: at + 0.03, vol: 0.26, lp: 2200, lane: 'last', rank: 3 });
   },
-  lost(a) {
+  lost(a, e, W) {
+    if (W.etude) return void a.one('spang', { vol: 0.4, rate: 0.8 });
     a.score.off = true;
     a.mixer.silence(0.15);
     a.one('spang', { vol: 0.75, rate: 0.62, lane: 'last', rank: 3 });

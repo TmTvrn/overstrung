@@ -1,6 +1,7 @@
 /** What you have managed before, by difficulty, and what you have already been taught. Kept in the browser; if it won't keep things,
     they are remembered until the page closes. */
 import { RANKS, medalOf } from './medals.js';
+import { starsIn } from './star.js';
 import { BOSS_START, TOUR, firstStop } from '../shared/tour.js';
 const PLACE = 'overstrung.records';
 // Earlier records predate multi-round territory and its scoring bonuses.
@@ -109,6 +110,27 @@ export class Records {
   find(kind) {
     if (this.found.includes(kind)) return;
     this.all.found = [...this.found, kind];
+    this.keep();
+  }
+  // ── the études ────────────────────────────────────────────────────────────
+  /** The stars a piece has given you: a bit for each. */
+  etude(id) {
+    return this.all.etudes?.[id] || 0;
+  }
+  /** Each star may be had on its own, so they add up from one go to another. */
+  star(id, bits) {
+    this.all.etudes = { ...this.all.etudes, [id]: this.etude(id) | bits };
+    this.keep();
+  }
+  get stars() {
+    return Object.values(this.all.etudes || {}).reduce((sum, bits) => sum + starsIn(bits), 0);
+  }
+  /** What your reel is done over in: shared/finishes.js. */
+  get reel() {
+    return this.all.reel || 'brass';
+  }
+  set reel(id) {
+    this.all.reel = id;
     this.keep();
   }
   won(level) {

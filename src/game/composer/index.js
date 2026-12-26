@@ -1,6 +1,7 @@
 // Every étude as whoever wrote it would play it. What the tests are run against, and what "Hear it" on the page plays.
 import { step } from '../../sim/world.js';
 import { Hands } from './hands.js';
+export { Hands };
 import { piano } from './piano.js';
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';

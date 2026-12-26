@@ -77,7 +77,7 @@ export class Music {
 
   // ── keeping time ──────────────────────────────────────────────────────────
   hear(W, dt) {
-    if (this.off || (W.mode !== 'play' && W.mode !== 'title')) {
+    if (this.off || (W.mode !== 'play' && W.mode !== 'title' && !W.etude)) {
       this.drone.volume(0, this.audio.now, 0.1);
       return;
     }

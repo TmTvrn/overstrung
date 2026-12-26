@@ -192,10 +192,11 @@ export class Voices {
   stop(voice, k = 0.04) {
     if (voice && voice.strip.turn === voice.turn) this.fade(voice.strip, this.ctx.currentTime, k);
   }
-  stopAll() {
+  /** `but`: a lane to leave alone. */
+  stopAll(but) {
     const now = this.ctx.currentTime;
     for (const name in this.lanes) {
-      if (name === 'ui') continue;
+      if (name === 'ui' || name === but) continue;
       for (const strip of this.lanes[name]) this.fade(strip, now, 0.03);
     }
   }

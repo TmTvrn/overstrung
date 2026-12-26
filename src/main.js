@@ -57,6 +57,12 @@ const act = {
   resume: () => session.pause(false),
   quit: () => session.quit(),
   bows: then => session.bows(then),
+  hear: etude => session.hear(etude),
+  book: () => session.book(),
+  wear: id => {
+    ui.records.reel = id;
+    stage.characters.wear(id);
+  },
   set: (key, value) => settings.set(key, value),
   fullscreen: () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
@@ -106,6 +112,7 @@ try {
   for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => location.reload(), { once: true });
   sorry('Part of the piano went missing on the way here. Press any key to try again.', e);
 }
+stage.characters.wear(ui.records.reel);
 session = new Session({ stage, ui, input, rumble, settings });
 session.wake = filming ? null : wake;
 settings.tell(s => {

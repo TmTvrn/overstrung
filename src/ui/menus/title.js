@@ -58,6 +58,7 @@ export class Title {
       rows.push(play);
       if (records.farthest || records.wonAny) {
         rows.push(new Action(list, words.stages, () => ui.show('stages')));
+        rows.push(new Action(list, words.etudes, () => ui.show('etudes')));
         rows.push(new Action(list, words.cards, () => ui.show('cards')));
         if (records.bowed) rows.push(new Action(list, words.bows, () => ui.act.bows(() => ui.act.quit())));
       }

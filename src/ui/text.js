@@ -8,6 +8,7 @@ export const TEXT = {
   title: {
     play: 'Play',
     stages: 'Stages',
+    etudes: 'Études',
     road: 'The Road',
     cards: 'Postcards',
     bows: 'Curtain call',
@@ -277,6 +278,7 @@ export const TEXT = {
   hands: {
     keys: { fire: 'the mouse button', pick: 'Enter', back: 'Esc' },
     pad: { xbox: ['A', 'B', 'RT'], sony: ['Cross', 'Circle', 'R2'], nintendo: ['B', 'A', 'ZR'] },
+    hear: { xbox: 'Y', sony: 'Triangle', nintendo: 'X' },
     shoulders: { xbox: ['LB', 'RB'], sony: ['L1', 'R1'], nintendo: ['L', 'R'] },
     stick: 'Left stick',
   },

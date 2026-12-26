@@ -16,7 +16,8 @@ const FACTS = {
   chimes: 0, // ...and rung again by hand
   throws: 0, // of anything
   thrown: 0, // how much, in all
-  handful: 0, // most in one throw
+  handful: 0, // most in one throw,
+  load: 0, // and in the wire just now
   catches: 0,
   bats: 0, // turned back by a wire
   parries: 0, // ...at the last instant
@@ -201,6 +202,7 @@ export function count(W, n) {
     }
   }
   skip(W, n, p);
+  n.load = (p.mode === 'hold' && stringOf(W, p.string)?.loads) || 0;
   let bare = 0;
   for (const f of W.enemies) if (f.bare && !f.dead) bare++;
   n.homeless = Math.max(n.homeless, bare);
