@@ -39,9 +39,12 @@ const FACTS = {
   skipped: 0, // times over the Metronome's arm,
   side: 0, // ...and which side of it you are
   flung: 0,
-  capped: 0,
+  popped: 0,
+  hatted: 0, // heads that have had a bowl on them,
+  hats: 0, // and most at once
+  out: 0, // 1: nothing left to throw
   homeless: 0, // most hermits without a shell at once
-  sparked: 0, // shots gone through a live wire
+  lit: 0, // downed by what went through a live wire
   inked: 0,
   dizzy: 0,
   gales: 0,
@@ -109,11 +112,15 @@ const NEWS = {
     n.spree = Math.max(n.spree, volley.downed || 0);
     if (hyp(e.x - volley.x, e.z - volley.z) > FAR) n.far++;
     else n.near++;
+    if (volley.lit) n.lit++;
     if (volley.buzz) n.buzzed++;
   },
   geckoflung: n => n.flung++,
-  bowlcap: n => n.capped++,
-  jellyspark: n => n.sparked++,
+  pufferpop: n => n.popped++,
+  bowlcap: hat,
+  jellyspark(n, e, W) {
+    for (const q of W.shots) if (q.charged && q.volley) q.volley.lit = true;
+  },
   octoink: n => n.inked++,
   topDizzy: n => n.dizzy++,
   fanBlow: n => n.gales++,
@@ -141,6 +148,18 @@ function struckBy(W, e) {
     if (d < least) [best, least] = [q, d];
   }
   return best;
+}
+
+function hat(n, e, W) {
+  let now = 0;
+  for (const f of W.enemies) {
+    if (f.id === e.enemy && !f.hatted) {
+      f.hatted = true;
+      n.hatted++;
+    }
+    if (f.capped > W.t) now++;
+  }
+  n.hats = Math.max(n.hats, now);
 }
 
 export function count(W, n) {
