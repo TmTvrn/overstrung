@@ -30,13 +30,22 @@ export function conchModel() {
         k = (1 - t) ** 1.45,
         fat = 1.16 * (1 - t) ** 1.3,
         out = 0.72 * k + fat * 0.84,
-        v = new T.Vector3(Math.sin(a) * out, 2.35 * (1 - (1 - t) ** 1.2) + fat * 0.5, Math.cos(a) * out).applyMatrix4(lying);
+        v = new T.Vector3(Math.sin(a) * out, 2.35 * (1 - (1 - t) ** 1.2) + fat * 0.5, Math.cos(a) * out).applyMatrix4(
+          lying,
+        );
       if (v.y < -0.4) continue;
       add(ball(0.24 * k + 0.05), INK.STRIPE, v.x, v.y, v.z);
     }
     // The great pink lip, flared to one side, as they have.
     add(new T.TorusGeometry(0.9, 0.24, 12, 40).scale(1.12, 0.94, 1), INK.PINK, 0.12, -0.16, 1.02);
-    add(horn(t => [0.75 + 0.62 * Math.sin(t * Math.PI), -0.85 + 1.75 * t, 0.98 - 0.25 * Math.sin(t * Math.PI)], t => 0.16 + 0.22 * Math.sin(t * Math.PI), { steps: 14, sides: 12, flat: 0.7 }), INK.PINK);
+    add(
+      horn(
+        t => [0.75 + 0.62 * Math.sin(t * Math.PI), -0.85 + 1.75 * t, 0.98 - 0.25 * Math.sin(t * Math.PI)],
+        t => 0.16 + 0.22 * Math.sin(t * Math.PI),
+        { steps: 14, sides: 12, flat: 0.7 },
+      ),
+      INK.PINK,
+    );
     add(ball(0.86, 0.72, 0.18), INK.THROAT, 0.12, -0.16, 0.92);
   });
   part(shell, 'crown', 0, 0, 0, add => {
@@ -59,20 +68,38 @@ export function conchModel() {
   const crab = part(scene, 'crab', 0, 0.72, 0.72, add => {
     add(ball(0.72, 0.5, 0.62), INK.CORAL);
     add(ball(0.56, 0.3, 0.32), INK.PEACH, 0, -0.12, 0.38);
-    add(horn(t => [0.2 * Math.sin(t * 5), 0.03 + 0.28 * t, -0.4 - 0.62 * t], t => 0.42 * (1 - t) + 0.12, { steps: 9, sides: 12 }), INK.PEACH);
+    add(
+      horn(
+        t => [0.2 * Math.sin(t * 5), 0.03 + 0.28 * t, -0.4 - 0.62 * t],
+        t => 0.42 * (1 - t) + 0.12,
+        { steps: 9, sides: 12 },
+      ),
+      INK.PEACH,
+    );
     for (const side of [-1, 1]) add(ball(0.14, 0.09, 0.08), INK.PINK, side * 0.46, 0.06, 0.5);
   });
   part(crab, 'eyes', 0, 0.3, 0.3, add => stalks(add, 1.75, INK.CORAL, 0.3));
   // White, thick, and never still.
   for (const side of [-1, 1])
-    part(crab, side < 0 ? 'browL' : 'browR', side * 0.38, 1.24, 0.52, add => {
-      for (let i = 0; i < 5; i++) add(ball(0.13 - 0.012 * i, 0.09, 0.11), INK.GREY, side * (i * 0.1 - 0.17), 0.03 * Math.sin(i * 1.4), 0.02 * (i % 2));
+    part(crab, side < 0 ? 'browL' : 'browR', side * 0.4, 1.36, 0.5, add => {
+      for (let i = 0; i < 5; i++)
+        add(
+          ball(0.17 - 0.014 * i, 0.12, 0.14),
+          INK.GREY,
+          side * (i * 0.13 - 0.22),
+          0.03 * Math.sin(i * 1.4),
+          0.02 * (i % 2),
+        );
     });
-  part(crab, 'tache', 0, 0.06, 0.66, add => {
+  part(crab, 'tache', 0, 0.12, 0.72, add => {
     for (const side of [-1, 1])
       for (let i = 0; i < 3; i++)
         add(
-          horn(t => [side * (0.04 + (0.42 + 0.06 * i) * t), 0.05 - 0.07 * i - 0.24 * t * t + 0.16 * t ** 4, 0.06 - 0.1 * t], t => 0.1 * Math.sin(0.35 + t * 2.6) + 0.015, { steps: 9, sides: 8 }),
+          horn(
+            t => [side * (0.04 + (0.6 + 0.08 * i) * t), 0.05 - 0.07 * i - 0.24 * t * t + 0.16 * t ** 4, 0.06 - 0.1 * t],
+            t => 0.14 * Math.sin(0.35 + t * 2.6) + 0.015,
+            { steps: 9, sides: 8 },
+          ),
           INK.GREY,
         );
   });
@@ -85,7 +112,14 @@ export function conchModel() {
   for (let i = 0; i < LEGS; i++) {
     const side = i % 2 ? 1 : -1;
     part(crab, `leg${i}`, side * 0.58, -0.1, 0.2 - (i >> 1) * 0.32, add => {
-      add(horn(t => [side * 0.95 * t, 0.42 * Math.sin(t * 2.6) - 0.62 * t * t, -0.09 * i * t], t => 0.14 * (1 - t) + 0.05, { steps: 9, sides: 8 }), INK.CORALDARK);
+      add(
+        horn(
+          t => [side * 0.95 * t, 0.42 * Math.sin(t * 2.6) - 0.62 * t * t, -0.09 * i * t],
+          t => 0.14 * (1 - t) + 0.05,
+          { steps: 9, sides: 8 },
+        ),
+        INK.CORALDARK,
+      );
     });
   }
   // Too small by a long way. It wears it anyway.

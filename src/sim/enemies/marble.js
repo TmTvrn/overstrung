@@ -173,6 +173,7 @@ export function catchMarble(W, f, s, anyway) {
   if (own && !anyway) return own(W, f, s);
   const p = W.player;
   const q = shoot(W, f.x, f.z, 0, 0, { r: f.r, heavy: true, held: s.id, enemy: f.id });
+  q.called = f.kind; // it may not be a marble
   s.loads++;
   s.amp = 0.6;
   p.vx += f.vx * 0.35;

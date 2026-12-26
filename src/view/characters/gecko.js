@@ -32,6 +32,16 @@ export class Gecko extends Character {
   }
   pose(f, W, dt, effects) {
     this.follow(f, dt);
+    // The rules hang it at the side of a wire. It would rather be seen on top.
+    const s = f.road > 0 && W.strings.find(o => o.id === f.road);
+    if (s) {
+      const ex = (s.b[0] - s.a[0]) / s.L,
+        ez = (s.b[1] - s.a[1]) / s.L,
+        off = (f.x - s.a[0]) * -ez + (f.z - s.a[1]) * ex,
+        k = clamp(this.rise.x / HEIGHT);
+      this.root.position.x += ez * off * k;
+      this.root.position.z -= ex * off * k;
+    }
     const silly = f.stun > 0 || f.mode === 'reel' ? 1 : 0,
       wind = smooth(f.wind || 0),
       size = f.r / RADIUS,
@@ -50,7 +60,11 @@ export class Gecko extends Character {
       { body, throat, head, eyes, tongue, tail0, tail1, tail2 } = this.part;
     this.root.scale.setScalar(size * 1.12);
     this.root.position.y = this.up + Math.max(0, this.rise.x) + 0.55 * over * size;
-    this.model.rotation.set(-0.16 * wind + this.bz * 0.3, 0.16 * silly * Math.sin(this.age * 5), over * Math.PI * 0.94 - this.bx * 0.4);
+    this.model.rotation.set(
+      -0.16 * wind + this.bz * 0.3,
+      0.16 * silly * Math.sin(this.age * 5),
+      over * Math.PI * 0.94 - this.bx * 0.4,
+    );
     this.model.scale.set(1 + 0.16 * full, 1 - this.sunk * 0.2, 1 - 0.05 * wind);
     body.set(0, snake, 0);
     const gulp = Math.max(0, this.gulp.x);
@@ -80,7 +94,10 @@ export class Gecko extends Character {
       );
     }
     const wave = this.wag.x * 0.5,
-      swish = (0.12 + 0.24 * pace) * Math.sin(run - 0.9) + 0.2 * Math.sin(this.age * 1.3) * (1 - pace) + 0.3 * wind * Math.sin(this.age * 15);
+      swish =
+        (0.12 + 0.24 * pace) * Math.sin(run - 0.9) +
+        0.2 * Math.sin(this.age * 1.3) * (1 - pace) +
+        0.3 * wind * Math.sin(this.age * 15);
     tail0.set(0.1 + 0.25 * wind, -snake + wave * 0.5 + swish * 0.5 + 0.4 * kick * 0.5, 0);
     tail1.set(0.08 + 0.3 * wind, wave * 0.8 + swish + 0.35 * kick, 0);
     tail2.set(0.12 + 0.3 * wind, wave + swish * 1.5 + 0.35 * kick, 0);

@@ -34,14 +34,31 @@ export function octopusModel() {
     // Mask pushed up on its brow.
     add(new T.TorusGeometry(0.3, 0.085, 8, 26).scale(1.55, 0.82, 1).rotateX(-0.95), INK.GOLD, 0, 0.42, 0.44);
     add(ball(0.42, 0.05, 0.22).rotateX(0.62), INK.AQUAPALE, 0, 0.42, 0.43);
-    add(new T.TorusGeometry(0.9, 0.055, 6, 40).rotateX(Math.PI / 2 + 0.12), INK.SEA, 0, 0.18, -0.12);
-    add(horn(t => [0.86 + 0.12 * Math.sin(t * 3), -0.3 + 1.5 * t, 0.12 - 0.22 * t], () => 0.095, { steps: 12, sides: 10 }), INK.GOLD);
-    add(horn(t => [0.86 + 0.12 * Math.sin(3), 1.08 + 0.2 * t, -0.1], () => 0.12, { steps: 2, sides: 10 }), INK.CORAL);
+    add(new T.TorusGeometry(0.8, 0.055, 6, 40).rotateX(Math.PI / 2 + 0.12), INK.SEA, 0, 0.17, -0.12);
+    add(
+      horn(
+        t => [0.86 + 0.12 * Math.sin(t * 3), -0.3 + 1.5 * t, 0.12 - 0.22 * t],
+        () => 0.095,
+        { steps: 12, sides: 10 },
+      ),
+      INK.GOLD,
+    );
+    add(
+      horn(
+        t => [0.86 + 0.12 * Math.sin(3), 1.08 + 0.2 * t, -0.1],
+        () => 0.12,
+        { steps: 2, sides: 10 },
+      ),
+      INK.CORAL,
+    );
   });
   for (let i = 0; i < ARMS; i++)
     part(scene, `arm${i}`, Math.sin(armAt(i)) * 0.5, 0.42, Math.cos(armAt(i)) * 0.5, add => {
       const at = t => [0, 0.16 * Math.sin(t * 3.1) - 0.24 * t + 0.34 * Math.max(0, t - 0.72) ** 1.2, ARM * t];
-      add(horn(at, t => 0.27 * (1 - t) + 0.075, { steps: 14, sides: 11 }), INK.PLUM);
+      add(
+        horn(at, t => 0.27 * (1 - t) + 0.075, { steps: 14, sides: 11 }),
+        INK.PLUM,
+      );
       add(ball(0.09), INK.PLUM, ...at(1));
       // Suckers, down both edges.
       for (let k = 0; k < 6; k++) {

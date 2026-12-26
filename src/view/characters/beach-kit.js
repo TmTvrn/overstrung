@@ -53,7 +53,7 @@ export function rod(from, to, r0, r1 = r0, sides = 9) {
 }
 
 /** A round thing that bends and tapers. `at(t)` gives [x, y, z] and `thick(t)` how thick it is there, t from `from` to `to`. */
-export function horn(at, thick, { from = 0, to = 1, steps = 16, sides = 12, flat = 1 } = {}) {
+export function horn(at, thick, { from = 0, to = 1, steps = 16, sides = 12, flat = 1, level = false } = {}) {
   const place = [],
     normal = [],
     uv = [],
@@ -71,7 +71,8 @@ export function horn(at, thick, { from = 0, to = 1, steps = 16, sides = 12, flat
     ahead.set(...at(t + 1e-3));
     along.subVectors(ahead, here).normalize();
     // Carry the last ring's sideways along, so that nothing twists.
-    side.copy(last || (Math.abs(along.y) < 0.9 ? UP : new T.Vector3(1, 0, 0)));
+    // `level`: from the upright each time, so that two lengths of the same horn meet.
+    side.copy((!level && last) || (Math.abs(along.y) < 0.9 ? UP : new T.Vector3(1, 0, 0)));
     side.addScaledVector(along, -side.dot(along)).normalize();
     last ||= new T.Vector3();
     last.copy(side);
@@ -121,9 +122,10 @@ export function whorl(add, { wide, tall, turns, fat, colours, bands = 18, start 
         r = wide * k;
       return [Math.sin(a) * r, tall * (1 - left ** 1.2), Math.cos(a) * r];
     },
-    thick = t => fat * Math.max(0, 1 - t) ** 1.3 + 0.012;
+    // closed off round at the mouth, not cut
+    thick = t => fat * Math.max(0, 1 - t) ** 1.3 * Math.sqrt(1 - Math.max(0, 1 - t / 0.06) ** 2) + 0.012;
   for (let i = 0; i < bands; i++) {
-    const g = horn(at, thick, { from: i / bands, to: (i + 1) / bands + 0.004, steps: 5, sides: 14 });
+    const g = horn(at, thick, { from: i / bands, to: (i + 1) / bands, steps: 5, sides: 16, level: true });
     if (tilt) g.applyMatrix4(tilt);
     add(g, colours[i % colours.length], ...shift);
   }

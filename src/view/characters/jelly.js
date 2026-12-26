@@ -50,7 +50,11 @@ export class Jelly extends Character {
       { glass, net, eyes, mouth } = this.part;
     this.root.scale.setScalar(size);
     this.root.position.y = this.up + Math.max(-0.1, up);
-    this.model.rotation.set(this.swayZ.x * 0.28 + this.bz * 0.4, 0, this.swayX.x * 0.28 - this.bx * 0.4 + silly * 0.2 * Math.sin(this.age * 9));
+    this.model.rotation.set(
+      this.swayZ.x * 0.28 + this.bz * 0.4,
+      0,
+      this.swayX.x * 0.28 - this.bx * 0.4 + silly * 0.2 * Math.sin(this.age * 9),
+    );
     for (const q of [glass, net]) q.scale.set(1 + p * 0.5, 1 - p * 0.55, 1 + p * 0.5);
     eyes.set(0, 0, silly * 0.3 * Math.sin(this.age * 11), 0, 0, p * 0.4);
     const blink = Math.max(0, Math.cos(this.age * 1.3 + f.id)) ** 80;
@@ -70,8 +74,8 @@ export class Jelly extends Character {
     const bright = 0.32 + 0.1 * Math.sin(this.age * 3.4) + 1.5 * wind + 1.6 * zap - 0.22 * dark,
       y = this.root.position.y + 1.55 * size;
     this.dials.flash.value += 0.25 * wind + 0.4 * zap;
-    effects.air.put(GLEAM, f.x, y, f.z, 0, 0, 0, GLOW, bright * 0.3, 2.5 * size * (1 + 0.3 * wind), 1);
-    effects.air.put(GLEAM, f.x, 0.3, f.z, 0, 0, 0, GLOW, bright * 0.14, 3.4 * size, 1);
+    effects.air.put(GLEAM, f.x, y, f.z, 0, 0, 0, GLOW, bright * 0.13, 2.5 * size * (1 + 0.3 * wind), 1);
+    effects.air.put(GLEAM, f.x, 0.3, f.z, 0, 0, 0, GLOW, bright * 0.09, 3.4 * size, 1);
     if (dt > 0 || !this.posed) for (let i = 0; i < W.strings.length; i++) this.wire(W.strings[i], f, W, effects, wind);
     this.shade(effects, f.x, f.z, f.r * (0.95 - 0.6 * clamp(this.up / 16)));
   }

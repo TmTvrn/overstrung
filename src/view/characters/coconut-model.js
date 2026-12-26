@@ -20,8 +20,8 @@ function crack(add, dice, r, a0, y0, turn, long) {
     y += (i % 2 ? -1 : 1) * 0.16 + (dice() - 0.5) * 0.08;
   }
   const line = new T.CatmullRomCurve3(points, false, 'catmullrom', 0.05);
-  add(new T.TubeGeometry(line, 24, 0.05, 6), INK.MILK);
-  add(new T.TubeGeometry(line, 24, 0.075, 6), INK.BARKDARK);
+  add(new T.TubeGeometry(line, 24, 0.07, 6), INK.MILK);
+  add(new T.TubeGeometry(line, 24, 0.085, 6).scale(0.97, 0.97, 0.97), INK.BARKDARK);
 }
 
 /** It looks along +z and stands on 0. */
@@ -41,10 +41,14 @@ export function coconutModel() {
       const a = i * 2.4,
         lean = 0.12 + (i % 3) * 0.14;
       add(
-        horn(t => [Math.cos(a) * lean * (0.4 + 2 * t * t), 0.5 * t - 0.28 * t * t, Math.sin(a) * lean * (0.4 + 2 * t * t)], t => 0.07 * (1 - t) + 0.012, {
-          steps: 6,
-          sides: 6,
-        }),
+        horn(
+          t => [Math.cos(a) * lean * (0.4 + 2 * t * t), 0.5 * t - 0.28 * t * t, Math.sin(a) * lean * (0.4 + 2 * t * t)],
+          t => 0.07 * (1 - t) + 0.012,
+          {
+            steps: 6,
+            sides: 6,
+          },
+        ),
         i % 2 ? INK.STRAW : INK.BARK,
       );
     }
@@ -55,12 +59,12 @@ export function coconutModel() {
     add(ball(0.1, 0.06, 0.06), INK.PINK, 0, -0.05, 0.05);
   });
   part(body, 'crackA', 0, 0, 0, add => {
-    crack(add, dice, 1.06, 0.5, 0.62, 1, 0.24);
-    crack(add, dice, 1.06, -2.6, 0.55, 1, 0.24);
+    crack(add, dice, 1.17, 0.5, 0.62, 1, 0.24);
+    crack(add, dice, 1.17, -2.6, 0.55, 1, 0.24);
   });
   part(body, 'crackB', 0, 0, 0, add => {
-    crack(add, dice, 1.06, -0.5, 0.7, -1, 0.25);
-    crack(add, dice, 1.06, 2.7, 0.6, -1, 0.25);
+    crack(add, dice, 1.17, -0.5, 0.7, -1, 0.25);
+    crack(add, dice, 1.17, 2.7, 0.6, -1, 0.25);
   });
   for (const side of [-1, 1])
     part(scene, side < 0 ? 'heel' : 'toe', side * 0.44, 0.14, 0.34, add => {

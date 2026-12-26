@@ -64,8 +64,9 @@ export class Puffer extends Character {
       wide = (1 - wob * 0.45) * (1 + 0.22 * flat),
       { body, eyes, lips, finL, finR, tail, valve, patchA, patchB } = this.part;
     this.root.scale.setScalar(size);
-    this.root.position.y = this.up + arc * (away ? HIGH * 0.8 : HIGH) + bob * 0.35 + loose * (0.5 + 0.35 * Math.sin(this.age * 17));
-    this.model.scale.set(wide, tall, wide);
+    this.root.position.y =
+      this.up + arc * (away ? HIGH * 0.8 : HIGH) + bob * 0.35 + loose * (0.5 + 0.35 * Math.sin(this.age * 17));
+    this.model.scale.set(wide * (1 + 0.16 * flat), tall, wide * (1 - 0.14 * flat)); // and creased across
     this.model.rotation.set(
       this.bz * 0.3 - 0.25 * arc * Math.cos(leap * Math.PI) - 0.14 * filling * air,
       0,

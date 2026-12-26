@@ -178,7 +178,6 @@ export const conch = {
   caught(W, f, s) {
     if (f.mode !== 'spin') return;
     catchMarble(W, f, s, true);
-    for (const q of W.shots) if (q.id === f.shot) q.called = 'conch';
   },
   settled(W, f, thrown) {
     f.vx = f.vz = 0;
