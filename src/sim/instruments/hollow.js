@@ -19,7 +19,7 @@ const PETAL = { kind: 'fuzz', x: 11, z: 0 };
 const STAGE = { kind: 'amp', x: 0, z: -4 };
 
 export const hollow = {
-  champions: {},
+  champions: { splitter: 'jack' },
   enemies: { valve, dice, jack, wah, fuzz, amp },
   waves: [
     // Cutaway. Something hot, first by itself, then in a crowd, where one going off can take the rest with it.
@@ -47,11 +47,7 @@ export const hollow = {
     { name: 'Tailgate Party', territory: true, groups: marbles(2, 3, 4) },
     {
       name: 'Extension Cords',
-      groups: [
-        ['jack', 'jack'],
-        ['jack', 'moth', 'valve'],
-        ['jack', 'jack', 'thimble'],
-      ],
+      groups: [['jack', 'jack'], ['jack', 'fork', 'valve'], ['jack', 'jack', 'thimble'], ['splitter']],
     },
     { name: 'Waa and Wow', groups: [[MOUTH, 'valve', 'thimble']] },
 

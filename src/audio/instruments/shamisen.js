@@ -159,6 +159,17 @@ export const shamisen = {
       snap(a, x, z, 0.7, 0.55);
       roll(a, 'air', 5, { gap: 0.2, vol: 0.26, rate: 1.1, x, z, lane: 'tell' });
     },
+    /** Over the top, with a flourish on the way. */
+    fanOver(a, { x, z }) {
+      snap(a, x, z, 0.8, 0.8);
+      roll(a, 'air', 3, { gap: 0.16, vol: 0.45, rate: 1.1, x, z, lane: 'tell' });
+      bells(a, x, z, 8, 0.4);
+    },
+    /** Up it goes, one wing beat after another. */
+    kasaFloat(a, { x, z }) {
+      snap(a, x, z, 0.6, 0.7);
+      roll(a, 'air', 7, { gap: 0.36, vol: 0.3, rate: 0.75, x, z, lane: 'tell' });
+    },
     kasaRide(a, { x, z }) {
       a.one('air', { vol: 0.6, rate: 0.7, x, z, lane: 'tell', rank: 3 });
     },
@@ -220,6 +231,11 @@ export const shamisen = {
       a.one('biteIron', { vol: 0.5, rate: 0.7, x, z, rank: 3 });
       a.one('strain', { at: a.now + 0.08, vol: 0.4, x, z, rank: 2 });
       a.score.stir(0.3);
+    },
+    lionChase(a, { x, z }) {
+      for (let i = 0; i < 6; i++)
+        a.one('air', { at: a.now + i * 0.42, vol: 0.4, rate: 1 + 0.12 * (i % 2), x, z, lane: 'tell', rank: 2 });
+      clap(a, x, z, 0.4, 1.4);
     },
     lionPop(a, { x, z }) {
       a.one('spang', { vol: 0.7, rate: 0.7, x, z, rank: 3 });

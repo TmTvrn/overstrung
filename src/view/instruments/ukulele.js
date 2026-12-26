@@ -7,7 +7,7 @@ import { bowlShape, coconutModel, huskModel, inkShape } from '../characters/coco
 import { Conch } from '../characters/conch.js';
 import { conchModel } from '../characters/conch-model.js';
 import { Gecko } from '../characters/gecko.js';
-import { geckoModel } from '../characters/gecko-model.js';
+import { geckoModel, tailShape } from '../characters/gecko-model.js';
 import { Hermit } from '../characters/hermit.js';
 import { hermitModel, shellShape } from '../characters/hermit-model.js';
 import { Jelly } from '../characters/jelly.js';
@@ -23,9 +23,12 @@ const HUSK = of('#6b3d1e', '#fff6e6'),
   SHELL = of('#ffe9c9', '#e0874a'),
   INK = of('#3a1450', '#6a2494'),
   LEAF = of('#4fc22e', '#d8ec7a');
+const SLIP = of('#2f7dff', '#ffe169');
+const SKY = new Color('#7fb4ff');
 const LAGOON = new Color('#58e6d8'),
   NOON = new Color('#ffd68a'),
   VIOLET = new Color('#9b5bd0');
+const WHITE = new Color(1, 1, 1); // for what brings its own colours
 const DOWN = Math.PI / 2;
 
 export const ukulele = {
@@ -39,15 +42,16 @@ export const ukulele = {
     coconut: { Act: Coconut, ready: 2, build: coconutModel, look: { edge: 0.26 } },
     husk: { Act: Husk, ready: 4, build: huskModel, look: { edge: 0.22 } },
     puffer: { Act: Puffer, ready: 1, build: pufferModel, look: { edge: 0.24 } },
-    hermit: { Act: Hermit, ready: 3, build: hermitModel, look: { edge: 0.26 } },
+    hermit: { Act: Hermit, ready: 3, build: hermitModel, look: { edge: 0.4 } },
     octopus: { Act: Octopus, ready: 1, build: octopusModel, look: { edge: 0.34 } },
     jelly: { Act: Jelly, ready: 2, build: jellyModel, look: { edge: 0.5 } },
     conch: { Act: Conch, ready: 1, build: conchModel, look: { edge: 0.26, front: 0.08 } },
   },
   /** What can be caught here and nowhere else. Drawn as the gears are: `rough` and `metal` as there, `size` and how it `spins`. */
   oddments: {
-    shell: { shape: shellShape, colour: new Color('#f2b98a'), metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
-    bowl: { shape: bowlShape, colour: new Color('#7a4a26'), metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
+    shell: { shape: shellShape, colour: WHITE, metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
+    bowl: { shape: bowlShape, colour: WHITE, metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
+    tail: { shape: tailShape, colour: WHITE, metal: 0, rough: 0.4, size: 1.15, spins: 13, lies: 0.3 },
     ink: { shape: inkShape, colour: new Color('#4b1a78'), metal: 0.1, rough: 0.12, size: 1, spins: 3, lies: 0.3 },
   },
   breakups: {
@@ -65,6 +69,11 @@ export const ukulele = {
     geckoflung({ camera }, e) {
       camera.shove(e.dir, 2);
     },
+    geckotail({ camera, lights }, e) {
+      camera.shove(DOWN, 4);
+      camera.rattle(0.35);
+      lights.flash(e.x, 1.2, e.z, 3, 0.3, SKY);
+    },
     cococrack({ lights, camera }, e) {
       camera.rattle(0.3);
       camera.shove(DOWN, 2.5);
@@ -80,6 +89,10 @@ export const ukulele = {
       camera.shove(e.dir, 5);
       camera.rattle(0.35);
       lights.flash(e.x, 1.4, e.z, 3, 0.25, NOON);
+    },
+    pufferjet({ camera }, e) {
+      camera.shove(e.dir, 3);
+      camera.rattle(0.2);
     },
     octohop({ camera }) {
       camera.shove(DOWN, 1.2);
@@ -127,6 +140,11 @@ export const ukulele = {
       effects.flecks(e.x, 0.8, e.z, 8, 4, e.dir, 1, LEAF, 0);
       effects.gust(e.x, e.z, e.dir, 0.6, 3, 3, 0.35, 0.09);
     },
+    geckotail(effects, e) {
+      effects.flash(e.x, 0.9, e.z, 1.3, 0.8, 0.1);
+      effects.flecks(e.x, 0.8, e.z, 22, 6, 0, Math.PI, SLIP, 0);
+      effects.smoke(e.x, e.z, 7, 3, 0.1, 0.5, 0.1);
+    },
     cococrack(effects, e) {
       effects.flash(e.x, 1, e.z, 1.1, 0.7, 0.09);
       effects.flecks(e.x, 1.1, e.z, 14, 6, 0, Math.PI, HUSK, 0);
@@ -153,6 +171,10 @@ export const ukulele = {
       effects.flash(e.x, 1.2, e.z, 1.6, 0.9, 0.12);
       effects.flecks(e.x, 1.3, e.z, 18, 7, e.dir + Math.PI, 1, VINYL, 0);
       effects.gust(e.x, e.z, e.dir + Math.PI, 0.5, 9, 7, 0.55, 0.12);
+    },
+    pufferjet(effects, e) {
+      effects.gust(e.x, e.z, e.dir + Math.PI, 0.7, 10, 7, 0.5, 0.12);
+      effects.smoke(e.x, e.z, 5, 2.6, 0.08, 0.45, 0.1);
     },
     pufferflat(effects, e) {
       effects.smoke(e.x, e.z, 7, 2.6, 0.06, 0.5, 0.1);

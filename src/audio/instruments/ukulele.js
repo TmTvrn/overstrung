@@ -132,12 +132,24 @@ export const ukulele = {
       // How long till it is down: a whistle, falling.
       run(a, 'glass', 5, { after: 0.12, gap: 0.12, vol: 0.07, rate: 2, up: -0.14, ...tell(x, z, 1) });
     },
+    /** Pop. And then the sound of somebody not looking back. */
+    geckotail(a, { x, z }) {
+      a.one('crack', { vol: 0.7, rate: 1.4, x, z, rank: 3 });
+      run(a, 'spit', 5, { after: 0.06, gap: 0.05, vol: 0.4, rate: 1.4, up: 0.25, x, z, rank: 2 });
+      a.score.stir(0.3);
+    },
     /** Out comes the stopper: the rude noise is the whole point of a balloon. */
     pufferpop(a, { x, z }) {
       a.one('crack', { vol: 0.4, rate: 2, x, z, rank: 3 });
       run(a, 'spit', 13, { after: 0.04, gap: 0.075, vol: 0.4, fade: 0.93, rate: 1.9, up: -0.1, x, z, rank: 2 });
       run(a, 'air', 5, { gap: 0.2, vol: 0.42, fade: 0.8, rate: 1.8, up: -0.2, x, z, rank: 2 });
       a.score.stir(0.3);
+    },
+    /** One long raspberry, and it means it. */
+    pufferjet(a, { x, z }) {
+      a.one('thump', { vol: 0.5, rate: 1.7, ...tell(x, z, 3) });
+      run(a, 'spit', 11, { gap: 0.05, vol: 0.46, fade: 0.95, rate: 0.9, up: 0.05, ...tell(x, z, 3) });
+      a.one('air', { vol: 0.5, rate: 1.3, ...tell(x, z) });
     },
     pufferflat(a, { x, z }) {
       a.one('slap', { vol: 0.35, rate: 0.6, x, z, rank: 2 });

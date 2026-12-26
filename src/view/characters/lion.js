@@ -89,7 +89,7 @@ export class Lion extends Character {
     this.air = leap;
     this.jaw.to = f.jaw || 0;
     this.nod.to =
-      m === 'lunge'
+      m === 'lunge' || m === 'chase'
         ? -0.12
         : asleep
           ? 0.34
@@ -101,9 +101,9 @@ export class Lion extends Character {
                 ? 0.16
                 : 0;
     this.over.to = down;
-    this.ears.to = windy || m === 'lunge' ? -0.5 : drowse ? 0.7 : pinned ? 0.6 : 0;
+    this.ears.to = windy || m === 'lunge' || m === 'chase' ? -0.5 : drowse ? 0.7 : pinned ? 0.6 : 0;
     this.fluff.to = 0;
-    this.cock.to = m === 'prowl' ? 0.16 * Math.sin(this.age * 1.7) : 0;
+    this.cock.to = m === 'spy' ? 0.35 : m === 'chase' ? -0.3 : m === 'prowl' ? 0.16 * Math.sin(this.age * 1.7) : 0;
     this.duck.to = m === 'clack' ? 0.32 : m === 'shake' ? 0.25 : asleep ? 0.7 : nodding ? 0.3 : 0;
     this.lid.to = asleep ? 1.15 : nodding ? 0.35 + 0.6 * drowse : down ? 0.25 : 0.12;
     this.ears.v += clamp(turn(this.face, this.was), -0.4, 0.4) * 5;

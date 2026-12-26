@@ -1,7 +1,8 @@
 // The Amp, and the end of the tour: a little valve combo that has got up on its own feet. It feeds on what has won every night until now.
 // A string left standing near it begins to howl, sooner the more there are, and one that howls to the end goes off like a gun on both sides.
 //   one    It howls. Touch a string and it is quiet again. Then the Amp plugs its own lead into one: draw that one and let go, or dash
-//          through it, and it all goes back up the lead. Its back falls open. Shut it in.
+//          through it, and it all goes back up the lead. Its back falls open. Shut it in. Then it takes to jumping off its own stage,
+//          at you: have a wire where it lands and its back falls open again.
 //   two    Its valves have had enough and run for it. Hunt them down, and there is only an empty box, running. Shut it in.
 //   three  All of it, louder, and whoever is left of the old crowd turns up to help. Shut it in. And once more, because it won't go home.
 // Then it plays one last chord, on your strings, for everybody.
@@ -11,7 +12,7 @@ import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 import { spawnEnemy } from './spawn.js';
 
@@ -21,6 +22,7 @@ const GUN = { gap: 2.5, speed: 7.4 }; // units between two shots along a string 
 const BLAST = { wind: 1.25, n: 7, gap: 0.25, speed: 8.8, again: 0.38 };
 const LEAD = { wind: 1.1, for: 5 }; // plugging in, and how long it stays
 const RING = { speed: 11.5, reach: 13, wind: 1.35 };
+const DIVE = { squat: 1.15, for: 0.72, lead: 0.2, under: 2.2, ring: 7.5, dazed: 1.5 }; // off the stage: of a usual warning, seconds in the air, seconds ahead of you, how near hurts, how far its ring runs, and how long it lies there
 const OPEN = 4.2; // seconds its back hangs open
 const RATTLED = 3; // and if a trap only shook it open
 const RATTLE = 3; // knocks a trap is worth
@@ -39,12 +41,14 @@ export const amp = {
   hp: 3,
   weight: 7,
   trapOnly: true,
-  flies: f => f.mode === 'vault',
-  alone: f => f.mode === 'aim' || f.mode === 'crash' || f.mode === 'bow',
+  flies: f => f.mode === 'vault' || f.mode === 'dive',
+  alone: f => f.mode === 'aim' || f.mode === 'squat' || f.mode === 'dive' || f.mode === 'crash' || f.mode === 'bow',
   init(W, f) {
     f.keep = true; // it has its own way to go
     f.phase = W.encore ? 3 : 1;
     if (W.encore) f.hp = 1;
+    f.dives = !!W.encore; // it has found out about jumping off the stage
+    f.far = RING.reach; // how far this ring runs
     f.wind = 0; // 0..1
     f.open = 0; // 0..1, how far its back is down
     f.empty = false; // its valves are out
@@ -103,7 +107,7 @@ export const amp = {
     crashOn(W, f);
   },
 };
-const MODES = { walk, aim, reach, wired, crash, open, hollow, flee, vault, bow };
+const MODES = { walk, aim, reach, wired, crash, open, hollow, flee, vault, bow, squat, dive, dazed };
 
 // ── the howl ────────────────────────────────────────────────
 /** Every string of yours that stands and is not in your hands hears itself in the speaker. */
@@ -166,7 +170,10 @@ function walk(W, f, at) {
     f.reach = 0;
     become(f, 'reach');
     W.events.push({ type: 'ampreach', enemy: f.id, string: s.id, x: f.x, z: f.z });
-  } else if (f.phase === 3 && f.last === 'aim') {
+  } else if (f.dives && f.last !== 'dive' && (f.phase === 1 || f.last === 'crash')) {
+    f.last = 'dive';
+    become(f, 'squat');
+  } else if (f.phase === 3 && f.last !== 'crash') {
     f.last = 'crash';
     become(f, 'crash');
   } else {
@@ -252,6 +259,7 @@ function wired(W, f) {
     )
       loud = true;
   if (loud) {
+    lands(W, 0.1);
     W.events.push({ type: 'ampjolt', enemy: f.id, string: s.id, x: f.leadX, z: f.leadZ, toX: f.x, toZ: f.z });
     return spill(W, f, OPEN);
   }
@@ -268,7 +276,8 @@ function crash(W, f, at) {
   sendRing(W, f);
   rest(W, f);
 }
-function sendRing(W, f) {
+function sendRing(W, f, far = RING.reach) {
+  f.far = far;
   f.ring = f.r;
   f.ringX = f.x;
   f.ringZ = f.z;
@@ -296,7 +305,53 @@ function crashOn(W, f) {
     if (p.mode !== 'dash' && soundRun(W.strings, f.ringX, f.ringZ, ux, uz, d + held) >= d + held)
       hurtPlayer(W, f.ringX, f.ringZ);
   }
-  if (f.ring >= RING.reach) f.ring = 0;
+  if (f.ring >= f.far) f.ring = 0;
+}
+
+/** It has seen this done. Down on its feet, and up, and off the edge of the stage: at you. */
+function squat(W, f, at) {
+  const wind = TELL * DIVE.squat * W.rules.tell,
+    p = W.player;
+  go(f, 0, 0, 0.25);
+  face(f, at, 5);
+  f.wind = Math.min(1, f.modeT / wind);
+  if (f.modeT < wind) return;
+  const spot = { x: p.x + p.vx * DIVE.lead, z: p.z + p.vz * DIVE.lead, r: f.r + 0.2 };
+  keepIn(spot);
+  f.fromX = f.x;
+  f.fromZ = f.z;
+  f.toX = spot.x;
+  f.toZ = spot.z;
+  f.wind = 0;
+  f.vx = f.vz = 0;
+  f.ghost = true;
+  become(f, 'dive');
+  W.events.push({ type: 'ampdive', enemy: f.id, x: f.x, z: f.z, toX: f.toX, toZ: f.toZ });
+}
+/** Nobody catches it. On a wire of yours it lands on its back, and that is its lid open. */
+function dive(W, f) {
+  const p = W.player;
+  f.leap = Math.min(1, f.modeT / (DIVE.for * W.rules.tell));
+  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
+  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
+  f.vx = f.vz = 0;
+  if (f.leap < 1) return;
+  f.leap = 0;
+  f.ghost = false;
+  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 16, heavy: true });
+  for (const s of W.strings) {
+    if (!isTaut(s) || nearestOnString(f.x, f.z, s).d > f.r * 0.75) continue;
+    s.amp = 1;
+    lands(W, 0.1);
+    return spill(W, f, OPEN);
+  }
+  if (p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < DIVE.under) hurtPlayer(W, f.x, f.z);
+  sendRing(W, f, DIVE.ring);
+  become(f, 'dazed');
+}
+function dazed(W, f) {
+  go(f, 0, 0, 0.2);
+  if (f.modeT >= DIVE.dazed * W.rules.rest) rest(W, f, 0.5);
 }
 
 /** Its back falls down, and there are its valves, glowing away with nothing in front of them. */
@@ -394,6 +449,8 @@ function beaten(W, f) {
   }
   // Nobody leaves after the last number without being asked for one more.
   if (f.phase === 3) f.again = true;
+  // The first time it only learns to jump off the stage.
+  else if (f.phase === 1 && !f.dives) f.dives = true;
   else f.phase++;
   const spot = { x: ENDS[f.x < 0 ? 1 : 0], z: -1, r: f.r + 0.3 };
   keepIn(spot);

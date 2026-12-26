@@ -8,7 +8,7 @@ import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { isTaut, stringOf } from '../strings/wire.js';
 
 const WALK = 2;
@@ -53,6 +53,7 @@ export const wah = {
     if (f.mode === 'waa' || (f.mode === 'aim' && f.swell > 0.5)) {
       become(f, 'choke');
       f.pull = 0;
+      lands(W, 0.07);
       W.events.push({ type: 'wahchoke', enemy: f.id, x: f.x, z: f.z });
       return 0;
     }

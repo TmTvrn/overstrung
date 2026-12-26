@@ -3,6 +3,7 @@ import { INSTRUMENTS, STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { NIGHTS } from './instruments/index.js';
 import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
+import { ENEMIES } from './enemies/registry.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { FLOOR, depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
@@ -162,6 +163,8 @@ function place(W, kinds) {
     taken.push(best);
     const champion = CHAMPIONS[kind];
     const foe = spawnEnemy(W, champion || kind, best.x, best.z);
-    if (champion) foe.champion = true;
+    if (!champion) continue;
+    foe.champion = true;
+    ENEMIES[champion].crown?.(W, foe);
   }
 }

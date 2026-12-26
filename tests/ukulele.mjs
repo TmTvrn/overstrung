@@ -186,6 +186,32 @@ promise('ink gets in everybody’s eyes', () => {
   until(W, 'splat', 'inksplat', 60);
   assert(a.stun > 1 && b.stun > 1, `${a.stun} ${b.stun} ${b.x} ${b.z}`);
 });
+promise('Slip leaves her tail in the first trap, and is caught by the second', () => {
+  const W = floor(2);
+  const f = come(W, 'gecko', 0, 0, { champion: true });
+  ENEMIES.gecko.crown(W, f);
+  hitEnemy(W, f, 9, 0, 'arrow');
+  assert(!f.dead, 'nobody has her before they have had the tail');
+  hitEnemy(W, f, 2, 0, 'chord');
+  assert(!f.dead && !f.tail && W.shots.some(q => q.ammo === 'tail' && q.lies));
+  until(W, 'down again', () => f.mode === 'walk');
+  hitEnemy(W, f, 2, 0, 'chord');
+  assert(f.dead);
+  assert.equal(W.charms.length, 1);
+});
+promise('the Landlord loses a shell at a time', () => {
+  const W = floor(1);
+  const f = come(W, 'hermit', 0, 0, { champion: true });
+  ENEMIES.hermit.crown(W, f);
+  for (const left of [2, 1]) {
+    hitEnemy(W, f, 2, 0, 'chord');
+    assert.equal(f.storeys, left);
+    assert(!f.bare);
+    until(W, 'a moment to itself', () => f.safe <= 0);
+  }
+  hitEnemy(W, f, 2, 0, 'chord');
+  assert(f.bare && !f.dead);
+});
 
 // Nothing here is won by standing about, whoever it is that comes.
 for (let k = 0; k < 12; k++) {

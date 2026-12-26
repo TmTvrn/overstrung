@@ -7,7 +7,7 @@ const NAMES = ['at', 'go', 'look', 'size', 'turn', 'stuff'];
 const G = '32.'; // splinters are light but the room is thumb-high: they drop fast
 
 const PLACE = /* glsl */ `
-  attribute vec4 at, go, look, size, turn, stuff; uniform float now;
+  attribute vec4 at, go, look, size, turn, stuff; attribute vec3 stain; uniform float now;
   vec3 spun(vec3 v, vec4 q){ return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
   ${FLIGHT}
   vec3 solidAt, solidN;
@@ -35,7 +35,7 @@ export function chunkMaterial(clock) {
     s.uniforms.now = clock;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${PLACE}\nvarying vec3 vLook, vStuff;`)
-      .replace('#include <uv_vertex>', 'solid(position, normal); vLook = look.rgb; vStuff = stuff.xyz;')
+      .replace('#include <uv_vertex>', 'solid(position, normal); vLook = look.rgb*(1. - stain); vStuff = stuff.xyz;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = solidN;')
       .replace('#include <begin_vertex>', 'vec3 transformed = solidAt;');
     s.fragmentShader = s.fragmentShader
@@ -64,6 +64,36 @@ export function chunkMaterial(clock) {
   paint.customProgramCacheKey = () => 'solid';
   shadow.customProgramCacheKey = () => 'solid shadow';
   return { paint, shadow };
+}
+
+/** One shape out of several, each its own colour. What a copy is coloured comes per copy, so this is what is taken away from it: nothing, where a
+    shape has no stain at all. `pieces`: [geometry, THREE.Color] */
+export function stained(pieces) {
+  let n = 0;
+  for (const [g] of pieces) n += g.attributes.position.count;
+  const at = new Float32Array(n * 3),
+    normal = new Float32Array(n * 3),
+    stain = new Float32Array(n * 3),
+    index = [];
+  let v = 0;
+  for (const [g, c] of pieces) {
+    const { position: p, normal: m } = g.attributes;
+    if (g.index) for (const i of g.index.array) index.push(v + i);
+    else for (let i = 0; i < p.count; i++) index.push(v + i);
+    at.set(p.array, v * 3);
+    normal.set(m.array, v * 3);
+    for (let i = 0; i < p.count; i++, v++) {
+      stain[v * 3] = 1 - c.r;
+      stain[v * 3 + 1] = 1 - c.g;
+      stain[v * 3 + 2] = 1 - c.b;
+    }
+  }
+  const whole = new THREE.BufferGeometry();
+  whole.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  whole.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  whole.setAttribute('stain', new THREE.BufferAttribute(stain, 3));
+  whole.setIndex(index);
+  return whole;
 }
 
 export class Chunks {

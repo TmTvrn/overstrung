@@ -40,7 +40,9 @@ export const cord = (points, thick, sides = 7, parts = points.length * 6) =>
   new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), parts, thick, sides);
 /** A bar with softened edges is only a ball with its corners pushed out: good enough for a wooden sandal or a tooth. */
 export function block(x, y, z, soft = 0.35) {
-  const g = new T.SphereGeometry(1, 16, 12),
+  // Something the size of a tooth, or as thin as a rib, needs its corners and nothing between them.
+  const few = Math.max(x, y, z) < 0.2 || Math.min(x, y, z) < 0.05,
+    g = few ? new T.SphereGeometry(1, 8, 6) : new T.SphereGeometry(1, 16, 12),
     p = g.attributes.position,
     square = v => Math.sign(v) * Math.abs(v) ** soft;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, square(p.getX(i)) * x, square(p.getY(i)) * y, square(p.getZ(i)) * z);

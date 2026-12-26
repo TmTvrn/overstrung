@@ -21,6 +21,11 @@ export function become(f, mode) {
   f.modeT = 0;
 }
 
+/** Everything stands still for a moment, because that landed. Seconds. */
+export function lands(W, s) {
+  W.hitstop = Math.max(W.hitstop, s);
+}
+
 export function kindOf(W, kind) {
   for (const f of W.enemies) if (f.kind === kind) return f;
   return null;

@@ -2,16 +2,30 @@
 import { HEIGHT } from '../../shared/arena.js';
 import { clamp, smooth } from '../../shared/math.js';
 import { Character } from './character.js';
+import { repainted } from './soft.js';
 import { LEGS, RADIUS } from './gecko-model.js';
+import { INK } from './beach-kit.js';
+
+// Slip is the blue one, with a yellow belly and pink spots.
+const SLIP = {
+  [INK.LEAF]: 0x2f7dff,
+  [INK.LEAFDARK]: 0x5b2fd6,
+  [INK.LEAFPALE]: 0xffe169,
+  [INK.RED]: 0xff5fae,
+  [INK.SKY]: 0xff9f2e,
+};
 
 /* What it reads past x, z, face, r, id, enter:
      road   above 0 it is up on a wire; below, along a wall
      wind   0..1  throat filling, before it spits
      belly  shots it has licked up
+     leap   0..1  out of a trap and over the wire
+     tail   false once Slip has left hers behind
      tongue 1 fades to 0, tongueX, tongueZ: the lick, and where to */
 export class Gecko extends Character {
   constructor(rig, dice) {
     super('gecko', rig, dice);
+    this.own = rig.material.map;
     this.rise = this.spring(120, 13);
     this.roll = this.spring(120, 9); // 0 on its feet, 1 on its back
     this.gulp = this.spring(240, 9);
@@ -23,7 +37,8 @@ export class Gecko extends Character {
     this.was = face;
   }
   on(e) {
-    if (e.type === 'geckolick') this.gulp.v += 7;
+    if (e.type === 'geckotail') this.gulp.v += 9;
+    else if (e.type === 'geckolick') this.gulp.v += 7;
     else if (e.type === 'geckoflung') this.rise.v += 13;
     else if (e.type === 'spit') {
       this.jaw.v += 9;
@@ -32,6 +47,7 @@ export class Gecko extends Character {
   }
   pose(f, W, dt, effects) {
     this.follow(f, dt);
+    this.rig.material.map = f.champion ? repainted(this.own, SLIP) : this.own;
     // The rules hang it at the side of a wire. It would rather be seen on top.
     const s = f.road > 0 && W.strings.find(o => o.id === f.road);
     if (s) {
@@ -59,7 +75,8 @@ export class Gecko extends Character {
       over = this.roll.x,
       { body, throat, head, eyes, tongue, tail0, tail1, tail2 } = this.part;
     this.root.scale.setScalar(size * 1.12);
-    this.root.position.y = this.up + Math.max(0, this.rise.x) + 0.55 * over * size;
+    this.root.position.y =
+      this.up + Math.max(0, this.rise.x) + 0.55 * over * size + 3.2 * Math.sin(clamp(f.leap || 0) * Math.PI);
     this.model.rotation.set(
       -0.16 * wind + this.bz * 0.3,
       0.16 * silly * Math.sin(this.age * 5),
@@ -98,6 +115,7 @@ export class Gecko extends Character {
         (0.12 + 0.24 * pace) * Math.sin(run - 0.9) +
         0.2 * Math.sin(this.age * 1.3) * (1 - pace) +
         0.3 * wind * Math.sin(this.age * 15);
+    tail0.scale.setScalar(f.tail === false ? 1e-3 : 1);
     tail0.set(0.1 + 0.25 * wind, -snake + wave * 0.5 + swish * 0.5 + 0.4 * kick * 0.5, 0);
     tail1.set(0.08 + 0.3 * wind, wave * 0.8 + swish + 0.35 * kick, 0);
     tail2.set(0.12 + 0.3 * wind, wave + swish * 1.5 + 0.35 * kick, 0);

@@ -2,6 +2,7 @@
 // gets there the cable is live: a wall across your floor that bites you if you walk into it, with a Jack on the end of it spitting sparks.
 // But a wire is a wire. A live one shuts off floor as well as any of yours does, and holds in whoever is behind it, the Jack too.
 // One of your own strings across its path trips it up. Dash through its cable and it is pulled out by the roots.
+import { gift } from '../charms.js';
 import { hurtPlayer } from '../combat.js';
 import { ARENA, rimAt, sees, wayTo } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
@@ -9,7 +10,7 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { nearestOnSegment } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT, TUNE } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { createString, dropString, stringOf } from '../strings/wire.js';
 
 const HOP = { speed: 5.2, beat: 0.42 };
@@ -24,6 +25,10 @@ const REST = [1.6, 2.5];
 const LEAST = 8; // units: a cable shorter than this isn't worth plugging in
 const ROOM = 1.25; // it never fences off a space small enough to be a trap by itself; that is your job
 
+const SPLITTER = 7; // what the champion can take; he lays two of them, in a V, and sits at the end of the second
+const FROM = [0.5, 0.5],
+  TO = [0.5, 0.5];
+
 export const jack = {
   r: 0.85,
   hp: 3,
@@ -32,6 +37,8 @@ export const jack = {
   init(W, f) {
     f.wind = 0; // 0..1, about to run, or to spit
     f.cable = 0; // the string it has made
+    f.first = 0; // ...and the one before it, if it is Splitter
+    f.px = f.pz = f.qx = f.qz = 0; // from where to where that goes
     f.ax = f.az = 0; // where its tail is plugged in
     f.bx = f.bz = 0; // and where it is making for
     f.out = 0; // 0..1, is there any cable out?
@@ -40,9 +47,13 @@ export const jack = {
     f.wait = W.rand(0.8, 1.5);
     f.next = 0;
   },
+  crown(W, f) {
+    f.hp = SPLITTER;
+    f.wait = 0;
+  },
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
-    if (by === 'chord') return dmg * 2;
+    if (by === 'chord') return f.champion ? dmg : dmg * 2;
     f.vx = Math.cos(dir) * 7;
     f.vz = Math.sin(dir) * 7;
     pulled(W, f);
@@ -54,6 +65,12 @@ export const jack = {
       dz = p.z - f.z,
       at = Math.atan2(dz, dx);
     f.wait -= DT;
+    // The first of two bites from the moment it is in, and is as good a place to dash through as the second.
+    if (f.first) {
+      const s = stringOf(W, f.first);
+      if (!s || s.mode === 'gone' || dashedThrough(W, s.a, s.b)) return pulled(W, f, true);
+      bite(W, s);
+    }
     if (f.mode === 'walk') {
       const hop = Math.max(0, Math.sin((f.modeT / HOP.beat) * Math.PI));
       f.wind = f.out = 0;
@@ -82,7 +99,7 @@ export const jack = {
       f.turn *= -1;
       become(f, 'walk');
     } else if (f.mode === 'plug') {
-      const wind = TELL * PLUG * W.rules.tell;
+      const wind = TELL * PLUG * (f.first ? 0.45 : 1) * W.rules.tell;
       go(f, 0, 0, 0.4);
       face(f, Math.atan2(f.bz - f.z, f.bx - f.x), 12);
       f.wind = Math.min(1, f.modeT / wind);
@@ -110,11 +127,15 @@ export const jack = {
   },
   fall(W, f) {
     unplug(W, f);
+    if (f.champion) gift(W, f.x, f.z);
   },
 };
 
 /** One cable at a time: two would fence off half the floor between them. */
-const busy = (W, f) => W.enemies.some(o => o !== f && !o.dead && o.kind === 'jack' && o.out > 0);
+function busy(W, f) {
+  for (const o of W.enemies) if (o !== f && !o.dead && o.kind === 'jack' && o.out > 0) return true;
+  return false;
+}
 
 const POCKET = createPocket();
 const roomy = (x, z, aim, side) =>
@@ -141,7 +162,10 @@ function plug(W, f) {
     W.events.push({ type: 'jackplug', enemy: f.id, x: f.ax, z: f.az });
     return;
   }
-  f.wait = 1; // nowhere to go from here
+  // Nowhere to go from here: a spark for whoever put that wire there, and round the other way.
+  f.turn *= -1;
+  f.wait = 1;
+  become(f, 'aim');
 }
 
 function run(W, f) {
@@ -149,9 +173,14 @@ function run(W, f) {
     left = hyp(f.bx - f.x, f.bz - f.z);
   go(f, dir, RUN * W.rules.shot, 0.3);
   face(f, dir, 14);
-  if (dashedThrough(W, f, f.x, f.z)) return pulled(W, f, true);
+  FROM[0] = f.ax;
+  FROM[1] = f.az;
+  TO[0] = f.x;
+  TO[1] = f.z;
+  if (dashedThrough(W, FROM, TO)) return pulled(W, f, true);
   f.stop = f.leans || hyp(f.vx, f.vz) < 1 ? f.stop + DT : 0;
   if (f.stop > TRIP) {
+    lands(W, 0.06);
     W.events.push({ type: 'jacktrip', enemy: f.id, x: f.x, z: f.z });
     f.vx = -Math.cos(dir) * 5;
     f.vz = -Math.sin(dir) * 5;
@@ -165,6 +194,7 @@ function run(W, f) {
   W.dirty = true;
   f.cable = s.id;
   f.next = SPARK.first;
+  if (f.champion && !f.first && split(W, f)) return;
   // It sits beside the end of it, on the side you are not on: behind its own wall.
   const p = W.player,
     side = (p.x - f.x) * -Math.sin(dir) + (p.z - f.z) * Math.cos(dir) > 0 ? -1 : 1;
@@ -175,18 +205,36 @@ function run(W, f) {
   W.events.push({ type: 'jacklive', enemy: f.id, string: s.id, x: f.x, z: f.z });
 }
 
+/** One is never enough for Splitter: from the far end of it, straight off again across the floor. */
+function split(W, f) {
+  const { ax, az, bx, bz } = f;
+  plug(W, f);
+  if (f.mode !== 'plug') return false;
+  f.first = f.cable;
+  f.cable = 0;
+  f.px = ax;
+  f.pz = az;
+  f.qx = bx;
+  f.qz = bz;
+  W.events.push({ type: 'jacklive', enemy: f.id, string: f.first, x: f.x, z: f.z });
+  return true;
+}
+/** Current. */
+function bite(W, s) {
+  const p = W.player;
+  if (p.mode === 'dash' || p.safe > 0) return;
+  const n = nearestOnSegment(p.x, p.z, s.a, s.b);
+  if (n.d < p.r * 0.5 + BITE && hurtPlayer(W, n.x, n.z)) W.events.push({ type: 'jackbite', x: n.x, z: n.z });
+}
 function live(W, f, at) {
   const s = stringOf(W, f.cable),
     p = W.player;
   f.vx = f.vz = 0;
   if (!s || s.mode === 'gone') return pulled(W, f);
-  if (dashedThrough(W, f, f.bx, f.bz)) return pulled(W, f, true);
+  if (dashedThrough(W, s.a, s.b)) return pulled(W, f, true);
   s.amp = Math.max(s.amp, 0.16);
   face(f, at, 5);
-  if (p.mode !== 'dash' && p.safe <= 0 && nearestOnSegment(p.x, p.z, s.a, s.b).d < p.r * 0.5 + BITE) {
-    const n = nearestOnSegment(p.x, p.z, s.a, s.b);
-    if (hurtPlayer(W, n.x, n.z)) W.events.push({ type: 'jackbite', x: n.x, z: n.z });
-  }
+  bite(W, s);
   f.next -= DT;
   f.wind = Math.max(0, 1 - f.next / (SPARK.tell * W.rules.tell));
   if (f.next <= 0) {
@@ -207,9 +255,9 @@ function spark(W, f) {
 }
 
 /** Going through it at a dash takes the cable with you. */
-function dashedThrough(W, f, x, z) {
+function dashedThrough(W, a, b) {
   const p = W.player;
-  return p.mode === 'dash' && nearestOnSegment(p.x, p.z, [f.ax, f.az], [x, z]).d < 0.45;
+  return p.mode === 'dash' && nearestOnSegment(p.x, p.z, a, b).d < 0.45;
 }
 /** Out it comes, and over it goes. By the roots: all the way back toward where it was plugged in. */
 function pulled(W, f, roots = false) {
@@ -217,6 +265,7 @@ function pulled(W, f, roots = false) {
     const d = hyp(f.ax - f.x, f.az - f.z) || 1;
     f.vx = ((f.ax - f.x) / d) * 15;
     f.vz = ((f.az - f.z) / d) * 15;
+    lands(W, 0.06);
     W.events.push({ type: 'jackyank', enemy: f.id, x: f.x, z: f.z });
   }
   unplug(W, f);
@@ -226,6 +275,9 @@ function pulled(W, f, roots = false) {
 function unplug(W, f) {
   const s = f.cable && stringOf(W, f.cable);
   if (s) dropString(W, s);
+  const one = f.first && stringOf(W, f.first);
+  if (one) dropString(W, one);
+  f.first = 0;
   f.cable = 0;
   f.out = 0;
 }

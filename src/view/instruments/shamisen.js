@@ -93,6 +93,9 @@ export const shamisen = {
       camera.rattle(0.5);
       lights.flash(e.x, 1.6, e.z, 3.5, 0.3, WHITE);
     },
+    lionChase({ camera }) {
+      camera.rattle(0.3);
+    },
     lionPinned({ camera }) {
       camera.shove(DOWN, 3.5);
       camera.rattle(0.4);
@@ -142,6 +145,13 @@ export const shamisen = {
     },
     kasaWhirl(effects, e) {
       effects.flecks(e.x, 1.6, e.z, 26, 8, 0, ROUND, RAIN, 0);
+    },
+    fanOver(effects, e) {
+      effects.smoke(e.x, e.z, 8, 3.4, 0.1, 0.5, 0.1);
+      effects.flecks(e.x, 1.2, e.z, 18, 6, 0, Math.PI, BRASS);
+    },
+    kasaFloat(effects, e) {
+      for (let i = 0; i < 8; i++) effects.gust(e.x, e.z, (i / 8) * Math.PI * 2, 0.2, 1, 5, 0.5, 0.1);
     },
     kasaRide(effects, e) {
       effects.gust(e.x, e.z, e.dir + Math.PI, 0.6, 9, 5, 0.5, 0.09);

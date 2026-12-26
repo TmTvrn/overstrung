@@ -10,7 +10,8 @@ const HIGH = 4.6; // units up in the middle of a jump
      leap   0..1  through a jump, or over the waist
      toX, toZ     where that comes down
      spin   radians, let go
-     mode   'walk', 'aim', 'squat', 'leap', 'tight', 'loose', 'flat', 'away', 'reel' */
+     wind   0..1  lips out, about to come at you on one breath
+     mode   'walk', 'aim', 'squat', 'leap', 'tight', 'loose', 'jet', 'flat', 'away', 'reel' */
 export class Puffer extends Character {
   constructor(rig, dice) {
     super('puffer', rig, dice);
@@ -32,6 +33,9 @@ export class Puffer extends Character {
     else if (e.type === 'pufferpop') {
       this.wob.v += 14;
       this.flap.v += 14;
+    } else if (e.type === 'pufferjet') {
+      this.wob.v -= 16;
+      this.pout.v += 12;
     } else if (e.type === 'pufferjump') this.wob.v += 9;
     else if (e.type === 'pufferflat') this.wob.v -= 5;
   }
@@ -46,16 +50,28 @@ export class Puffer extends Character {
       leap = clamp(f.leap || 0),
       away = f.mode === 'away' ? 1 : 0,
       loose = f.mode === 'loose' ? 1 : 0,
-      flat = smooth(1 - air / 0.3) * (loose ? 0 : 1),
+      jet = f.mode === 'jet' ? 1 : 0,
+      pucker = smooth(clamp(f.wind || 0)),
+      flat = smooth(1 - air / 0.3) * (loose || jet ? 0 : 1),
       tight = smooth((air - 0.6) / 0.4),
       silly = f.mode === 'flat' || f.stun > 0 ? 1 : 0,
       filling = f.mode === 'aim' ? 1 : 0,
       arc = Math.sin(leap * Math.PI);
     if (this.was > 0 && leap === 0) this.wob.v -= 13;
     this.was = leap;
-    this.wob.to = f.mode === 'squat' ? -0.2 : 0.06 * tight;
+    this.wob.to =
+      f.mode === 'squat' ? -0.2 : pucker ? 0.16 * pucker + 0.05 * Math.sin(this.age * 47) * pucker : 0.06 * tight;
     this.flap.to = filling ? 0.9 * Math.sin(this.age * 18) : 0.35 * Math.sin(this.age * (2.4 + 9 * arc));
-    this.pout.to = filling ? 0.9 + 0.5 * Math.sin(this.age * 9) : loose ? 1.5 : tight ? 0.1 : 0.35;
+    this.pout.to =
+      jet || pucker
+        ? 1.9 * Math.max(jet, pucker) + 0.35 * Math.sin(this.age * 60) * pucker
+        : filling
+          ? 0.9 + 0.5 * Math.sin(this.age * 9)
+          : loose
+            ? 1.5
+            : tight
+              ? 0.1
+              : 0.35;
     this.stepSprings(dt);
     const size = (this.big / RADIUS) * (1 + 0.02 * tight * Math.sin(this.age * 31)),
       wob = clamp(this.wob.x, -0.4, 0.4),
@@ -68,9 +84,13 @@ export class Puffer extends Character {
       this.up + arc * (away ? HIGH * 0.8 : HIGH) + bob * 0.35 + loose * (0.5 + 0.35 * Math.sin(this.age * 17));
     this.model.scale.set(wide * (1 + 0.16 * flat), tall, wide * (1 - 0.14 * flat)); // and creased across
     this.model.rotation.set(
-      this.bz * 0.3 - 0.25 * arc * Math.cos(leap * Math.PI) - 0.14 * filling * air,
+      this.bz * 0.3 - 0.25 * arc * Math.cos(leap * Math.PI) - 0.14 * filling * air - 0.3 * pucker + 0.42 * jet,
       0,
-      -this.bx * 0.3 + 0.08 * Math.sin(this.age * 2.6) * (1 - flat) + loose * (f.spin % 6.2832) + away * leap * 12.566,
+      -this.bx * 0.3 +
+        0.08 * Math.sin(this.age * 2.6) * (1 - flat) +
+        loose * (f.spin % 6.2832) +
+        away * leap * 12.566 +
+        jet * 0.22 * Math.sin(this.age * 41),
     );
     body.set(0, 0.03 * Math.sin(this.age * 6) * flat, 0);
     const blink = Math.max(0, Math.cos(this.age * 1.5 + f.id)) ** 80;
@@ -86,6 +106,11 @@ export class Puffer extends Character {
     valve.set(0, 0, 0.12 * Math.sin(this.age * 27) * tight, 0, 0.05 * tight, 0);
     patchA.scale.setScalar(f.hp < 3 ? 1 : 1e-3);
     patchB.scale.setScalar(f.hp < 2 ? 1 : 1e-3);
+    // It has both cheeks behind it: what drives it comes out at the back.
+    if (jet) {
+      effects.gust(f.x, f.z, f.face + Math.PI, 0.4, 1, 6 * air + 2, 0.4, 0.12);
+      this.dust(effects, 'jet', dt, 40, f.x, f.z, 0.08, 1.8, 0.4, 0.09);
+    }
     if (loose) effects.gust(f.x, f.z, f.face, 0.35, 1, 5 * air + 1, 0.4, 0.1);
     if (f.mode === 'leap') {
       // Where it is coming down is plainer the nearer it gets.

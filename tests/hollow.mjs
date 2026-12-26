@@ -146,6 +146,20 @@ const only = (W, kind) => W.enemies.find(f => f.kind === kind);
   f.mode = 'open';
   f.spilt = 5;
   hitEnemy(W, f, 2, 0, 'chord');
+  run(W, () => f.mode === 'walk');
+  assert(f.phase === 1 && f.dives, 'the first one teaches it to jump');
+  // On to a wire, and that is its lid open again.
+  run(
+    W,
+    () => f.mode === 'open',
+    60,
+    () => {
+      if (f.mode !== 'dive') return;
+      W.strings.length = 0;
+      lay(W, f.toX, f.toZ, 0);
+    },
+  );
+  hitEnemy(W, f, 2, 0, 'chord');
   run(W, () => f.mode === 'hollow');
   assert.equal(f.phase, 2);
   assert(W.enemies.filter(o => o.kind === 'valve').length >= 3, 'out they come');
@@ -166,6 +180,19 @@ const only = (W, kind) => W.enemies.find(f => f.kind === kind);
   assert(says(end, 'die').some(e => e.kind === 'amp'));
 }
 assert(ENEMIES.amp.trapOnly && ENEMIES.wah.trapOnly && ENEMIES.dice.trapOnly);
+
+// Splitter lays two, both of them live, and takes both with him.
+{
+  const W = floor(1);
+  const f = Object.assign(spawnEnemy(W, 'jack', 0, 0), { enter: 0, ghost: false, champion: true });
+  ENEMIES.jack.crown(W, f);
+  Object.assign(W.player, { x: 9, z: 4 });
+  run(W, () => f.first && f.mode === 'live', 40);
+  assert.equal(W.strings.filter(s => s.cable && s.mode !== 'gone').length, 2);
+  while (!f.dead) hitEnemy(W, f, 2, 0, 'shot');
+  assert.equal(W.strings.filter(s => s.cable && s.mode !== 'gone').length, 0);
+  assert.equal(W.charms.length, 1, 'and leaves you something');
+}
 
 // Nobody can win it by standing there, and nobody, however bad, can get stuck in it.
 for (let wave = 0; wave < 12; wave++) {

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { seededRandom } from '../../shared/random.js';
 import { INK, ball, eyes, horn, part } from './beach-kit.js';
 import { coat } from './soft.js';
+import { stained } from '../effects/chunks.js';
 
 export const RADIUS = 1.15;
 export const HALF = 0.85;
@@ -107,20 +108,36 @@ export function inkShape() {
   return drop;
 }
 
-/** One lying about, or in the sling: the same bowl, plain, for the family every flying thing belongs to. */
+/** One lying about, or in the sling: brown outside, white meat inside, and a drop of milk left in the bottom. */
 export function bowlShape() {
-  const cup = new T.LatheGeometry(
+  const turned = points =>
+    new T.LatheGeometry(
+      points.map(([x, y]) => new T.Vector2(x, y)),
+      22,
+    );
+  return stained([
     [
-      [0.001, -0.5],
-      [0.25, -0.46],
-      [0.44, -0.27],
-      [0.53, 0],
-      [0.45, 0.03],
-      [0.4, -0.06],
-      [0.22, -0.16],
-      [0.001, -0.19],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-    22,
-  );
-  return cup;
+      turned([
+        [0.001, -0.5],
+        [0.25, -0.46],
+        [0.44, -0.27],
+        [0.53, 0],
+        [0.55, 0.06],
+        [0.49, 0.075],
+      ]),
+      new T.Color('#7a4a26'),
+    ],
+    [
+      turned([
+        [0.49, 0.075],
+        [0.46, 0.05],
+        [0.41, 0.01],
+        [0.36, -0.1],
+        [0.2, -0.17],
+        [0.001, -0.19],
+      ]),
+      new T.Color('#fff6e6'),
+    ],
+    [new T.CylinderGeometry(0.3, 0.3, 0.02, 18).translate(0, -0.1, 0), new T.Color('#a9f2e4')],
+  ]);
 }

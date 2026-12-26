@@ -8,7 +8,7 @@ import { clamp, hyp, lerp } from '../../shared/math.js';
 import { nearestOnString, stringOf } from '../strings/wire.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { AMMO } from '../ammo.js';
 import { ENEMIES } from './registry.js';
 import { bounceAbout, bowlsOver } from './rolling.js';
@@ -127,6 +127,7 @@ export const coconut = {
 function crack(W, f, n) {
   f.hp -= n;
   f.hurt = 1;
+  lands(W, 0.06);
   W.events.push({ type: 'cococrack', enemy: f.id, x: f.x, z: f.z, left: Math.max(0, f.hp) });
   if (f.hp <= 0) killEnemy(W, f, Math.atan2(f.vz, f.vx), 'crack');
 }
@@ -219,6 +220,7 @@ AMMO.bowl = {
     f.stun = Math.max(f.stun, kind.big ? UNDER.big : UNDER.most);
     f.capped = W.t + f.stun;
     f.vx = f.vz = 0;
+    lands(W, 0.05);
     W.events.push({ type: 'bowlcap', enemy: f.id, x: f.x, z: f.z });
   },
 };

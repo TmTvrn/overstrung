@@ -7,6 +7,16 @@ const KNOCKS = {
   dash: [0.2, 0.3, 60],
   hurt: [1, 0.8, 260],
   open: [0.6, 0.6, 300],
+  // What the later nights do to each other, and to the floor.
+  valveburst: [0.5, 0.4, 130],
+  geckotail: [0.2, 0.6, 120],
+  hermitout: [0.2, 0.5, 80],
+  conchcrack: [0.7, 0.4, 200],
+  kasaFlip: [0.3, 0.6, 140],
+  lionBite: [0.5, 0.3, 120],
+  lionPop: [0.6, 0.7, 180],
+  ampopen: [0.6, 0.5, 200],
+  fuzzstamp: [0.5, 0.1, 110],
   won: [0.5, 0.8, 700],
   lost: [0.9, 0.4, 600],
 };

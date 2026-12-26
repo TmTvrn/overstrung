@@ -1,13 +1,17 @@
 // The Gecko: every wire you string is a road to it. It runs round the walls and out along your strings, and with all four feet on a road it is
 // quick enough to lick your shot out of the air. What it has licked up it spits back, all of it at once. But a road can be shaken: pluck the wire
 // it is on and it goes flying, over to the far side and on to its back, legs going. That is the moment to shut it in.
+// The champion is Slip, who is blue, and quicker. Shut her in, and what you have caught is her tail. It is a good tail, and it throws well.
 import { rimAt, sees, toRim } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { AMMO } from '../ammo.js';
+import { gift } from '../charms.js';
+import { leave } from './coconut.js';
+import { leapTo, leaping } from './leap.js';
 import { stringOf } from '../strings/wire.js';
 import { inSmallSpace } from '../strings/chords.js';
 
@@ -24,6 +28,7 @@ const BACK = 2.8; // seconds on its back
 const LICK = { reach: 3.3, rest: 1.25, out: 0.2 }; // units, seconds between two, and seconds the tongue is out
 const FULL = 3; // most it can hold
 const SPREAD = 0.2;
+const SLIP = { hp: 3, r: 1.05, quick: 1.12, bare: 1.35, over: 0.8 }; // how much quicker than the rest with her tail, and without; seconds over the wire
 const REST = [1.7, 2.8];
 
 export const gecko = {
@@ -31,7 +36,7 @@ export const gecko = {
   hp: 2,
   weight: 0.7,
   trapOnly: true, // not quite, but one that keeps to the walls may need the room's help
-  flies: f => f.road > 0,
+  flies: f => f.road > 0 || f.mode === 'vault',
   init(W, f) {
     f.road = 0;
     f.along = 0; // units, on a wire
@@ -44,11 +49,28 @@ export const gecko = {
     f.licked = 0; // seconds until it can again
     f.tongue = 0; // 1 fades to 0
     f.tongueX = f.tongueZ = 0;
+    f.quick = 1;
+    f.tail = true;
+    f.leap = 0;
     f.wait = W.rand(1, 1.8);
+  },
+  crown(W, f) {
+    f.hp = SLIP.hp;
+    f.r = SLIP.r;
+    f.quick = SLIP.quick;
+  },
+  fall(W, f) {
+    if (f.champion) gift(W, f.x, f.z);
   },
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
-    if (by === 'chord') return dmg * 2;
+    if (by === 'chord') {
+      if (!f.champion || !f.tail) return dmg * 2;
+      slip(W, f);
+      return 0;
+    }
+    // Nobody is to have her before they have had the tail.
+    if (f.champion && f.tail) dmg = Math.min(dmg, f.hp - 1);
     if (f.road > 0) fling(W, f, stringOf(W, f.road));
     else f.stun = Math.max(f.stun, 0.6);
     return dmg;
@@ -58,6 +80,10 @@ export const gecko = {
     f.since += DT;
     f.licked = Math.max(0, f.licked - DT);
     f.tongue = Math.max(0, f.tongue - DT / LICK.out);
+    if (f.mode === 'vault') {
+      if (leaping(W, f, SLIP.over)) become(f, 'walk');
+      return;
+    }
     if (f.mode === 'reel') {
       f.wind = 0;
       f.wait = Math.max(f.wait, 0.7);
@@ -125,12 +151,13 @@ function takeWire(W, f, s, way) {
 function alongWire(W, f, s) {
   const ex = (s.b[0] - s.a[0]) / s.L,
     ez = (s.b[1] - s.a[1]) / s.L;
-  f.along += f.way * RUN * DT;
+  const run = RUN * f.quick;
+  f.along += f.way * run * DT;
   const on = k => s.a[k] + (k ? ez : ex) * f.along;
   // It keeps to the open side, or it would shut itself in.
   if (inSmallSpace(W, on(0) - ez * f.side * 0.6, on(1) + ex * f.side * 0.6)) f.side *= -1;
-  f.vx = ex * f.way * RUN;
-  f.vz = ez * f.way * RUN;
+  f.vx = ex * f.way * run;
+  f.vz = ez * f.way * run;
   f.x = on(0) - ez * f.side * BESIDE - f.vx * DT;
   f.z = on(1) + ex * f.side * BESIDE - f.vz * DT;
   if (f.along > HUG && f.along < s.L - HUG) return;
@@ -147,8 +174,8 @@ function alongWire(W, f, s) {
 
 function alongWall(W, f) {
   const { d, nx, nz } = rimAt(f.x, f.z);
-  f.vx = -nz * f.way * RUN + nx * (HUG - d) * 8;
-  f.vz = nx * f.way * RUN + nz * (HUG - d) * 8;
+  f.vx = -nz * f.way * RUN * f.quick + nx * (HUG - d) * 8;
+  f.vz = nx * f.way * RUN * f.quick + nz * (HUG - d) * 8;
   if (d > HUG + 1) f.road = 0; // shouldered off it
   for (const s of W.strings) {
     if (s.mode !== 'set') continue;
@@ -185,8 +212,24 @@ function fling(W, f, s) {
   f.since = f.road = f.wind = 0;
   f.stun = Math.max(f.stun, BACK);
   become(f, 'reel');
+  lands(W, 0.035);
   W.events.push({ type: 'geckoflung', enemy: f.id, x: f.x, z: f.z, dir });
 }
+
+/** The trap has the tail. She has everything else, and is over the wire with it. */
+function slip(W, f) {
+  const p = W.player,
+    at = Math.atan2(p.z - f.z, p.x - f.x);
+  f.tail = false;
+  f.quick = SLIP.bare;
+  f.road = f.wind = f.stun = 0;
+  f.wait = 1.2;
+  leave(W, f.x, f.z, at, 5, 'tail', { from: f.id });
+  leapTo(W, f, f.x > 0 ? f.x - 9 : f.x + 9, -f.z * 0.6);
+  lands(W, 0.07);
+  W.events.push({ type: 'geckotail', enemy: f.id, x: f.x, z: f.z, dir: at });
+}
+AMMO.tail = { power: 2, bounces: 3 };
 
 /** One of yours, out of the air. Never something big, nor one with a trap's bonus behind it, and only one at a time. */
 function lick(W, f) {

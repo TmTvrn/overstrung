@@ -2,20 +2,26 @@
 import { clamp, damp, smooth } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { Character } from './character.js';
+import { repainted } from './soft.js';
 import { BLADES, RADIUS, SPREAD } from './fan-model.js';
 
 const WIDE = 0.56, // radians either side the wind reaches, and how far, as the rules have it
   REACH = 11.5,
   STREAKS = 95; // wisps a second
 
+// The Leading Lady: midnight blue and scarlet, and twice the gold.
+const LADY = { 0: 0x1d3f9e, 1: 0x101f5c, 3: 0xffd24a, 8: 0xff3d2e };
+
 /* What it reads past x, z, face, r, id, enter:
      open  0..1  how far spread
      blow  0..1  how hard it is blowing
      wind  0..1  winding up
+     leap  0..1  over your head, as the Leading Lady goes
      mode        'walk', 'aim', 'blow', 'poise' (to stab), 'stab', 'gasp' */
 export class Fan extends Character {
   constructor(rig, dice) {
     super('fan', rig, dice);
+    this.own = rig.material.map;
     this.spread = this.spring(300, 14);
     this.tilt = this.spring(150, 11); // forward above 0
     this.flap = this.spring(260, 9);
@@ -42,6 +48,7 @@ export class Fan extends Character {
   }
   pose(f, W, dt, effects) {
     this.follow(f, dt);
+    this.rig.material.map = f.champion ? repainted(this.own, LADY) : this.own;
     const { sticks, head, eyes, tassel, left, right } = this.part,
       silly = f.stun > 0 || f.mode === 'reel',
       tired = f.mode === 'gasp' || silly ? 1 : 0,
@@ -70,13 +77,15 @@ export class Fan extends Character {
       bob = f.mode === 'walk' ? Math.abs(step) * pace : 0,
       breath = tired * Math.sin(this.age * 9);
     this.root.scale.setScalar(this.size * (f.r / RADIUS));
-    this.root.position.y = this.up + 0.14 * bob;
+    const leap = clamp(f.leap || 0);
+    this.root.position.y = this.up + 0.14 * bob + 4.2 * Math.sin(leap * Math.PI);
     this.model.scale.set(1 + this.sunk * 0.1, 1 - this.sunk * 0.14, 1 + this.sunk * 0.1);
     this.model.rotation.set(
       this.tilt.x * 0.3 + this.bz * 0.4 + 0.04 * breath,
       0,
       -this.bx * 0.4 + 0.09 * step * pace + this.tail.x * 0.2,
     );
+    if (leap > 0) this.model.rotation.y = smooth(leap) * Math.PI * 4; // two turns, for the gallery
     // Stabbing, all of her is the point.
     sticks.set(this.tilt.x * (stab ? 1.05 : 0.6) + 0.07 * this.flap.x, 0, 0);
     for (let i = 0; i < BLADES; i++) {

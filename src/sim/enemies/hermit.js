@@ -2,12 +2,14 @@
 // Then it tucks its feet up and comes at you shell first, spinning along the floor like a curling stone. Catch that, and you have a shell in your
 // sling and a crab with nothing on. Shut it in, or hit it hard enough, and it jumps out of its shell as well. A shell thrown goes on
 // rolling through a whole crowd. But any shell left lying is a home to somebody, and a hermit with nothing on wants one badly.
+// The champion is the Landlord, who has three, one on top of another. Each thing that costs a hermit its shell costs him the top one.
 import { rimAt, sees, wayTo } from '../../shared/arena.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, lands, mayStrike } from './behaviour.js';
 import { AMMO } from '../ammo.js';
+import { gift } from '../charms.js';
 import { leave } from './coconut.js';
 import { bounceAbout, bowlsOver } from './rolling.js';
 import { shoot } from '../shots.js';
@@ -22,6 +24,7 @@ const HARD = 2; // a blow that shakes it out of its shell
 const SAFE = 0.4; // seconds nothing can hurt one that has just lost its shell: whatever knocked it off goes on by
 const DIG = 13; // seconds before one with nowhere to go digs up a shell of its own
 const REST = [1.3, 2.2];
+const LANDLORD = { storeys: 3, r: 1.25 };
 
 export const hermit = {
   ...DRESSED,
@@ -30,6 +33,7 @@ export const hermit = {
   flies: f => f.mode === 'slide',
   init(W, f) {
     f.bare = false;
+    f.storeys = 1; // shells it has on
     f.spin = f.twist = 0;
     f.wind = 0; // 0..1, winding up to slide
     f.tuck = 0; // 0..1, how far in it has pulled
@@ -38,10 +42,18 @@ export const hermit = {
     f.turn = W.rand() < 0.5 ? -1 : 1;
     f.wait = W.rand(1, 1.8);
   },
+  crown(W, f) {
+    f.storeys = LANDLORD.storeys;
+    f.r = LANDLORD.r;
+  },
+  fall(W, f) {
+    if (f.champion) gift(W, f.x, f.z);
+  },
   hit(W, f, dmg, dir, by) {
     if (f.ghost || f.safe > 0) return 0;
     if (f.bare) return dmg;
     if (by === 'chord' || dmg >= HARD || f.mode === 'reel') {
+      if (evict(W, f, dir, by !== 'chord')) return 0;
       undress(W, f, dir, true);
       return DRESSED.hp - BARE.hp;
     }
@@ -118,11 +130,28 @@ export const hermit = {
     W.hitstop = Math.max(W.hitstop, 0.04);
     shoot(W, f.x, f.z, 0, 0, { ammo: 'shell', held: s.id, r: 0.5 });
     W.events.push({ type: 'catch', string: s.id, x: f.x, z: f.z, count: s.loads, ammo: 'shell' });
+    if (evict(W, f, dir + Math.PI, true, false)) return;
     undress(W, f, dir + Math.PI, false);
     f.hp = BARE.hp;
   },
 };
 
+/** One storey down, if there is more than one. A trap that took it has been a trap well made, whoever is still at home. */
+function evict(W, f, dir, quiet, left = true) {
+  if (f.storeys < 2) return false;
+  f.storeys--;
+  f.safe = SAFE;
+  f.wind = 0;
+  f.stun = 0;
+  f.vx = Math.cos(dir) * 7;
+  f.vz = Math.sin(dir) * 7;
+  become(f, 'reel');
+  lands(W, 0.05);
+  if (left) leave(W, f.x, f.z, Math.atan2(W.player.z - f.z, W.player.x - f.x), 14, 'shell', { from: f.id });
+  if (!quiet) W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+  W.events.push({ type: 'hermitout', enemy: f.id, x: f.x, z: f.z, dir });
+  return true;
+}
 /** Out it pops. `left`: the shell stays on the floor, thrown clear toward you, over any wire. */
 function undress(W, f, dir, left) {
   f.bare = true;

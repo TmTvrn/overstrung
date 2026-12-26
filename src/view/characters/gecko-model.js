@@ -1,5 +1,6 @@
 /** The Gecko: leaf green, with a pinch of gold dust on its neck and three red marks on its back. All eyes, feet and tail. */
 import * as T from 'three';
+import { stained } from '../effects/chunks.js';
 import { INK, ball, horn, part } from './beach-kit.js';
 
 export const RADIUS = 0.9;
@@ -112,4 +113,21 @@ export function geckoModel() {
         );
     });
   return scene;
+}
+
+/** Slip's, when Slip has gone: curled as it lies, in her colours. */
+export function tailShape() {
+  const blue = new T.Color('#2f7dff'),
+    belly = new T.Color('#ffe169'),
+    violet = new T.Color('#5b2fd6'),
+    along = t => [0.55 - 1.15 * t, 0.1 * Math.sin(t * 5), 0.34 * Math.sin(t * 4.4)],
+    thick = t => 0.24 * (1 - t) ** 0.8 + 0.03,
+    length = (from, to, by = 1) => horn(along, t => thick(t) * by, { from, to, steps: 9, sides: 10 }),
+    pieces = [
+      [length(0, 0.62), blue],
+      [length(0.6, 1), belly],
+      [ball(0.27, 0.25, 0.25).translate(0.55, 0, 0), new T.Color('#ff5fae')],
+    ];
+  for (let i = 0; i < 4; i++) pieces.push([length(0.1 + i * 0.16, 0.16 + i * 0.16, 1.06), violet]);
+  return stained(pieces);
 }

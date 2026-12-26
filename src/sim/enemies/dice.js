@@ -1,13 +1,14 @@
 // Snake Eyes, the mini boss of the Cutaway: two fuzzy dice off a rear-view mirror, on one cord. They take turns. One rattles, rolls at you,
 // comes up with a number, and throws you that many. The other gets dragged along. Shut one in and its twin hauls it out over the wire by
 // the cord. But lay a wire between the two and the cord catches on it: both sit down hard, one on either side, and nobody hauls anybody.
+// A trap round the pair of them only ever costs one. Down to half their dots they stop taking turns, and whoever is left alone rolls twice.
 import { hurtPlayer } from '../combat.js';
 import { keepIn, sees, wayTo } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { segmentCrossing } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one
@@ -20,6 +21,7 @@ const SNAG = 3; // seconds the cord is caught
 const WISE = 4.5; // seconds before it will catch again
 const OVER = 2.4; // ...and after a trip over one
 const HAUL = 0.7; // seconds over the wire
+const HALF = 6; // dots between them, out of ten
 const LUCK = [1, 6, 3, 5, 2, 4]; // one of each before any comes round again, wherever it begins
 
 const HERE = [0, 0], // the two ends of the cord, this tick
@@ -38,6 +40,8 @@ export const dice = {
     f.wind = 0; // 0..1
     f.leap = 0; // 0..1, over the wire
     f.mate = 0;
+    f.rung = -1; // when a trap last had it
+    f.rolls = 0; // still to come, this turn
     f.stuck = 0; // seconds the cord will still be caught
     f.free = 0; // seconds until the cord can catch again
     f.fromX = f.toX = f.x;
@@ -56,8 +60,10 @@ export const dice = {
     const o = twin(W, f);
     if (by === 'chord') {
       // Nobody to pull: nobody comes out, and it takes what anybody would.
-      if (!o || f.stuck > 0) return dmg;
       if (f.hauled) return 0; // on its way already
+      if (o && o.rung === W.t) return 0; // its twin has paid
+      f.rung = W.t;
+      if (!o || f.stuck > 0) return dmg;
       f.hauled = f.hp > 1;
       return 1;
     }
@@ -86,7 +92,13 @@ export const dice = {
       face(f, at, 4);
       go(f, way, HOP.speed * Math.max(0, Math.sin((f.modeT / HOP.beat) * Math.PI)), 0.25);
       f.wait -= DT;
-      if (f.wait <= 0 && seen && mayStrike(W, twin(W, f) ? 1.5 : 1.1)) become(f, 'aim');
+      if (f.wait <= 0 && seen && mayStrike(W, twin(W, f) ? 1.5 : 1.1)) {
+        const o = twin(W, f);
+        become(f, 'aim');
+        f.rolls = o ? 0 : 1;
+        // Doubles: both at once, and from two sides.
+        if (o && o.mode === 'walk' && f.hp + o.hp <= HALF) become(o, 'aim');
+      }
     } else if (f.mode === 'aim') {
       const wind = TELL * RATTLE * W.rules.tell;
       go(f, 0, 0, 0.3);
@@ -115,6 +127,7 @@ export const dice = {
       if (f.modeT < wait) return;
       pay(W, f);
       f.wind = 0;
+      if (f.rolls-- > 0) return become(f, 'aim');
       f.turn *= -1;
       f.wait = W.rand(REST[0], REST[1]) * W.rules.rest * (twin(W, f) ? 1 : 0.7);
       become(f, 'walk');
@@ -143,18 +156,10 @@ export const dice = {
         const at = segmentCrossing(HERE, THERE, s.a, s.b);
         if (!at) continue;
         const [x, z] = at;
-        for (const [die, k] of [
-          [f, 1],
-          [o, -1],
-        ]) {
-          const pull = Math.min(8, 2.2 * hyp(x - die.x, z - die.z));
-          die.vx = (dx / d) * pull * k;
-          die.vz = (dz / d) * pull * k;
-          die.stuck = SNAG * W.rules.tell;
-          die.free = die.stuck + WISE;
-          become(die, 'snag');
-        }
+        sit(W, f, x, z, dx / d, dz / d);
+        sit(W, o, x, z, -dx / d, -dz / d);
         s.amp = 1;
+        lands(W, 0.06);
         W.events.push({ type: 'dicesnag', string: s.id, x, z });
         return;
       }
@@ -171,6 +176,16 @@ export const dice = {
     keepIn(o);
   },
 };
+
+/** Down hard, toward the wire at (x, z), which is (ux, uz) from here. */
+function sit(W, f, x, z, ux, uz) {
+  const pull = Math.min(8, 2.2 * hyp(x - f.x, z - f.z));
+  f.vx = ux * pull;
+  f.vz = uz * pull;
+  f.stuck = SNAG * W.rules.tell;
+  f.free = f.stuck + WISE;
+  become(f, 'snag');
+}
 
 const twin = (W, f) => {
   for (const o of W.enemies) if (o.id === f.mate && !o.dead) return o;

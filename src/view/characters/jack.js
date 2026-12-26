@@ -2,21 +2,27 @@
 import { Color, Vector3 } from 'three';
 import { clamp, smooth } from '../../shared/math.js';
 import { Character } from './character.js';
+import { repainted } from './soft.js';
 import { cable, cord } from './cable.js';
 
 const WIRE = new Color('#8a3fc4'),
   LIVE = new Color(0.3, 0.85, 1.6),
   AT = new Vector3();
+// Splitter, in orange, with orange cable, and two of it.
+const SPLITTER = { 2: 0xf0541e, 3: 0xffd23c, 7: 0x18b7c4, 8: 0xa8fff4 },
+  ORANGE = new Color('#ff6a1c');
 const TAIL = 1.5; // units of it when it is loose
 
 /* What it reads past x, z, face, r, id, enter:
      wind          0..1   about to run, or to spit
      out           0..1   is its cable out?
      ax, az, bx, bz       where that is plugged in, and where it is going
+     first         above 0, Splitter has one lying already, from px, pz to qx, qz
      mode          'walk', 'aim', 'plug', 'run', 'live', 'reel' */
 export class Jack extends Character {
   constructor(rig, dice) {
     super('jack', rig, dice);
+    this.own = rig.material.map;
     this.squash = this.spring(260, 10);
     this.nod = this.spring(180, 11);
     this.swing = this.spring(60, 5);
@@ -38,6 +44,7 @@ export class Jack extends Character {
   }
   pose(f, W, dt, effects) {
     this.follow(f, dt);
+    this.rig.material.map = f.champion ? repainted(this.own, SPLITTER) : this.own;
     const { mode } = f,
       wind = smooth(f.wind || 0),
       silly = mode === 'reel' || f.stun > 0 ? 1 : 0,
@@ -84,8 +91,10 @@ export class Jack extends Character {
       tx = f.x + Math.cos(back) * 0.85,
       tz = f.z + Math.sin(back) * 0.85,
       ty = 0.9 + this.root.position.y;
-    if (mode === 'plug' || run) cable(effects, f.ax, f.az, tx, tz, 0.55, WIRE, LIVE, 0.25, this.age, 0.16);
-    else if (live) cable(effects, f.ax, f.az, f.bx, f.bz, 0.7, WIRE, LIVE, 1, this.age);
+    const wire = f.champion ? ORANGE : WIRE;
+    if (f.first) cable(effects, f.px, f.pz, f.qx, f.qz, 0.7, wire, LIVE, 1, this.age);
+    if (mode === 'plug' || run) cable(effects, f.ax, f.az, tx, tz, 0.55, wire, LIVE, 0.25, this.age, 0.16);
+    else if (live) cable(effects, f.ax, f.az, f.bx, f.bz, 0.7, wire, LIVE, 1, this.age);
     else {
       const wag = 0.5 * Math.sin(this.age * (silly ? 13 : 4));
       cord(
@@ -98,7 +107,7 @@ export class Jack extends Character {
         f.z + Math.sin(back + wag * 0.5) * (0.85 + TAIL),
         TAIL + 0.3,
         0,
-        WIRE,
+        wire,
         0.95,
         0.2,
       );

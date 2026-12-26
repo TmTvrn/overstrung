@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, step } from '../src/sim/index.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
 import { hitEnemy } from '../src/sim/combat.js';
+import { fan } from '../src/sim/enemies/fan.js';
 import { top } from '../src/sim/enemies/top.js';
 import { shoot } from '../src/sim/shots.js';
 import { createString } from '../src/sim/strings/wire.js';
@@ -214,5 +215,22 @@ for (let wave = DRUM; wave < DRUM + 12; wave++) {
   let through = 0;
   for (let i = 0; i < 60 * 400 && W.mode === 'play'; i++) tick(W).forEach(e => (through += e.type === 'wave'));
   assert(through <= 1 && W.mode === 'lost', `standing still in ${wave}: ${W.mode}`);
+}
+// The Leading Lady blows, goes over your head, and blows again from the other side. Three traps, and she is only caught by the last.
+{
+  const { W, f } = floor(PATH, 'fan', 5, 0, { champion: true, wait: 0 }, [0, 0]);
+  fan.crown(W, f);
+  const blows = [];
+  for (let i = 0; i < 900 && blows.length < 2; i++) {
+    W.player.safe = 1;
+    if (tick(W).some(e => e.type === 'fanBlow')) blows.push(Math.sign(f.x - W.player.x));
+  }
+  assert.deepEqual(blows, [1, -1]);
+  for (let i = 0; i < 3; i++) {
+    assert(!f.dead);
+    hitEnemy(W, f, 2, 0, 'chord');
+    run(W, 90);
+  }
+  assert(f.dead && W.charms.length === 1);
 }
 console.log('ok   Japan: six of them, their rules, and three evenings through');

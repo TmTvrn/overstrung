@@ -113,7 +113,7 @@ export function fuzzyDie() {
     body.computeVertexNormals();
     add(body, PLUSH);
     // Combed on as a ball's would be, and pushed out to the corners with the rest of it.
-    coat((g, c) => add(boxed(g), c), dice, 900, [1, 1, 1], 0.2, 0.034, [SHADE, PLUSH, PALE], onSpot);
+    coat((g, c) => add(boxed(g), c), dice, 740, [1, 1, 1], 0.2, 0.038, [SHADE, PLUSH, PALE], onSpot);
     for (const [n, turn] of Object.entries(SIDES))
       for (const [x, z] of SPOTS[n]) {
         const r = n === '1' ? 0.27 : 0.19;
