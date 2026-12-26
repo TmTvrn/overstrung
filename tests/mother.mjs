@@ -120,7 +120,7 @@ function young(W, x, z) {
     W.strings.length = 0;
     const s = lay(W, side * 9.2);
     const was = f.r;
-    run(W, 12);
+    run(W, 40); // it holds its breath before it rings
     assert.equal(f.hp, layer - 1, `trap ${4 - layer}`);
     if (layer === 1) break;
     run(W, 240, e => (vaults += e.type === 'vault'));
