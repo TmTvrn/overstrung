@@ -5,6 +5,7 @@ import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { divide } from './territory.js';
 import { perceive } from './perception.js';
 import { decideDrawing } from './drawing.js';
+import { mindTheFloor } from './places.js';
 import { decideRoaming } from './roaming.js';
 import { DT } from '../../sim/tuning.js';
 import { seededRandom } from '../../shared/random.js';
@@ -70,6 +71,7 @@ export function createBot({ skill = 0.8, seed = 1, habits = {} } = {}) {
       G.look = M.aim;
     } else if (p.mode === 'hold' && E.S) decideDrawing(E, M, G);
     E.ways?.hands?.(E, M, G);
+    if (!W.territory) mindTheFloor(E, M, G);
     if (!M.can('move') && p.mode !== 'hold') G.gx = G.gz = 0;
     return hands(G);
   };

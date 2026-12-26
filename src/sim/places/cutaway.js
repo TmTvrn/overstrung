@@ -62,7 +62,7 @@ export const cutaway = {
             q.vz = -Math.sign(oz) * 7;
           } else {
             // The way it was going. If that is straight into the wall, then the other.
-            const loud = q.mine ? LOUD : 1.15;
+            const loud = q.mine ? LOUD : 1;
             q.vx *= loud;
             q.vz = Math.abs(q.vz) * -Math.sign(oz) * loud;
             if (q.mine) q.fierce = true;

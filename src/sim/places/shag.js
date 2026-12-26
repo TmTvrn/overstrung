@@ -10,7 +10,8 @@ import { light, stands, strike, strikeYou } from './bodies.js';
 
 const LEAP = 7; // units it can jump to a wire
 const BODY = 3.4; // ...and to somebody
-const LIVE = 4.4; // seconds
+const LIVE = 3.8; // seconds
+const GRACE = 0.6; // of which you have this long to step back from it
 const NOBODY = -1; // whose a live wire is, if it is the rug's
 
 export const shag = {
@@ -91,7 +92,8 @@ export const shag = {
   runs(W, P) {
     const s = P.string && W.strings.find(o => o.id === P.string);
     if (!s || !(s.live > W.t) || s.liveBy !== NOBODY) return P.t > 0.5;
-    crackle(W, s, !P.gentle);
+    s.howl = 0; // whatever it was working up to has gone up in sparks
+    crackle(W, s, !P.gentle && P.t > GRACE);
     // It had its lead in that.
     for (const f of W.enemies)
       if (f.kind === 'amp' && !f.dead && (f.mode === 'wired' || f.mode === 'reach') && f.lead === s.id) {
