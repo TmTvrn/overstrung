@@ -174,12 +174,7 @@ export class Hints {
       if (!!lesson.floor !== floor) continue;
       if (this.records.taught(lesson.name)) continue;
       let done = lesson.state && lesson.done(F);
-      if (!lesson.state)
-        for (const e of F.heard)
-          if (lesson.done(e, F)) {
-            done = true;
-            break;
-          }
+      if (!lesson.state) for (let k = 0; k < F.heard.length && !done; k++) done = lesson.done(F.heard[k], F);
       if (!done) continue;
       this.records.teach(lesson.name);
       if (this.now === lesson) this.learnt = true;

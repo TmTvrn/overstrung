@@ -24,6 +24,13 @@ const CROSSINGS = [];
     walls that jut in can stop it short. False if it never gets here. Leaves the two edges it crosses in IN and OUT. */
 const IN = { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true };
 const OUT = { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true };
+function copy(to, from) {
+  to.i = from.i;
+  to.u = from.u;
+  to.x = from.x;
+  to.z = from.z;
+  to.up = from.up;
+}
 function crossed(poly, x, z, c, s) {
   let n = 0;
   for (let i = 0; i < poly.length; i++) {
@@ -43,8 +50,11 @@ function crossed(poly, x, z, c, s) {
   if (!n) return false;
   // along the line, in order; there are hardly ever more than two
   for (let i = 1; i < n; i++)
-    for (let j = i; j > 0 && CROSSINGS[j].u < CROSSINGS[j - 1].u; j--)
-      [CROSSINGS[j], CROSSINGS[j - 1]] = [CROSSINGS[j - 1], CROSSINGS[j]];
+    for (let j = i; j > 0 && CROSSINGS[j].u < CROSSINGS[j - 1].u; j--) {
+      const later = CROSSINGS[j];
+      CROSSINGS[j] = CROSSINGS[j - 1];
+      CROSSINGS[j - 1] = later;
+    }
   const back = FLOOR.convex ? Infinity : toRim(x, z, s, -c);
   const on = FLOOR.convex ? Infinity : toRim(x, z, -s, c);
   let wide = -1;
@@ -53,8 +63,8 @@ function crossed(poly, x, z, c, s) {
     const long = CROSSINGS[k + 1].u - CROSSINGS[k].u;
     if (middle < -back || middle > on || long <= wide) continue;
     wide = long;
-    Object.assign(IN, CROSSINGS[k]);
-    Object.assign(OUT, CROSSINGS[k + 1]);
+    copy(IN, CROSSINGS[k]);
+    copy(OUT, CROSSINGS[k + 1]);
   }
   return wide >= 0;
 }
