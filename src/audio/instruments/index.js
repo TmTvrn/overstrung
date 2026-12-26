@@ -8,9 +8,10 @@
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { fiddle } from './fiddle.js';
 import { places } from './places.js';
 
-const ALL = [ukulele, shamisen, hollow];
+const ALL = [ukulele, shamisen, hollow, fiddle];
 const gather = what => Object.assign({}, ...ALL.map(one => one[what]));
 export const LANDS = gather('lands');
 export const FALLS = gather('falls');

@@ -11,9 +11,10 @@
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { fiddle } from './fiddle.js';
 import { places } from './places.js';
 
-const ALL = [ukulele, shamisen, hollow, places];
+const ALL = [ukulele, shamisen, hollow, fiddle, places];
 const gather = what => Object.assign({}, ...ALL.map(one => one[what]));
 export const LOOKS = gather('looks');
 export const ROLES = gather('roles');

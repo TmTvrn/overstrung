@@ -20,7 +20,7 @@ const PIANO = {
 };
 const TITLE = 0.95; // seconds a beat
 const BOWS = 0.5; // the same, while the company takes its bow: BEAT in game/theatre.js
-const CARRIES = [1, 1, 2.6, 1]; // by instrument: a shamisen on its own in a big room has to be asked to speak up
+const CARRIES = [1, 1, 2.6, 1, 1]; // by instrument: a shamisen on its own in a big room has to be asked to speak up
 const CALM = 7; // seconds for excitement to fall to a third
 const lane = 'score';
 

@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { damp } from '../../shared/math.js';
 import { Chunks } from '../effects/chunks.js';
 import { KIND, PLACE } from './floor.js';
+import { bouts } from './bouts.js';
+import { velvet } from './case.js';
 import { concert } from './concert.js';
 import { cutaway } from './cutaway.js';
 import { drum } from './drum.js';
@@ -18,6 +20,7 @@ import { path } from './path.js';
 import { pedals } from './pedals.js';
 import { pegs } from './pegs.js';
 import { plectrum } from './plectrum.js';
+import { scroll } from './scroll.js';
 import { shag } from './shag.js';
 import { soundboard } from './soundboard.js';
 import { soundhole } from './soundhole.js';
@@ -38,6 +41,9 @@ const VIEWS = {
   cutaway,
   trapeze,
   shag,
+  bouts,
+  scroll,
+  case: velvet,
 };
 const SAYS = { placetell: 'tells', placeon: 'begins', placehit: 'hits', placeoff: 'ends' };
 

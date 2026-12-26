@@ -1,12 +1,13 @@
-// The tour: four instruments, each in its own part of the world. Every stop is a floor and four encounters, and the last encounter of each
+// The tour: five instruments, each in its own part of the world. Every stop is a floor and four encounters, and the last encounter of each
 // instrument is its boss. An instrument is a night of its own: beat it, and the next one is open.
 // Offsets are waves already completed, as in createWorld. They run on from one instrument to the next.
 import { piano } from './instruments/piano.js';
 import { ukulele } from './instruments/ukulele.js';
 import { shamisen } from './instruments/shamisen.js';
 import { hollow } from './instruments/hollow.js';
+import { fiddle } from './instruments/fiddle.js';
 
-export const INSTRUMENTS = [piano, ukulele, shamisen, hollow];
+export const INSTRUMENTS = [piano, ukulele, shamisen, hollow, fiddle];
 export const STOP_LENGTH = 4;
 /** `instrument`: which it belongs to. `n`: which of that one's stops it is, from 1. */
 export const TOUR = INSTRUMENTS.flatMap(({ stops }, instrument) =>

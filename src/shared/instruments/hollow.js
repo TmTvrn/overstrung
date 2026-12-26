@@ -1,4 +1,4 @@
-// The last stop of the tour: a hollow-body electric guitar, on the shag carpet of a van. Sunset on the road, then the lava lamp.
+// The fourth stop of the tour: a hollow-body electric guitar, on the shag carpet of a van. Sunset on the road, then the lava lamp.
 import { curve, ease, round } from '../outline.js';
 
 /** The top of the guitar: a big round end, a waist, and a horn, with a bite out of the back where the hand goes. */

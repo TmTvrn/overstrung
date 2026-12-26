@@ -9,6 +9,7 @@ const ROLLS = [
   { with: ['biteWood', 'step'], rate: 0.8, vol: 0.2, gap: 0.15, quicken: 0.08 }, // knuckles on koa
   { with: ['knock', 'biteWood'], rate: 1.8, vol: 0.26, gap: 0.3, quicken: 0.17 }, // the two sticks that call a theatre to order
   { with: ['shear', 'pin'], rate: 1.5, vol: 0.1, gap: 0.12, quicken: 0.05, hold: 0.07 }, // brushes on a ride
+  { with: ['step', 'thup'], rate: 0.7, vol: 0.24, gap: 0.24, quicken: 0.09 }, // boots on cabin boards
 ];
 /** What is played as each of them lands: scale notes over `from`, and how far apart. */
 const STINGS = {
@@ -23,13 +24,14 @@ const STINGS = {
   dice: { from: 50, steps: [0, 3], gap: 0.17 }, // one each
   wah: { from: 50, steps: [0, 4, 0], gap: 0.16 },
   amp: { from: 38, steps: [0, 3, 5], gap: 0 }, // to see whether it is on
+  cuckoo: { from: 57, steps: [4, 2, 4, 2], gap: 0.22 }, // what else
 };
 const COMING = 1.35; // seconds of roll: a breath, and the fall
 // As in view/show.js, seconds after the last blow
 const RINGS = 0.5;
 const APART = 0.17;
 const MANY = 12;
-const CARRIES = [1, 1.5, 5.5, 1.2]; // a shamisen's notes are gone before they have crossed the room
+const CARRIES = [1, 1.5, 5.5, 1.2, 1.1]; // a shamisen's notes are gone before they have crossed the room
 const WORD = 3.4;
 
 export class Show {

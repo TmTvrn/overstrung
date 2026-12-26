@@ -53,4 +53,18 @@ export const TONES = [
     drive: 0.3,
     level: 1.1,
   },
+  // Gut over a hollow box of spruce and maple, plucked as well as bowed: quick to speak, a little hoarse, and gone before the snow has let it echo.
+  {
+    ring: 1.7,
+    dull: 2.6,
+    tilt: 3900,
+    bend: 0.2,
+    comb: 0,
+    buzz: 0.06,
+    body: 0.95,
+    size: 1.75,
+    skin: 1.15,
+    drive: 0.95,
+    level: 1.25,
+  },
 ];
