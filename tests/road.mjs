@@ -1,5 +1,6 @@
 /* The road: that every seed draws a road worth walking, that anybody can be met on any floor and beaten there, that you choose one part of three
    and no more, that each part does what its tag says, and that it goes round again. */
+import { Stopwatch } from '../src/ui/medals.js';
 import assert from 'node:assert/strict';
 import { createWorld, nextLap, step } from '../src/sim/index.js';
 import { createBot } from '../src/dev/bot/index.js';
@@ -483,4 +484,11 @@ function walk(seed, skill, road = true) {
   assert.equal(W.mode, 'lost', 'it can’t be stood through');
   assert.equal(createWorld({ seed: 4 }).road, null);
 }
+// What is walked on the road earns nobody's medal at home.
+const watch = new Stopwatch();
+watch.reset();
+const tally = { time: 0, hurts: 0, best: 0 };
+for (const n of [1, 5, 9])
+  assert.equal(watch.see({ heard: [{ type: 'wave', n }], tally: { ...tally, time: n * 20 }, road: {} }), null);
+
 console.log(`ok   the road: ${said.join('; ')}`);

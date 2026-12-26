@@ -60,7 +60,7 @@
 .ov-tag {
   position: absolute;
   box-sizing: border-box;
-  width: calc(9em + 6em * var(--text, 1));
+  width: calc(9em + 9em * var(--text, 1));
   padding: var(--space-75) var(--space-75) var(--space-50);
   transform: translateX(-50%) scale(0.94);
   transform-origin: 50% 0;

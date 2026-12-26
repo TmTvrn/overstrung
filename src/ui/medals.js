@@ -52,7 +52,7 @@ export class Stopwatch {
         this.trap.most = e.enemies.length;
         this.trap.stop = this.stop;
       }
-      if (F.encore) continue;
+      if (F.encore || F.road) continue; // their waves are nobody's stops
       if (e.type === 'wave') {
         // Begun in the middle, a stop has no time worth keeping.
         if ((e.n - 1) % STOP_LENGTH) continue;
