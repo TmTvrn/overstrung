@@ -23,12 +23,13 @@ export const hollow = {
   enemies: { valve, dice, jack, wah, fuzz, amp },
   waves: [
     // Cutaway. Something hot, first by itself, then in a crowd, where one going off can take the rest with it.
-    { name: 'Warming Up', groups: [[HORN], ['valve', 'thimble']] },
+    { name: 'Warming Up', groups: [[HORN], ['valve', 'thimble'], ['valve', 'valve']] },
     {
       name: 'Chain Reaction',
       groups: [
         ['valve', 'valve', 'thimble'],
-        ['valve', 'valve', 'valve'],
+        ['valve', 'valve', 'valve', 'thimble'],
+        ['valve', 'valve', 'bobbin', 'thimble'],
       ],
     },
     {
@@ -36,37 +37,40 @@ export const hollow = {
       groups: [
         ['valve', 'bobbin'],
         ['cushion', 'valve', 'thimble'],
+        ['bobbin', 'valve', 'valve'],
       ],
     },
     { name: 'Snake Eyes', groups: [[LEFT, RIGHT]] },
 
     // Trapeze. A wall that isn't yours. Then the floor in halves, then two of them at once, then a wind to string against.
-    { name: 'Plugged In', groups: [[ARM], ['jack', 'thimble']] },
-    { name: 'Tailgate Party', territory: true, groups: marbles(2, 4) },
+    { name: 'Plugged In', groups: [[ARM], ['jack', 'thimble'], ['jack', 'valve']] },
+    { name: 'Tailgate Party', territory: true, groups: marbles(2, 3, 4) },
     {
       name: 'Extension Cords',
       groups: [
-        ['jack', 'valve'],
+        ['jack', 'jack'],
+        ['jack', 'moth', 'valve'],
         ['jack', 'jack', 'thimble'],
       ],
     },
-    { name: 'Waa and Wow', groups: [[MOUTH, 'valve']] },
+    { name: 'Waa and Wow', groups: [[MOUTH, 'valve', 'thimble']] },
 
     // Shag. Something lives in the rug. After it, everybody at once, and after them the one they were all plugged into.
-    { name: 'Something in the Rug', groups: [[PETAL], ['fuzz', 'valve']] },
+    { name: 'Something in the Rug', groups: [[PETAL], ['fuzz', 'valve', 'thimble'], ['fuzz', 'fuzz', 'bobbin']] },
     {
       name: 'Fuzz Box',
       groups: [
-        ['fuzz', 'jack'],
-        ['fuzz', 'marble', 'thimble'],
+        ['fuzz', 'jack', 'thimble'],
+        ['fuzz', 'fork', 'valve'],
+        ['jack', 'fuzz', 'marble', 'thimble'],
       ],
     },
     {
       name: 'Last Exit',
       groups: [
-        ['jack', 'valve', 'valve'],
-        ['fuzz', 'fuzz'],
-        ['jack', 'fuzz', 'valve'],
+        ['jack', 'valve', 'valve', 'bobbin'],
+        ['fuzz', 'fuzz', 'fork', 'valve'],
+        ['jack', 'fuzz', 'valve', 'valve', 'thimble'],
       ],
     },
     { name: 'The Amp', groups: [[STAGE]] },

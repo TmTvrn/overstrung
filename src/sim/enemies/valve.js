@@ -12,14 +12,14 @@ import { DT, TUNE } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { dropString, nearestOnString, stringOf } from '../strings/wire.js';
 
-const HEAT = 7.5; // seconds from cold to white hot
+const HEAT = 5.6; // seconds from cold to white hot
 const HOT = 0.66; // from here a knock sets it off
 const FUSE = 1.35; // the warning is this many times the usual one
 const LOCK = 0.24; // seconds before it goes that it stops following you
-const RUSH = { speed: 12.5, for: 1.7 };
+const RUSH = { speed: 13.6, for: 1.7 };
 const SOOT = 2.5; // seconds of being sorry afterwards
 const BLAST = { reach: 3.4, big: 5.2, dmg: 2 }; // units; `big` with a trap's charge in it
-const SHARDS = { n: 5, wide: 2.2, speed: 6.6 };
+const SHARDS = { n: 6, wide: 2.2, speed: 6.6 };
 const PATIENCE = 3.4; // seconds it will sit on your wire
 
 export const valve = {

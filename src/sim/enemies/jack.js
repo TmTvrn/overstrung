@@ -17,10 +17,10 @@ const PLUG = 1.15; // the warning, its tail in the rim, is this many times the u
 const RUN = 9.5; // units a second
 const TRIP = 0.16; // seconds against a wire before it goes over it
 const LIVE = 7.5; // seconds the cable stays in
-const SPARK = { first: 1.1, every: 2.1, tell: 0.75, speed: 9.5 };
+const SPARK = { first: 0.9, every: 1.6, tell: 0.75, speed: 9.5 };
 const BITE = 0.35; // how near a live cable is too near, past your own size
 const DOWN = 2.3; // seconds on its back
-const REST = [2.2, 3.2];
+const REST = [1.6, 2.5];
 const LEAST = 8; // units: a cable shorter than this isn't worth plugging in
 const ROOM = 1.25; // it never fences off a space small enough to be a trap by itself; that is your job
 

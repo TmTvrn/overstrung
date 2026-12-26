@@ -164,7 +164,7 @@ function toAttack({ W, p, mark, hot, spitter, charge }, M) {
 }
 
 /** Boxing in: pick the place, go there, square up, cut. */
-function boxing({ W, p, enemies, hot, charge }, M, G, fire) {
+function boxing({ W, p, enemies, hot, charge, ways }, M, G, fire) {
   const { rnd, can } = M;
   if (can('corner') && (M.boxT -= DT) < 0) {
     M.boxT = 0.18;
@@ -183,6 +183,7 @@ function boxing({ W, p, enemies, hot, charge }, M, G, fire) {
           f.kind === 'mother' ||
           f.kind === 'cushion' ||
           f.kind === 'key' ||
+          ways?.ripe?.(f) ||
           (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
       );
     M.box = ripe && !charge && !(hot[0]?.t < 0.7) ? findBox(W, M.aim) : null;

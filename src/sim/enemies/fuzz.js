@@ -10,14 +10,14 @@ import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 
-const WAVE = { speed: 10, reach: 11.5 };
-const STAMP = 1.3; // the warning is this many times the usual one
+const WAVE = { speed: 11, reach: 11.5 };
+const STAMP = 1.2; // the warning is this many times the usual one
 const BUZZ = 5; // seconds a wire rattles before it goes
 const HIDE = 2; // units a second it sinks and rises, as shares of itself
 const CROAK = { near: 3.6, push: 13, every: 5 };
 const SMUG = 1.5; // seconds it admires what it did, up out of the pile and easy to hit
 const LEAP = { far: 7, for: 0.62 };
-const SIT = [1.5, 2.6];
+const SIT = [1.1, 1.9];
 
 export const fuzz = {
   r: 1.2,

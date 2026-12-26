@@ -2,6 +2,7 @@
 //   perceive(E, W, M)      add what it should notice to E (see ../perception.js); M is its memory, M.react its reaction time
 //   feet(E, M, G, push)    where it would rather be: push(G, x, z, how much)
 //   worth(f, heavy)        how good a mark f is, or undefined for the usual answer. Less than nothing: leave it be
+//   ripe(f)                worth shutting in although it isn't hurt yet
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';

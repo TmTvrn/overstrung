@@ -11,19 +11,20 @@ import { TELL, become, face, go, mayStrike } from './behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one
-const ROLL = { speed: 10.5, for: 0.72 };
+const ROLL = { speed: 11.4, for: 0.72 };
 const SHOW = 0.75; // seconds a number is up before it is paid out
-const PAY = { speed: 6.8, one: 11, gap: 0.26 }; // units a second; radians between two of them
+const PAY = { speed: 7.8, one: 11, gap: 0.26 }; // units a second; radians between two of them
 const HOP = { speed: 3.6, beat: 0.5 };
-const REST = [1.5, 2.3];
+const REST = [1.2, 1.9];
 const SNAG = 3; // seconds the cord is caught
 const WISE = 4.5; // seconds before it will catch again
+const OVER = 2.4; // ...and after a trip over one
 const HAUL = 0.7; // seconds over the wire
 const LUCK = [1, 6, 3, 5, 2, 4]; // one of each before any comes round again, wherever it begins
 
 export const dice = {
   r: 1.15,
-  hp: 2,
+  hp: 5,
   weight: 1.5,
   trapOnly: true,
   flies: f => f.mode === 'haul',
@@ -34,6 +35,7 @@ export const dice = {
     f.wind = 0; // 0..1
     f.leap = 0; // 0..1, over the wire
     f.mate = 0;
+    f.stuck = 0; // seconds the cord will still be caught
     f.free = 0; // seconds until the cord can catch again
     f.fromX = f.toX = f.x;
     f.fromZ = f.toZ = f.z;
@@ -50,8 +52,9 @@ export const dice = {
     if (f.ghost) return 0;
     const o = twin(W, f);
     if (by === 'chord') {
-      // Nobody to pull: nobody comes out.
-      if (!o || o.mode === 'snag' || o.stun > 0 || f.mode === 'snag' || together(W, f, o)) return f.hp;
+      // Nobody to pull: nobody comes out, and it takes what anybody would.
+      if (!o || f.stuck > 0) return dmg;
+      if (f.hauled) return 0; // on its way already
       f.hauled = f.hp > 1;
       return 1;
     }
@@ -68,7 +71,9 @@ export const dice = {
       dz = p.z - f.z,
       at = Math.atan2(dz, dx);
     f.free = Math.max(0, f.free - DT);
-    if (f.hauled) return haul(W, f);
+    f.stuck = Math.max(0, f.stuck - DT);
+    if (f.hauled && twin(W, f)) return haul(W, f);
+    f.hauled = false;
     if (f.mode === 'haul') return over(W, f);
     if (f.mode === 'walk') {
       const d = hyp(dx, dz),
@@ -114,8 +119,7 @@ export const dice = {
       // Caught by the cord, or bowled over.
       f.wind = 0;
       go(f, 0, 0, 0.1);
-      if (f.modeT < (f.mode === 'snag' ? SNAG * W.rules.tell : 0.9)) return;
-      if (f.mode === 'snag') f.free = WISE;
+      if (f.stuck > 0 || f.modeT < 0.9) return;
       f.wait = Math.max(f.wait, 0.8);
       become(f, 'walk');
     }
@@ -126,7 +130,7 @@ export const dice = {
     const dx = o.x - f.x,
       dz = o.z - f.z,
       d = hyp(dx, dz) || 1;
-    if (!f.free && !o.free && f.mode !== 'snag') {
+    if (!f.free && !o.free) {
       const a = [f.x, f.z],
         b = [o.x, o.z];
       for (const s of W.strings) {
@@ -141,6 +145,8 @@ export const dice = {
           const pull = Math.min(8, 2.2 * hyp(x - die.x, z - die.z));
           die.vx = (dx / d) * pull * k;
           die.vz = (dz / d) * pull * k;
+          die.stuck = SNAG * W.rules.tell;
+          die.free = die.stuck + WISE;
           become(die, 'snag');
         }
         s.amp = 1;
@@ -165,7 +171,6 @@ const twin = (W, f) => {
   for (const o of W.enemies) if (o.id === f.mate && !o.dead) return o;
   return null;
 };
-const together = (W, f, o) => W.cells.some(c => c.tuned && c.enemies.includes(f.id) && c.enemies.includes(o.id));
 
 /** That many, abreast. A one is a single hard one, straight at you. */
 function pay(W, f) {
@@ -183,7 +188,7 @@ function haul(W, f) {
   f.hauled = false;
   const o = twin(W, f),
     d = hyp(o.x - f.x, o.z - f.z) || 1,
-    spot = { x: o.x + ((o.x - f.x) / d) * 2.6, z: o.z + ((o.z - f.z) / d) * 2.6, r: f.r + 0.3 };
+    spot = { x: o.x + ((o.x - f.x) / d) * 3.6, z: o.z + ((o.z - f.z) / d) * 3.6, r: f.r + 0.3 };
   keepIn(spot);
   f.fromX = f.x;
   f.fromZ = f.z;
@@ -203,6 +208,8 @@ function over(W, f) {
   f.leap = 0;
   f.ghost = false;
   f.wait = 1.4;
+  // The cord went over with it. It takes a new wire to catch it, or a while.
+  f.free = OVER;
   become(f, 'reel');
   W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
 }

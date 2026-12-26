@@ -3,9 +3,9 @@
 //   one    It howls. Touch a string and it is quiet again. Then the Amp plugs its own lead into one: draw that one and let go, or dash
 //          through it, and it all goes back up the lead. Its back falls open. Shut it in.
 //   two    Its valves have had enough and run for it. Hunt them down, and there is only an empty box, running. Shut it in.
-//   three  All of it, louder, and whoever is left of the old crowd turns up to help. Ring it back once more. Shut it in.
+//   three  All of it, louder, and whoever is left of the old crowd turns up to help. Shut it in. And once more, because it won't go home.
 // Then it plays one last chord, on your strings, for everybody.
-import { curtain, hurtPlayer, killEnemy, mend } from '../combat.js';
+import { curtain, hurtPlayer, killEnemy } from '../combat.js';
 import { keepIn, sees, wayTo } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
@@ -16,21 +16,22 @@ import { dropString, isTaut, nearestOnString, stringOf } from '../strings/wire.j
 import { spawnEnemy } from './spawn.js';
 
 const WALK = 1.9;
-const HOWL = { one: 0.042, more: 0.036, lead: 0.24, loud: 1.45, warn: 0.6 }; // of a whole howl, a second: for one string, for each other, for the one its lead is in, and in the last phase
+const HOWL = { one: 0.05, more: 0.042, lead: 0.24, loud: 1.6, warn: 0.6 }; // of a whole howl, a second: for one string, for each other, for the one its lead is in, and in the last phase
 const GUN = { gap: 2.5, speed: 7.4 }; // units between two shots along a string that goes off
-const BLAST = { wind: 1.25, n: 5, gap: 0.3, speed: 7.2, again: 0.42 };
+const BLAST = { wind: 1.25, n: 7, gap: 0.25, speed: 8.8, again: 0.38 };
 const LEAD = { wind: 1.1, for: 5 }; // plugging in, and how long it stays
-const RING = { speed: 10, reach: 13, wind: 1.35 };
-const OPEN = 5; // seconds its back hangs open
-const RATTLED = 3.4; // and if a trap only shook it open
-const KNOCKS = 6; // so much lead on a shut case shakes it open as well
-const REST = [1.5, 2.3];
-const FLEE = { speed: 3.7, for: 15 }; // the empty box
-const VALVES = 3;
+const RING = { speed: 11.5, reach: 13, wind: 1.35 };
+const OPEN = 4.2; // seconds its back hangs open
+const RATTLED = 3; // and if a trap only shook it open
+const RATTLE = 3; // knocks a trap is worth
+const KNOCKS = 9; // so much lead on a shut case shakes it open as well
+const REST = [0.9, 1.5];
+const FLEE = { speed: 4.4, for: 15 }; // the empty box
+const VALVES = 4;
 const LEAP = 1;
 const ENDS = [-8, 8];
-const GUESTS = ['thimble', 'bobbin', 'valve']; // whoever is still up
-const GUEST = 13; // seconds between two of them
+const GUESTS = ['thimble', 'bobbin', 'jack']; // whoever is still up
+const GUEST = 8; // seconds between two of them
 export const BOW = 5.4; // seconds of its last chord
 
 export const amp = {
@@ -59,7 +60,8 @@ export const amp = {
     f.reached = false;
     f.knocks = 0;
     f.beaten = false;
-    f.second = false;
+    f.again = W.encore; // it has had its encore
+    f.played = 0; // chords of this riff
     f.turn = 1;
     f.last = ''; // what it did last
     f.guest = 5;
@@ -67,30 +69,30 @@ export const amp = {
     f.wait = 1.6;
   },
   hit(W, f, dmg, dir, by) {
+    f.stun = 0; // too much of it to be knocked over, and it has things to see through
     if (f.ghost || f.beaten || f.mode === 'bow') return 0;
     if (by === 'chord') {
       if (f.mode === 'open' || f.mode === 'flee') {
         f.beaten = true;
         return 1;
       }
-      // Shut, a trap only rattles it: but ring it again before it has pulled itself together.
-      if (f.mode !== 'hollow') spill(W, f, RATTLED);
+      // Shut, a trap only rattles it. Rattle it enough, one way and another, and its lid flies up by itself.
+      W.events.push({ type: 'ampthud', enemy: f.id, x: f.x, z: f.z });
+      if (f.mode !== 'hollow' && (f.knocks += RATTLE) >= KNOCKS) spill(W, f, RATTLED);
       return 0;
     }
     f.vx += Math.cos(dir) * (f.mode === 'flee' || f.mode === 'open' ? 5 : 1.5);
     f.vz += Math.sin(dir) * (f.mode === 'flee' || f.mode === 'open' ? 5 : 1.5);
     W.events.push({ type: 'ampthud', enemy: f.id, x: f.x, z: f.z });
     if (f.mode === 'open' || f.mode === 'flee' || f.mode === 'hollow') return 0;
-    f.knocks += by === 'blast' ? KNOCKS : dmg;
+    f.knocks += by === 'blast' ? KNOCKS / 2 : dmg;
     if (f.knocks >= KNOCKS) spill(W, f, RATTLED);
     return 0;
   },
   step(W, f) {
     const p = W.player,
       at = Math.atan2(p.z - f.z, p.x - f.x);
-    f.stun = 0;
     if (f.beaten) return beaten(W, f);
-    if (f.mode === 'reel') become(f, 'walk'); // too much of it to be knocked over
     f.open = clamp(f.open + (f.mode === 'open' || f.empty ? 5 : -4) * DT);
     if (f.mode !== 'bow' && !f.empty) feedback(W, f);
     else f.din = Math.max(0, f.din - DT);
@@ -194,20 +196,17 @@ function rest(W, f, k = 1) {
   become(f, 'walk');
 }
 
-/** Two chords. The second fills the gaps in the first. */
+/** Two chords, and three at the last. Each fills the gaps in the one before it. */
 function aim(W, f, at) {
   const wind = TELL * BLAST.wind * W.rules.tell;
   go(f, 0, 0, 0.2);
   f.wind = Math.min(1, f.modeT / wind);
   if (f.modeT < wind - 0.25) face(f, at, 4);
-  if (f.modeT < wind) return void (f.second = false);
-  if (!f.second) {
-    if (f.modeT - DT < wind) return strum(W, f, BLAST.n);
-    if (f.modeT < wind + BLAST.again * W.rules.tell) return;
-    f.second = true;
-    strum(W, f, BLAST.n - 1);
-  }
-  if (f.modeT > wind + BLAST.again * W.rules.tell + 0.4) rest(W, f);
+  if (f.modeT < wind) return void (f.played = 0);
+  const again = BLAST.again * W.rules.tell,
+    riff = f.phase === 3 ? 3 : 2;
+  if (f.played < riff && f.modeT >= wind + f.played * again) strum(W, f, BLAST.n - (f.played++ % 2));
+  if (f.modeT > wind + (riff - 1) * again + 0.4) rest(W, f);
 }
 function strum(W, f, n) {
   const v = BLAST.speed * W.rules.shot;
@@ -329,7 +328,7 @@ function letOut(W, f, many) {
     Object.assign(kid, {
       enter: 0,
       ghost: false,
-      heat: 0.15 + i * 0.22,
+      heat: 0.3 + i * 0.2,
       face: a,
       vx: Math.cos(a) * 11,
       vz: Math.sin(a) * 11,
@@ -384,7 +383,7 @@ function away(W, f) {
 function beaten(W, f) {
   f.beaten = false;
   f.wind = f.lead = f.reach = f.ring = 0;
-  if (f.phase === 3) {
+  if (f.phase === 3 && f.again) {
     become(f, 'bow');
     f.beat = 0;
     f.vx = f.vz = 0;
@@ -393,8 +392,9 @@ function beaten(W, f) {
     W.events.push({ type: 'ampbow', enemy: f.id, x: f.x, z: f.z });
     return;
   }
-  f.phase++;
-  mend(W);
+  // Nobody leaves after the last number without being asked for one more.
+  if (f.phase === 3) f.again = true;
+  else f.phase++;
   const spot = { x: ENDS[f.x < 0 ? 1 : 0], z: -1, r: f.r + 0.3 };
   keepIn(spot);
   f.fromX = f.x;
@@ -406,7 +406,7 @@ function beaten(W, f) {
   f.last = '';
   become(f, 'vault');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
-  W.events.push({ type: 'phase', enemy: f.id, n: f.phase });
+  W.events.push({ type: 'phase', enemy: f.id, n: f.phase + (f.again ? 1 : 0) });
 }
 function vault(W, f) {
   f.leap = Math.min(1, f.modeT / LEAP);
@@ -434,7 +434,7 @@ function guests(W, f) {
   f.guest -= DT;
   if (f.guest > 0) return;
   f.guest = GUEST;
-  if (W.enemies.length > 2) return;
+  if (W.enemies.length > 3) return;
   const p = W.player,
     spot = { x: p.x > 0 ? -7 : 7, z: W.rand(-3, 1), r: 2 };
   keepIn(spot);
