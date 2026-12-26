@@ -110,6 +110,14 @@ export class Backdrop {
     // Whatever the geometry leaves open shows the photograph all the same.
     this.under ||= this.put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2).translate(0, -4, 0), this.iron);
   }
+  /** One that won't be wanted again for a while. */
+  takeDown(geometry) {
+    for (const o of this.built.get(geometry) || []) {
+      this.set.remove(o);
+      o.geometry.dispose();
+    }
+    this.built.delete(geometry);
+  }
   put(geometry, material) {
     const m = new THREE.Mesh(geometry, material);
     m.receiveShadow = true;

@@ -14,9 +14,10 @@ const UP = 0.9;
 const DARK = 0.1; // how much of the lamp stays on you in between
 
 export class Areas {
-  /** `change(area)` puts one on the stage. */
-  constructor(change) {
+  /** `change(area)` puts one on the stage; `letGo(set)` takes away what one was built of. */
+  constructor(change, letGo) {
     this.change = change;
+    this.letGo = letGo;
     this.sets = {}; // the ones that have arrived
     this.asked = {};
     this.failed = {};
@@ -75,9 +76,9 @@ export class Areas {
         this.asked[id] = null;
         photo.dispose();
         env.dispose();
-        if (id.endsWith(LATE)) continue; // the rest of it is the same as by the other light
+        if (Object.values(this.sets).some(other => other.set === set)) continue; // the same place by another light is still wanted
         paint.dispose();
-        set.traverse(o => o.geometry?.dispose());
+        this.letGo(set);
       }
     for (const id of [first, ...ours]) {
       if (this.wanted !== ours) return; // changed their mind

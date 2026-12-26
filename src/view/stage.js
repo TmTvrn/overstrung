@@ -55,7 +55,10 @@ export class Stage {
     this.lights = new Lights(this.scene);
     this.ground = new WonGround();
     this.house = new House();
-    this.areas = new Areas(area => this.move(area));
+    this.areas = new Areas(
+      area => this.move(area),
+      set => this.backdrop.takeDown(set),
+    );
     this.backdrop = new Backdrop(this.scene, this.lights, this.reflections.texture, this.ground, this.house);
     this.camera = new Camera(this.backdrop.view);
     this.dice = seededRandom(DICE);
