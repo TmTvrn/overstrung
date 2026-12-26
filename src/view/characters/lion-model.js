@@ -79,7 +79,7 @@ export function lionHead() {
   const head = part(scene, 'head', 0, 1.15, -0.5, add => {
     add(block(1.32, 0.78, 1.08, 0.55), RED, 0, 0.72, 0.35);
     add(block(1.12, 0.42, 0.62, 0.55), RED, 0, 0.45, 1.28); // the muzzle
-    add(ball(1.12, 0.3, 1.32), THROAT, 0, 0.16, 0.6); // and the roof of its mouth
+    add(ball(1.12, 0.3, 1.32), TONGUE, 0, 0.16, 0.6); // and the roof of its mouth
     // Lips of gold, and teeth to clap.
     add(
       cord(
