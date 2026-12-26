@@ -12,7 +12,7 @@ import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { TAU, clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringEnd, stringSegments } from '../../strings/wire.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -266,7 +266,7 @@ function hours(W, f, many, speed) {
   for (let i = 0; i < many; i++) {
     const a = f.arm + (i / many) * TAU;
     if (Math.abs(turn(f.arm, a)) < STRIKE.gap) continue;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, speed * W.rules.shot, { from: f.id });
+    spit(W, f, a, speed);
   }
 }
 function strike(W, f, at) {

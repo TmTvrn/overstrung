@@ -7,7 +7,7 @@ import { hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -191,10 +191,7 @@ function spew(W, f) {
   const n = Math.min(SPEW.most, SPEW.least + f.maxHp - f.hp + f.fed);
   f.fed = 0;
   spitOut(W, f, f.face);
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * SPEW.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPEW.speed * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, f.face, n, SPEW.gap, SPEW.speed);
   W.events.push({ type: 'wahwow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 

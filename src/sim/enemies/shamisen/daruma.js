@@ -4,7 +4,7 @@
 import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -168,8 +168,5 @@ function chips(W, f) {
   const p = W.player,
     at = Math.atan2(p.z - f.z, p.x - f.x);
   if (!sees(f.x, f.z, p.x, p.z)) return;
-  for (let i = 0; i < CHIPS.many; i++) {
-    const a = at + (i - (CHIPS.many - 1) / 2) * CHIPS.apart;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, CHIPS.speed * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, at, CHIPS.many, CHIPS.apart, CHIPS.speed);
 }

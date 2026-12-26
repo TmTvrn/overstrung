@@ -8,7 +8,7 @@ import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -240,12 +240,7 @@ function fetch(W, f) {
 }
 /** That many, abreast. A one is a single hard one, straight at you. */
 function pay(W, f) {
-  const n = f.pips,
-    v = (n === 1 ? PAY.one : PAY.speed) * W.rules.shot;
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * PAY.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, v, { from: f.id });
-  }
+  spread(W, f, f.face, f.pips, PAY.gap, f.pips === 1 ? PAY.one : PAY.speed);
   W.events.push({ type: 'spit', enemy: f.id, kind: 'dice', ammo: 'lead', x: f.x, z: f.z, dir: f.face });
 }
 

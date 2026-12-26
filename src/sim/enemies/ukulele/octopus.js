@@ -6,7 +6,7 @@
 import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shoot.js';
+import { spit, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { lands } from '../../combat.js';
@@ -168,10 +168,7 @@ function splash(W, f) {
   const turn = W.rand(0, 1);
   for (let i = 0; i < SPLASH.drops; i++) {
     const a = ((i + turn) / SPLASH.drops) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPLASH.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'ink',
-    });
+    spit(W, f, a, SPLASH.speed, { ammo: 'ink' });
   }
   W.events.push({ type: 'inksplat', x: f.x, z: f.z });
 }
@@ -196,13 +193,7 @@ function goHome(W, f, trapped) {
 
 function squirt(W, f) {
   const shots = INK.shots + (octopus.hp - f.hp); // it has started to take this personally
-  for (let i = 0; i < shots; i++) {
-    const a = f.face + (i - (shots - 1) / 2) * INK.open;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, INK.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'ink',
-    });
-  }
+  spread(W, f, f.face, shots, INK.open, INK.speed, { ammo: 'ink' });
   W.events.push({ type: 'octoink', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 

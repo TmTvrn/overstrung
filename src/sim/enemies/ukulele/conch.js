@@ -9,7 +9,7 @@ import { FLOOR, keepIn, sees, toRim, wayTo } from '../../../shared/arena.js';
 import { curtain, hitEnemy, killEnemy, lands } from '../../combat.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spread } from '../../shoot.js';
 import { isTaut, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
@@ -231,10 +231,7 @@ function blown(W, f, hat) {
   if (f.toots < many) return;
   if (!hat) {
     const at = Math.atan2(W.player.z - f.z, W.player.x - f.x);
-    for (let i = 0; i < HORN.pearls; i++) {
-      const a = at + (i - (HORN.pearls - 1) / 2) * 0.3;
-      shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 7.6 * W.rules.shot, { from: f.id });
-    }
+    spread(W, f, at, HORN.pearls, 0.3, 7.6);
     W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: at });
   }
   rest(f, H.pant);

@@ -6,7 +6,7 @@
 import { rimAt, sees, toRim } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../../geometry.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { lands } from '../../combat.js';
@@ -280,10 +280,7 @@ function lick(W, f) {
 function spit(W, f) {
   become(f, 'spit');
   const many = 1 + f.belly;
-  for (let i = 0; i < many; i++) {
-    const a = f.face + (i - (many - 1) / 2) * SPREAD;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 8.2 * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, f.face, many, SPREAD, 8.2);
   f.belly = 0;
   f.wind = clamp(f.wind);
   W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: f.face });

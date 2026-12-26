@@ -10,7 +10,7 @@ import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
@@ -217,11 +217,7 @@ function aim(W, f, at) {
   if (f.modeT > wind + (riff - 1) * again + 0.4) rest(W, f);
 }
 function strum(W, f, n) {
-  const v = BLAST.speed * W.rules.shot;
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * BLAST.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, v, { from: f.id });
-  }
+  spread(W, f, f.face, n, BLAST.gap, BLAST.speed);
   W.events.push({ type: 'ampstrum', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 

@@ -7,7 +7,7 @@ import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hurtPlayer, lands } from '../../combat.js';
 import { clamp, hyp, lerp, smooth } from '../../../shared/math.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
@@ -186,10 +186,7 @@ function fall(W, f) {
   become(f, more ? 'squat' : 'tight');
   if (!n) return;
   const at = Math.atan2(p.z - f.z, p.x - f.x);
-  for (let i = 0; i < n; i++) {
-    const a = at + (i - (n - 1) / 2) * 0.42;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 7 * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, at, n, 0.42, 7);
   W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: at });
 }
 

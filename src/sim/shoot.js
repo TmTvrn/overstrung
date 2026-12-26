@@ -28,3 +28,12 @@ export function shoot(W, x, z, dir, speed, o) {
   W.shots.push(q);
   return q;
 }
+
+/** Out of whoever `f` is, at its edge, that way. */
+export const spit = (W, f, dir, speed, o) =>
+  shoot(W, f.x + Math.cos(dir) * f.r, f.z + Math.sin(dir) * f.r, dir, speed * W.rules.shot, { from: f.id, ...o });
+
+/** So many at once, side by side, `gap` radians between any two. */
+export function spread(W, f, dir, many, gap, speed, o) {
+  for (let i = 0; i < many; i++) spit(W, f, dir + (i - (many - 1) / 2) * gap, speed, o);
+}

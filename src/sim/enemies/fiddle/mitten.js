@@ -5,7 +5,7 @@
 import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp, turn } from '../../../shared/math.js';
-import { shoot } from '../../shoot.js';
+import { spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -208,11 +208,7 @@ function inPalm(W, f) {
 function giveBack(W, f, at) {
   f.catchT -= DT;
   if (f.catchT > 0) return;
-  shoot(W, f.x + Math.cos(at) * f.r, f.z + Math.sin(at) * f.r, at, THROW.speed * W.rules.shot, {
-    from: f.id,
-    ammo: f.full === 'lead' ? undefined : f.full,
-    r: f.full === 'head' ? 0.5 : 0.3,
-  });
+  spit(W, f, at, THROW.speed, { ammo: f.full === 'lead' ? undefined : f.full, r: f.full === 'head' ? 0.5 : 0.3 });
   f.full = '';
   W.events.push({ type: 'mittentoss', enemy: f.id, x: f.x, z: f.z, dir: at });
 }

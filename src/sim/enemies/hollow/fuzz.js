@@ -8,7 +8,7 @@ import { hurtPlayer } from '../../combat.js';
 import { depthInside, keepIn, sees } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shoot.js';
+import { spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
@@ -106,7 +106,7 @@ export const fuzz = {
       f.wind = Math.max(0, (f.modeT / GULP.full - 0.6) / 0.4);
       if (f.modeT < GULP.full) return;
       f.wind = 0;
-      shoot(W, f.x + Math.cos(at) * f.r, f.z + Math.sin(at) * f.r, at, GULP.speed * W.rules.shot, { from: f.id });
+      spit(W, f, at, GULP.speed);
       W.events.push({ type: 'fuzzburp', enemy: f.id, x: f.x, z: f.z, dir: at });
       become(f, 'reel');
     } else {

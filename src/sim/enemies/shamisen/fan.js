@@ -6,7 +6,7 @@ import { hurtPlayer } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shoot.js';
+import { spread } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { gift } from '../../charms.js';
@@ -97,11 +97,7 @@ export const fan = {
       if (f.modeT < wind) return;
       become(f, 'blow');
       W.events.push({ type: 'fanBlow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
-      for (let i = 0; i < PINS.many; i++) {
-        const a = f.face + (i - (PINS.many - 1) / 2) * PINS.apart;
-        const [x, z] = [f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r];
-        shoot(W, x, z, a, PINS.speed * W.rules.shot, { from: f.id, pin: true });
-      }
+      spread(W, f, f.face, PINS.many, PINS.apart, PINS.speed, { pin: true });
     } else if (f.mode === 'blow') {
       f.wind = 0;
       f.open = 1;

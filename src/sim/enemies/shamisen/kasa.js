@@ -7,7 +7,7 @@ import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spit } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -213,10 +213,7 @@ function drift(W, f, at, d) {
   if (p.mode !== 'dash' && d < f.r + p.r * 0.4) hurtPlayer(W, f.x, f.z);
   for (let i = 0; i < FLOAT.drops; i++) {
     const a = f.start + (i / FLOAT.drops) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, WHIRL.speed * 0.8 * W.rules.shot, {
-      from: f.id,
-      ammo: 'drop',
-    });
+    spit(W, f, a, WHIRL.speed * 0.8, { ammo: 'drop' });
   }
   shut(W, f);
 }
@@ -225,10 +222,7 @@ function rain(W, f) {
   const arms = f.hp === 1 ? 3 : 2;
   for (let i = 0; i < arms; i++) {
     const a = f.start + f.flung * WHIRL.every * WHIRL.turn + (i / arms) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, WHIRL.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'drop',
-    });
+    spit(W, f, a, WHIRL.speed, { ammo: 'drop' });
   }
   f.flung++;
 }

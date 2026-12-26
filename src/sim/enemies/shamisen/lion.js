@@ -10,7 +10,7 @@ import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spit } from '../../shoot.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -378,10 +378,7 @@ const MIND = {
       const open = f.face + W.rand(-0.5, 0.5); // the way out is near you, but not quite where you stand
       for (let i = 0; i < BELLS.many; i++) {
         const a = open + BELLS.gap / 2 + (i / (BELLS.many - 1)) * (Math.PI * 2 - BELLS.gap);
-        shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, BELLS.speed * W.rules.shot, {
-          from: f.id,
-          ammo: 'jingle',
-        });
+        spit(W, f, a, BELLS.speed, { ammo: 'jingle' });
       }
       W.events.push({ type: 'lionShake', enemy: f.id, x: f.x, z: f.z });
     }

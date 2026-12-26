@@ -5,7 +5,7 @@
 import { sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
@@ -79,11 +79,7 @@ export const snowman = {
       if (f.modeT < (BALLS.many - f.left) * BALLS.gap) return;
       f.left--;
       f.wind = 1;
-      shoot(W, f.x + Math.cos(f.face) * f.r, f.z + Math.sin(f.face) * f.r, f.face, BALLS.speed * W.rules.shot, {
-        from: f.id,
-        ammo: 'snow',
-        r: 0.32,
-      });
+      spit(W, f, f.face, BALLS.speed, { ammo: 'snow', r: 0.32 });
       W.events.push({ type: 'snowmanthrow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
       if (f.left) return;
       f.turn *= -1;

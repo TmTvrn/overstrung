@@ -6,7 +6,7 @@
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shoot.js';
+import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -103,14 +103,7 @@ export const nutcracker = {
       f.jaw = clamp(f.modeT / (wind * 0.6));
       if (f.modeT < wind) return;
       const many = f.champion ? 3 : 1;
-      for (let i = 0; i < many; i++) {
-        const a = f.face + (i - (many - 1) / 2) * NUT.spread;
-        shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, NUT.speed * W.rules.shot, {
-          from: f.id,
-          ammo: 'walnut',
-          r: 0.33,
-        });
-      }
+      spread(W, f, f.face, many, NUT.spread, NUT.speed, { ammo: 'walnut', r: 0.33 });
       W.events.push({ type: 'spit', enemy: f.id, x: f.x, z: f.z, dir: f.face });
       f.wait = W.rand(NUT.rest[0], NUT.rest[1]) * W.rules.rest;
       become(f, 'walk');
