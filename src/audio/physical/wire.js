@@ -2,7 +2,7 @@
  * of the hand, then decay into the release. A cut reuses them for the two recoiling ends. */
 import { TAU, clamp, smooth } from '../../shared/math.js';
 import { seededRandom } from '../../shared/random.js';
-import { hz } from '../scale.js';
+import { hz } from '../pitch.js';
 import { stiffness } from '../synthesis/string-sounds.js';
 import { Contact } from './contact.js';
 import { Axial } from './axial.js';
@@ -73,8 +73,9 @@ export class Wire {
     this.id = id;
     this.note = note;
     this.f = hz(note);
-    this.B = this.piano.stiffness(note);
-    this.main.tune(note, this.f, this.B);
+    const { tone } = this.piano;
+    this.B = this.piano.stiffness(note) * (tone ? tone.bend : 1);
+    this.main.tune(note, this.f, this.B, false, tone);
     this.cursor = seed & (texture.length - 1);
     this.pan = clamp(pan || 0, -0.68, 0.68);
     this.active = true;
@@ -92,10 +93,11 @@ export class Wire {
     this.noiseDecay = this.crisp;
     this.fray = this.strand = this.strandWas = this.reach = 0;
     this.gap = FRAY.gap;
+    if (tone) this.fray = tone.buzz;
   }
   /** wear: 0 fresh, 1 gone. */
   tire(wear) {
-    this.fray = smooth((wear - FRAY.from) / FRAY.over);
+    this.fray = Math.max(this.piano.tone?.buzz || 0, smooth((wear - FRAY.from) / FRAY.over));
   }
 
   random(lo = 0, hi = 1) {

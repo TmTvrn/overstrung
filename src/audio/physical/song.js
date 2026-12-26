@@ -2,7 +2,7 @@
  * and they are the piano's own, let ring for as long as they are wanted. Same steel, same bridge, same plate, so what they start your
  * wires take up, and the other way about. Nobody ever holds one or cuts one, which makes them much less work than a wire. */
 import { clamp } from '../../shared/math.js';
-import { hz } from '../scale.js';
+import { hz } from '../pitch.js';
 import { Modes } from './modes.js';
 
 const AT = 0.123; // where along it a hammer would strike: about an eighth
@@ -41,7 +41,8 @@ export class Song {
     this.sour = 2 ** (fall / 12) - 1;
     this.tau = tau;
     const f = hz(note);
-    this.main.tune(note, f, this.piano.stiffness(note));
+    const { tone } = this.piano;
+    this.main.tune(note, f, this.piano.stiffness(note) * (tone ? tone.bend : 1), false, tone);
     // A finger's width of `lp`: the partial that far up is down by half.
     const width = clamp((0.8 * f) / lp, 0.004, 0.12);
     this.main.excite(AT, DEPTH * vol, true, width);

@@ -36,6 +36,7 @@ export class AudioEngine {
     this.ringing = new Map(); // what each string is sounding
     this.brushed = new Map(); // and what something brushing past has added to that
     this.last = new Map(); // when each kind of sound was last made
+    this.instrument = 0;
     this.lasting = new SustainedSounds(this);
     this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
     this.reset();
@@ -81,6 +82,7 @@ export class AudioEngine {
     this.mixer.hear();
     if (W.tick < this.tick) this.reset();
     this.tick = W.tick;
+    if ((W.instrument || 0) !== this.instrument) this.travel(W.instrument || 0);
     for (let i = 0; i < W.strings.length; i++) this.pitches.set(W.strings[i].id, W.strings[i].note);
     this.wires.tick(W);
     for (let i = 0; i < W.enemies.length; i++) if (!this.enemies.has(W.enemies[i].id)) this.meet(W.enemies[i]);
@@ -92,6 +94,12 @@ export class AudioEngine {
     this.lasting.hear(W, dt);
     this.score.hear(W, dt);
     this.wires.tell();
+  }
+  /** On to another instrument: its own strings in the score, and a room without a piano's worth of them humming along. */
+  travel(instrument) {
+    this.instrument = instrument;
+    this.bank.visit(instrument);
+    this.mixer.travel(instrument);
   }
   meet({ id, kind, x, z, mode, enter }) {
     this.enemies.set(id, { kind, x, z, mode, enter, gone: 0, cocked: false });
@@ -107,6 +115,10 @@ export class AudioEngine {
   }
   /** Any note on the wire in the wires' own lane is sung by the wires, when they speak for themselves. */
   note(kind, midi, options) {
+    if (kind === 'felt' && this.instrument && this.bank.get(`pluck${this.instrument}`, 50)) {
+      kind = `pluck${this.instrument}`;
+      if (options.lp) options.lp *= 2.4; // fingers are brighter than felt
+    }
     const sung = kind === 'wire' && options.lane === 'wire' && !options.silent && this.wires.active;
     if (sung) options.silent = true;
     const voice = this.voices.note(kind, midi, options);

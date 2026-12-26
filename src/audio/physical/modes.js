@@ -57,7 +57,7 @@ export class Modes {
   }
 
   // One bend, up to three strands. Only the lower partials need slow beats.
-  tune(note, f0, B, free = false) {
+  tune(note, f0, B, free = false, tone = null) {
     this.size = 0;
     this.energy = this.flux = this.wide = 0;
     this.alive = false;
@@ -95,6 +95,11 @@ export class Modes {
           this.pickup[i] *= (COLOR[n] || 0.85) * (1 + 0.13 * Math.sin(0.037 * f));
           this.loss[i] *=
             (j ? 1 : FIRST) * (0.97 + 0.18 * Math.sin(0.041 * f + 0.4)) * (1 + 0.38 * Math.min(1, f / 1800));
+        }
+        if (tone) {
+          this.loss[i] = this.loss[i] * tone.ring + (tone.dull * f) / 1000;
+          this.pickup[i] /= 1 + (f / tone.tilt) ** 2;
+          if (tone.comb) this.pickup[i] *= 1.5 * Math.abs(Math.sin(Math.PI * n * tone.comb));
         }
         this.across[i] = 0;
         if (after) {
