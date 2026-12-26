@@ -93,7 +93,7 @@ export function step(W, input) {
   }
   stepStrings(W);
   stepWaves(W);
-  if (!W.playing.fermata) stepEnemies(W);
+  stepEnemies(W);
   keepIn(p); // a big body may have shoved you
   stepShots(W);
   lendHand(W);

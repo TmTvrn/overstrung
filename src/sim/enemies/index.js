@@ -45,7 +45,7 @@ export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next
   for (let i = 0; i < n; i++) {
     const f = W.enemies[i];
-    if (f.dead) continue;
+    if (f.dead || (W.playing.fermata && !(f.enter > 0))) continue; // held, but nobody hangs in the air
     const kind = ENEMIES[f.kind];
     f.modeT += DT;
     f.hurt = Math.max(0, f.hurt - DT * 4);
@@ -54,6 +54,7 @@ export function stepEnemies(W) {
     else if (f.shot) carryMarble(W, f);
     else move(W, f, kind);
   }
+  if (W.playing.fermata) return;
   separateEnemies(W);
   if (W.player.mode === 'dash') return; // through everything
   for (const f of W.enemies) if (!f.ghost && !f.dead && !ENEMIES[f.kind].fixed) jostle(W, f, ENEMIES[f.kind]);

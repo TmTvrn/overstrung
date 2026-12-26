@@ -131,6 +131,7 @@ export function poseCharms(W, effects) {
   if (fermata)
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];
+      if (f.enter > 0) continue;
       const k = Math.min(1, fermata * 1.5) * (0.75 + 0.25 * Math.sin(t * 5 + i));
       effects.air.put(GLEAM, f.x, 0.9, f.z, 0, 0, 0, COLD, 0.34 * k, f.r * 2.3, 1);
     }
