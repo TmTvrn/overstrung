@@ -15,7 +15,7 @@ export const COST = {
   fork: { cost: 2, from: 2 },
   moth: { cost: 2, from: 1 },
   coconut: { cost: 3, from: 1, most: 1 },
-  snowman: { cost: 2, from: 1 },
+  snowman: { cost: 3, from: 2 },
   mitten: { cost: 2, from: 2 }, // a pair of them, sooner or later
   icicle: { cost: 2, from: 2 },
   nutcracker: { cost: 3, from: 3 },
