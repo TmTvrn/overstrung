@@ -51,6 +51,7 @@ export function stepShots(W) {
     q.age += DT;
     if (q.held) settle(W, q);
     else if (q.spent) skitter(q);
+    else if (W.playing.fermata && !q.mine) continue;
     else fly(W, q);
   }
 }

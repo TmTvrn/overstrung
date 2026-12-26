@@ -6,6 +6,7 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
+import { trapSize } from '../charms.js';
 import { stringOf, closesOff, dropString } from './wire.js';
 import { confineMarble } from '../enemies/marble.js';
 import { emptyShare } from '../territory.js';
@@ -89,7 +90,7 @@ function cellAt(W, x, z) {
 
 export const inSmallSpace = (W, x, z) => {
   const c = cellAt(W, x, z);
-  return !!c && c.area < TUNE.tuned;
+  return !!c && c.area < trapSize(W);
 };
 
 // Only occupied cells can be divided again. Every accepted fence adds at
@@ -160,7 +161,7 @@ export function stepSpaces(W) {
   for (const c of W.cells) {
     c.ring = Math.max(0, c.ring - DT * 1.4);
     c.rest = Math.max(0, c.rest - DT);
-    const small = c.strings.length > 0 && c.area < TUNE.tuned;
+    const small = c.strings.length > 0 && c.area < trapSize(W);
     const in_ = small && shutIn(W, c);
     c.tuned = small && !in_;
     c.held = in_ && c.enemies.length > 0;

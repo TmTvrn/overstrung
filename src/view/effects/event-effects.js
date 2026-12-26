@@ -5,12 +5,14 @@ import { depthInside, rimAt } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { isBoss } from '../../shared/tour.js';
 import { EFFECTS } from '../instruments/index.js';
+import { CHARM_EFFECTS } from './charms.js';
 import { BRASS, COPPER, GLASS } from './colours.js';
 
 const find = (list, id) => list.find(s => s.id === id);
 
 export const EVENT_EFFECTS = {
   ...EFFECTS,
+  ...CHARM_EFFECTS,
   fire(effects, e) {
     effects.gust(e.x, e.z, e.aim + Math.PI / 2, 0.5, 2, 2.2, 0.3, 0.07);
     effects.gust(e.x, e.z, e.aim - Math.PI / 2, 0.5, 2, 2.2, 0.3, 0.07);

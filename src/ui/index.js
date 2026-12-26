@@ -23,6 +23,7 @@ import { TEXT, fillIn } from './text.js';
 const NAMED = 2; // seconds a wave's name stays
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
+const PLAYED = 0.9; // and the name of a charm
 const SOON = 0.6; // seconds after an ending, or after the report is let down, that a press isn't yet taken at its word
 const STAMPED = 0.55; // seconds after the report is down
 const SMALL = 1.35; // units, the small print: --size-small in scale.css
@@ -273,6 +274,10 @@ export class UserInterface {
         this.wave.write(e.round < e.rounds ? 'Round won' : 'Floor won');
         this.wave.want = 1;
         this.named = TOLD;
+      } else if (e.type === 'charmPlayed' && F.mode === 'play') {
+        this.wave.write(TEXT.charms[e.kind][0]);
+        this.wave.want = 1;
+        this.named = PLAYED;
       } else if (e.type === 'die' && e.by === 'chord' && !this.trapped && F.mode === 'play') {
         this.trapped = true;
         this.wave.write(TEXT.trapped);

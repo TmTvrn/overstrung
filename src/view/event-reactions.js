@@ -13,6 +13,9 @@ const DOWN = Math.PI / 2; // toward the camera, on the floor
 /** Each is given the stage, the event and the world. Flash: x, height, z, power, seconds, colour. */
 export const STAGE_REACTIONS = {
   ...STAGE,
+  charmPlayed(stage, e) {
+    stage.lights.flash(e.x, 1.6, e.z, 5, 0.5, GOLD);
+  },
   fire({ camera }, e) {
     camera.shove(e.aim + Math.PI, 0.6);
   },

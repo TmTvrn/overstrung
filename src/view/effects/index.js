@@ -6,6 +6,7 @@ import { DustFigures } from './dust-figures.js';
 import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
 import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
+import { CHARM_SHAPES, poseCharms } from './charms.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
 import { Shocks } from './shock.js';
@@ -41,8 +42,20 @@ export class Effects extends Particles {
     // A broken brass hoop travels with the reel until it takes a hit.
     const hoop = new THREE.TorusGeometry(1.13, 0.065, 6, 20, Math.PI * 0.55).rotateX(-Math.PI / 2);
     this.guard = new Chunks(scene, hoop, solid, { each: 3 });
+    this.charms = {};
+    for (const [kind, shape] of CHARM_SHAPES) this.charms[kind] = new Chunks(scene, shape(), solid, { each: 2 });
     this.shocks = new Shocks(scene);
-    this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard, this.shocks];
+    this.families = [
+      this.floor,
+      this.air,
+      this.lead,
+      this.chips,
+      this.gears,
+      this.bolts,
+      this.guard,
+      this.shocks,
+      ...Object.values(this.charms),
+    ];
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();
@@ -102,6 +115,7 @@ export class Effects extends Particles {
     this.clock.value += dt;
     this.chalk.pose(W, dt, this.floor);
     poseProjectiles(W, this);
+    if (W.charms) poseCharms(W, this);
     this.figures.mark(this.chalk.trap.pocket, this.chalk.offer);
     this.figures.pose(W, dt, this.air, this.clock.value, this.detail);
     this.tired(W, dt);

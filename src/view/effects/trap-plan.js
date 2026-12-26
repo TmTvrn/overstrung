@@ -4,6 +4,7 @@ import { createPocket, cutBeyond, wouldShut } from '../../shared/pocket.js';
 import { insidePolygon } from '../../shared/polygon.js';
 import { stringMeant } from '../../shared/reach.js';
 import { TUNE } from '../../sim/tuning.js';
+import { trapSize } from '../../sim/charms.js';
 
 const DRAWN = 0.3, // how far a string must be drawn for letting it go to count as closing
   ON = 1e-3,
@@ -50,7 +51,7 @@ export class TrapPlan {
       this.forecast = this.emptyShare(x, z, aim);
       return;
     }
-    if (!wouldShut(this.cells, this.bodies, p, x, z, aim, TUNE.tuned, 0, pocket, this.spare) || pocket.player) return;
+    if (!wouldShut(this.cells, this.bodies, p, x, z, aim, trapSize(W), 0, pocket, this.spare) || pocket.player) return;
     this.on = firm;
     this.measure(x, z, aim);
   }

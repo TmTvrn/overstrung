@@ -9,6 +9,7 @@ export const createTally = () => ({
   chords: 0,
   trapped: 0, // enemies a trap finished
   parries: 0,
+  charms: 0,
   catches: 0,
   loosed: 0, // shots sent back
   hurts: 0,

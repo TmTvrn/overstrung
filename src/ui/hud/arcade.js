@@ -1,4 +1,5 @@
 import { createElement } from '../dom.js';
+import { TEXT } from '../text.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
 function write(node, text) {
@@ -40,8 +41,11 @@ export class Arcade {
       write(this.load, '');
       return;
     }
+    const played = F.marcato ? TEXT.charms.marcato[1] : '';
+    const on = [F.overdrive ? 'Overdrive' : '', played];
+    for (const kind in F.playing) if (F.playing[kind]) on.push(TEXT.charms[kind][1] + ' ' + Math.ceil(F.playing[kind]));
     if (!F.player.string) {
-      write(this.load, F.overdrive ? 'Overdrive' : '');
+      write(this.load, on.filter(Boolean).join('  ·  '));
       return;
     }
     const held = F.shots.filter(q => q.held);
@@ -49,6 +53,6 @@ export class Arcade {
       held.map(q => (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead')),
     );
     const ammo = held.length ? [...types].join(' + ') + (held.length > 1 ? ' ×' + held.length : '') : '';
-    write(this.load, [F.overdrive ? 'Overdrive' : '', ammo].filter(Boolean).join('  ·  '));
+    write(this.load, [...on, ammo].filter(Boolean).join('  ·  '));
   }
 }

@@ -486,7 +486,7 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
     const names = [];
     const bot = createBot({ skill: 0.85, seed });
     let won = false;
-    for (let i = 0; i < 60 * 240 && names.length < 9; i++) {
+    for (let i = 0; i < 60 * 330 && names.length < 9; i++) {
       W.player.hp = 5;
       step(W, bot(W));
       for (const e of W.events)

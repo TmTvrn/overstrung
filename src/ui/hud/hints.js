@@ -94,6 +94,7 @@ const LESSONS = [
   },
   { name: 'gear', due: sees('bobbin'), done: e => e.type === 'ricochet' },
   { name: 'bolt', due: sees('fork'), done: e => e.type === 'discharge' },
+  { name: 'charm', soon: true, due: F => F.charms?.length > 0, done: e => e.type === 'charmPlayed' },
   { name: 'charged', due: F => F.overdrive && !holding(F), done: e => e.type === 'overdrive' },
   { name: 'draw', due: F => holding(F) && F.player.draw < 0.4, done: e => e.type === 'loose' && e.power > 0.4 },
   {

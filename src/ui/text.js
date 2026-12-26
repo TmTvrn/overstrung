@@ -109,6 +109,14 @@ export const TEXT = {
     encored: { 2: 'Piano', 4: 'Mezzo', 7: 'Forte', 999: 'Fortissimo' },
   },
   trapped: 'Trapped',
+  /** What a charm is called, and what it is doing while it does it. */
+  charms: {
+    fermata: ['Fermata', 'Everyone holds'],
+    forte: ['Forte', 'Bigger traps'],
+    dacapo: ['Da capo', 'Shots turn back'],
+    marcato: ['Marcato', 'Next string is loaded'],
+    coda: ['Coda', ''],
+  },
   end: { won: 'In tune', lost: 'Unstrung', encore: 'Bravo' },
   health: '{n} of {of} turns of wire left',
 
@@ -128,6 +136,7 @@ export const TEXT = {
     bunch: 'Keep marbles together in one pocket for bonus points',
     captain: 'Catch the sweep. Trap the Captain when it tumbles',
     conductor: 'Dodge the third bolt',
+    charm: 'A trap shook a charm loose. Walk over it',
     charged: 'Trap bonus! Catch a shot. Your next throw pierces',
     gear: 'Catch a gear. Throw it to skip between two targets',
     bolt: 'Catch a bolt. Throw it into a crowd to hit them all',

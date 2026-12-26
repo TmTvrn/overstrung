@@ -10,6 +10,7 @@ const ENEMY = {
   turns: ['face', 'arm'],
 };
 const SHOT = { slides: ['x', 'z', 'spent'], turns: [], snaps: ['mine', 'held'] }; // a bat, a catch or a throw puts it somewhere new
+const CHARM = { slides: ['x', 'z', 'age'], turns: [] };
 const STRING = { slides: ['la', 'lb', 'pull', 'amp', 'gone'], turns: [] };
 
 /** One thing, seen between two ticks. */
@@ -105,6 +106,7 @@ export class Interpolation {
     this.player = new Mirror(PLAYER);
     this.enemies = new Crowd(ENEMY);
     this.shots = new Crowd(SHOT);
+    this.charms = new Crowd(CHARM);
     this.strings = new Crowd(STRING, true);
     this.F = { heard: [] };
   }
@@ -113,6 +115,7 @@ export class Interpolation {
     this.player.take(W.player);
     this.enemies.take(W.enemies);
     this.shots.take(W.shots);
+    this.charms.take(W.charms);
     this.strings.take(W.strings);
     for (let i = 0; i < W.events.length; i++) this.F.heard.push(W.events[i]);
   }
@@ -125,6 +128,7 @@ export class Interpolation {
     F.t = W.t - (1 - k) * DT;
     F.player = this.player.show(W.player, k);
     F.enemies = this.enemies.show(W.enemies, k);
+    F.charms = this.charms.show(W.charms, k);
     F.shots = this.shots.show(W.shots, k);
     F.strings = this.strings.show(W.strings, k);
     return F;

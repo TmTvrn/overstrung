@@ -9,6 +9,7 @@ import { stepShots } from './shots.js';
 import { findSpaces, stepSpaces } from './strings/chords.js';
 import { lendHand } from './strings/old.js';
 import { stepStrings } from './strings/weapon.js';
+import { CHARMS, stepCharms } from './charms.js';
 import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS } from './tuning.js';
 import { areaOf, openLane, stepWaves } from './waves.js';
@@ -39,6 +40,9 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     shield: false,
     level,
     encore,
+    playing: { fermata: 0, forte: 0, dacapo: 0 }, // charms, and the seconds left of each
+    marcato: 0, // lead waiting for the next string you hold
+    charms: [],
     hitstop: 0,
     tally: createTally(),
     player: createPlayer(rules.hp),
@@ -51,6 +55,9 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     rules,
     id: 1, // the next free one
     rand: seededRandom(seed), // the only chance there is
+    luck: seededRandom(seed ^ 0x5eed), // the charms' own, so that finding one changes nobody's mind
+    deck: CHARMS.slice(),
+    owed: 3, // trapped ones since the last charm: the first of a game always leaves one
     held: false, // fire was down when last looked at
     pressing: false, // fire is down this tick
     dirty: false, // a string went up or came down: the floor wants cutting again
@@ -84,12 +91,13 @@ export function step(W, input) {
   }
   stepStrings(W);
   stepWaves(W);
-  stepEnemies(W);
+  if (!W.playing.fermata) stepEnemies(W);
   keepIn(p); // a big body may have shoved you
   stepShots(W);
   lendHand(W);
   stepSpaces(W);
   territory(W);
+  stepCharms(W);
   sweepUp(W);
   countEvents(W);
   return W;

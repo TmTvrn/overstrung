@@ -3,6 +3,7 @@ import { onFloor, toRim } from '../../shared/arena.js';
 import { hyp, lerp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
+import { trapSize } from '../../sim/charms.js';
 import { TUNE } from '../../sim/tuning.js';
 
 /** Where will this pass me, and when? Null if it won't come near. */
@@ -42,7 +43,7 @@ export function shuts(W, x, z, aim, margin = 0.93) {
     const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
     if (!cell) continue;
     const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT);
-    if (cut && area < TUNE.tuned * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
+    if (cut && area < trapSize(W) * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
       n += f.kind === 'marble' ? 0.7 : 1;
   }
   return n;

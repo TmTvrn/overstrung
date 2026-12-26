@@ -76,6 +76,7 @@ function feet(E, M, G) {
     push(G, nx, nz, (off * 3 - p.x * nx - p.z * nz > 0 ? 1 : -1) * 4);
   }
   if (mum) push(G, p.x - mum.x, p.z - mum.z, 6);
+  for (const c of E.W.charms) if (!hot.length) push(G, c.x - p.x, c.z - p.z, 2.6);
   E.ways?.feet?.(E, M, G, push);
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
 }

@@ -2,6 +2,7 @@
     `a` is the Audio it speaks through. */
 import { clamp } from '../../shared/math.js';
 import { startOf } from '../../shared/tour.js';
+import { above } from '../scale.js';
 import * as abroad from '../instruments/index.js';
 
 const BRUSH = 1.2; // slower than this, a knock is only a touch
@@ -174,6 +175,15 @@ const STRUCK = {
   ...abroad.STRUCK,
 };
 
+/** What a charm plays when you walk over it: scale notes over `from`, one every `gap` seconds. A fermata is held, a da capo goes back the
+    way it came. */
+const PLAYED = {
+  fermata: { steps: [0, 2, 4, 5], gap: 0, from: 50, hold: 2.6 },
+  dacapo: { steps: [5, 4, 2, 0, 2, 4, 5], gap: 0.055, from: 62, hold: 0.35 },
+  forte: { steps: [0, 3, 5, 8], gap: 0.05, from: 38, hold: 1.4 },
+  marcato: { steps: [0, 0, 0, 2, 2, 2], gap: 0.05, from: 50, hold: 0.12 },
+  coda: { steps: [0, 1, 2, 3, 5], gap: 0.09, from: 57, hold: 0.9 },
+};
 export const WORLD_EVENTS = {
   /** Something in her throat: two coughs and a wheeze. */
   choke(a, { x, z }) {
@@ -312,6 +322,41 @@ export const WORLD_EVENTS = {
   },
 
   // ── the evening ───────────────────────────────────────
+  /** A small bright thing has come down: two notes that ask a question. */
+  charm(a, { x, z }) {
+    const n = above(62, 1);
+    a.note('felt', n, { vol: 0.3, lp: 5200, hold: 0.5, x, z, rank: 2 });
+    a.note('felt', above(n, 2), { at: a.now + 0.11, vol: 0.34, lp: 5200, hold: 0.7, x, z, rank: 2 });
+    a.one('pin', { vol: 0.3, x, z });
+  },
+  /** And each answers it in its own way. */
+  charmPlayed(a, { kind, x, z }) {
+    const { steps, gap, from, hold } = PLAYED[kind];
+    steps.forEach((k, i) =>
+      a.note('felt', above(from, k), {
+        at: a.now + i * gap,
+        vol: 0.46,
+        lp: 6500,
+        hold,
+        x: x + (i - 1) * 2,
+        z,
+        lane: 'tell',
+        rank: 3,
+      }),
+    );
+    a.one('glass', { vol: 0.24, rate: 1.5, lp: 6000, x, z });
+    a.mixer.dip(0.6, 0.5);
+    a.score.stir(0.3);
+  },
+  charmTurns(a, { x, z }) {
+    if (a.apart('charmTurns', 0.05)) a.one('biteIron', { vol: 0.4, rate: 1.5, x, z, rank: 2 });
+  },
+  charmOver(a, { x, z }) {
+    a.note('felt', above(62, 1), { vol: 0.2, lp: 2200, hold: 0.3, fall: 2, tau: 0.2, x, z });
+  },
+  charmLost(a, { x, z }) {
+    a.one('knock', { vol: 0.2, rate: 1.4, x, z });
+  },
   wave(a, { n = 1 }, W) {
     if (!W.encore) n -= startOf(W.instrument || 0); // each night warms up from cold
     a.score.wave(n - 1);
