@@ -87,5 +87,5 @@ export const fiddle = {
     { id: 'scroll', name: 'Scroll', outline: scroll(), home: [-5, 3.5], hook: true },
     { id: 'case', name: 'Case', outline: velvet(), home: [-2, 2] },
   ],
-  sizes: { nutcracker: 1, mitten: 1, icicle: 1, snowman: 1, globe: 1, skates: 1, cuckoo: 1 },
+  sizes: { nutcracker: 1, mitten: 1, icicle: 1, snowman: 1, globe: 1, skates: 1, cuckoo: 1, bird: 1 },
 };

@@ -116,7 +116,8 @@ function strike(W, f) {
 }
 
 // ── ice, whoever brought it ─────────────────────────────────
-export const leave = (W, x, z, vx, vz) => shoot(W, x, z, 0, 0, { ammo: 'ice', lies: true, mine: true, stay: true, r: 0.42, vx, vz });
+export const leave = (W, x, z, vx, vz) =>
+  shoot(W, x, z, 0, 0, { ammo: 'ice', lies: true, mine: true, stay: true, r: 0.42, vx, vz });
 /** A patch of it on the floor. It is kept with what is thrown, and lies there. */
 export function spill(W, x, z, r, long = SLICK.for) {
   for (const q of W.shots)
@@ -145,6 +146,7 @@ export function freeze(W, f, long = FROZEN) {
   if (f.dead || f.ghost || kind.fixed || kind.cold) return;
   if (kind.steady && !kind.chill) return;
   f.iced = W.t + long;
+  f.icedAt = W.t;
   f.vx = f.vz = 0;
   if (kind.chill) kind.chill(W, f, long);
   else f.stun = Math.max(f.stun, long);
@@ -175,7 +177,8 @@ AMMO.slick = {
     else q.on = false;
     for (const f of W.enemies) {
       const kind = ENEMIES[f.kind];
-      if (f.ghost || f.dead || f.stun > 0 || f.slid > W.t || kind.cold || kind.steady || kind.fixed || kind.rolls) continue;
+      if (f.ghost || f.dead || f.stun > 0 || f.slid > W.t || kind.cold || kind.steady || kind.fixed || kind.rolls)
+        continue;
       if (kind.flies?.(f) || hyp(f.x - q.x, f.z - q.z) > q.r) continue;
       const v = hyp(f.vx, f.vz);
       if (v < SLIP.fast) continue;
