@@ -32,4 +32,10 @@ function hear(enemies, events = []) {
 const skates = creature(1, 'skates', { mode: 'cut', figS: 0 });
 assert(hear([skates]).includes('scrape'));
 assert(hear([skates], [{ type: 'cut', string: 5, x: 0, z: 0 }]).includes('spang'), 'the wire is cut in silence');
+// Two Mothers breathing in at once take their breaths side by side, and not one at every tick.
+const mothers = [2, 3].map(id => creature(id, 'mother', { mode: 'breathe', draw: 0.5 }));
+let breaths = 0;
+for (let i = 0; i < 60; i++) breaths += hear(mothers).filter(name => name === 'air').length;
+assert(breaths >= 12 && breaths <= 16, `${breaths} breaths in a second`);
+
 console.log('PASS everybody is heard over everybody else');
