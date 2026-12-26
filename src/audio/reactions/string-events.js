@@ -160,7 +160,19 @@ export const STRING_EVENTS = {
   /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. A trap
       closing is always given in full. Ringing it again with a dash is shorter and drier. Close on another's heels a chord is turned one
       inversion higher: a run of them climbs instead of piling up. */
-  chord(a, { notes = [], cause }) {
+  /** Shut. One rising note for each of them that is in it, while nothing moves, and then the chord. */
+  shut(a, { enemies, x, z, breath }) {
+    const n = enemies.length;
+    a.one('knock', { vol: 0.3, rate: 1.3, x, z, lane });
+    for (let i = 0; i < n; i++) {
+      const at = a.now + (n > 1 ? (i / (n - 1)) * (breath - 0.1) : 0.02);
+      const vol = 0.24 + 0.05 * i;
+      a.note('felt', above(56, i + (n > 1 ? 1 : 3)), { at, vol, lp: 3600, hold: 0.16, x, z, lane: 'tell', rank: 3 });
+      a.one('thup', { at, vol: 0.3 + 0.06 * i, rate: 1 + i * 0.12, x, z, lane });
+    }
+    a.mixer.dip(0.35, breath + 0.1);
+  },
+  chord(a, { notes = [], cause, enemies = [] }) {
     const quiet = a.since('chord');
     if (!notes.length || !a.apart('chord', 0.09)) return;
     const full = cause === 'dash' ? 0 : 1;
@@ -184,6 +196,14 @@ export const STRING_EVENTS = {
     a.letGo('chord', PASSING);
     a.ringing.set('chord', voices);
     a.one('knock', { vol: 0.2 + 0.15 * full, lane });
+    // The more of them, the more of the piano answers.
+    const many = full ? Math.min(5, enemies.length) : 0;
+    for (let i = 1; i < many; i++) {
+      const when = at + 0.05 + i * 0.075;
+      a.one('thump', { at: when, vol: 0.4 + 0.08 * i, rate: 0.95 - 0.07 * i, lane });
+      const high = Math.min(HIGHEST, above(all.at(-1), i));
+      voices.push(a.note('felt', high, { at: when, vol: 0.2, lp: 5200, hold: 1.6, lane }));
+    }
     a.mixer.dip(0.65 - 0.25 * full, 0.4 + 0.7 * full);
     a.score.answer(all);
   },

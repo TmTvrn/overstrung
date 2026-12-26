@@ -61,4 +61,5 @@ export const BEAT = [
   { rest: 1.35, swing: 1.6, fan: 4 },
   { rest: 1.2, swing: 1.35, fan: 4 },
   { rest: 1.05, swing: 1.15, fan: 6 },
+  { rest: 0.4, swing: 0.55, fan: 5 }, // on its feet: a step to a tick
 ];

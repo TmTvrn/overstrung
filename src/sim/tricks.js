@@ -10,6 +10,7 @@ const POINTS = {
   house: 1000,
   pair: 300,
   crowd: 750,
+  packed: 1500,
   parry: 100,
 };
 const FAR = 13; // units flown, to be a long shot
@@ -34,5 +35,5 @@ export function shotTrick(W, q, f) {
 }
 /** A trap has closed on so many, and so many are down. */
 export function trapTrick(W, downed, x, z) {
-  if (downed > 1) say(W, downed > 2 ? 'crowd' : 'pair', x, z);
+  if (downed > 1) say(W, downed > 3 ? 'packed' : downed > 2 ? 'crowd' : 'pair', x, z);
 }

@@ -40,7 +40,76 @@ const HABITS = [
       t.liftL.to = t.liftR.to = 0.25 * hump(u);
     },
   ],
+  [
+    2.4, // plays itself a tune on nothing at all, eyes shut for the good bit
+    (t, u) => {
+      const on = smooth(u * 6) * smooth((1 - u) * 6);
+      t.liftL.to = lerp(t.liftL.to, 0.55, on);
+      t.liftR.to = lerp(t.liftR.to, 0.1 + 0.3 * Math.sin(u * 44), on);
+      t.yawL.to = -0.35 * on;
+      t.yawR.to = 0.5 * on;
+      t.roll.to += 0.13 * Math.sin(u * 15) * on;
+      t.nod.to = 0.16 * Math.sin(u * 30) * on;
+      t.eyes.look = u > 0.3 && u < 0.75 ? 'proud' : 'keen';
+    },
+  ],
+  [
+    1.7, // something in the dust: it is coming, it is coming, and out it goes
+    (t, u) => {
+      const sneeze = clamp((u - 0.62) * 9);
+      t.eyes.look = u < 0.62 ? 'weary' : 'alarmed';
+      t.pitch.to += u < 0.62 ? -0.32 * smooth(u * 2) : 0.4 * (1 - smooth((u - 0.7) * 4));
+      t.squash.to += u < 0.62 ? 0.3 * smooth(u * 1.8) : -0.5 * hump(sneeze);
+      t.hop = 0.2 * hump(sneeze);
+      t.spin = sneeze > 0 && sneeze < 1 ? -20 : 0;
+    },
+  ],
 ];
+
+/** Pleased with itself, in the middle of everything: `k` from a small nod to beside itself, `x`, `z` where it happened. It never turns
+    you round, since where you face is where you aim; the eye, the arms and a hop have to say it all. */
+export function delight(t, k, x, z, wait = 0) {
+  if (t.gladT < t.gladFor && t.glad > k) return;
+  t.glad = k;
+  t.gladX = x;
+  t.gladZ = z;
+  t.gladT = -wait;
+  t.gladFor = 0.75 + 0.75 * k;
+}
+export function glad(t, w, dt) {
+  t.gladT += dt;
+  if (t.gladT >= t.gladFor || w.mode === 'dash') return void (t.cheer = 0);
+  const { eyes, glad: k } = t,
+    dx = t.gladX - t.x,
+    dz = t.gladZ - t.z,
+    l = Math.sqrt(dx * dx + dz * dz) || 1,
+    c = Math.cos(t.face),
+    s = Math.sin(t.face);
+  if (t.afraid > 0.5) return void (t.gladT = t.gladFor); // no time for that now
+  if (t.gladT < 0) {
+    // It holds its breath with everybody else, and stares.
+    eyes.look = 'keen';
+    eyes.x = clamp((dx * s - dz * c) / l, -1, 1);
+    t.squash.to = -0.3;
+    t.liftL.to = t.liftR.to = -0.35;
+    return;
+  }
+  const u = t.gladT / t.gladFor,
+    up = smooth(u * 7) * smooth((1 - u) * 4),
+    hands = w.mode === 'free';
+  eyes.look = 'proud';
+  eyes.x = t.gladT < 0.3 ? clamp((dx * s - dz * c) / l, -1, 1) : 0;
+  eyes.y = 0.1;
+  t.squash.to += 0.22 * up;
+  t.nod.to = 0.14 * Math.sin(t.gladT * 16) * up;
+  if (!hands) return; // they are full
+  // One arm for something good, both for something better, and off the ground for the best.
+  const pump = 0.12 * Math.sin(t.gladT * 19);
+  t.liftR.to = lerp(t.liftR.to, 0.35 + 0.55 * k + pump, up);
+  if (k > 0.45) t.liftL.to = lerp(t.liftL.to, 0.3 + 0.55 * k - pump, up);
+  if (k > 0.3) t.cheer = Math.abs(Math.sin(u * Math.PI * (k > 0.7 ? 3 : 2))) * 0.42 * k * (1 - u);
+  if (k > 0.7) t.spin = 14 * up;
+}
 
 export function idle(t, W, v, dt) {
   const title = W.mode === 'title';

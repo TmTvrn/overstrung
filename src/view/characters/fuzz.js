@@ -35,6 +35,10 @@ export class Fuzz extends Character {
     if (e.type === 'fuzzcroak') {
       this.sac.v += 26;
       this.squash.v += 11;
+    } else if (e.type === 'fuzzgulp') this.sac.v += 20;
+    else if (e.type === 'fuzzburp') {
+      this.sac.v -= 22;
+      this.squash.v -= 9;
     } else if (e.type === 'fuzzstamp') {
       this.squash.x = -0.3;
       this.squash.v = -4;
@@ -59,8 +63,9 @@ export class Fuzz extends Character {
       size = f.r / RADIUS;
     if (this.air > 0 && !leap) this.squash.v -= 8;
     this.air = leap;
-    this.squash.to = 0.26 * wind - 0.28 * crouch + 0.2 * arc;
-    this.sac.to = 0.2 + 0.55 * wind + 0.3 * smug;
+    const full = mode === 'full' ? 1 : 0;
+    this.squash.to = 0.3 * full + 0.26 * wind - 0.28 * crouch + 0.2 * arc;
+    this.sac.to = full * (1.5 + 0.25 * Math.sin(this.age * 7)) + 0.2 + 0.55 * wind + 0.3 * smug;
     this.press.to = 0;
     this.lid.to = silly ? 0.25 : smug ? 0.62 : sink > 0.5 ? 0.4 : wind ? 0.05 : 0.28;
     this.stepSprings(dt);
@@ -94,7 +99,10 @@ export class Fuzz extends Character {
     throat.scale.set(0.7 + 0.42 * sac, 0.6 + 0.5 * sac, 0.7 + 0.5 * sac);
     throat.set(0, 0, 0, 0, 0, 0.1 * sac);
     const lick = smug * clamp(Math.sin(this.age * 5));
-    tongue.scale.set(1, 1, 0.05 + 1.2 * Math.max(lick, silly * 0.8));
+    let far = 0.05 + 1.2 * Math.max(lick, silly * 0.8);
+    if (f.tongue > 0)
+      far = Math.max(far, Math.sqrt((f.tongueX - f.x) ** 2 + (f.tongueZ - f.z) ** 2) * Math.sin(f.tongue * Math.PI));
+    tongue.scale.set(1, 1, far);
     tongue.set(0.3 * silly, 0.5 * lick * Math.sin(this.age * 2.2), 0);
     handL.set(-0.6 * wind, 0, 0, 0, 0.1 * wind, 0);
     // One foot up, and held there.

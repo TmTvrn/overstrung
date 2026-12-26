@@ -10,6 +10,8 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { nearestOnSegment } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT, TUNE } from '../tuning.js';
+import { leapTo, leaping } from './leap.js';
+import { spawnEnemy } from './spawn.js';
 import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { createString, dropString, stringOf } from '../strings/wire.js';
 
@@ -26,6 +28,7 @@ const LEAST = 8; // units: a cable shorter than this isn't worth plugging in
 const ROOM = 1.25; // it never fences off a space small enough to be a trap by itself; that is your job
 
 const SPLITTER = 7; // what the champion can take; he lays two of them, in a V, and sits at the end of the second
+const HALVES = { hp: 2, r: 0.68, hop: 0.6, far: 5 }; // and what he comes apart into
 const FROM = [0.5, 0.5],
   TO = [0.5, 0.5];
 
@@ -33,7 +36,7 @@ export const jack = {
   r: 0.85,
   hp: 3,
   weight: 0.7,
-  flies: f => f.mode === 'live',
+  flies: f => f.mode === 'live' || f.mode === 'vault',
   init(W, f) {
     f.wind = 0; // 0..1, about to run, or to spit
     f.cable = 0; // the string it has made
@@ -46,6 +49,7 @@ export const jack = {
     f.turn = W.rand() < 0.5 ? -1 : 1;
     f.wait = W.rand(0.8, 1.5);
     f.next = 0;
+    f.leap = 0;
   },
   crown(W, f) {
     f.hp = SPLITTER;
@@ -64,6 +68,10 @@ export const jack = {
       dx = p.x - f.x,
       dz = p.z - f.z,
       at = Math.atan2(dz, dx);
+    if (f.mode === 'vault') {
+      if (leaping(W, f, HALVES.hop)) become(f, 'walk');
+      return;
+    }
     f.wait -= DT;
     // The first of two bites from the moment it is in, and is as good a place to dash through as the second.
     if (f.first) {
@@ -125,9 +133,22 @@ export const jack = {
       f.z = f.seatZ;
     }
   },
-  fall(W, f) {
+  fall(W, f, by) {
     unplug(W, f);
-    if (f.champion) gift(W, f.x, f.z);
+    if (!f.champion) return;
+    gift(W, f.x, f.z);
+    if (by === 'end') return;
+    // It is in the name.
+    for (const side of [-1, 1]) {
+      const half = spawnEnemy(W, 'jack', f.x, f.z);
+      const a = Math.atan2(W.player.z - f.z, W.player.x - f.x) + (side * Math.PI) / 2;
+      half.enter = 0;
+      half.hp = half.maxHp = HALVES.hp;
+      half.r = HALVES.r;
+      half.turn = side;
+      half.wait = side > 0 ? 0.5 : 1.6;
+      leapTo(W, half, f.x + Math.cos(a) * HALVES.far, f.z + Math.sin(a) * HALVES.far, 'hatch');
+    }
   },
 };
 

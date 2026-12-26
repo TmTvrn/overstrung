@@ -111,8 +111,9 @@ assert.deepEqual(
 );
 assert.equal(waves.length, 20);
 assert.deepEqual(claims, [
-  [10, 1, 2],
-  [10, 2, 2],
+  [10, 1, 3],
+  [10, 2, 3],
+  [10, 3, 3],
   [17, 1, 3],
   [17, 2, 3],
   [17, 3, 3],

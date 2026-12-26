@@ -2,6 +2,7 @@
 // quick enough to lick your shot out of the air. What it has licked up it spits back, all of it at once. But a road can be shaken: pluck the wire
 // it is on and it goes flying, over to the far side and on to its back, legs going. That is the moment to shut it in.
 // The champion is Slip, who is blue, and quicker. Shut her in, and what you have caught is her tail. It is a good tail, and it throws well.
+// She misses it, though. Leave it lying about and she will have it back on.
 import { rimAt, sees, toRim } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
@@ -29,6 +30,7 @@ const LICK = { reach: 3.3, rest: 1.25, out: 0.2 }; // units, seconds between two
 const FULL = 3; // most it can hold
 const SPREAD = 0.2;
 const SLIP = { hp: 3, r: 1.05, quick: 1.12, bare: 1.35, over: 0.8 }; // how much quicker than the rest with her tail, and without; seconds over the wire
+const MISSES = 1.2; // seconds before she goes back for it
 const REST = [1.7, 2.8];
 
 export const gecko = {
@@ -51,6 +53,7 @@ export const gecko = {
     f.tongueX = f.tongueZ = 0;
     f.quick = 1;
     f.tail = true;
+    f.bare = 0; // seconds without it
     f.leap = 0;
     f.wait = W.rand(1, 1.8);
   },
@@ -70,7 +73,7 @@ export const gecko = {
       return 0;
     }
     // Nobody is to have her before they have had the tail.
-    if (f.champion && f.tail) dmg = Math.min(dmg, f.hp - 1);
+    if (f.champion && f.tail) dmg = 0;
     if (f.road > 0) fling(W, f, stringOf(W, f.road));
     else f.stun = Math.max(f.stun, 0.6);
     return dmg;
@@ -92,6 +95,7 @@ export const gecko = {
     const s = f.road > 0 ? stringOf(W, f.road) : null;
     if (f.road > 0 && (!s || s.mode !== 'set' || s.amp > SHAKEN)) return fling(W, f, s);
     if (f.road) lick(W, f);
+    if (!f.tail && f.mode === 'walk' && fetchTail(W, f)) return;
     const at = Math.atan2(p.z - f.z, p.x - f.x);
     if (f.mode === 'walk') {
       f.wind = 0;
@@ -221,13 +225,33 @@ function slip(W, f) {
   const p = W.player,
     at = Math.atan2(p.z - f.z, p.x - f.x);
   f.tail = false;
+  f.bare = 0;
   f.quick = SLIP.bare;
   f.road = f.wind = f.stun = 0;
   f.wait = 1.2;
-  leave(W, f.x, f.z, at, 5, 'tail', { from: f.id });
+  leave(W, f.x, f.z, at, 11, 'tail', { from: f.id });
   leapTo(W, f, f.x > 0 ? f.x - 9 : f.x + 9, -f.z * 0.6);
   lands(W, 0.07);
   W.events.push({ type: 'geckotail', enemy: f.id, x: f.x, z: f.z, dir: at });
+}
+/** Straight across the floor for it, if it is still lying there. True while that is all she is doing. */
+function fetchTail(W, f) {
+  f.bare += DT;
+  if (f.bare < MISSES) return false;
+  let tail = null;
+  for (const q of W.shots) if (q.ammo === 'tail' && q.lies && !q.dead && !inSmallSpace(W, q.x, q.z)) tail = q;
+  if (!tail) return false;
+  const at = Math.atan2(tail.z - f.z, tail.x - f.x);
+  f.road = 0;
+  f.wind = 0;
+  go(f, at, RUN * f.quick, 0.2);
+  face(f, at, 11);
+  if (hyp(tail.x - f.x, tail.z - f.z) > f.r + 0.3) return true;
+  tail.dead = true;
+  f.tail = true;
+  f.quick = SLIP.quick;
+  W.events.push({ type: 'geckowhole', enemy: f.id, x: f.x, z: f.z });
+  return true;
 }
 AMMO.tail = { power: 2, bounces: 3 };
 

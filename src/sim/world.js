@@ -6,7 +6,7 @@ import { FLOOR, keepIn, useFloor } from '../shared/arena.js';
 import { stepEnemies } from './enemies/index.js';
 import { createPlayer, bufferInput, stepPlayer } from './player.js';
 import { stepShots } from './shots.js';
-import { findSpaces, stepSpaces } from './strings/chords.js';
+import { findSpaces, letGo, stepSpaces } from './strings/chords.js';
 import { lendHand } from './strings/old.js';
 import { stepStrings } from './strings/weapon.js';
 import { CHARMS, stepCharms } from './charms.js';
@@ -109,6 +109,7 @@ export function step(W, input) {
   W.t += DT;
   W.tick++;
   W.pressing = input.fire;
+  letGo(W);
   const p = W.player;
   if (W.mode === 'play') stepPlayer(W, input);
   else {

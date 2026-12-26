@@ -1,6 +1,7 @@
 // The Metronome. Its rod lies flat and sweeps the floor on the beat. String between beats. If the rod runs into a string you are
 // holding, you have it by the arm: haul it out of time and the front drops open.
 // The second time, its key falls out and runs. It folds its arm away and waits; shut the key in, and it runs down with the front open.
+// The fourth time there is nothing left to keep time with, and it comes after you itself: loose.js.
 import { killEnemy, hurtPlayer, mend } from '../combat.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { segmentCrossing, nearestOnSegment } from '../geometry.js';
@@ -8,12 +9,14 @@ import { shoot } from '../shots.js';
 import { BEAT, DT } from '../tuning.js';
 import { stringEnd, stringSegments, dropString, stringOf, isTaut } from '../strings/wire.js';
 import { become, kindOf } from './behaviour.js';
+import { LOOSE, lie, rock, shutLying, tearLoose } from './loose.js';
 import { spawnEnemy } from './spawn.js';
 
 const HOME = { x: -0.8, z: -4.7, from: -11 }; // it slides out of the dark at the back
 const ENDS = [0.12, Math.PI - 0.12]; // where the rod rests, radians
 const REACH = 12;
 const SHARE = 16; // health a phase
+const PHASES = 4;
 const OPEN = 5; // longest the front stays open
 const COUGHS = [0.7, 2.5]; // when, while open, the works cough up lead: something to throw back
 const HURRY = 0.5; // the rest before a stroke that comes straight back
@@ -29,7 +32,7 @@ const DOWN = 0.9; // seconds from the key's last note to the front falling open
 
 export const metronome = {
   r: 2.3,
-  hp: SHARE * 3,
+  hp: SHARE * PHASES,
   weight: Infinity,
   fixed: true,
   init(W, f) {
@@ -40,8 +43,8 @@ export const metronome = {
       z: HOME.from,
       keep: true,
       phase,
-      hp: SHARE * (4 - phase),
-      maxHp: SHARE * (4 - phase),
+      hp: SHARE * (PHASES + 1 - phase),
+      maxHp: SHARE * (PHASES + 1 - phase),
       // for the view
       lift: 1, // 1 = rod upright in the case, 0 = flat on the floor
       door: 0, // 0..1 open
@@ -69,6 +72,8 @@ export const metronome = {
       haul: 0, // 0..1 how nearly it is open
       burst: 0, // coughs so far
       beaten: false, // this phase is spent
+      flat: false, // lying on its face (loose.js)
+      down: 0,
       // dying
       swing: 0,
       ticks: 0,
@@ -76,12 +81,20 @@ export const metronome = {
   },
   /** Shut, nothing hurts it. Open, no blow carries over into the next phase. */
   hit(W, f, dmg, dir, by) {
+    if (f.phase === PHASES && f.mode !== 'dying') {
+      if (by !== 'chord') rock(W, f, dmg, dir);
+      else if (f.flat) {
+        if (shutLying(W, f)) f.beaten = true;
+        return SHARE / 2;
+      }
+      return 0;
+    }
     if (f.mode !== 'open') {
       if (by === 'shot' && f.mode !== 'dying')
         W.events.push({ type: 'bump', x: f.x, z: f.z + 2, speed: 14, heavy: true });
       return 0;
     }
-    const floor = SHARE * (3 - f.phase);
+    const floor = SHARE * (PHASES - f.phase);
     dmg = Math.min(dmg, f.hp - floor);
     if (f.hp - dmg <= floor) f.beaten = true;
     return dmg;
@@ -90,12 +103,13 @@ export const metronome = {
     const was = f.arm;
     f.stun = 0;
     f.door = clamp(f.door + (f.mode === 'open' || f.mode === 'dying' ? 5 : -3) * DT, 0, 1);
+    if (f.beaten && f.phase === PHASES) next(W, f);
     MODES[f.mode](W, f);
     f.armV = (f.arm - was) / DT;
     standAside(W.player, f);
   },
 };
-const MODES = { enter, sweep, keyless, rundown, jammed, open, dying };
+const MODES = { enter, sweep, keyless, rundown, jammed, open, dying, ...LOOSE };
 
 /** You cannot walk through it. */
 function standAside(p, f) {
@@ -103,7 +117,7 @@ function standAside(p, f) {
   const dz = p.z - f.z;
   const d = hyp(dx, dz) || 1;
   const gap = f.r + p.r * 0.7;
-  if (d >= gap || p.mode === 'dash') return;
+  if (d >= gap || p.mode === 'dash' || f.mode === 'topple') return;
   p.x += (dx / d) * (gap - d);
   p.z += (dz / d) * (gap - d);
 }
@@ -327,9 +341,10 @@ function lose(f, seconds) {
 function next(W, f) {
   f.beaten = false;
   W.hitstop = 0.15;
-  if (f.phase < 3) {
+  if (f.phase < PHASES) {
     f.phase++;
     W.events.push({ type: 'phase', enemy: f.id, n: f.phase });
+    if (f.phase === PHASES) return tearLoose(W, f);
     return f.phase === 2 ? loseKey(f) : lose(f, 1.8);
   }
   become(f, 'dying');
@@ -344,6 +359,9 @@ function dying(W, f) {
   f.arm = lerp(f.arm, Math.PI / 2 + Math.sin(f.swing) * 0.9 * (1 - u) ** 1.3, 0.12);
   f.bob = lerp(f.bob, 1, 0.01);
   f.droop = u;
+  // It gets up once more, turns to the house, and stands there as it was made to, wagging slower and slower.
+  if (f.down > 0) lie(f, Math.max(0, f.down - DT * 0.8));
+  else f.face += (Math.PI / 2 - f.face) * 0.05;
   W.player.safe = Math.max(W.player.safe, 0.2);
   const k = Math.floor(f.swing / Math.PI + 0.5);
   if (k > f.ticks && u < 0.95) {

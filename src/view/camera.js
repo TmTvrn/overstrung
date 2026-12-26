@@ -47,7 +47,8 @@ export class Camera {
     this.kickX = new Spring(230, 15);
     this.kickZ = new Spring(230, 15);
     this.breath = new Spring(40, 6);
-    this.springs = [this.back, this.kickX, this.kickZ, this.breath];
+    this.near = new Spring(150, 20); // leaning in over a trap that has just shut
+    this.springs = [this.back, this.kickX, this.kickZ, this.breath, this.near];
     this.shake = 1;
     this.reset();
   }
@@ -55,7 +56,8 @@ export class Camera {
     this.clock = this.trauma = 0;
     for (const g of [this.x, this.z, this.leadX, this.leadZ]) g.set(0);
     this.zoom.set(1.03);
-    for (const s of [this.back, this.kickX, this.kickZ, this.breath]) s.x = s.v = 0;
+    this.leanX = this.leanZ = this.leanT = this.near.to = 0;
+    for (const s of this.springs) s.x = s.v = 0;
   }
   /** Knocked one way. */
   shove(dir, v) {
@@ -65,6 +67,15 @@ export class Camera {
   /** Rattled every way. 0 to 1, and it adds up; what you feel is its square, so small knocks stay small. */
   rattle(k) {
     this.trauma = Math.min(1, this.trauma + k);
+  }
+
+  /** In over (x, z), by `k` 0..1, for as long as a breath is held; and back with the breath. */
+  lean(x, z, k, seconds) {
+    this.leanX = x;
+    this.leanZ = z;
+    this.leanT = seconds;
+    this.near.to = k * this.shake;
+    this.near.v += k * 5 * this.shake;
   }
 
   /** `star`: { x, z, dark }, somebody being shown off. The camera leans in to them as far as the house is dark. */
@@ -130,17 +141,24 @@ export class Camera {
   /** Put the camera there, with everything that is shaking it. */
   stand(pull, dt) {
     this.back.to = pull * 0.35;
+    if (this.leanT > 0 && (this.leanT -= dt) <= 0) this.near.to = 0;
     for (let i = 0; i < this.springs.length; i++) this.springs[i].step(dt);
     const { lens, clock: t, zoom } = this,
       back = this.back.x,
       kx = hold(this.kickX.x, 0.45),
       kz = hold(this.kickZ.x, 0.4),
       breath = this.breath.x,
+      near = this.near.x,
       rattle = this.trauma * this.trauma * this.shake,
       wide = Math.min(1, lens.aspect / CAMERA.aspect);
-    this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012) / wide;
-    const x = this.x.x + kx + Math.sin(t * 0.31) * 0.05 + rattle * 0.16 * wander(t, 1),
-      z = this.z.x + kz + rattle * 0.12 * wander(t, 2);
+    this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012 + near * 0.13) / wide;
+    const x =
+        this.x.x +
+        (this.leanX - this.x.x) * near * 0.16 +
+        kx +
+        Math.sin(t * 0.31) * 0.05 +
+        rattle * 0.16 * wander(t, 1),
+      z = this.z.x + (this.leanZ - this.z.x) * near * 0.14 + kz + rattle * 0.12 * wander(t, 2);
     lens.position.set(
       CAMERA.at[0] + x + Math.sin(t * 0.21) * 0.12,
       CAMERA.at[1] + back * 0.5 + breath * 0.2,

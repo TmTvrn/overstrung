@@ -6,6 +6,7 @@ import { keepIn } from '../shared/arena.js';
 import { clamp, hyp, turn } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { shotTrick } from './tricks.js';
+import { lands } from './enemies/behaviour.js';
 import { ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
@@ -278,7 +279,10 @@ function meetEnemy(W, q) {
   return true;
 }
 function strike(W, q, f, damage, dir) {
-  if (hitEnemy(W, f, damage, dir, 'shot') && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
+  if (hitEnemy(W, f, damage, dir, 'shot') && q.volley) {
+    W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
+    lands(W, Math.min(0.09, 0.018 * q.volley.hits)); // a whole handful landing together is felt as one great blow
+  }
   if (f.dead) shotTrick(W, q, f);
 }
 

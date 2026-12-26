@@ -103,6 +103,23 @@ export function hermitModel() {
     add(ball(0.09, 0.04, 0.04), INK.THROAT, 0, -0.02, 0.44);
     for (const side of [-1, 1]) add(ball(0.09, 0.05, 0.05), INK.PINK, side * 0.27, 0.02, 0.33);
   });
+  // Coral on koa is lost. So it has been wearing these all along, for just such an occasion.
+  part(crab, 'trunks', 0, 0, 0, add => {
+    add(ball(0.5, 0.39, 0.42), INK.AQUA, 0, 0.02, -0.2);
+    add(ball(0.34, 0.3, 0.32), INK.AQUA, 0, 0.12, -0.5);
+    add(new T.TorusGeometry(0.42, 0.065, 8, 24).scale(1.08, 0.86, 1).rotateX(-0.25), INK.YOLK, 0, 0.03, -0.04);
+    for (const [x, y, z] of [
+      [0, 0.41, -0.24],
+      [-0.27, 0.32, -0.28],
+      [0.27, 0.32, -0.28],
+      [-0.13, 0.4, -0.5],
+      [0.15, 0.39, -0.56],
+      [-0.44, 0.13, -0.25],
+      [0.44, 0.13, -0.25],
+      [0, 0.28, -0.76],
+    ])
+      add(ball(0.075), INK.PETAL, x, y - 0.01, z);
+  });
   part(crab, 'eyes', 0, 0.2, 0.18, add => stalks(add, 1.15, INK.CORAL, 0.34));
   part(crab, 'clawL', -0.46, -0.04, 0.26, add => claw(add, 1.3, INK.CORAL, INK.CORALDARK));
   part(crab, 'clawR', 0.44, -0.08, 0.26, add => claw(add, 0.82, INK.CORAL, INK.CORALDARK));

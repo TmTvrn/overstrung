@@ -52,7 +52,10 @@ export const hollow = {
     { name: 'Waa and Wow', groups: [[MOUTH, 'valve', 'thimble']] },
 
     // Shag. Something lives in the rug. After it, everybody at once, and after them the one they were all plugged into.
-    { name: 'Something in the Rug', groups: [[PETAL], ['fuzz', 'valve', 'thimble'], ['fuzz', 'fuzz', 'bobbin']] },
+    {
+      name: 'Something in the Rug',
+      groups: [[PETAL], ['fuzz', 'valve', 'thimble'], ['fuzz', 'fuzz', 'bobbin'], ['fuzz', 'cushion']],
+    },
     {
       name: 'Fuzz Box',
       groups: [

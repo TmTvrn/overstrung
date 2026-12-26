@@ -14,6 +14,7 @@ import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
 import { Confetti } from './confetti.js';
 import { Shocks } from './shock.js';
+import { Tide } from './tide.js';
 import { ODDMENTS } from '../instruments/index.js';
 
 const MOTES = 230,
@@ -59,6 +60,7 @@ export class Effects extends Particles {
     this.charms = {};
     for (const [kind, shape] of CHARM_SHAPES) this.charms[kind] = new Chunks(scene, shape(), solid, { each: 2 });
     this.shocks = new Shocks(scene);
+    this.tide = new Tide(scene);
     this.confetti = new Confetti(scene, solid, rand);
     this.oddments = {}; // whatever else can be thrown, by its name
     for (const [name, { shape }] of Object.entries(ODDMENTS))
@@ -73,6 +75,7 @@ export class Effects extends Particles {
       this.coils,
       this.guard,
       this.shocks,
+      this.tide,
       this.confetti,
       ...Object.values(this.charms),
     ];

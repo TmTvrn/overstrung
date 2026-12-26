@@ -4,7 +4,7 @@ import { TAU, clamp, damp, dampAngle, lerp, smooth, turn } from '../../shared/ma
 import { Character } from './character.js';
 import { Foot } from './foot.js';
 import { Eye } from './eye.js';
-import { idle, lose, win } from './player-moods.js';
+import { delight, glad, idle, lose, win } from './player-moods.js';
 
 const RUN = 7.8, // units a second, flat out
   TALL = 1.25, // from the foot to what should stay over the rules' position
@@ -37,10 +37,18 @@ function watch(W, w) {
       z = f.z - w.z,
       d = Math.sqrt(x * x + z * z);
     if (f.kind === 'metronome') {
+      if (f.mode === 'lean' || f.mode === 'topple' || f.mode === 'tear') see(x, z, 1);
       if (f.mode !== 'sweep' || f.resting) continue;
       const off = Math.abs(turn(f.arm, Math.atan2(-z, -x)));
       see(Math.cos(f.arm) * 4 + x, Math.sin(f.arm) * 4 + z, 1 - (off * d) / 5);
-    } else if (f.mode === 'wind' || f.mode === 'open' || f.mode === 'snip' || (f.mode === 'roll' && !(f.enter > 0)))
+    } else if (
+      f.mode === 'wind' ||
+      f.mode === 'open' ||
+      f.mode === 'snip' ||
+      f.mode === 'aim' ||
+      f.mode === 'stab' ||
+      (f.mode === 'roll' && !(f.enter > 0))
+    )
       see(x, z, 1 - d / 7);
   }
   return threat;
@@ -81,6 +89,7 @@ export class Player extends Character {
       this.afraid =
       this.walked =
         0;
+    this.glad = this.gladT = this.gladFor = this.cheer = 0;
     this.turning = this.fallen = this.tilt = this.hop = 0;
     this.habit = null;
     this.wait = 2.5;
@@ -123,7 +132,24 @@ export class Player extends Character {
         this.windIn = 0.45;
         this.jolt.v += 2;
         break;
+      case 'shut':
+        delight(this, clamp(0.2 + 0.18 * e.enemies.length + (e.breath > 0.4 ? 0.35 : 0)), e.x, e.z, 0.08);
+        break;
+      case 'trick':
+        delight(this, clamp(e.points / 900, 0.35, 1), e.x, e.z);
+        break;
+      case 'die':
+        if (e.champion) delight(this, 1, e.x, e.z);
+        break;
+      case 'twang':
+        if (e.parry) this.nod.v -= 5;
+        break;
+      case 'mend':
+      case 'charmPlayed':
+        delight(this, 0.32, e.x, e.z);
+        break;
       case 'hurt':
+        this.gladFor = 0;
         this.flash = 0.75;
         this.wince = 0.34;
         this.jolt.x += 0.5;
@@ -173,6 +199,7 @@ export class Player extends Character {
     else this.over += dt;
     if (W.mode === 'title' || (W.mode === 'play' && w.mode === 'free')) idle(this, W, v, dt);
     else this.idle = 0;
+    if (W.mode === 'play') glad(this, w, dt);
     if (W.mode === 'won') win(this, w, effects);
     if (W.mode === 'lost') lose(this, w, effects);
 
@@ -288,7 +315,7 @@ export class Player extends Character {
     this.root.position.set(w.x, 0, w.z);
     this.root.rotation.set(0, HALF - this.face, 0);
     this.root.scale.set(size * (1 - stretch * 0.32), size * (1 - stretch * 0.32), size * (1 + stretch));
-    model.position.set(footX, foot.up / size + this.hop, footZ);
+    model.position.set(footX, foot.up / size + this.hop + this.cheer, footZ);
     model.rotation.set(leanX, 0, leanZ + this.tilt + (foot.air >= 0 ? foot.side * 0.05 * this.go : 0));
     part.foot.set(0, this.walkTurn(dt) + pull * 0.5, 0);
     // The body keeps itself upright on the leaning foot; that is most of what makes it look alive.

@@ -28,6 +28,7 @@ export class Cushion extends Character {
     super.begin(x, z, face);
     this.out = 1;
     this.next = 0;
+    this.flying = false;
     this.was = face;
     for (const l of this.lead) l.on = false;
   }
@@ -80,7 +81,11 @@ export class Cushion extends Character {
       p.scale.setScalar(Math.max(0.05, grown));
     }
     part.tail.set(0, clamp(this.drag.x, -0.9, 0.9) + Math.sin(trail.walked * SHUFFLE * 0.5) * 0.2 * going, 0);
-    this.root.position.y = this.up;
+    const leap = f.mode === 'vault' ? f.leap : 0;
+    this.root.position.y = this.up + Math.sin(leap * Math.PI) * 4.6;
+    if (f.mode !== 'vault' && this.flying) this.fat.v += 16; // and flat as a cake where it comes down
+    this.flying = f.mode === 'vault';
+    if (this.flying) this.fat.to = -0.3 * Math.sin(leap * Math.PI * 2 + 0.6);
     this.wearing(f, fat, effects);
     this.shade(effects, f.x, f.z, this.high ? 0.35 + 0.8 * (1 - this.up / 16) : 1.35 + fat * 0.4);
     if (trail.pace > 3) this.dust(effects, 'shove', dt, 30, f.x, f.z, 0.1);

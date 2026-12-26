@@ -127,8 +127,10 @@ export const EVENT_EFFECTS = {
     // The grains that leap are the figure's own (dust-figures.js). The wires that sang it are shaken clean as well.
     const c = W.cells[e.cell];
     if (!c) return;
-    if (e.cause === 'close' || e.cause === undefined)
-      effects.figures.close(c.poly, effects.air, effects.clock.value, effects.detail ?? 1);
+    const n = e.cause === 'dash' ? 0 : e.enemies.length;
+    if (n || e.cause !== 'dash')
+      effects.figures.close(c.poly, effects.air, effects.clock.value, (effects.detail ?? 1) * (0.7 + 0.3 * n));
+    if (n > 1) burst(effects, c.poly, n);
     for (const id of c.strings) {
       const s = find(W.strings, id);
       if (s) effects.shed(s, 22, 2);
@@ -180,6 +182,18 @@ export const EVENT_EFFECTS = {
       effects.splinters(e.x, e.z, 3, 3);
     }
     if (e.heavy) effects.smoke(e.x * 0.97, e.z * 0.95, 3, 1.4, 0.3, 0.4, 0.09);
+  },
+  hatch(effects, e) {
+    effects.flash(e.x, 1.2, e.z, 1.7, 0.9, 0.12);
+    effects.sparks(e.x, e.z, 22, 9, 0, 0, 1.6);
+    effects.smoke(e.x, e.z, 6, 2.6, 0.4, 0.6, 0.1);
+  },
+  service(effects, e) {
+    for (let i = 0; i < 12; i++) effects.gust(e.x, e.z, (i / 12) * Math.PI * 2, 0.2, 1, 7, 0.5, 0.08);
+    effects.sparks(e.x, e.z, 14, 8, 0, 0, 1.4);
+  },
+  boing(effects, e) {
+    effects.smoke(e.x, e.z, 7, 3, 0.1, 0.5, 0.1);
   },
   hit(effects, e) {
     if (e.by === 'chord') {
@@ -247,6 +261,26 @@ export const EVENT_EFFECTS = {
       effects.fan(x, 2.4, z - 0.2, out, 1.1, 3, 6, 0.4);
     }
   },
+  slam(effects, e) {
+    const long = e.feet ? 0 : 6.6,
+      c = Math.cos(e.dir),
+      s = Math.sin(e.dir);
+    effects.splinters(e.x, e.z, e.feet ? 6 : 18, 7, 0, 0);
+    for (let i = 0; i <= 6; i++) {
+      const at = (i / 6 - 0.5) * long,
+        x = e.x + c * at,
+        z = e.z + s * at;
+      // out from under it, to both sides
+      for (const side of [-1, 1]) {
+        effects.gust(x - s * side * 1.6, z + c * side * 1.6, e.dir + (side * Math.PI) / 2, 0.5, 2, 6.5, 0.7, 0.12);
+        if (e.feet) break;
+      }
+      effects.smoke(x, z, 2, 4.2, 0.15, 0.7, 0.12);
+    }
+  },
+  topple(effects, e) {
+    effects.smoke(e.x, e.z, 5, 2, 0.1, 0.5, 0.09);
+  },
   phase(effects, e, W) {
     const f = find(W.enemies, e.enemy);
     if (!f) return;
@@ -254,6 +288,29 @@ export const EVENT_EFFECTS = {
     effects.splinters(f.x, f.z + 1, 12, 6, 0, 1);
   },
 };
+
+/** More than one at a stroke: the dust the trap shook loose rolls out over the floor, in as many rings as there were of them. */
+function burst(effects, poly, n) {
+  let x = 0,
+    z = 0;
+  for (const p of poly) {
+    x += p[0] / poly.length;
+    z += p[1] / poly.length;
+  }
+  const rings = Math.min(5, n);
+  effects.flash(x, 1.2, z, 1 + rings * 0.55, 0.9, 0.14 + 0.03 * rings);
+  for (let ring = 0; ring < rings; ring++) {
+    effects.wait = ring * 0.085;
+    const many = 10 + ring * 3;
+    for (let i = 0; i < many; i++) {
+      const a = ((i + ring * 0.5) / many) * Math.PI * 2;
+      effects.gust(x + Math.cos(a) * 1.5, z + Math.sin(a) * 1.5, a, 0.12, 1, 4.5 + ring * 1.6, 0.6, 0.09);
+    }
+    effects.sparks(x, z, 6 + ring * 4, 7 + ring * 1.5, 0, 0, 1 + ring * 0.3);
+    effects.flecks(x, 1.4, z, 5 + ring * 3, 6 + ring, 0, Math.PI, BRASS);
+  }
+  effects.wait = 0;
+}
 
 /** The mainspring lets go. A flash and everything brass goes up at once; the case comes down in splinters and a ring of dust rolls out over the whole floor;
  *  then, for a couple of seconds, bright filings fall through the lamplight on to a quiet room. */

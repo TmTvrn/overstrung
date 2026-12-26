@@ -31,9 +31,9 @@ You play a little brass reel. Aim at the first thimble and tap to fence it in. *
 |---|---|
 | 1–1 Soundboard | Learn the narrow trap, then catch a charging glass marble and sling it like a cannonball. Let the Silver Captain fire five shots, then box it in while it tumbles. |
 | 1–2 Hammers | Steal a gear from a rolling Bobbin. It skips toward a nearby second target. Trap the Desk Bell and ring it again. |
-| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. In Split the Keys, fence in two marbles, then three. The Conductor sends a third bolt down the middle. |
+| 1–3 Keys | Stand between the Tuning Fork's two bolts or catch both. A returned bolt shocks a cluster. In Split the Keys, fence in two marbles, then three, then four. The Conductor sends a third bolt down the middle. |
 | 1–4 Pedals | Herd a Pincushion into a pocket to turn its pins against the room. Brass Shears can rescue the Bell and fire gears down the severed wire. |
-| 1–5 Concert | Curtain Call starts with three marbles, then four, then five. Face both champions in Duet, then jam the Metronome, haul its door open, and trap the escaping key. |
+| 1–5 Concert | Curtain Call starts with three marbles, then four, then five. Face both champions in Duet, then jam the Metronome, haul its door open, trap the escaping key, and lay it flat when it comes off its shelf. |
 
 **Win the floor** in Split the Keys and Curtain Call. Tap to send a wire across the room. A rolling marble can break it before both ends land. Time the cut just after the marbles pass. The arrow estimates how much ground you’ll have if the wire holds. Empty ground turns to brass and stays yours for the round, even when an old wire disappears. You can stand there and fire back into the live side.
 

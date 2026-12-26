@@ -8,6 +8,8 @@ const DROP = 0.8, // seconds a creature is in the air on its way in, as the rule
   FROM = 16, // units up
   FLASH = 5; // a blow's light is gone in a fifth of a second
 
+const START = 0.24; // seconds of a start
+
 const HELLO = { type: 'hello' };
 
 /** How much longer than usual every warning lasts, by difficulty. Poses that wind up to a moment are set by it. */
@@ -48,6 +50,9 @@ export class Character {
     this.up = this.bx = this.bz = this.sunk = this.pressed = 0;
     this.shadowX = this.shadowZ = this.shadow = 0;
     this.high = this.posed = false;
+    this.startled = 9; // seconds since a trap shut on it: less than nothing while it waits its turn
+    this.pulledWide = this.pulledTall = 1; // how that has pulled it about
+    this.worry = 0; // 0..1, somebody has marked out a trap round it
     this.hail = 99; // seconds since it was last given a cue
   }
   /** Follow where the rules say it is, and note how far that was. */
@@ -118,4 +123,25 @@ export class Character {
     return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0;
   }
   on() {}
+  /** What anybody does about a trap, over and above whatever they were doing: a start as it shuts, straight up and stiff; and while one is
+      only marked out round them, they make themselves small. `dt` is the room's own time, since this is what happens while the rest is still. */
+  dread(W, id, dt) {
+    this.startled += dt;
+    const u = this.startled / START,
+      hop = u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0,
+      small = this.worry * (1 - hop);
+    if (!hop && small < 0.01) return;
+    const { position: at, scale } = this.root;
+    at.y += hop * 0.62;
+    at.x += Math.sin(W.t * 58 + id) * 0.03 * small;
+    this.pulledWide = 1 - hop * 0.1 + small * 0.05;
+    this.pulledTall = 1 + hop * 0.2 - small * 0.12;
+    scale.set(scale.x * this.pulledWide, scale.y * this.pulledTall, scale.z * this.pulledWide);
+  }
+  /** And out of it again, before the next pose: not everybody sets their own size every time. */
+  calm() {
+    const { scale } = this.root;
+    scale.set(scale.x / this.pulledWide, scale.y / this.pulledTall, scale.z / this.pulledWide);
+    this.pulledWide = this.pulledTall = 1;
+  }
 }

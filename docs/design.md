@@ -22,21 +22,26 @@ A **trap** is a small space shut by strings and rim, with somebody in it and you
 ### Who teaches it
 The first string of a game shuts in a dazed thimble, against an old string that was there before you.
 
-The **Desk Bell** teaches a second ring. An ordinary hit can shove it. Closing a trap leaves it wobbling with one point left. Dash through its boundary to finish it. Later, the brass Shears race to free it.
+The **Desk Bell** teaches a second ring. An ordinary hit can shove it. Closing a trap leaves it wobbling with one point left. Dash through its boundary to finish it. The first ring is also how you call for service, and service comes. Later, the brass Shears race to free it.
 
-The **Silver Captain** sweeps five shots across the room. Its recoil sends it tumbling. Catch the sweep or fence it in while it recovers. The **Conductor** puts a third bolt through the gap the Tuning Fork taught you to trust. In Duet you face both at once.
+The **Silver Captain** sweeps five shots across the room. Its recoil sends it tumbling. Catch the sweep or fence it in while it recovers. The **Conductor** puts a third bolt through the gap the Tuning Fork taught you to trust. In Duet you face both at once. Neither goes down the first time: there is a smaller Captain inside the Captain, and one inside that, and the Conductor turns the page and plays both bars twice.
 
-**Split the Keys** starts with two marbles, then three. **Curtain Call** goes from three to four to five. Claim 70% of a fresh floor each round. A growing wire is vulnerable until both ends land. A marble that hits it early breaks it. Once the wire lands, marbles bounce back and every empty patch stays yours for the round. Show won ground as polished brass and leave the live side dull. The player can stand on either side. Extend the dashed chalk line to the rim and show the actual percentage before the estimate for a clear cut.
+**Split the Keys** starts with two marbles, then three, then four. **Curtain Call** goes from three to four to five. Claim 70% of a fresh floor each round. A growing wire is vulnerable until both ends land. A marble that hits it early breaks it. Once the wire lands, marbles bounce back and every empty patch stays yours for the round. Show won ground as polished brass and leave the live side dull. The player can stand on either side. Extend the dashed chalk line to the rim and show the actual percentage before the estimate for a clear cut.
 
 The first lesson teaches the cut. The next teaches the gamble. Separate the marbles for an easier shot, or keep several in one pocket for a bigger payout. Give one turn of wire back when the next round starts and a single shield for clearing the last. Keep coaching clear of the reel and the enemies. Hide it when both rows are busy. Save hatching and trap hints for fights where a trap can hurt something.
 
 The **pincushion** can only be beaten by a trap. It backs away from you, so you herd it. Lead sticks in it and shoves it. It puffs a ring of pins with a gap facing you. A trap bursts it, and its pins fly out as yours.
 
-The **Metronome** has three phases:
+The **Metronome** has four phases:
 
 1. **Jam and haul.** Catch its arm on a string in your hands, and walk back until the front falls open.
 2. **Trap its key.** The arm folds away and the key runs the rim. Shot only knocks it over for a moment. Trap it: you get a turn of wire back, and the front falls open by itself.
 3. **Jam and haul again**, now with a marble, and strokes that come straight back.
+4. **Off its shelf.** It has had enough of standing there, and comes after you on foot. It leans, and it falls. String a wire it will trip over, and trap it twice while it is flat.
+
+**A second idea, never more health.** Whoever is over too soon gets one more thing to do, and it follows from who they are: a die left alone throws for a six and gets its twin back, unless you knock it over on to the one; the toad can't resist anything small going by; the wah eats its friends; Splitter splits; Slip goes back for her tail; Old Conch calls the tide, and then runs out of hats that fit.
+
+**How big a trap is** has to be felt before it is counted. One is a snap. Two is a held breath. Three and the house sits up; five, and everything stops, and they go up one by one.
 
 ### What it pays
 

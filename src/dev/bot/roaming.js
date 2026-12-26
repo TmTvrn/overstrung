@@ -76,6 +76,11 @@ function feet(E, M, G) {
     push(G, nx, nz, (off * 3 - p.x * nx - p.z * nz > 0 ? 1 : -1) * 4);
   }
   if (mum) push(G, p.x - mum.x, p.z - mum.z, 6);
+  // It is going to fall on me: sideways, whichever side I am on already.
+  if (boss && ((boss.mode === 'lean' && boss.modeT > M.react) || boss.mode === 'topple')) {
+    const off = -(p.x - boss.x) * Math.sin(boss.face) + (p.z - boss.z) * Math.cos(boss.face);
+    push(G, -Math.sin(boss.face), Math.cos(boss.face), (off > 0 ? 1 : -1) * 7);
+  }
   for (const c of E.W.charms) if (!hot.length) push(G, c.x - p.x, c.z - p.z, 2.6);
   if (E.W.road?.parts.length) shop(E, M, G);
   E.ways?.feet?.(E, M, G, push);
@@ -202,6 +207,7 @@ function boxing(E, M, G, fire) {
           f.kind === 'mother' ||
           f.kind === 'cushion' ||
           f.kind === 'key' ||
+          f.flat ||
           (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
       );
     M.box = ripe && !charge && !(hot[0]?.t < 0.7) ? findBox(W, M.aim) : null;

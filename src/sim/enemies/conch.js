@@ -1,13 +1,18 @@
 // Old Conch, who had this pool before any of us, and would like it quiet. Three quarrels, one for each thing a shell is good for.
 //   A horn. It breathes in and blows, and the sound runs out over the whole floor until a wire stops it. Out of breath, it can be shut in.
 //   A house. It pulls in and spins, caroming round a room with no corners to stop it, until a held string does. Then you throw it at a wall.
+//     And it calls the tide, which comes in across the whole floor and takes along whoever is not behind a wire, or holding on to one.
 //   A home. The shell breaks. With nothing on it runs for the nearest one lying about, each too small, and plays it like a penny whistle.
+//     The next is a worse fit, and gives it hiccups. The one after that comes down over its eyes.
 //   Knock that off, or have the shells away on your own wire, and shut it in while it is looking for another.
-import { FLOOR, keepIn, sees, wayTo } from '../../shared/arena.js';
+import { FLOOR, keepIn, sees, toRim, wayTo } from '../../shared/arena.js';
 import { curtain, hitEnemy, killEnemy } from '../combat.js';
 import { hyp, lerp } from '../../shared/math.js';
+import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
+import { isTaut, stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
+import { ENEMIES } from './registry.js';
 import { TELL, become, face, go, lands } from './behaviour.js';
 import { leave } from './coconut.js';
 import { cymbal } from './cymbal.js';
@@ -27,6 +32,9 @@ const SPIN = { wind: 1.5, speed: 13.5, for: 7.5, aim: 0.35, dizzy: 2.8 }; // aim
 const WHISTLE = { wind: 1.05, many: 2, again: 0.62, pant: 1.5 };
 const RUN = { shell: 5.6, away: 4.2, idle: 2 };
 const SHELLS = { out: 2, wash: 3.2, dig: 6.5 }; // most lying about at once, seconds before another washes in, and before it digs one up
+/** wait: seconds the water draws back first. speed: units a second it comes in at; push: and what it does to whoever it has.
+    deep: how much of it there is behind the front. pearls: rolled along in front, with a gap in the row. */
+const TIDE = { wait: 1.25, speed: 8.5, push: 7.4, deep: 4.2, pearls: 7, apart: 1.55, gap: 2 };
 const LEAP = 0.9;
 const REST = [1.1, 1.8];
 
@@ -52,6 +60,9 @@ export const conch = {
     f.reached = false;
     f.toots = 0;
     f.wash = 1;
+    f.tide = 0; // units the water has come in; less than nothing while it draws back
+    f.tideWay = 0; // 1 from the left, -1 from the right, 0 when there is none
+    f.hats = 0; // how many it has tried on
     f.lost = false;
     f.fromX = f.toX = f.x;
     f.fromZ = f.toZ = f.z;
@@ -98,7 +109,9 @@ export const conch = {
       face(f, at, 3);
       const d = hyp(p.x - f.x, p.z - f.z),
         way = sees(f.x, f.z, p.x, p.z) ? at + f.turn * (d > 7 ? 0.7 : d < 4.5 ? 2.2 : 1.5) : wayTo(f.x, f.z, p.x, p.z);
-      go(f, way, WALK * (hat ? 1.7 : 1), 0.08);
+      // It can't see a thing under there.
+      if (hat && f.hats > 2) go(f, f.modeT * 2.6 + f.id, WALK * 2.4, 0.12);
+      else go(f, way, WALK * (hat ? 1.7 : 1), 0.08);
       f.wait -= DT;
       if (f.wait > 0 || W.t < W.strikeAt) return;
       f.toots = 0;
@@ -107,11 +120,13 @@ export const conch = {
       f.tries = (f.tries || 0) + 1;
       become(f, f.phase === 2 && f.tries % 3 ? 'wind' : 'aim');
     } else if (f.mode === 'aim') {
-      const wind = TELL * (hat ? WHISTLE.wind : HORN.wind) * W.rules.tell;
+      const wind = TELL * (hat ? WHISTLE.wind * (f.hats === 2 ? 0.8 : 1) : HORN.wind) * W.rules.tell;
       go(f, 0, 0, 0.2);
       face(f, at, 4);
       f.wind = Math.min(1, f.modeT / wind);
-      if (f.wind === 1) blow(W, f);
+      if (f.wind < 1) return;
+      blow(W, f);
+      if (f.phase === 2 && !f.tideWay) callTide(W, f);
     } else if (f.mode === 'blow') blown(W, f, hat);
     else if (f.mode === 'wind') {
       const wind = TELL * SPIN.wind * W.rules.tell;
@@ -150,6 +165,7 @@ export const conch = {
     }
   },
   after(W, f, rim) {
+    if (f.tideWay) tide(W, f);
     if (f.hp <= 0) {
       killEnemy(W, f, Math.PI / 2, 'chord');
       return curtain(W, f);
@@ -209,7 +225,7 @@ function blow(W, f) {
 function blown(W, f, hat) {
   go(f, 0, 0, 0.2);
   const H = hat ? WHISTLE : HORN,
-    many = hat ? WHISTLE.many : f.hp <= HEALTH - 1 ? 2 : 1;
+    many = hat ? WHISTLE.many + (f.hats === 2 ? 1 : 0) : f.hp <= HEALTH - 1 ? 2 : 1;
   if (f.modeT < H.again * W.rules.tell) return;
   // The next is as loud as the last, and it has to draw breath for it.
   if (f.toots < many && !f.ring) return become(f, 'aim');
@@ -225,14 +241,56 @@ function blown(W, f, hat) {
   rest(f, H.pant);
 }
 
+/** Out it goes, first of all, on the side that you are farther from. */
+function callTide(W, f) {
+  f.tideWay = W.player.x > 0 ? 1 : -1;
+  f.tide = -TIDE.wait * TIDE.speed * W.rules.tell;
+  W.events.push({ type: 'conchtide', enemy: f.id, x: -f.tideWay * FLOOR.half, z: 0, way: f.tideWay });
+}
+function tide(W, f) {
+  const p = W.player,
+    way = f.tideWay,
+    was = f.tide;
+  f.tide += TIDE.speed * DT;
+  if (f.tide < 0) return;
+  if (was < 0) rollIn(W, f, way);
+  const front = way * (f.tide - FLOOR.half);
+  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string)))) carry(W, p, front, way);
+  for (const o of W.enemies) if (o !== f && !o.ghost && !o.dead && !ENEMIES[o.kind].flies?.(o)) carry(W, o, front, way);
+  for (const q of W.shots) if (q.lies) carry(W, q, front, way);
+  if (f.tide > FLOOR.half * 2 + TIDE.deep) f.tideWay = 0;
+}
+/** In the water, and nothing between them and where it comes from. */
+function carry(W, o, front, way) {
+  const deep = (front - o.x) * way;
+  if (deep < 0 || deep > TIDE.deep) return;
+  const wall = toRim(o.x, o.z, -way, 0);
+  if (soundRun(W.strings, o.x, o.z, -way, 0, wall) < wall - 0.05) return;
+  o.x += way * TIDE.push * (1 - (0.5 * deep) / TIDE.deep) * DT;
+  keepIn(o);
+}
+/** A row of pearls the width of the floor, and one place in it to stand. */
+function rollIn(W, f, way) {
+  const gap = Math.floor(W.rand(1, TIDE.pearls - TIDE.gap));
+  for (let i = 0; i < TIDE.pearls; i++) {
+    if (i >= gap && i < gap + TIDE.gap) continue;
+    const spot = { x: -way * FLOOR.half, z: (i - (TIDE.pearls - 1) / 2) * TIDE.apart, r: 0.6 };
+    keepIn(spot);
+    shoot(W, spot.x, spot.z, way > 0 ? 0 : Math.PI, TIDE.speed * W.rules.shot, { from: f.id });
+  }
+}
+
 /** The next quarrel. */
 function turnPage(W, f) {
   f.phase = f.hp <= THIRD ? 3 : 2;
+  f.tideWay = 0;
   f.tries = f.wind = 0;
   f.stun = 0;
   W.events.push({ type: 'phase', enemy: f.id, n: f.phase });
   if (f.phase === 2) {
-    f.wait = 0.5;
+    // It has had enough of you, and calls on something bigger.
+    f.wait = 0.4;
+    f.tries = 2;
     return become(f, 'walk');
   }
   // Its shell is in pieces. Two others are lying about, neither of them any size.
@@ -286,6 +344,7 @@ function looking(W, f) {
 
 function hatOn(W, f) {
   f.dress = 'hat';
+  f.hats++;
   f.wait = 0.7;
   f.toots = 0;
   W.events.push({ type: 'hermithome', enemy: f.id, x: f.x, z: f.z });

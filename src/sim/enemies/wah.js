@@ -1,12 +1,14 @@
 // The Wah, the mini boss of the Trapeze: a rocking pedal that is all mouth. Heel down it goes waa, and everything on the floor slides toward
 // it. Toe down it goes wow, and everything slides away, along with whatever it had just swallowed. So the floor is a tide, and it takes its
 // friends as well as you: string across the way and see who is left on which side. A wire stops the wind, and one in your hands is
-// something to hold on to. Feed it on the waa and it chokes. Shut in it loses heart, and hops over to the other arm.
+// something to hold on to. A friend that comes too near is swallowed, and comes out again head first, at you.
+// Feed it on the waa and it chokes. Shut in it loses heart, and hops over to the other arm.
 import { hurtPlayer, killEnemy } from '../combat.js';
 import { keepIn, sees, wayTo } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
+import { spawnEnemy } from './spawn.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { isTaut, stringOf } from '../strings/wire.js';
@@ -23,6 +25,8 @@ const PANT = 2;
 const CHOKE = 2.8;
 const REST = [1.3, 2];
 const HOP = 0.95; // seconds over the wire
+const SNACKS = ['thimble', 'valve', 'bobbin']; // what it likes, and what it sends for when it has had to move
+const SPAT = { speed: 17, daze: 1.5 };
 const ARMS = [-9.3, 9.3]; // the two arms of the tailpiece: where it comes down, whichever is the farther
 const ARM_Z = 3.6;
 
@@ -37,6 +41,7 @@ export const wah = {
     f.rock = 0; // -1 heel down, mouth open; 1 toe down
     f.pull = 0; // 1 in, -1 out: how hard the wind blows
     f.fed = 0; // what it has swallowed
+    f.meal = ''; // and who
     f.round = 0;
     f.leap = 0;
     f.fromX = f.toX = f.x;
@@ -155,6 +160,12 @@ function blow(W, f) {
   for (const o of W.enemies) {
     if (o === f || o.ghost || o.dead || o.enter > 0) continue;
     const far = hyp(o.x - f.x, o.z - f.z) || 1;
+    if (into && !f.meal && far < f.r + o.r + 0.7 && SNACKS.includes(o.kind)) {
+      f.meal = o.kind;
+      o.dead = true;
+      W.events.push({ type: 'wahgulp', enemy: f.id, x: o.x, z: o.z });
+      continue;
+    }
     if ((into && far < f.r + o.r + 0.5) || !open(W, f, o, far)) continue;
     const k = TIDE.them * f.pull * clamp(1.2 - far / reach) * DT;
     o.x -= ((o.x - f.x) / far) * k;
@@ -179,6 +190,7 @@ function blow(W, f) {
 function spew(W, f) {
   const n = Math.min(SPEW.most, SPEW.least + f.maxHp - f.hp + f.fed);
   f.fed = 0;
+  spitOut(W, f, f.face);
   for (let i = 0; i < n; i++) {
     const a = f.face + (i - (n - 1) / 2) * SPEW.gap;
     shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPEW.speed * W.rules.shot, { from: f.id });
@@ -186,9 +198,26 @@ function spew(W, f) {
   W.events.push({ type: 'wahwow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 
+/** Head first, and seeing stars. */
+function spitOut(W, f, dir) {
+  if (!f.meal) return;
+  const o = spawnEnemy(W, f.meal, f.x + Math.cos(dir) * (f.r + 1.2), f.z + Math.sin(dir) * (f.r + 1.2));
+  f.meal = '';
+  o.enter = 0;
+  o.ghost = false;
+  o.stun = SPAT.daze;
+  o.vx = Math.cos(dir) * SPAT.speed;
+  o.vz = Math.sin(dir) * SPAT.speed;
+  W.events.push({ type: 'wahspat', enemy: o.id, x: o.x, z: o.z, dir });
+}
 /** Over the wire, to the other arm. */
 function vault(W, f) {
   f.lost = false;
+  spitOut(W, f, f.face);
+  let here = 0;
+  for (const o of W.enemies) if (o !== f && !o.dead) here++;
+  // It does not like to eat alone.
+  if (here < 2) spawnEnemy(W, SNACKS[f.hp % SNACKS.length], 0, -2);
   const spot = { x: ARMS[f.x < 0 ? 1 : 0], z: W.area === 'trapeze' ? ARM_Z : 0, r: f.r + 0.4 };
   keepIn(spot);
   f.fromX = f.x;

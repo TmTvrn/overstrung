@@ -1,6 +1,7 @@
 /** The characters: who is on, what has just happened to them, and what becomes of them after. Each acts for itself in its own file. */
 import { damp } from '../../shared/math.js';
 import { finishOf } from '../../shared/finishes.js';
+import { insidePolygon } from '../../shared/polygon.js';
 import { RigTemplate, Rig } from './rig.js';
 import { Debris } from './debris.js';
 import { onLens, readIris } from './eye.js';
@@ -49,6 +50,8 @@ const ROLES = {
   ...abroad.ROLES,
 };
 
+/** Seconds until the nth of them jumps. */
+const startOf = (n, many, breath) => (many > 1 ? (n / (many - 1)) * (breath - 0.1) : 0.02);
 const shutIn = (cells, id) => {
   for (let i = 0; i < cells.length; i++) if (cells[i].tuned && cells[i].enemies.includes(id)) return true;
   return false;
@@ -68,6 +71,7 @@ export class Characters {
     this.idle = {};
     this.enemies = [];
     this.picture = 0;
+    this.plan = { on: 0, poly: null }; // the trap marked out just now, if one is: the stage says
     this.newGame = true; // the next picture is the first of a new game
   }
   setLights({ sky }) {
@@ -124,6 +128,14 @@ export class Characters {
   }
   on(e) {
     this.tuner.on(e);
+    // They notice one after another, for as long as the breath is held. The band counts them in (audio/reactions/string-events.js).
+    if (e.type === 'shut') {
+      for (let i = 0; i < e.enemies.length; i++) {
+        const p = this.find(e.enemies[i]);
+        if (p) p.startled = -startOf(i, e.enemies.length, e.breath);
+      }
+      return;
+    }
     const p = e.enemy && this.find(e.enemy);
     if (!p) return;
     if (e.type === 'hello') return p.greet();
@@ -149,8 +161,10 @@ export class Characters {
     else this.tuner.hold(effects);
     this.tuner.posed = true;
   }
-  poseOthers(W, dt, effects) {
-    const now = ++this.picture;
+  /** `real`: the room's own seconds, which run on when the fight is held. */
+  poseOthers(W, dt, effects, real = dt) {
+    const now = ++this.picture,
+      plan = this.plan;
     for (let i = 0; i < W.enemies.length; i++) {
       const f = W.enemies[i];
       if (!ROLES[f.kind]) continue; // its model is still being made
@@ -162,10 +176,15 @@ export class Characters {
         this.enemies.push(p);
       }
       p.seen = now;
-      if (dt > 0 || !p.posed) p.pose(f, W, dt, effects);
-      else p.hold(effects);
+      if (dt > 0 || !p.posed) {
+        p.calm();
+        p.pose(f, W, dt, effects);
+      } else p.hold(effects);
       if (f.bow) p.root.rotation.x += BOW * f.bow; // to the house, whichever way it is facing
       p.posed = true;
+      const marked = plan.on && !f.ghost && plan.poly && insidePolygon(f.x, f.z, plan.poly);
+      p.worry = damp(p.worry, marked ? 1 : 0, marked ? 5 : 9, dt);
+      if (dt > 0) p.dread(W, f.id, real);
       p.caught = damp(p.caught, shutIn(W.cells, f.id) ? 1 : 0, 8, dt);
       if (p.caught > 0.01) p.root.position.x += Math.sin(W.t * 74 + f.id) * 0.035 * p.caught;
     }

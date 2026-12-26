@@ -116,7 +116,7 @@ export class Music {
     let tick = false;
     for (let i = 0; i < W.events.length; i++) if (W.events[i].type === 'tick') tick = true;
     // Held still, all that is left is the bow, leaning harder.
-    const held = boss.mode === 'jammed' || boss.mode === 'rundown';
+    const held = boss.mode === 'jammed' || boss.mode === 'rundown' || boss.mode === 'tear' || boss.down > 0;
     this.bow(
       boss.mode === 'dying'
         ? 0

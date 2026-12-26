@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createWorld, step } from '../src/sim/index.js';
 import { hitEnemy } from '../src/sim/combat.js';
+import { shoot } from '../src/sim/shots.js';
 import { ENEMIES } from '../src/sim/enemies/registry.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
 import { createString } from '../src/sim/strings/wire.js';
@@ -181,6 +182,83 @@ const only = (W, kind) => W.enemies.find(f => f.kind === kind);
 }
 assert(ENEMIES.amp.trapOnly && ENEMIES.wah.trapOnly && ENEMIES.dice.trapOnly);
 
+// One of a pair gone, the other is out of there, and what it throws next is a six: down comes its twin. Knocked over while it shows, it is a one.
+for (const knocked of [false, true]) {
+  const W = floor(0, ['dice', -3, 0], ['dice', 2, 0]);
+  step(W, STILL);
+  for (const f of W.enemies) f.stuck = 1;
+  hitEnemy(W, W.enemies[0], 99, 0, 'chord');
+  assert(W.enemies.find(f => !f.dead).grief, 'it noticed');
+  let flipped = false;
+  const heard = run(
+    W,
+    () => W.events.some(e => e.type === 'dicetwin' || (e.type === 'spit' && knocked)),
+    12,
+    () => {
+      const f = W.enemies.find(o => !o.dead);
+      if (knocked && f.mode === 'show' && f.pips === 6 && f.modeT > 0.2) {
+        hitEnemy(W, f, 1, 0, 'shot');
+        assert.equal(f.pips, 1);
+        flipped = true;
+      }
+    },
+  );
+  assert.equal(says(heard, 'dicetwin').length, knocked ? 0 : 1);
+  if (knocked) assert(flipped);
+  else {
+    // Once, and never again.
+    const pair = W.enemies.filter(f => !f.dead);
+    assert.equal(pair.length, 2);
+    pair[0].stuck = 1;
+    hitEnemy(W, pair[0], 99, 0, 'chord');
+    assert(!pair[1].grief && pair[1].back);
+  }
+}
+// The wah swallows a friend, and out it comes when it chokes.
+{
+  const W = floor(1, ['wah', 0, -1], ['thimble', 1.6, -1]),
+    f = only(W, 'wah');
+  Object.assign(W.player, { x: 8, z: 3 });
+  run(
+    W,
+    () => f.meal,
+    12,
+    () => {
+      const o = only(W, 'thimble');
+      if (o) Object.assign(o, { x: f.x + 1.6 * Math.cos(f.face), z: f.z + 1.6 * Math.sin(f.face) });
+    },
+  );
+  assert.equal(f.meal, 'thimble');
+  const heard = run(
+    W,
+    () => only(W, 'thimble'),
+    12,
+    () => (f.fed = f.mode === 'suck' ? 99 : f.fed),
+  );
+  assert(says(heard, 'wahspat').length && only(W, 'thimble').stun > 0 && !f.meal);
+}
+// The toad can't help itself: a shot past its nose is swallowed, and comes back up.
+{
+  const W = floor(2, ['fuzz', 0, -3]),
+    f = only(W, 'fuzz');
+  f.mode = 'smug';
+  f.modeT = 0;
+  f.jumped = true;
+  Object.assign(W.player, { x: 7, z: 3 });
+  shoot(W, 5, -3, Math.PI, 18, { mine: true });
+  const heard = run(W, () => W.events.some(e => e.type === 'fuzzburp'), 5);
+  assert.equal(says(heard, 'fuzzgulp').length, 1);
+  assert(W.shots.some(q => q.from === f.id && !q.mine));
+}
+// It is in the name.
+{
+  const W = floor(1),
+    f = Object.assign(spawnEnemy(W, 'jack', 0, 0), { enter: 0, ghost: false, champion: true });
+  hitEnemy(W, f, 99, 0, 'chord');
+  const halves = W.enemies.filter(o => o.kind === 'jack' && !o.dead);
+  assert.equal(halves.length, 2);
+  assert(halves.every(o => o.r < f.r && !o.champion));
+}
 // Splitter lays two, both of them live, and takes both with him.
 {
   const W = floor(1);

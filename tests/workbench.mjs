@@ -9,6 +9,7 @@ function floor(level = 'true') {
   const W = createWorld({ wave: 1, level });
   W.script.wait = 999;
   W.player.safe = 0;
+  W.tally.chords = 1; // not the first trap of the night, which is given longer
   return W;
 }
 
@@ -64,17 +65,48 @@ for (const level of ['gentle', 'true', 'fierce']) {
     W.player.x = -7;
     if (kind === 'bell') assert.equal(hitEnemy(W, f, 6, Math.PI, 'shot'), false);
     stand(W, -8.6);
-    assert(tick(W).some(e => e.type === 'chord' && e.cause === 'close'));
+    assert(tick(W).some(e => e.type === 'shut'));
+    const rang = [];
+    for (let i = 0; i < 9; i++) rang.push(...tick(W));
+    assert(rang.some(e => e.type === 'chord' && e.cause === 'close'));
     if (kind === 'bell') {
       assert.equal(f.hp, 1);
-      for (let i = 0; i < 50; i++) tick(W);
-      assert(!f.dead, 'the Bell needs another ring');
       const events = [];
-      for (let i = 0; i < 12; i++) events.push(...tick(W, { dash: i === 0, mx: -1 }));
-      assert(events.some(e => e.type === 'chord' && e.cause === 'dash'));
+      for (let i = 0; i < 20; i++) events.push(...tick(W, { dash: i === 0, mx: -1 }));
+      assert(!f.dead, 'the Bell needs another trap');
+      assert(
+        rang.concat(events).some(e => e.type === 'service'),
+        'rung, it rings',
+      );
+      for (let i = 0; i < 60; i++) tick(W);
+      assert(!f.ghost && f.x > -7, 'over the wire and away');
+      assert.deepEqual(
+        W.enemies.filter(o => o !== f).map(o => o.kind),
+        ['thimble', 'bobbin'],
+        'and somebody has come',
+      );
+      hitEnemy(W, f, 2, 0, 'chord');
+      assert(!W.events.some(e => e.type === 'service'), 'once');
     }
     assert(f.dead, kind + ' fell to the trap');
   }
+}
+
+// The Pincushion puffs twice and goes up over the wire with the second. If it comes down in a trap left standing empty, that is that.
+{
+  const W = floor();
+  const f = spawnEnemy(W, 'cushion', 0, 0);
+  Object.assign(f, { ghost: false, enter: 0 });
+  W.player.x = -4;
+  W.player.safe = 1e9;
+  stand(W, -8.6);
+  const heard = [];
+  for (let i = 0; i < 1500 && !heard.some(e => e.type === 'boing'); i++) heard.push(...tick(W));
+  assert.equal(heard.filter(e => e.type === 'puff').length, 2);
+  assert(f.ghost, 'nothing touches it up there');
+  Object.assign(f, { toX: -10.4, toZ: 0 });
+  for (let i = 0; i < 70 && !f.dead; i++) heard.push(...tick(W));
+  assert(f.dead && heard.some(e => e.type === 'shut'));
 }
 
 // Scissors come alone first, a wave before their champion does.
@@ -101,8 +133,7 @@ for (const champion of [true, false]) {
   Object.assign(shears, { champion, face: Math.PI });
   Object.assign(W.player, { x: -4.3, z: 1 });
   const s = stand(W, -8.6);
-  tick(W);
-  tick(W);
+  for (let i = 0; i < 9; i++) tick(W);
   assert.equal(shears.forYou, !champion);
   W.player.x = 1;
   for (let i = 0; i < 210 && !s.cut; i++) tick(W);

@@ -18,6 +18,7 @@ const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
 const SPENT = 0.5, // seconds it lasts once it has done its work
   STEEL = new THREE.Color('#dfe3ea'),
   PEARL = new THREE.Color('#f4ead2'),
+  COBALT = new THREE.Color('#1c62e0'), // steel and ivory both go missing on a pale floor; nothing else in any house is this blue
   DEAD = new THREE.Color('#5d5f66'),
   tone = new THREE.Color(),
   turn = new THREE.Quaternion(),
@@ -178,8 +179,21 @@ function pin(q, x, z, new_, effects) {
     mine = q.mine || q.held;
   turn.setFromEuler(euler.set(0, -Math.atan2(n, c), 0));
   effects.lead.put(x + c * 0.1 * k, HEIGHT, z + n * 0.1 * k, 0.52 * k, 0.05, 0.05, turn, mine ? WARM : STEEL, 1, 0.2);
-  effects.lead.put(x - c * 0.38 * k, HEIGHT, z - n * 0.38 * k, 0.17 * k, 0.17 * k, 0.17 * k, turn, PEARL, 0, 0.15);
-  effects.shade(x, z, 0.3);
+  effects.lead.put(
+    x - c * 0.38 * k,
+    HEIGHT,
+    z - n * 0.38 * k,
+    0.2 * k,
+    0.2 * k,
+    0.2 * k,
+    turn,
+    mine ? PEARL : COBALT,
+    0,
+    mine ? 0.15 : 0.5,
+  );
+  // One dark under the head and one under the point: together they say which way it is going.
+  effects.shade(x - c * 0.3, z - n * 0.3, 0.34);
+  effects.shade(x + c * 0.35, z + n * 0.35, 0.24);
 }
 /** Caught and on its way down the wire: a short tail. */
 function sliding(q, effects) {

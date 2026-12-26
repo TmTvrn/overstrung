@@ -30,10 +30,11 @@ export const STAGE_REACTIONS = {
     if (e.heavy) camera.shove(DOWN, 2.5);
   },
   loose({ lights, camera }, e) {
-    camera.shove(e.dir, 1.2 + e.power * 4.5);
+    // The more was on the wire, the more of the room goes with it.
+    camera.shove(e.dir, 1.2 + e.power * (4.5 + Math.min(4, e.count || 0)));
     camera.back.v += e.power * 1.5;
     camera.rattle(e.power * 0.16);
-    if (e.power > 0.3 && e.count) lights.flash(e.x, 1, e.z, 2.2 * e.power, 0.2, AMBER);
+    if (e.power > 0.3 && e.count) lights.flash(e.x, 1, e.z, (1.7 + 0.5 * Math.min(6, e.count)) * e.power, 0.2, AMBER);
   },
   twang({ lights, camera }, e) {
     lights.flash(e.x, 1, e.z, e.parry ? 3 : 1.3, e.parry ? 0.24 : 0.14, AMBER);
@@ -41,10 +42,24 @@ export const STAGE_REACTIONS = {
     camera.shove(0, 1.5);
     camera.rattle(0.22);
   },
+  /** It has shut, and nothing moves: in goes the camera, down goes the room, as long as the breath is held. */
+  shut(stage, e) {
+    const n = e.enemies.length;
+    stage.hush = 1 + e.breath;
+    stage.lights.flash(e.x, 2.4, e.z, 1.6 + 0.5 * n, 0.16, GOLD); // it lasts as long as nothing moves
+    stage.camera.lean(e.x, e.z, Math.min(1, 0.22 + 0.2 * n + (e.breath > 0.4 ? 0.3 : 0)), e.breath);
+  },
   chord(stage, e, W) {
     const { lights, camera } = stage;
+    const close = e.cause === 'close' || e.cause === undefined;
+    const n = close ? e.enemies.length : 0;
     camera.breath.v += 0.9;
-    if (e.cause === 'close' || e.cause === undefined) stage.hush = 1;
+    if (close) stage.hush = 1;
+    // One is a knock on the door. Five bring the house down.
+    if (n) {
+      camera.shove(DOWN, 1 + n * 1.3);
+      camera.rattle(0.12 + 0.13 * n);
+    }
     const c = W.cells[e.cell];
     if (!c) return;
     let x = 0,
@@ -53,7 +68,7 @@ export const STAGE_REACTIONS = {
       x += p[0] / c.poly.length;
       z += p[1] / c.poly.length;
     }
-    lights.flash(x, 1.2, z, 3.2, 0.6, RINGING);
+    lights.flash(x, 1.2, z, 2.6 + n * 1.3, 0.5 + 0.12 * n, RINGING);
   },
   dash({ camera }, e) {
     camera.shove(e.dir, 2);
@@ -70,6 +85,22 @@ export const STAGE_REACTIONS = {
   vault({ camera }) {
     camera.breath.v += 0.7;
     camera.shove(DOWN, 3);
+  },
+  /** One comes out of another. */
+  hatch({ lights, camera }, e) {
+    camera.breath.v += 0.5;
+    lights.flash(e.x, 1.6, e.z, 4, 0.35, PALE);
+  },
+  service({ lights, camera }, e) {
+    lights.flash(e.x, 2, e.z, 4, 0.5, GOLD);
+    camera.rattle(0.35);
+  },
+  movement({ lights, camera }, e) {
+    lights.flash(e.x, 2, e.z, 5, 0.5, AMBER);
+    camera.shove(DOWN, 3);
+  },
+  boing({ camera }) {
+    camera.shove(DOWN, 1.6);
   },
   eaten({ camera }) {
     camera.shove(DOWN, 2.5);
@@ -111,6 +142,16 @@ export const STAGE_REACTIONS = {
   jam({ camera }) {
     camera.shove(0, 4);
     camera.rattle(0.4);
+  },
+  /** The case, all of it, flat on the floor. */
+  slam({ lights, camera }, e) {
+    camera.shove(DOWN, e.feet ? 6 : 10);
+    camera.rattle(e.feet ? 0.7 : 1);
+    camera.breath.v -= 1.2;
+    lights.flash(e.x, 1.4, e.z, 5, 0.4, GOLD);
+  },
+  topple({ camera }) {
+    camera.breath.v += 1.1;
   },
   phase({ camera }) {
     camera.shove(0, 4);

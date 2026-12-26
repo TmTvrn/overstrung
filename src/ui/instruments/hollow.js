@@ -12,6 +12,18 @@ const sees = kind => some(f => f.kind === kind);
 const heard = type => e => e.type === type;
 const breaks = kind => e => e.type === 'die' && e.kind === kind;
 
+/** One of the pair, and the other gone for the first time. */
+const lone = F => {
+  let n = 0,
+    back = false;
+  for (const f of F.enemies)
+    if (f.kind === 'dice') {
+      n++;
+      back ||= f.back;
+    }
+  return n === 1 && !back;
+};
+
 export const hollow = {
   place: 'A van, somewhere on the road',
   stages: {
@@ -24,11 +36,12 @@ export const hollow = {
     valve: 'It runs at you when it glows white. Be holding a wire',
     hot: 'It won’t keep. Throw it',
     dice: 'They hang by one cord. Put a wire between them, then trap one',
+    twin: 'It wants a six. Knock it over while it shows one',
     jack: 'It is laying a cable. Get a wire across its way, or dash through it',
-    splitter: 'Splitter lays two cables. Dash through either',
+    splitter: 'Splitter lays two cables. Dash through either. Then there are two of him',
     wah: 'Throw something in when it opens wide',
     wahtrap: 'It is out of breath. Trap it',
-    fuzz: 'Have a wire between you when it stamps',
+    fuzz: 'Have a wire between you when it stamps. It can’t resist a snack',
     ampwired: 'It has plugged itself in. Draw that wire, and let go',
     ampdive: 'It jumps now. Let it land on a wire',
     ampopen: 'Its lid is up. Trap it',
@@ -51,6 +64,7 @@ export const hollow = {
     { name: 'amphowl', soon: true, due: some(f => f.kind === 'amp' && f.din > 0.35), done: breaks('amp') },
     { name: 'hot', soon: true, due: hot(true), done: (e, F) => e.type === 'loose' && e.count > 0 && hot(false)(F) },
     { name: 'splitter', due: some(f => f.kind === 'jack' && f.champion), done: breaks('jack') },
+    { name: 'twin', soon: true, due: lone, done: heard('diceflip') },
     { name: 'dice', due: sees('dice'), done: heard('dicesnag') },
     {
       name: 'jack',

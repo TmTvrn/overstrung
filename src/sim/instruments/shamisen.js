@@ -27,11 +27,11 @@ export const shamisen = {
         ['top', 'bobbin', 'bobbin'],
       ],
     },
-    { name: 'Skin in the Game', territory: true, groups: marbles(2, 4) },
+    { name: 'Skin in the Game', territory: true, groups: marbles(2, 3, 4) },
     { name: 'Seven Falls, Eight Rises', groups: [['daruma']] },
 
     // Plectrum. Wind blows straight down a narrow place, and stops at a wire.
-    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble', 'thimble']] },
+    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble'], ['fan', 'bobbin']] },
     {
       name: 'Second Wind',
       rail: [1, 0, 0.25],
@@ -44,7 +44,7 @@ export const shamisen = {
       name: 'Paper Round',
       groups: [
         ['moth', 'top', 'fork'],
-        ['fan', 'fan', 'thimble'],
+        ['fan', 'fan'],
       ],
     },
     { name: 'Rain, Heavy at Times', groups: [['kasa']] },
@@ -56,7 +56,7 @@ export const shamisen = {
       rail: [2, 0, -0.35],
       groups: [
         ['lantern', 'top', 'top'],
-        ['fan', 'lantern', 'bobbin'],
+        ['fan', 'lantern'],
         ['lady', 'thimble'],
       ],
     },
@@ -64,8 +64,8 @@ export const shamisen = {
       name: 'Dress Rehearsal',
       groups: [
         ['top', 'top', 'top'],
-        ['lantern', 'fan', 'thimble'],
-        ['lantern', 'fan', 'bobbin'],
+        ['lantern', 'thimble', 'bobbin'],
+        ['lantern', 'fan'],
       ],
     },
     { name: 'The Lion', groups: [['lion']] },
