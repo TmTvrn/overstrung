@@ -89,6 +89,7 @@ export class Cuckoo extends Character {
       leap = clamp(f.leap || 0),
       arc = Math.sin(leap * Math.PI),
       open = mode === 'open' ? 1 : 0,
+      banging = f.back > 0 ? Math.sin(this.age * 47) * (f.back < 1.1 ? 1 : 0.3) : 0, // somebody indoors wants to be let out
       spent = mode === 'spent' ? 1 : 0,
       swinging = mode === 'swing' || mode === 'hook' ? 1 : 0,
       empty = mode === 'house' ? 1 : 0,
@@ -104,7 +105,7 @@ export class Cuckoo extends Character {
     this.brow.to = down || bow ? -1 : empty ? -0.2 : 0.3 + 0.7 * wind;
     this.burst.to = spent ? 1 : 0;
     this.roof.to = 0;
-    this.lids.to = f.open || 0;
+    this.lids.to = f.back > 0 ? 0.14 * Math.max(0, banging) : f.open || 0;
     this.point(f, tolling, wind, down, hello, bow, dt);
     this.stepSprings(dt);
     const p = this.part,
@@ -112,7 +113,9 @@ export class Cuckoo extends Character {
       stride = Math.sin(this.trail.walked * 1.9) * pace * (1 - swinging),
       tick = Math.sin(W.t * Math.PI * 2),
       fat = clamp(this.squash.x - this.sunk * 0.13, -0.32, 0.34),
-      buzz = (tolling * wind * 0.02 + bow * 0.012 + spent * 0.02 * Math.sin(this.age * 5)) * Math.sin(this.age * 71);
+      buzz =
+        0.03 * banging +
+        (tolling * wind * 0.02 + bow * 0.012 + spent * 0.02 * Math.sin(this.age * 5)) * Math.sin(this.age * 71);
     this.root.position.y = this.up + LEAP * arc;
     this.model.scale.set(1 - fat * 0.4, 1 + fat * 0.55, 1 - fat * 0.4);
     const courtesy = bow && f.beat < 4 ? 0.2 * this.flash : 0;
@@ -145,8 +148,8 @@ export class Cuckoo extends Character {
     if (tolling) this.hour(f, effects, wind);
     if (doors > 0.3 && dt > 0 && down) this.dust(effects, 'clock', dt, 9, f.x, f.z, 3, 0.7, 0.45, 0.08);
     if (doors > 0.4) {
-      AT.set(f.x + Math.cos(f.face) * 0.9, 3.5, f.z + Math.sin(f.face) * 0.9);
-      effects.gleam(AT, 0.7, 0.18 * doors);
+      AT.set(f.x + Math.cos(f.face) * 0.7, 4.1, f.z + Math.sin(f.face) * 0.7);
+      effects.gleam(AT, 0.45, 0.1 * doors);
     }
     this.shade(effects, f.x, f.z, f.r * (1.25 - 0.35 * arc - 0.6 * clamp(this.up / 16)));
   }

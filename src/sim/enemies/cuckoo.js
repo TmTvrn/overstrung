@@ -20,7 +20,7 @@ import { leapTo, leaping } from './leap.js';
 import { spawnEnemy } from './spawn.js';
 
 const WALK = 2;
-const HANDS = { wind: 1.25, speed: 12.4, home: 9.5, bend: 3.4, r: 0.4, again: 0.55, wound: 2.4 }; // `home`: how hard it is pulled back, a second
+const HANDS = { wind: 1.25, speed: 11.6, home: 9.5, bend: 3.4, r: 0.4, again: 0.55, wound: 2.4 }; // `home`: how hard it is pulled back, a second
 const HOURS = 12;
 const STRIKE = { wind: 1.3, speed: 7.4, gap: 0.7 }; // `gap`: radians either side of the hand where there is no shot
 const SWING = { wind: 1.05, from: 2.4, to: 7.6, for: 3.3, speed: 3.7, r: 0.62 }; // the chain: from and to how far out, in seconds, radians a second
@@ -33,7 +33,7 @@ const LEAP = 1;
 const ENDS = [-7.5, 5.5];
 const GUEST = 9; // seconds between two of its friends
 const GUESTS = ['icicle', 'mitten', 'nutcracker', 'snowman'];
-export const TWELVE = { n: 12, first: 0.92, last: 0.52, speed: 7, hours: 16, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
+export const TWELVE = { n: 12, first: 1, last: 0.6, speed: 6.8, hours: 15, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
 const SPENT = 7; // seconds with its springs out
 export const FAREWELL = 6.6; // seconds of its last hour
 
@@ -49,6 +49,8 @@ export const cuckoo = {
   init(W, f) {
     f.keep = true; // it has its own way to go
     f.phase = W.encore ? 4 : 1;
+    f.outs = 0; // times the bird has been let out
+    f.back = 0;
     f.last4 = !!W.encore; // the next trap is the last
     if (W.encore) f.hp = 1;
     f.wind = 0; // 0..1
@@ -369,11 +371,20 @@ function open(W, f) {
   rested(W, f, 0.5);
 }
 
+const OUTS = 2, // times the bird has to be shut in
+  BACK = 1.9; // seconds before it is out again, the first time
 // ── who lives in it ─────────────────────────────────────────
 /** An empty house, striking by itself now and then. */
 function house(W, f, at) {
   let bird = null;
   for (const o of W.enemies) if (o.id === f.bird && !o.dead) bird = o;
+  if (!bird && f.back > 0) {
+    // Shut in. For about as long as it takes to turn round.
+    f.wind = 0;
+    face(f, at, 4);
+    if ((f.back -= DT) <= 0) letOut(W, f);
+    return;
+  }
   if (!bird) {
     // It is home, for whatever reason. If it was trapped, `beaten` has been told already.
     f.bird = 0;
@@ -396,15 +407,23 @@ function letOut(W, f) {
   b.enter = 0;
   b.home = f.id;
   b.ghost = true;
+  b.cross = f.outs++ > 0;
+  f.back = 0;
   f.bird = b.id;
   f.wait = 4;
   become(f, 'house');
   W.events.push({ type: 'cuckoobird', enemy: f.id, x: f.x, z: f.z });
 }
-/** Told by the bird: somebody has shut it in. */
+/** Told by the bird: somebody has shut it in. Once is not enough. It has lived behind those doors for a hundred years and knows how they open. */
 export function bereft(W, id) {
   for (const f of W.enemies)
     if (f.id === id && !f.dead) {
+      if (f.outs < OUTS) {
+        f.back = BACK;
+        f.bird = 0;
+        W.events.push({ type: 'cuckooshut', enemy: f.id, x: f.x, z: f.z });
+        continue;
+      }
       f.hp--;
       f.hurt = 1;
       f.beaten = true;
@@ -419,7 +438,7 @@ function beaten(W, f) {
   if (f.phase === 4 && f.last4) return last(W, f);
   if (f.phase === 4) f.nights = 1;
   else f.phase++;
-  if (f.phase === 3 || (f.phase === 4 && !f.nights)) mend(W); // it was wound with wire, and a turn of that comes off it
+  if (!f.nights) mend(W); // it was wound with wire, and a turn of that comes off it
   f.last = '';
   leapTo(W, f, f.nights ? -1 : ENDS[f.x < 0 ? 1 : 0], f.nights ? -1.5 : -1);
   W.events.push({ type: 'phase', enemy: f.id, n: f.phase + f.nights });

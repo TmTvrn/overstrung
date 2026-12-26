@@ -28,6 +28,7 @@ export const bird = {
   flies: f => f.mode !== 'dizzy',
   init(W, f) {
     f.home = 0; // whose
+    f.cross = false; // it has been shut in once already, and says everything sooner
     f.keep = true;
     f.on = 0; // the wire it sits on, or is on its way to
     f.at = 0.5; // how far along
@@ -158,12 +159,12 @@ const MIND = {
     f.z = n.z;
     face(f, at, 6);
     f.wait -= DT;
-    const wind = TELL * CALL.wind * W.rules.tell;
+    const wind = TELL * CALL.wind * W.rules.tell * (f.cross ? 0.82 : 1);
     f.wind = clamp(1 - f.wait / wind);
     if (f.wait > 0) return;
     f.wind = 0;
     call(W, f, at);
-    f.wait = wind + (CALL.again - 1) * W.rules.rest;
+    f.wait = wind + (CALL.again - 1) * W.rules.rest * (f.cross ? 0.6 : 1);
     if (++f.calls < STAY) return;
     f.was = f.on;
     f.on = 0;
