@@ -29,7 +29,7 @@ const COMING = 1.35; // seconds of roll: a breath, and the fall
 const RINGS = 0.5;
 const APART = 0.17;
 const MANY = 12;
-const CARRIES = [1, 1.5, 2.6, 1.2]; // a shamisen's notes are gone before they have crossed the room
+const CARRIES = [1, 1.5, 5.5, 1.2]; // a shamisen's notes are gone before they have crossed the room
 const WORD = 3.4;
 
 export class Show {

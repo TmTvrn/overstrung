@@ -20,6 +20,7 @@ const PIANO = {
 };
 const TITLE = 0.95; // seconds a beat
 const BOWS = 0.5; // the same, while the company takes its bow: BEAT in game/theatre.js
+const CARRIES = [1, 1, 2.6, 1]; // by instrument: a shamisen on its own in a big room has to be asked to speak up
 const CALM = 7; // seconds for excitement to fall to a third
 const lane = 'score';
 
@@ -81,7 +82,8 @@ export class Music {
     this.part = SCORES[W.instrument] || PIANO;
     let boss = null;
     let chief = false;
-    for (let i = 0; i < W.enemies.length; i++) {
+    // Taking their bow they are nobody's trouble, and the tune is everyone's.
+    for (let i = 0; i < W.enemies.length && !W.bows; i++) {
       const { kind } = W.enemies[i];
       if (kind === 'metronome') boss = W.enemies[i];
       else if (isBoss(kind)) chief = true;
@@ -181,7 +183,9 @@ export class Music {
     if (heat < 0) return this.sing(i, t, 0.2);
     // The tune in full, and everybody keeping time.
     if (W.bows) {
-      this.sing(i, t, 0.24);
+      const up = CARRIES[W.instrument];
+      this.sing(i, t, 0.24 * up);
+      if (up > 1) this.felt(this.part.run[i % 8] + 12, t + len * 0.5, 0.12 * up, 1700);
       if (at % 2) this.one('knock', t, 0.2);
     }
     if (boss) return this.march(i, t, len, heat, root);
