@@ -143,7 +143,7 @@ for (const [x, wire, long] of [
 {
   const { W } = floor(PATH, 'lantern', -8, 5, { mode: 'float' }, [9, 5]);
   const s = lay(W, 3, 0, UP);
-  shoot(W, 3, 0, 0, 0, { from: 1, ammo: 'ember', lying: true, r: 0.3 });
+  shoot(W, 3, 0, 0, 0, { from: 1, ammo: 'ember', lies: true, r: 0.3 });
   run(W, 60 * 4);
   assert(s.mode !== 'set', 'burnt through');
 }

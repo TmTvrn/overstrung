@@ -108,7 +108,7 @@ function play(W, c) {
 function sendBack(W) {
   const p = W.player;
   for (const q of W.shots) {
-    if (q.mine || q.held || q.spent || q.riding || hyp(q.x - p.x, q.z - p.z) > TURNS) continue;
+    if (q.mine || q.held || q.lies || q.spent || q.riding || hyp(q.x - p.x, q.z - p.z) > TURNS) continue;
     let to = Math.atan2(-q.vz, -q.vx);
     let near = Infinity;
     for (const f of W.enemies) {
