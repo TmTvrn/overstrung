@@ -1,5 +1,6 @@
 /** Teaches by situation: each thing is said when it would help, until you have done it once, and then never again. */
 import { TEXT, fillIn } from '../text.js';
+import { ABROAD } from '../instruments/index.js';
 
 const near = (a, b, r) => {
   const dx = a.x - b.x;
@@ -46,6 +47,7 @@ const breaks = kind => e => e.type === 'die' && e.kind === kind;
     `always`: said as often as it is needed, because there is no other way past.
     `soon`: the moment for it passes, so it doesn't wait its turn. It takes the place of one that can. */
 const LESSONS = [
+  ...ABROAD.flatMap(one => one.lessons),
   { name: 'key', always: true, due: sees('key'), done: breaks('key') },
   { name: 'out', soon: true, due: heldIn, done: closes },
   {

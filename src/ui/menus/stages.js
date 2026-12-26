@@ -1,33 +1,67 @@
-import { STOP_LENGTH, TOUR } from '../../shared/tour.js';
+/** The tour, a page to an instrument: where you may begin. */
+import { INSTRUMENTS, STOP_LENGTH, firstStop } from '../../shared/tour.js';
+import { encoreRecord } from '../records.js';
 import { createElement } from '../dom.js';
-import { Action } from './menu-items.js';
+import { Action, Tabs } from './menu-items.js';
 import { TEXT } from '../text.js';
 
+const words = TEXT.stages;
+
 export class Stages {
-  constructor(ui) {
+  constructor(ui, instrument = ui.records.instrument) {
     this.ui = ui;
+    this.instrument = instrument;
+  }
+  /** Those that are open. */
+  get open() {
+    return INSTRUMENTS.slice(0, this.ui.records.instrument + 1);
   }
   build(paper) {
-    const { ui } = this;
+    const { ui, instrument, open } = this;
     const { records, settings } = ui;
-    const words = TEXT.stages;
     createElement('h2', 'ov-head', paper, words.head);
-    createElement('p', 'ov-under', paper, words.under);
-    const box = createElement('div', 'ov-rows ov-narrow', paper);
-    const rows = TOUR.slice(0, records.farthest + 1).map((stop, index) => {
-      const row = new Action(box, '1–' + (index + 1) + '   ' + stop.name, () =>
-        ui.act.start({ wave: index * STOP_LENGTH }),
+    const box = createElement('div', 'ov-rows', paper);
+    const rows = [];
+    if (open.length > 1) {
+      const names = Object.fromEntries(open.map(({ id, name }) => [id, name]));
+      const pages = new Tabs(box, names, id =>
+        ui.turnTo(
+          new Stages(
+            ui,
+            INSTRUMENTS.findIndex(i => i.id === id),
+          ),
+        ),
+      );
+      pages.show(INSTRUMENTS[instrument].id);
+      rows.push(pages);
+    }
+    createElement('p', 'ov-under', box, words.places[instrument]);
+    const first = firstStop(instrument);
+    INSTRUMENTS[instrument].stops.forEach((stop, i) => {
+      if (first + i > records.farthest) return;
+      const row = new Action(box, `${instrument + 1}–${i + 1}   ${stop.name}`, () =>
+        ui.act.start({ wave: (first + i) * STOP_LENGTH }),
       );
       row.note = words[stop.id];
-      return row;
+      rows.push(row);
     });
-    if (records.wonAny) {
-      const encore = new Action(box, TEXT.title.encore, () => ui.act.start({ encore: true }));
-      const { wave } = records.best('encore.' + settings.level);
+    if (records.beaten(instrument)) {
+      const encore = new Action(box, TEXT.title.encore, () => ui.act.start({ encore: true, instrument }));
+      const { wave } = records.best(encoreRecord(settings.level, instrument));
       encore.element.classList.add('is-apart');
       encore.note = wave ? TEXT.results.farthest + ' ' + wave : words.encore;
       rows.push(encore);
     }
-    return { box, rows, foot: [['back', TEXT.foot.back]] };
+    const foot = [['back', TEXT.foot.back]];
+    if (open.length > 1) foot.push(['turn', TEXT.foot.turn]);
+    return { box, rows, foot };
+  }
+  turnPage(way) {
+    const { ui, open } = this;
+    const to = (this.instrument + way + open.length) % open.length;
+    const among = ui.menu.at > 0;
+    ui.turnTo(new Stages(ui, to));
+    if (among) ui.menu.focus(ui.menu.rows[1], true);
+    ui.hear('move', open.length > 1 ? to / (open.length - 1) : 0);
   }
 }

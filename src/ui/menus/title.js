@@ -6,6 +6,7 @@ import { Action, Choice } from './menu-items.js';
 import { TEXT } from '../text.js';
 import { tourRecord } from '../records.js';
 import { clock } from './results.js';
+import { INSTRUMENTS, startOf } from '../../shared/tour.js';
 
 const words = TEXT.title;
 const LAST = 6.4; // depth on the floor of the foot of the list, clear of the rim
@@ -28,9 +29,14 @@ export class Title {
     const { settings, records } = ui;
     // What you have managed is said beside what would better it, not beside the difficulty it was managed at.
     const best = createElement('span', 'ov-best');
+    const start = startOf(records.instrument);
     const showBest = () => {
-      const { time } = records.best(tourRecord(settings.level));
-      best.textContent = time ? `${TEXT.results.yours} ${clock(time)}` : '';
+      const { time } = records.best(tourRecord(settings.level, start));
+      best.textContent = time
+        ? `${TEXT.results.yours} ${clock(time)}`
+        : records.instrument
+          ? INSTRUMENTS[records.instrument].name
+          : '';
     };
     this.level = new Choice(list, TEXT.options.rows.level[0], Object.entries(TEXT.options.level), {
       get: () => settings.level,
@@ -44,7 +50,7 @@ export class Title {
     if (ui.practice) {
       for (const { name, wave } of ui.practice) rows.push(new Action(list, name, () => ui.act.start({ wave })));
     } else {
-      const play = new Action(list, words.play, () => ui.act.start());
+      const play = new Action(list, words.play, () => ui.act.start({ wave: start }));
       play.element.append(best);
       rows.push(play);
       if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));

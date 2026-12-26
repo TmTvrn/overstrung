@@ -22,7 +22,7 @@ export class Arcade {
     if (!visible) return;
     const i = stopAt(F.wave);
     const { score, streak } = F.tally;
-    const stage = F.encore ? 'Encore · ' + F.wave : '1–' + (i + 1) + '   ' + TOUR[i].name;
+    const stage = F.encore ? 'Encore · ' + F.wave : TOUR[i].instrument + 1 + '–' + TOUR[i].n + '   ' + TOUR[i].name;
     const round = F.encore ? '' : '   ' + (((F.wave - 1) % STOP_LENGTH) + 1) + '/' + STOP_LENGTH;
     write(this.place, stage + round + (F.shield ? '   ·   Shield' : ''));
     write(this.score, (streak > 1 ? 'Trap ×' + streak + '    ' : '') + String(score).padStart(6, '0'));

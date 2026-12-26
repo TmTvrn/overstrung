@@ -3,11 +3,14 @@
 import { GLEAM, STREAK } from './sprites.js';
 import { depthInside, rimAt } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
+import { isBoss } from '../../shared/tour.js';
+import { EFFECTS } from '../instruments/index.js';
 import { BRASS, COPPER, GLASS } from './colours.js';
 
 const find = (list, id) => list.find(s => s.id === id);
 
 export const EVENT_EFFECTS = {
+  ...EFFECTS,
   fire(effects, e) {
     effects.gust(e.x, e.z, e.aim + Math.PI / 2, 0.5, 2, 2.2, 0.3, 0.07);
     effects.gust(e.x, e.z, e.aim - Math.PI / 2, 0.5, 2, 2.2, 0.3, 0.07);
@@ -189,7 +192,7 @@ export const EVENT_EFFECTS = {
     effects.gust(e.x, e.z, e.dir, 0.8, 3, 2.4, 0.35, 0.08);
   },
   die(effects, e, W) {
-    if (e.kind === 'metronome') return end(effects, e);
+    if (isBoss(e.kind)) return end(effects, e);
     const dx = Math.cos(e.dir),
       dz = Math.sin(e.dir);
     effects.flash(e.x, 1, e.z, 1.4, 0.9, 0.1);

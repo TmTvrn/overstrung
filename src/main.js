@@ -93,6 +93,8 @@ try {
   for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => location.reload(), { once: true });
   sorry('Part of the piano went missing on the way here. Press any key to try again.', e);
 }
+// Everything open, to look at or to test: only on this machine or by asking for it by name.
+ui.records.open = ask.has('open');
 session = new Session({ stage, ui, input, rumble, settings });
 session.wake = filming ? null : wake;
 settings.tell(s => {
@@ -108,7 +110,7 @@ document.addEventListener('visibilitychange', () => document.hidden && session.p
 
 if (filming) {
   const { createHarness } = await import('./dev/harness.js');
-  await stage.areas.fetchAll(); // a film can't be kept waiting for one
+  await stage.areas.travel(Number(ask.get('instrument')) || 0); // a film can't be kept waiting for one
   window.film = createHarness({ session, stage, ui, fit });
 } else {
   const review = ask.has('reviewP1') && local ? (await import('./dev/priority-one.js')).review(session) : null;
@@ -121,7 +123,7 @@ if (filming) {
   );
   loop.start();
   prepare(48000); // tune the piano before the first key, not on it
-  stage.areas.fetchAll(); // the rest of the piano, while the title is up
+  stage.areas.travel(ui.records.instrument); // the rest of where you are going, while the title is up
 }
 if (ask.has('test'))
   window.game = {

@@ -52,6 +52,14 @@ export function hitEnemy(W, f, dmg, dir, by) {
   }
   return true;
 }
+/** The boss is down. That is the end of the night, unless it is an encore. Everyone else goes with it. */
+export function curtain(W, boss) {
+  for (const q of W.shots) if (!q.mine) q.dead = true;
+  for (const o of W.enemies) if (o !== boss && !o.dead) killEnemy(W, o, Math.PI / 2, 'end');
+  if (W.encore || W.mode !== 'play') return;
+  W.mode = 'won';
+  W.events.push({ type: 'won' });
+}
 /** It falls apart into the ordinary thing it was. */
 export function killEnemy(W, f, dir, by) {
   f.dead = true;

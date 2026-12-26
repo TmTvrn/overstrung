@@ -1,4 +1,4 @@
-// Five floors, five shapes. On every one: strings run rim to rim, the pieces they cut add up to the whole, nobody is ever left in a wall,
+// Every floor of the tour, no two alike. On every one: strings run rim to rim, the pieces they cut add up to the whole, nobody is ever left in a wall,
 // and there is a way to walk from anywhere to anywhere. And what juts in does what it is there for.
 import assert from 'node:assert/strict';
 import * as arena from '../src/shared/arena.js';
@@ -28,7 +28,7 @@ const lay = (W, x, z, aim) => {
 };
 
 const areas = TOUR.map(({ id }) => FLOORS[id].area);
-assert.ok(Math.max(...areas) / Math.min(...areas) < 1.08, 'a trap is as large a share of every floor');
+assert.ok(Math.max(...areas) / Math.min(...areas) < 1.2, 'a trap is about as large a share of every floor');
 
 for (const { id } of TOUR) {
   useFloor(id);
@@ -78,6 +78,14 @@ for (const [id, inside, from, aim] of [
   ['keys', [-5.1, -4.5], [-5.1, -3.3], DOWN],
   ['keys', [2.56, -4.5], [2.56, -3.3], DOWN],
   ['concert', [-11, -3], [-9, -3], 0],
+  ['koa', [11, 0], [7.4, 0], 0],
+  ['pegs', [-10, -5.9], [-10, -4.7], DOWN],
+  ['drum', [10.8, -5], [9, -5], 0],
+  ['plectrum', [-11, 0], [-7.8, 0], 0],
+  ['path', [-10, 4], [-6.6, 4], 0],
+  ['cutaway', [-11, 0], [-8.6, 0], 0],
+  ['trapeze', [-9.6, 5.4], [-8, 2.8], DOWN],
+  ['shag', [11, 2.5], [9.4, 2.5], 0],
 ]) {
   useFloor(id);
   const W = { id: 1, strings: [] };

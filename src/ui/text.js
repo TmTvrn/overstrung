@@ -1,3 +1,5 @@
+import { ABROAD } from './instruments/index.js';
+
 /** Every word the game says, in one place, ready to be translated. {braces} are filled in when the words are shown:
     {fire}, {dash}, {move}, {pick}, {back} and {pause} become the name of whatever the player has in hand. */
 export const TEXT = {
@@ -11,8 +13,9 @@ export const TEXT = {
     options: 'Options',
   },
   stages: {
-    head: 'Inside the piano',
-    under: 'Start with a full reel and a fresh score.',
+    head: 'The tour',
+    places: ['A workshop, at night', ...ABROAD.map(one => one.place)],
+    ...Object.assign({}, ...ABROAD.map(one => one.stages)),
     soundboard: 'Catch a marble on a held wire. Trap the Silver Captain.',
     hammers: 'Drive them into a bay and string it shut. Mind the Moths.',
     keys: 'Pen them in between the black keys. Win a shield.',
@@ -22,12 +25,12 @@ export const TEXT = {
   },
   pause: {
     head: 'Rest',
-    under: 'The piano will wait.',
+    under: 'It will wait.',
     resume: 'Play on',
     options: 'Options',
     how: 'How to play',
     restart: 'Start again',
-    quit: 'Leave the piano',
+    quit: 'Leave the stage',
     lost: 'This game will be lost.',
   },
   foot: { back: 'Back', resume: 'Play on', turn: 'Turn the page' },
@@ -42,7 +45,7 @@ export const TEXT = {
       sharpness: ['Sharpness', 'Turn this down first if the picture stutters.'],
       shake: ['Shake', 'How hard a good throw rattles the room.'],
       flashes: ['Flashes', 'Sparks and sudden light.'],
-      full: ['Full screen', 'The piano, and nothing else.'],
+      full: ['Full screen', 'The game, and nothing else.'],
       text: ['Lettering', 'The size of words like these.'],
       stats: ['Frame rate', 'Shown in the corner, for the curious.'],
       master: ['Everything', 'Music and sounds together.'],
@@ -98,6 +101,7 @@ export const TEXT = {
     fresh: 'New best',
     again: 'Start again',
     encore: 'Encore',
+    next: 'On to the',
     /** Stamped on the card. Won: by how little you were hurt. Lost: by how far you got. */
     won: { 0: 'Grand', 2: 'Tempered', 4: 'Upright', 99: 'Honky-tonk' },
     lost: { 2: 'Flat', 4: 'Muted', 99: 'Suspended' },
@@ -109,6 +113,7 @@ export const TEXT = {
   health: '{n} of {of} turns of wire left',
 
   hints: {
+    ...Object.assign({}, ...ABROAD.map(one => one.hints)),
     move: '{move} to move',
     hold: 'Hold {fire} to catch shots on your wire',
     draw: 'Keep hold, and walk back to draw it',

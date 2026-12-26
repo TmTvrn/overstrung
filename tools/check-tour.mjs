@@ -4,7 +4,7 @@
  * --territory measures only floor challenges, from the announcement through the last claim.
  * These are bot runs, not estimates of how many people will finish. */
 import { createBot } from '../src/dev/bot/index.js';
-import { TOUR, BOSS_START, STOP_LENGTH } from '../src/shared/tour.js';
+import { TOUR, BOSS_START, STOP_LENGTH, startOf } from '../src/shared/tour.js';
 import { createWorld, step, DT } from '../src/sim/index.js';
 import { LEVELS } from '../src/sim/tuning.js';
 
@@ -30,7 +30,7 @@ if (
 
 const seeds = Array.from({ length: count }, (_, i) => first + i);
 const last = BOSS_START + 1;
-if (last !== TOUR.length * STOP_LENGTH) throw Error('Tour length and boss offset disagree');
+if (last !== startOf(1)) throw Error('Tour length and boss offset disagree');
 // Bound each encounter separately so a longer tour cannot turn a steady run into a timeout.
 const limit = Math.round(180 / DT);
 

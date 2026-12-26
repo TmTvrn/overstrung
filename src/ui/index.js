@@ -7,11 +7,11 @@ import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
-import { Records, tourRecord } from './records.js';
+import { Records, encoreRecord, tourRecord } from './records.js';
 import { Card } from './menus/card.js';
 import { Menu } from './menus/menu.js';
 import { Title } from './menus/title.js';
-import { stopAt } from '../shared/tour.js';
+import { firstStop, stopAt } from '../shared/tour.js';
 import { Stages } from './menus/stages.js';
 import { Pause } from './menus/pause.js';
 import { Options } from './menus/options.js';
@@ -303,13 +303,17 @@ export class UserInterface {
     this.end.write(TEXT.end[F.encore ? 'encore' : how]);
     const won = how === 'won';
     const run = runOf(F);
+    if (won && !F.encore && !F.review) this.records.reach(firstStop(F.instrument + 1));
     // Checkpoint attempts have their own times and scores.
-    const level = F.encore ? `encore.${this.settings.level}` : tourRecord(this.settings.level, F.startWave);
+    const level = F.encore
+      ? encoreRecord(this.settings.level, F.instrument)
+      : tourRecord(this.settings.level, F.startWave);
     this.report = {
       won,
       run,
       encore: !!F.encore,
       wave: F.wave,
+      instrument: F.instrument,
       ...(F.review ? { before: {}, fresh: [] } : this.records.add(level, won, run)),
     };
   }

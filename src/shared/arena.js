@@ -1,140 +1,34 @@
 import { hyp } from './math.js';
 import { insidePolygon, nearestOnRing, polygonArea } from './polygon.js';
+import { INSTRUMENTS } from './tour.js';
+export { KEY, SHARPS } from './instruments/piano.js';
 
-// The fighting floors, one to each place in the piano, seen from above. 1 unit is about a centimetre. x runs right, z runs toward the
-// camera, y is up. Each is wound clockwise on screen, and fills about the same share of it. The Blender sets are built to these same
-// outlines. Where a wall juts in it makes somewhere to be cornered: no such corner is larger than a trap, so one string shuts it.
-const GRAND = [
-  [-11.2, 7],
-  [11.2, 7],
-  [12, 6.2],
-  [12, 1.4],
-  [11.5, -0.9],
-  [10.2, -3],
-  [8, -4.9],
-  [5.2, -6.3],
-  [2.2, -7],
-  [-11.2, -7],
-  [-12, -6.2],
-  [-12, 6.2],
-];
-
+// The fighting floors, one to each place on the tour, seen from above. 1 unit is about a centimetre. x runs right, z runs toward the
+// camera, y is up. Their outlines are in instruments/. Each is wound clockwise on screen, and fills about the same share of it. The
+// Blender sets are built to these same outlines. Where a wall juts in it makes somewhere to be cornered.
 const BERTH = 1.6; // how wide of a corner to walk
-const round = v => Math.round(v * 1000) / 1000; // the same numbers on every machine
-const mirrored = half => [...half, ...half.toReversed().map(([x, z]) => [round(-x), z])];
-/** Points at `n` even steps from 0 to 1, both ends included. */
-const curve = (n, at) => Array.from({ length: n + 1 }, (_, i) => at(i / n).map(round));
-
-/** Two arches with a pillar between them, for the hammers to stand round. */
-function arcade() {
-  const [pillar, wide, spring, tall] = [1.35, 5.55, -1.7, 5.8];
-  const full = v => Math.sign(v) * Math.abs(v) ** 0.84; // a squarer arch than half a circle
-  const arch = curve(15, t => [
-    pillar + wide + wide * full(Math.cos(t * Math.PI)),
-    spring - tall * full(Math.sin(t * Math.PI)),
-  ]);
-  const tip = curve(3, t => [pillar * Math.cos((t * Math.PI) / 2), spring + pillar * Math.sin((t * Math.PI) / 2)]);
-  const right = [[11.7, 7], [12.45, 6.25], ...arch, ...tip.slice(1, -1)];
-  return [
-    [-11.7, 7],
-    ...right,
-    [0, spring + pillar],
-    ...right
-      .slice(1)
-      .toReversed()
-      .map(([x, z]) => [-x, z]),
-  ];
-}
-
-/** Where the black keys are, on white ones as wide as KEY: two together, a gap, and the first of three. The rest are off the end. */
-export const KEY = 5.12;
-export const SHARPS = [-1.5, -0.5, 1.5].map(k => k * KEY);
-/** One long run of white keys, and the black ones reaching in over them. */
-function keyboard() {
-  const [half, tip, back] = [1.15, -2.7, -6.7];
-  const sharps = SHARPS.toReversed().flatMap(x => [
-    [x + half, back],
-    [x + half, tip - 0.35],
-    [x + half - 0.35, tip],
-    [x - half + 0.35, tip],
-    [x - half, tip - 0.35],
-    [x - half, back],
-  ]);
-  const ends = [
-    [-12.2, 6.9],
-    [12.2, 6.9],
-    [12.8, 6.3],
-    [12.8, -6.1],
-    [12.2, back],
-  ];
-  return [...ends, ...sharps.map(v => v.map(round)), [-12.2, back], [-12.8, -6.1], [-12.8, 6.3]];
-}
-
-/** An hourglass: two rooms and a throat. */
-function hourglass() {
-  const [wide, deep, neck] = [12.6, 7.15, 5.6];
-  const waist = curve(12, t => [neck * (1 - 2 * t), deep - 2.1 * (1 + Math.cos((2 * t - 1) * Math.PI))]);
-  const near = waist.toReversed();
-  const corner = [
-    [11.4, deep],
-    [12.25, 6.8],
-    [wide, 5.95],
-  ];
-  const right = [...corner, ...corner.toReversed().map(([x, z]) => [x, -z])];
-  return [...near, ...right, ...waist.map(([x, z]) => [x, -z]), ...right.toReversed().map(([x, z]) => [-x, z])];
-}
-
-/** A stage: wide at the curtain, with a round front reaching out among the seats. */
-function thrust() {
-  const front = curve(7, t => [8.35 * Math.sin((t * Math.PI) / 2), 3.4 + 4 * Math.cos((t * Math.PI) / 2)]);
-  const wing = [
-    [8.45, 2.6],
-    [8.8, 1.95],
-    [9.45, 1.55],
-    [11.9, 0.95],
-    [12.5, 0.5],
-    [12.7, -0.2],
-    [12.7, -6.5],
-    [12, -7.2],
-  ];
-  const right = [...front.slice(1), ...wing];
-  return [front[0], ...right, ...right.toReversed().map(([x, z]) => [-x, z])];
-}
+const HOME = [0, 3];
+const LANDING = [-9, 8, -5, 1.5];
 
 /** `iron`: which of its edges a hook rings on, from and to; the rest are wood. `title`: how far down it the name of a wave is written.
-    `print`: is there room for a line of print along the back? */
-export const FLOORS = {
-  soundboard: { ...floor(GRAND, [2, 7]), print: true },
-  hammers: floor(arcade()),
-  keys: floor(keyboard()),
-  pedals: { ...floor(hourglass(), [0, 99]), title: 2.5 },
-  concert: { ...floor(thrust(), [0, 99]), print: true },
-};
+    `print`: is there room for a line of print along the back? `home`: where you stand when a night begins there. `landing`: where
+    creatures may come down, x from and to, z from and to. `steps`: the notes its strings are cut to, up from D. */
+export const FLOORS = Object.fromEntries(
+  INSTRUMENTS.flatMap(({ steps, stops }) => stops.map(stop => [stop.id, { ...floor(stop), steps }])),
+);
 export const HEIGHT = 0.7; // strings and shots all live at this height
 // How much larger than their models the characters stand on this floor, so they read from the camera.
 export const SIZE = {
   tuner: 1.35,
-  bobbin: 1,
-  fork: 1,
-  bell: 1,
-  thimble: 1.3,
-  marble: 1.3,
-  scissors: 1.3,
-  cushion: 1.2,
-  bunny: 1,
-  moth: 1,
-  cymbal: 1,
-  mother: 1,
-  key: 1,
-  metronome: 1.2,
   shot: 1.35,
+  ...Object.assign({}, ...INSTRUMENTS.map(i => i.sizes)),
 };
 // The game camera. Blender photographs the set from exactly here. Angles in degrees; fov is vertical.
 export const CAMERA = { at: [0, 29.04, 24.13], to: [0, 0.7, 0.35], fov: 26, aspect: 16 / 9 };
 
 /** An outline and all that is asked of it. EDGES is the rim, edge by edge: where it starts (ax, az), how it runs (ex, ez; tx, tz for one
     unit of that), and which way is in (nx, nz). */
-function floor(outline, iron = [1, 0]) {
+function floor({ outline, iron = [1, 0], title = 4.9, print = false, home = HOME, landing = LANDING }) {
   const edges = outline.map(([ax, az], i) => {
     const [bx, bz] = outline[(i + 1) % outline.length];
     const ex = bx - ax;
@@ -156,8 +50,10 @@ function floor(outline, iron = [1, 0]) {
     half: Math.max(...xs),
     back: Math.min(...zs),
     near: Math.max(...zs),
-    title: 4.9,
-    print: false,
+    title,
+    print,
+    home,
+    landing,
     posts: convex ? [] : posts(outline, edges),
   };
 }

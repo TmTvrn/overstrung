@@ -1,7 +1,9 @@
-/** The places in the piano. The rules say which one you are in; this has it ready, takes the lights down, changes the set and brings them
+/** The places on the tour. The rules say which one you are in; this has it ready, takes the lights down, changes the set and brings them
     up again. Each has a floor of its own shape (src/shared/arena.js) and all share one
     camera. How each is photographed is in blender/areas.py. */
+import { TOUR } from '../shared/tour.js';
 import { loadArea } from './assets.js';
+import { LOOKS } from './instruments/index.js';
 
 const HOME = 'soundboard';
 /** What a photograph can't hold. `gloss`: how much of a mirror the floor is, against lacquer. `shade`: what is left of the picture where
@@ -30,8 +32,9 @@ const LOOK = {
     cheer: 1.8,
   },
 };
-export const AREAS = Object.keys(LOOK);
+Object.assign(LOOK, LOOKS);
 const LATE = '-finale';
+const GIVE_UP = 3; // times it is asked for before the fight goes on without it
 // seconds
 const DOWN = 0.4;
 const UP = 0.9;
@@ -43,6 +46,8 @@ export class Areas {
     this.change = change;
     this.sets = {}; // the ones that have arrived
     this.asked = {};
+    this.failed = {};
+    this.near = 0; // whose places are kept ready: an instrument, by its number
     this.shown = HOME;
     this.lit = 1;
   }
@@ -57,7 +62,10 @@ export class Areas {
     if (this.sets[id]) return Promise.resolve();
     return (this.asked[id] ||= this.load(id).then(
       area => this.add(id, area),
-      () => (this.asked[id] = null),
+      () => {
+        this.failed[id] = (this.failed[id] || 0) + 1;
+        if (this.failed[id] < GIVE_UP) this.asked[id] = null;
+      },
     ));
   }
   async load(id) {
@@ -67,33 +75,60 @@ export class Areas {
     if (!this.sets[same]) throw new Error(`${same} is missing`);
     return loadArea(id, this.sets[same]);
   }
-  /** The rest of them, one after another, while the title is up. */
-  async fetchAll() {
-    for (const id of AREAS) await this.fetch(id);
+  /** Every place of one instrument, one after another, the one that is wanted first. Those of the others are let go: a photograph is
+      large, and there are too many to keep. */
+  async travel(instrument, first = HOME) {
+    this.near = instrument;
+    const ours = TOUR.filter(stop => stop.instrument === instrument).flatMap(({ id }) => [id, id + LATE]);
+    for (const id in this.sets)
+      if (id !== HOME && id !== this.shown && !ours.includes(id)) {
+        const { photo, paint, env, set } = this.sets[id];
+        delete this.sets[id];
+        this.asked[id] = null;
+        photo.dispose();
+        env.dispose();
+        if (id.endsWith(LATE)) continue; // the rest of it is the same as by the other light
+        paint.dispose();
+        set.traverse(o => o.geometry?.dispose());
+      }
+    for (const id of [first, ...ours]) {
+      if (this.near !== instrument) return; // changed their mind
+      if (LOOK[id]) await this.fetch(id);
+    }
+  }
+  fetchAll() {
+    return this.travel(this.near);
+  }
+  /** Is there anything to stand on yet? A night waits in the dark for its first place, but not for ever. */
+  has(id) {
+    return !LOOK[id] || !!this.sets[id] || this.failed[id] >= GIVE_UP;
   }
   /** Every picture. Returns how far up the lights are, 0 to 1. A place that hasn't arrived is waited for with the lights on. */
   pose(wanted, finale, dt) {
     let id = LOOK[wanted] ? wanted : HOME;
     if (finale && LOOK[id + LATE]) id += LATE;
     if (id !== this.shown && this.sets[id]) {
-      if (this.cut) this.lit = 0;
+      if (this.cut || this.waited) this.lit = 0;
       else this.lit = Math.max(0, this.lit - dt / DOWN);
       if (!this.lit) {
         this.shown = id;
         this.change(this.sets[id]);
-        if (this.cut) this.lit = 1;
+        if (this.cut && !this.waited) this.lit = 1;
+        this.waited = false;
       }
     } else {
       if (id !== this.shown) this.fetch(id);
-      this.lit = Math.min(1, this.lit + dt / UP);
+      this.waited = !this.has(id) && (this.cut || this.waited);
+      this.lit = this.waited ? 0 : Math.min(1, this.lit + dt / UP);
     }
-    this.cut = false;
+    if (!this.waited) this.cut = false;
     const k = this.lit * this.lit * (3 - 2 * this.lit);
     return DARK + (1 - DARK) * k;
   }
   /** A new game begins where it begins: no curtain. */
   reset() {
     this.cut = true;
+    this.waited = false;
     this.lit = 1;
   }
 }

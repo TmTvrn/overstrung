@@ -2,6 +2,7 @@
 import { clamp, lerp, turn } from '../../shared/math.js';
 import { nearestOnSegment } from '../geometry.js';
 import { DT } from '../tuning.js';
+import { ENEMIES } from './registry.js';
 import { stringOf } from '../strings/wire.js';
 
 /** Seconds a creature shows what it is about to do. The same every time, or it isn't a warning. */
@@ -28,6 +29,7 @@ export function kindOf(W, kind) {
 /** Threats take turns: two may overlap, but never begin together. And nothing starts on you while the rod is on its way. */
 export function mayStrike(W, gap = 0.7) {
   if (W.t < W.strikeAt) return false;
+  for (const f of W.enemies) if (ENEMIES[f.kind].alone?.(f)) return false;
   const boss = kindOf(W, 'metronome');
   if (boss && boss.mode !== 'open' && !(boss.mode === 'sweep' && boss.resting && boss.rest < 0.2)) return false;
   W.strikeAt = W.t + gap;

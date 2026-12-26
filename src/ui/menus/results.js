@@ -1,6 +1,6 @@
 /** The tuner's report: what you did, set against the best you have done, and one word stamped across it. */
 import { createElement } from '../dom.js';
-import { STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
+import { INSTRUMENTS, STOP_LENGTH, TOUR, startOf, stopAt } from '../../shared/tour.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
 
@@ -17,9 +17,9 @@ export function runOf(W) {
   return { wave: W.encore ? W.wave : undefined, time, score, trapped, parries, best, hurts };
 }
 const UNKNOWN = 1; // turns lost, when nobody counted
-export function verdict({ won, encore, run, wave }) {
+export function verdict({ won, encore, run, wave, instrument = 0 }) {
   if (encore) return upTo(words.encored, wave);
-  return won ? upTo(words.won, run.hurts ?? UNKNOWN) : upTo(words.lost, wave);
+  return won ? upTo(words.won, run.hurts ?? UNKNOWN) : upTo(words.lost, wave - startOf(instrument));
 }
 
 export class Results {
@@ -50,11 +50,18 @@ export class Results {
       return { box, rows, foot: [['back', TEXT.pause.quit]] };
     }
     const rows = [];
+    const { instrument } = report;
     const stop = stopAt(report.wave);
-    if (!won && !encore && stop > 0)
+    const next = INSTRUMENTS[instrument + 1];
+    if (won && next)
+      rows.push(new Action(box, `${words.next} ${next.name}`, () => ui.act.start({ wave: startOf(instrument + 1) })));
+    if (!won && !encore && TOUR[stop].n > 1)
       rows.push(new Action(box, 'Retry ' + TOUR[stop].name, () => ui.act.start({ wave: stop * STOP_LENGTH })));
-    rows.push(new Action(box, words.again, () => ui.act.start({ encore })));
-    if (ui.records.wonAny && !encore) rows.push(new Action(box, words.encore, () => ui.act.start({ encore: true })));
+    rows.push(
+      new Action(box, words.again, () => ui.act.start(encore ? { encore, instrument } : { wave: startOf(instrument) })),
+    );
+    if (ui.records.beaten(instrument) && !encore)
+      rows.push(new Action(box, words.encore, () => ui.act.start({ encore: true, instrument })));
     return { box, rows, foot: [['back', TEXT.pause.quit]] };
   }
 }

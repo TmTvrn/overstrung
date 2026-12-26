@@ -1,5 +1,5 @@
 // A string as a thing: where it lies, what it is tuned to, and how it comes down. What you do with one is in strings.js.
-import { toRim } from '../../shared/arena.js';
+import { FLOOR, toRim } from '../../shared/arena.js';
 import { clamp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../geometry.js';
 
@@ -78,14 +78,13 @@ export function nearestOnString(x, z, s, out = BEST) {
   return out;
 }
 
-const D_MINOR_PENTATONIC = [0, 3, 5, 7, 10];
 const LOWEST = 38; // midi: the D a string the width of the floor sounds
-/** Half the length, an octave up, always in D minor pentatonic: nothing you do is a wrong note. */
+/** Half the length, an octave up, always in the scale of the instrument: nothing you do is a wrong note. */
 export function noteFor(L) {
   const want = LOWEST + 12 * Math.log2(24 / clamp(L, 2, 24));
   let best = LOWEST;
   for (let octave = 0; octave < 5; octave++)
-    for (const n of D_MINOR_PENTATONIC) {
+    for (const n of FLOOR.steps) {
       const midi = LOWEST + octave * 12 + n;
       if (Math.abs(midi - want) < Math.abs(best - want)) best = midi;
     }

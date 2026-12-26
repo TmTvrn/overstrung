@@ -107,7 +107,7 @@ for (let i = 0; i < TOUR_TICKS && tour.mode === 'play'; i++) {
 }
 assert.deepEqual(
   stops,
-  TOUR.map(s => s.id),
+  TOUR.filter(s => s.instrument === 0).map(s => s.id),
 );
 assert.equal(waves.length, 20);
 assert.deepEqual(claims, [

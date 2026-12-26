@@ -4,15 +4,21 @@
 import { BEAT } from '../sim/tuning.js';
 import { clamp } from '../shared/math.js';
 import { above, LOWEST } from './scale.js';
+import { SCORES } from './instruments/index.js';
+import { isBoss } from '../shared/tour.js';
 
-const ROOTS = [26, 26, 34, 34, 31, 31, 33, 33]; // D, B flat, G, A: all of them sit under D minor pentatonic
-const RUN = [38, 45, 50, 45, 53, 45, 50, 48]; // the muted figure that joins as things get worse
-/** The tune, a note a beat over eight bars, 0 for a rest. The title plays it slowly, all through; the fight remembers bits of it. */
-const TUNE = [
-  62, 0, 65, 0, 69, 0, 67, 0, 65, 0, 62, 60, 62, 0, 0, 0, 74, 0, 69, 0, 72, 0, 69, 67, 65, 0, 67, 65, 62, 0, 0, 0,
-];
+/** What is played where. `roots`: the bass, a bar each, from 26 up. `run`: the muted figure that joins as things get worse, eight notes.
+    `tune`: a note a beat over eight bars, 0 for a rest; the title plays the piano's slowly, all through, and a fight remembers bits of it.
+    `tempo`: beats a minute, for easy, busy and hard, and for a boss that keeps no time of its own. Everything belongs to its scale. */
+const PIANO = {
+  roots: [26, 26, 34, 34, 31, 31, 33, 33], // D, B flat, G, A: all of them sit under D minor pentatonic
+  run: [38, 45, 50, 45, 53, 45, 50, 48],
+  tune: [
+    62, 0, 65, 0, 69, 0, 67, 0, 65, 0, 62, 60, 62, 0, 0, 0, 74, 0, 69, 0, 72, 0, 69, 67, 65, 0, 67, 65, 62, 0, 0, 0,
+  ],
+  tempo: [63, 76, 92, 104],
+};
 const TITLE = 0.95; // seconds a beat
-const TEMPO = [63, 76, 92];
 const CALM = 7; // seconds for excitement to fall to a third
 const lane = 'score';
 
@@ -20,6 +26,7 @@ export class Music {
   constructor(audio, drone) {
     this.audio = audio;
     this.drone = drone;
+    this.part = PIANO;
     this.reset();
   }
   reset() {
@@ -70,15 +77,27 @@ export class Music {
       return;
     }
     this.press *= Math.exp(-dt / CALM);
+    this.part = SCORES[W.instrument] || PIANO;
     let boss = null;
-    for (let i = 0; i < W.enemies.length; i++) if (W.enemies[i].kind === 'metronome') boss = W.enemies[i];
+    let chief = false;
+    for (let i = 0; i < W.enemies.length; i++) {
+      const { kind } = W.enemies[i];
+      if (kind === 'metronome') boss = W.enemies[i];
+      else if (isBoss(kind)) chief = true;
+    }
     if (boss) return this.keptBy(boss, W, dt);
     const title = W.mode === 'title';
     this.bow(title ? 0.05 : W.enemies.length ? 0.05 + 0.045 * this.heat + 0.09 * this.press : 0.02);
-    const len = title ? TITLE : 60 / TEMPO[this.heat];
+    const len = title ? TITLE : 60 / this.part.tempo[chief ? 3 : this.heat];
     this.left -= dt;
     if (this.left > 0) return;
-    this.beat(this.audio.now + Math.max(0, this.left + dt), len, title ? -1 : W.enemies.length ? this.heat : 0, W);
+    this.beat(
+      this.audio.now + Math.max(0, this.left + dt),
+      len,
+      title ? -1 : chief ? 3 : W.enemies.length ? this.heat : 0,
+      W,
+      chief,
+    );
     this.left += len;
   }
   /** One tick is one bar of four. The arm keeps the time: a tick always lands on the one, early or late. Jam the arm and time stops;
@@ -115,7 +134,7 @@ export class Music {
   }
   bow(vol) {
     const now = this.audio.now;
-    const root = this.stay > 0 ? this.home : ROOTS[(this.n >> 2) % ROOTS.length];
+    const root = this.stay > 0 ? this.home : this.part.roots[(this.n >> 2) % this.part.roots.length];
     this.drone.volume(vol, now, 0.5);
     this.drone.rate.to(2 ** ((root - 26) / 12), now, 0.12);
     this.drone.tone.to(260 + 1300 * vol + 420 * this.press, now, 0.4);
@@ -144,7 +163,7 @@ export class Music {
     const i = this.n++;
     const at = i % 4;
     if (at === 0 && this.stay) this.stay--;
-    const root = this.stay ? this.home : ROOTS[(i >> 2) % ROOTS.length];
+    const root = this.stay ? this.home : this.part.roots[(i >> 2) % this.part.roots.length];
     const p = W.player;
     if (W.mode === 'play' && p.hp === 1 && p.maxHp > 1) {
       // One turn of wire left. All it can hear is its own heart.
@@ -163,17 +182,17 @@ export class Music {
     if (at === 2 && (i >> 2) % 2) this.one('knock', t, 0.26);
     if (heat > 0) {
       if (at === 3) this.one('knock', t + len * 0.5, 0.18);
-      this.felt(RUN[i % 8], t + len * 0.5, 0.11 + 0.06 * this.press, 1000, 0.3);
+      this.felt(this.part.run[i % 8], t + len * 0.5, 0.11 + 0.06 * this.press, 1000, 0.3);
       if (!replied && (i >> 4) % 2) this.sing(i, t, 0.12);
     }
     if (heat > 1 || this.press > 0.6) {
-      this.felt(RUN[(i + 3) % 8], t, 0.1 + 0.05 * this.press, 1000, 0.3);
+      this.felt(this.part.run[(i + 3) % 8], t, 0.1 + 0.05 * this.press, 1000, 0.3);
       if (at % 2 === 0) this.one('thump', t, 0.24 + 0.14 * this.press);
     }
     if (i % 32 === 22) this.one('scrape', t, 0.22);
   }
   sing(i, t, vol) {
-    const note = TUNE[i % TUNE.length];
+    const note = this.part.tune[i % this.part.tune.length];
     if (note) this.felt(note, t, vol, 1700);
   }
   /** Say back what the player played, two notes a beat. True if there was anything to say. */
@@ -188,7 +207,7 @@ export class Music {
     this.one('thump', t, at ? 0.3 : 0.22); // on the one, the tick is the thump
     if (at === 2) this.felt(root + ((i >> 2) % 2 ? 7 : 12), t, 0.3, 800);
     for (let k = 0; k < fast; k++) {
-      const note = RUN[(i * fast + k) % 8] + (heat > 3 ? 12 : 0);
+      const note = this.part.run[(i * fast + k) % 8] + (heat > 3 ? 12 : 0);
       this.felt(note, t + (fast > 1 ? k * 0.5 : 0.5) * len, 0.15 + 0.05 * this.press, 1100, 0.3);
     }
     if (heat > 3) this.one('knock', t + len * 0.75, 0.16);

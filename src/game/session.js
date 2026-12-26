@@ -31,10 +31,11 @@ export class Session {
     this.sound?.pause(false);
   }
   /** seed, and wave are for the tools; players only ever choose encore. */
-  start({ seed = (Math.random() * 1e9) | 0, wave = 0, encore = false } = {}) {
+  start({ seed = (Math.random() * 1e9) | 0, wave = 0, encore = false, instrument = 0 } = {}) {
     this.input.release();
-    this.last = { wave, encore };
-    this.enter(createWorld({ seed, wave, encore, level: this.settings.now.level }));
+    this.last = { wave, encore, instrument };
+    this.enter(createWorld({ seed, wave, encore, instrument, level: this.settings.now.level }));
+    this.stage.areas.travel(this.W.instrument, this.W.area);
     this.ui.title(false);
     this.ui.show('play');
     this.sound?.ui('start');
@@ -76,6 +77,7 @@ export class Session {
   /** `given`: input from a bot, in place of the player's. */
   tick(given) {
     const { W } = this;
+    if (!this.stage.areas.has(W.area)) return; // the lights aren't up yet
     if (W.mode === 'title') W.t += DT;
     else {
       step(W, given || this.input.read(W.player));

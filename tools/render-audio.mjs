@@ -1,6 +1,7 @@
 /* The sound of the same run, rendered offline: node tools/render-audio.mjs <out.wav> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--tail 6.5]
      [--strings live|classic|first] [--fine high|low]   who speaks for the wires, and how finely
      [--alone]                                                 without the piano playing itself */
+import { instrumentAt } from '../src/shared/tour.js';
 import { TOUR_TICKS } from './tour-limit.mjs';
 import fs from 'node:fs';
 import { openGame } from './browser.mjs';
@@ -20,7 +21,7 @@ const A = process.argv.slice(2),
   };
 if (!Number.isSafeInteger(o.tailTicks) || o.tailTicks < 0) throw Error('Expected nonnegative --tail seconds');
 const L = await openGame(),
-  p = await L.open('?film', { width: 320, height: 180 });
+  p = await L.open(`?film&instrument=${instrumentAt(o.wave + 1)}`, { width: 320, height: 180 });
 // A whole tour can exceed the browser's single-message limit. Transfer it in blocks.
 const chunks = [];
 await p.exposeFunction('appendPCM', block => {

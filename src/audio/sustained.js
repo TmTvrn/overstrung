@@ -3,6 +3,7 @@
 import { BEAT } from '../sim/tuning.js';
 import { clamp } from '../shared/math.js';
 import { hz } from './scale.js';
+import { LASTING } from './instruments/index.js';
 
 const TIGHTEN = 5; // semitones a string climbs when drawn all the way back
 const STRIDE = { thimble: 0.3, scissors: 1, key: 0.8 };
@@ -141,7 +142,8 @@ export class SustainedSounds {
       seen.enter = f.enter;
       seen.gone += went;
       if (f.enter > 0) continue;
-      if (f.kind === 'thimble') this.thimble(f, seen, was);
+      if (LASTING[f.kind]) LASTING[f.kind](audio, f, was, dt);
+      else if (f.kind === 'thimble') this.thimble(f, seen, was);
       else if (f.kind === 'cushion') this.cushion(f, was);
       else if (f.kind === 'key') this.key(f, seen);
       else if (f.kind === 'bunny') this.bunny(f, was);

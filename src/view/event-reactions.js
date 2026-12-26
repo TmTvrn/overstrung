@@ -1,6 +1,8 @@
 /** What the lamp's flashes and the camera do about each thing that happens. Sparks, dust and splinters are the effects' business. */
 import * as THREE from 'three';
 import { depthInside } from '../shared/arena.js';
+import { isBoss } from '../shared/tour.js';
+import { STAGE } from './instruments/index.js';
 
 const AMBER = new THREE.Color('#ff9440'),
   GOLD = new THREE.Color('#ffb060'),
@@ -10,6 +12,7 @@ const DOWN = Math.PI / 2; // toward the camera, on the floor
 
 /** Each is given the stage, the event and the world. Flash: x, height, z, power, seconds, colour. */
 export const STAGE_REACTIONS = {
+  ...STAGE,
   fire({ camera }, e) {
     camera.shove(e.aim + Math.PI, 0.6);
   },
@@ -82,7 +85,7 @@ export const STAGE_REACTIONS = {
     lights.flash(e.x, 1.6, e.z, 2.2, 0.16, PALE);
   },
   die({ lights, camera }, e) {
-    const big = e.kind === 'metronome';
+    const big = isBoss(e.kind);
     camera.shove(e.dir, big ? 8 : 3);
     camera.rattle(big ? 1 : 0.3);
     lights.flash(e.x, 2, e.z, big ? 9 : 4, big ? 0.9 : 0.3, GOLD);

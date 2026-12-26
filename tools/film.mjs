@@ -1,5 +1,6 @@
 /* Films a bot's run at a steady 60 pictures a second, whatever this machine can manage, and scores it.
    node tools/film.mjs <out.mp4> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--from s] [--to s] [--size 1280x720] [--workers 4] [--fps 60] [--stills 3.2,8,...] */
+import { instrumentAt } from '../src/shared/tour.js';
 import { TOUR_TICKS } from './tour-limit.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +51,7 @@ const want = i => (stills.length ? stills.includes(i) : i >= from && i % every =
   crew = Math.min(workers, list.length);
 await Promise.all(
   Array.from({ length: crew }, async (_, k) => {
-    const p = await L.open('?film', { width, height });
+    const p = await L.open(`?film&instrument=${instrumentAt(wave + 1)}`, { width, height });
     await p.evaluate(o => film.start(o), { seed, skill, wave, title: title > 0 });
     let at = 0;
     for (let j = k; j < list.length; j += crew) {

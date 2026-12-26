@@ -21,6 +21,7 @@ import { mother } from './mother.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { bobbin, fork, bell } from './workbench.js';
+import { NIGHTS } from '../instruments/index.js';
 import { DT } from '../tuning.js';
 
 Object.assign(ENEMIES, {
@@ -37,6 +38,7 @@ Object.assign(ENEMIES, {
   moth,
   cymbal,
   mother,
+  ...Object.assign({}, ...NIGHTS.map(night => night.enemies)),
 });
 
 export function stepEnemies(W) {

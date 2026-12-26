@@ -43,7 +43,8 @@ function push(G, x, z, k) {
 }
 const byDistance = p => (a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z);
 
-function feet({ p, enemies, boss, mark, hot, roller, swoop, mum }, M, G) {
+function feet(E, M, G) {
+  const { p, enemies, boss, mark, hot, roller, swoop, mum } = E;
   const f = mark || enemies.slice().sort(byDistance(p))[0];
   if (f) {
     const d = hyp(f.x - p.x, f.z - p.z);
@@ -75,6 +76,7 @@ function feet({ p, enemies, boss, mark, hot, roller, swoop, mum }, M, G) {
     push(G, nx, nz, (off * 3 - p.x * nx - p.z * nz > 0 ? 1 : -1) * 4);
   }
   if (mum) push(G, p.x - mum.x, p.z - mum.z, 6);
+  E.ways?.feet?.(E, M, G, push);
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
 }
 

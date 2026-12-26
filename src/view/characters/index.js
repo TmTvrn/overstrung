@@ -21,6 +21,7 @@ import { dustMother } from './mother-model.js';
 import { Key } from './key.js';
 import { Metronome } from './metronome.js';
 import { RIM_LIGHT } from './materials.js';
+import * as abroad from '../instruments/index.js';
 
 export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'cushion', 'metronome', 'bits'];
 
@@ -40,6 +41,7 @@ const ROLES = {
   mother: { Act: Mother, ready: 1, build: dustMother, look: { edge: 0.24 } },
   key: { Act: Key, ready: 1, off: 'metronome' }, // no model of its own: the one in the case
   metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
+  ...abroad.ROLES,
 };
 
 const shutIn = (cells, id) => {

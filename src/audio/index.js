@@ -10,9 +10,10 @@ import { Wires } from './physical/controller.js';
 import { STRING_EVENTS } from './reactions/string-events.js';
 import { WORLD_EVENTS } from './reactions/world-events.js';
 import { MENU_EVENTS } from './reactions/menu-events.js';
+import { EVENTS } from './instruments/index.js';
 export { prepare } from './samples.js';
 
-const SAYS = { ...STRING_EVENTS, ...WORLD_EVENTS };
+const SAYS = { ...STRING_EVENTS, ...WORLD_EVENTS, ...EVENTS };
 const NEVER = -9;
 const SOME_NOTE = 50;
 const DAMP = 0.02; // time constant of a note taken over by the next

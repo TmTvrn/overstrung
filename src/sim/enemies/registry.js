@@ -8,5 +8,6 @@
 //   trapOnly    nothing but a trap will finish it, so in time the room helps (strings/old.js)
 //   soaks       lead sticks in it
 //   after(W, f, rim)   once it has moved                    (optional)
+//   alone(f)    is this a moment when nobody else may begin an attack?  (a boss's, optional)
 //   fixed, rolls       it does its own moving; it rolls
 export const ENEMIES = {};

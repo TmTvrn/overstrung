@@ -1,12 +1,15 @@
 /** What everything else says: you on your feet, the things that hunt you, and the end. Each function answers one event from the rules;
     `a` is the Audio it speaks through. */
 import { clamp } from '../../shared/math.js';
+import { startOf } from '../../shared/tour.js';
+import * as abroad from '../instruments/index.js';
 
 const BRUSH = 1.2; // slower than this, a knock is only a touch
 const near = (f, x, z, r) => (f.x - x) ** 2 + (f.z - z) ** 2 < r * r;
 
 /** Dropped in from above, each on its own weight. */
 function land(a, kind, x, z) {
+  if (abroad.LANDS[kind]) return abroad.LANDS[kind](a, x, z);
   const hit = (name, after, o) => a.one(name, { at: a.now + after, x, z, ...o });
   if (kind === 'key') {
     for (let i = 0; i < 2; i++) hit('pin', i * 0.09, { vol: 0.4, rate: 0.6 });
@@ -152,6 +155,7 @@ const FALLS = {
     a.one('shear', { at: at + 1.05, vol: 0.3, rate: 0.6, x: x - 4, z, rank: 2 });
     scatter(a, 'pin', 9, { after: 0.5, long: 1.5, vol: 0.36, x, z });
   },
+  ...abroad.FALLS,
 };
 /** Being struck, and shrugging off lead. */
 const STRUCK = {
@@ -167,6 +171,7 @@ const STRUCK = {
     a.one('knock', { ...o, vol: o.vol * 1.2 });
     a.one('tick', { ...o, rate: 0.7 });
   },
+  ...abroad.STRUCK,
 };
 
 export const WORLD_EVENTS = {
@@ -307,12 +312,13 @@ export const WORLD_EVENTS = {
   },
 
   // ── the evening ───────────────────────────────────────
-  wave(a, { n = 1 }) {
+  wave(a, { n = 1 }, W) {
+    if (!W.encore) n -= startOf(W.instrument || 0); // each night warms up from cold
     a.score.wave(n - 1);
     const at = a.now;
     a.note('felt', 26, { at, vol: 0.62, lp: 1400, lane: 'score', grit: 0.8, rank: 3 });
     a.note('felt', 38, { at: at + 0.015, vol: 0.3, lp: 1400, lane: 'score', rank: 3 });
-    a.one('scrape', { vol: 0.14 + n * 0.03, lane: 'score' });
+    a.one('scrape', { vol: 0.14 + Math.min(n, 12) * 0.03, lane: 'score' });
   },
   /** Everything stops, the room is damped, and into the silence one soft note. */
   won(a) {

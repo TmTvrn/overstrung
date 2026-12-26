@@ -3,6 +3,7 @@ import { BEAT } from '../../sim/tuning.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
 import { stringOf } from '../../sim/strings/wire.js';
 import { coming } from './planning.js';
+import { WAYS } from './instruments/index.js';
 
 const present = x => x !== null;
 
@@ -66,6 +67,8 @@ export function perceive(W, M) {
       .sort((a, b) => b.modeT - a.modeT)[0],
     ...timeArm(p, boss),
   };
+  E.ways = WAYS[W.instrument];
+  E.ways?.perceive?.(E, W, M);
   E.mark = pick(E, M);
   M.mark = E.mark?.id;
   return E;
@@ -96,13 +99,17 @@ export function value(f, heavy) {
   if (f.kind === 'key' || f.kind === 'cushion') return 2; // it does them no harm, but it moves them
   return 5 + (f.mode === 'aim' || f.mode === 'spit' ? 3 : 0) + (4 - f.hp);
 }
-function pick({ p, S, enemies, load }, M) {
+function pick({ p, S, enemies, load, ways }, M) {
   const heavy = load.some(q => q.heavy);
   let best = null;
   let most = -Infinity;
   for (const f of enemies) {
     const off = S ? Math.abs(turn(Math.atan2(S.dir[1], S.dir[0]), Math.atan2(f.z - p.z, f.x - p.x))) : 0;
-    const worth = value(f, heavy) - hyp(f.x - p.x, f.z - p.z) * 0.25 + -off * 4 + (f.id === M.mark ? 2 : 0);
+    const worth =
+      (ways?.worth?.(f, heavy) ?? value(f, heavy)) -
+      hyp(f.x - p.x, f.z - p.z) * 0.25 +
+      -off * 4 +
+      (f.id === M.mark ? 2 : 0);
     if (worth <= most) continue;
     most = worth;
     best = f;
