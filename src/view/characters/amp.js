@@ -76,7 +76,7 @@ export class Amp extends Character {
     this.works.to = open ? 1 : 0;
     this.squash.to = mode === 'crash' || (mode === 'hollow' && wind) ? -0.24 * wind : 0.1 * wind;
     this.jaw.to = open ? 0.75 : fleeing ? 0.9 : 0.12 + 0.3 * wind + 0.45 * din * din + 0.6 * last * (1 - spent);
-    this.brow.to = open || fleeing ? -1 : bow ? -0.5 : 0.35 + 0.65 * wind;
+    this.brow.to = open || fleeing ? -1 : bow ? -1.2 : 0.35 + 0.65 * wind;
     this.lean.to = mode === 'aim' ? -0.24 * wind : fleeing ? 0.2 * pace : 0;
     this.stepSprings(dt);
     const stride = Math.sin(this.trail.walked * 2.1) * pace,
@@ -118,7 +118,7 @@ export class Amp extends Character {
     if (open && dt > 0) this.dust(effects, 'steam', dt, 12, f.x, f.z, 2.8, 0.7, 0.5, 0.08);
     if (last > 0 && !spent) {
       AT.set(f.x, 2, f.z + 0.6);
-      effects.gleam(AT, 2.4, 0.7 * last);
+      effects.gleam(AT, 1.5, 0.16 * last);
     }
     this.shade(effects, f.x, f.z, f.r * (1.3 - 0.35 * arc - 0.6 * clamp(this.up / 16)));
   }
