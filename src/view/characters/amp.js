@@ -43,7 +43,14 @@ export class Amp extends Character {
       this.squash.v -= 7;
       this.lean.v += 7;
     } else if (e.type === 'ampthud') this.squash.v -= 3;
-    else if (e.type === 'ampopen') {
+    else if (e.type === 'hello') {
+      // One chord, to see whether it is on. It is on.
+      this.jaw.x = 1.35;
+      this.squash.v -= 9;
+      this.lean.v -= 5;
+      this.lid.v += 7;
+      this.brow.v -= 9;
+    } else if (e.type === 'ampopen') {
       this.lid.v += 16;
       this.works.v += 14;
       this.squash.v += 6;
@@ -82,7 +89,14 @@ export class Amp extends Character {
           : mode === 'dazed'
             ? -0.12
             : 0.1 * wind;
-    this.jaw.to = open ? 0.75 : fleeing ? 0.9 : 0.12 + 0.3 * wind + 0.45 * din * din + 0.6 * last * (1 - spent);
+    const chord = this.flourish(1.1);
+    this.jaw.to = chord
+      ? 0.5 + 0.7 * chord
+      : open
+        ? 0.75
+        : fleeing
+          ? 0.9
+          : 0.12 + 0.3 * wind + 0.45 * din * din + 0.6 * last * (1 - spent);
     this.brow.to = open || fleeing ? -1 : bow ? -1.2 : 0.35 + 0.65 * wind;
     this.lean.to = mode === 'aim' ? -0.24 * wind : fleeing ? 0.2 * pace : 0;
     this.stepSprings(dt);
@@ -91,7 +105,12 @@ export class Amp extends Character {
       buzz = (0.02 * din * din + 0.03 * wind + (mode === 'wired' ? 0.02 : 0) + 0.03 * last) * Math.sin(this.age * 77),
       fat = clamp(this.squash.x - this.sunk * 0.15 + 0.03 * beat, -0.36, 0.42),
       { box, works, lid, eyes, brows, mouth, lips, heel, toe } = this.part;
-    this.heat = damp(this.heat, spent ? 0.05 : 0.4 + din * 1.4 + wind * 1.2 + open * 1.3 + last * 4, 9, dt);
+    this.heat = damp(
+      this.heat,
+      spent ? 0.05 : 0.4 + din * 1.4 + wind * 1.2 + open * 1.3 + last * 4 + chord * 2.2,
+      9,
+      dt,
+    );
     this.rig.material.emissiveIntensity = this.heat * (1 + 0.1 * Math.sin(this.age * 19)) * (hollow ? 0.35 : 1);
     this.root.position.y = this.up + arc * HIGH + 0.12 * Math.abs(stride);
     this.model.scale.set(1 - fat * 0.4, 1 + fat * 0.6, 1 - fat * 0.4);

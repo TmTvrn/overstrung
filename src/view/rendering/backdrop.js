@@ -80,8 +80,8 @@ const VERTEX = /* glsl */ `
   }`;
 
 const FRAGMENT = fires => /* glsl */ `
-  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, applause, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade, metal;
-  uniform vec2 pixel; uniform float boards, gloss, blaze, hush, lit, contest, clock, cheer; uniform vec2 span;
+  uniform sampler2D photo, paint, mirror, won; uniform vec4 pool, star, applause, at[${fires}]; uniform vec3 tint[${fires}], lamp, home, shade, metal;
+  uniform vec2 pixel; uniform float wide, boards, gloss, blaze, hush, lit, contest, clock, cheer; uniform vec2 span;
   varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <packing>
@@ -114,6 +114,13 @@ const FRAGMENT = fires => /* glsl */ `
       c *= mix(shade, vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }
     // The work lamp follows you a little.
     vec2 o = (vP.xz - pool.xy)*vec2(.85,1.); c *= mix(1., mix(.74, 1.62, exp(-dot(o,o)*.11)), pool.w);
+    // Somebody's entrance: the house goes down, and there is a pool of light where they are.
+    if (star.w > 0.) {
+      // Its edge is a lens's: sharp, with a breath of colour in it. A dark floor still has to show it, so some of it is simply light.
+      float w = length(vP.xz - star.xy), inside = star.z*smoothstep(wide + .3, wide - .3, w), rim = star.z*exp(-pow((w - wide)*3.2, 2.));
+      vec3 dark = c*vec3(.17, .18, .24), lime = c*vec3(1.95, 1.8, 1.55) + vec3(.032, .027, .02)*smoothstep(wide + .4, 0., w);
+      c = mix(c, mix(dark, lime, inside) + dark*rim*vec3(1.6, .8, .3), star.w);
+    }
     float polish = gloss;
     if (boards > .5) {
       // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
@@ -157,6 +164,8 @@ export class Backdrop {
       mirror: { value: mirror },
       view: { value: this.view },
       pool: { value: new THREE.Vector4(0, 0, 0, 1) },
+      wide: { value: 4 }, // units, from the middle of that pool to its edge
+      star: { value: new THREE.Vector4() }, // x, z, how much of a pool there is, how dark it is round it
       at: { value: lights.at },
       tint: { value: lights.tint },
       lamp: { value: lights.lamp.position },

@@ -1,5 +1,6 @@
 /** What you have managed before, by difficulty, and what you have already been taught. Kept in the browser; if it won't keep things,
     they are remembered until the page closes. */
+import { RANKS, medalOf } from './medals.js';
 import { BOSS_START, TOUR, firstStop } from '../shared/tour.js';
 const PLACE = 'overstrung.records';
 // Earlier records predate multi-round territory and its scoring bonuses.
@@ -24,6 +25,7 @@ export class Records {
     if (!persistent) return;
     try {
       const kept = JSON.parse(localStorage.getItem(PLACE));
+      // `stops` came later than the rest, and an older save has none.
       if (kept?.best && kept.won && Array.isArray(kept.taught)) this.all = kept;
     } catch {
       /* nothing kept, or nothing readable */
@@ -45,6 +47,10 @@ export class Records {
     if (this.open) return TOUR.length;
     return Math.max(this.all.farthest || 0, this.wonAny ? firstStop(1) : 0);
   }
+  /** The last stop you have set foot on. */
+  get at() {
+    return Math.min(this.farthest, TOUR.length - 1);
+  }
   /** The last instrument that is open. */
   get instrument() {
     return TOUR[Math.min(this.farthest, TOUR.length - 1)].instrument;
@@ -56,6 +62,41 @@ export class Records {
   reach(stop) {
     if (stop <= this.farthest) return;
     this.all.farthest = stop;
+    this.keep();
+  }
+  // ── stop by stop ──────────────────────────────────────────────────────────
+  /** The best you have done at a stop, by its id: { time, hurts, clean }. `clean` is the fastest without losing a turn of wire. */
+  stop(level, id) {
+    const kept = this.all.stops?.[level]?.[id];
+    return kept && typeof kept === 'object' ? kept : {};
+  }
+  medal(level, id) {
+    return medalOf(id, this.stop(level, id));
+  }
+  /** One got through. Returns what it earned, and whether that is better than what was hanging there. */
+  clear(level, id, { time, hurts }) {
+    const was = this.stop(level, id);
+    const least = (a, b) => (a === undefined ? b : Math.min(a, b));
+    const now = { time: least(was.time, time), hurts: least(was.hurts, hurts) };
+    if (was.clean !== undefined || !hurts) now.clean = hurts ? was.clean : least(was.clean, time);
+    this.all.stops = { ...this.all.stops, [level]: { ...this.all.stops?.[level], [id]: now } };
+    this.keep();
+    const medal = medalOf(id, { time, hurts, clean: hurts ? undefined : time });
+    return { id, time, hurts, medal, better: RANKS.indexOf(medal) > RANKS.indexOf(medalOf(id, was)) };
+  }
+  // ── what is kept in the album ─────────────────────────────────────────────
+  /** The stops whose card you have, in the order of the tour. Whoever was further than that before there were cards has theirs too. */
+  get cards() {
+    const last = Math.min(this.farthest, TOUR.length - 1);
+    return TOUR.map((_, i) => i).filter(i => i <= last);
+  }
+  /** Have you seen everybody take their bow? */
+  get bowed() {
+    return !!this.all.bowed;
+  }
+  bow() {
+    if (this.all.bowed) return;
+    this.all.bowed = true;
     this.keep();
   }
   won(level) {

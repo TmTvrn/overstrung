@@ -29,7 +29,7 @@ export class House {
       if (n) this.cheer(Math.min(1, 0.3 + 0.25 * n), player.x, player.z, BREATH);
     } else if (e.type === 'claimed') this.cheer(e.round === e.rounds ? 1.3 : 0.9, e.x, e.z, BREATH);
     else if (e.type === 'die' && e.champion) this.cheer(1.2, e.x, e.z, BREATH);
-    else if (e.type === 'won') this.cheer(1.5, 0, 0);
+    // A night won is cheered when the show says so (show.js): first they hold their breath.
   }
   pose(dt) {
     const a = this.applause;

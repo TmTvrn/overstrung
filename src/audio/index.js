@@ -6,6 +6,7 @@ import { Mixer } from './mixer.js';
 import { Voices } from './voices.js';
 import { SustainedSounds, SoundLoop } from './sustained.js';
 import { Music } from './music.js';
+import { Show } from './show.js';
 import { Wires } from './physical/controller.js';
 import { STRING_EVENTS } from './reactions/string-events.js';
 import { WORLD_EVENTS } from './reactions/world-events.js';
@@ -39,6 +40,7 @@ export class AudioEngine {
     this.instrument = 0;
     this.lasting = new SustainedSounds(this);
     this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
+    this.show = new Show(this);
     this.reset();
   }
   /** Install decoded takes for future events on this engine only. Pass null to clear. */
@@ -55,6 +57,7 @@ export class AudioEngine {
     this.tick = -1;
     this.lasting.reset();
     this.score.reset();
+    this.show.reset();
     this.mixer.reset();
     this.wires.reset();
   }
@@ -93,6 +96,7 @@ export class AudioEngine {
     for (let i = 0; i < W.events.length; i++) SAYS[W.events[i].type]?.(this, W.events[i], W);
     this.lasting.hear(W, dt);
     this.score.hear(W, dt);
+    this.show.hear(W, dt);
     this.wires.tell();
   }
   /** On to another instrument: its own strings in the score, and a room without a piano's worth of them humming along. */

@@ -41,7 +41,10 @@ export class Kasa extends Character {
       this.lick.v += 10;
       this.lean.v -= 7;
     } else if (e.type === 'kasaPat') this.tall.v -= 5;
-    else if (e.type === 'kasaWhirl') this.ribs.v += 5;
+    else if (e.type === 'hello') {
+      this.ribs.v += 16;
+      this.lick.v += 12;
+    } else if (e.type === 'kasaWhirl') this.ribs.v += 5;
     else if (e.type === 'die') for (const p of this.panels) p.scale.x = 1;
   }
   pose(f, W, dt, effects) {
@@ -56,7 +59,8 @@ export class Kasa extends Character {
       high = smooth(f.high || 0),
       arc = leap > 0 ? Math.sin(leap ** 0.6 * Math.PI) : 0,
       hopping = f.mode === 'hop' && !(f.enter > 0),
-      wind = smooth(f.wind || 0);
+      wind = smooth(f.wind || 0),
+      twirl = this.flourish(1.15); // up it goes, round it goes, and down
     const beat = hopping ? (f.modeT / BEAT) % 1 : 0,
       up = hopping ? Math.sin(beat * Math.PI) * clamp(this.trail.pace * 0.4 + 0.3) : 0;
     if (beat < this.beat) {
@@ -65,13 +69,20 @@ export class Kasa extends Character {
       this.dust(effects, 'hop', 0.05, 90, f.x, f.z, 0.06, 1.2, 0.3);
     }
     this.beat = beat;
-    this.ribs.to = silly ? OUT : lerp(SHUT, OPEN, clamp(f.open || 0)) + 0.08 * Math.sin(this.age * 21) * arc;
+    this.ribs.to = silly
+      ? OUT
+      : lerp(SHUT, OPEN, clamp(Math.max(f.open || 0, twirl * 1.3))) + 0.08 * Math.sin(this.age * 21) * arc;
     if (floating && f.wind) this.ribs.to = lerp(OPEN, SHUT + 0.35, wind); // it draws itself in to drop
-    this.lean.to = riding ? 1 : f.mode === 'lean' ? -0.55 * wind : 0;
+    this.lean.to = riding ? 1 : f.mode === 'lean' ? -0.55 * wind : -0.6 * twirl;
     this.tall.to = f.mode === 'aim' ? -0.14 * wind : 0;
     this.lick.to = silly ? 0.9 : riding ? 1.3 : 0.12 * Math.sin(this.age * 3);
     this.stepSprings(dt);
-    this.whirl = damp(this.whirl, whirling ? 15 : f.mode === 'lean' ? 6 : floating ? 7 - 6 * wind : arc * 5, 5, dt);
+    this.whirl = damp(
+      this.whirl,
+      whirling ? 15 : twirl > 0.2 ? 9 : f.mode === 'lean' ? 6 : floating ? 7 - 6 * wind : arc * 5,
+      5,
+      dt,
+    );
     this.turned = (this.turned + this.whirl * dt) % TAU;
     const tall = clamp(this.tall.x - this.sunk * 0.12, -0.35, 0.3),
       ribs = this.ribs.x,

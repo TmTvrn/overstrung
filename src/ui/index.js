@@ -1,10 +1,13 @@
 /** Everything written: the title, the wave names, the hints, the wire on the rim, and the card that carries the menus. The app says
     which of 'title', 'play' and 'pause' it is; 'options', 'how' and 'results' are opened from here. */
 import { createElement, Fade } from './dom.js';
+import { motion } from './calm.js';
 import { EYE } from './hud/perspective.js';
 import { FLOOR } from '../shared/arena.js';
 import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
 import { Points } from './hud/points.js';
+import { Company } from './hud/company.js';
+import { Entrance, starOf } from '../shared/entrance.js';
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
@@ -12,18 +15,23 @@ import { Records, encoreRecord, tourRecord } from './records.js';
 import { Card } from './menus/card.js';
 import { Menu } from './menus/menu.js';
 import { Title } from './menus/title.js';
-import { firstStop, stopAt } from '../shared/tour.js';
+import { INSTRUMENTS, TOUR, firstStop, stopAt } from '../shared/tour.js';
 import { Stages } from './menus/stages.js';
+import { Album } from './menus/album.js';
+import { Journey } from './post/journey.js';
+import { RANKS, Stopwatch, medal } from './medals.js';
+import { lost } from './menus/album.js';
 import { Pause } from './menus/pause.js';
 import { Options } from './menus/options.js';
 import { HowToPlay } from './menus/how-to-play.js';
-import { Results, runOf } from './menus/results.js';
+import { Results, clock, runOf } from './menus/results.js';
 import { inputNames } from './input-names.js';
 import { TEXT, fillIn } from './text.js';
 
 const NAMED = 2; // seconds a wave's name stays
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
+const BILLED = 4.6; // units down the floor
 const PLAYED = 0.9; // and the name of a charm
 const SOON = 0.6; // seconds after an ending, or after the report is let down, that a press isn't yet taken at its word
 const STAMPED = 0.55; // seconds after the report is down
@@ -31,12 +39,21 @@ const SMALL = 1.35; // units, the small print: --size-small in scale.css
 const LEAST = 13; // px it may shrink to with the window
 const LARGEST = 1.4; // times the usual size, however small the window
 const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
+const AWARDED = 2.6; // seconds a medal hangs over the floor
 const HEADING = 'ov-heading';
-const CARDS = { stages: Stages, pause: Pause, options: Options, how: HowToPlay };
+const CARDS = { stages: Stages, cards: Album, pause: Pause, options: Options, how: HowToPlay };
+/** A big word is not faded in. It comes down on the floor from a little above it. */
+const slap = line => {
+  if (!line.want || line.down === line.shown) return;
+  line.down = line.shown;
+  const from = motion.calm ? 0 : 0.5 * (1 - line.shown) ** 2;
+  line.gold.style.transform = from ? `scale(${(1 + from).toFixed(3)})` : '';
+};
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
-  constructor(root, { settings, act, practice = null }) {
-    Object.assign(this, { root, settings, act, practice });
+  /** cards: is there to be a postcard on the way? ready: is the next floor up yet? */
+  constructor(root, { settings, act, practice = null, cards = false, ready = () => true }) {
+    Object.assign(this, { root, settings, act, practice, posted: cards && !practice });
     this.project = null; // the stage's camera, set by the app
     this.sound = null; // the Audio, once the player has touched something
     this.device = 'keys';
@@ -53,13 +70,21 @@ export class UserInterface {
     this.dusk = new Fade(createElement('div', 'ov-dusk', root), 0.25, 0.2);
     const floor = layFloor(root);
     this.wave = new GoldLettering(floor, 'ov-wave', FLOOR.title, {});
-    this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
+    this.end = new GoldLettering(floor, 'ov-end', -2.2, { rise: 0.3 });
+    // Whoever has an entrance is billed across the front of the floor, as on a poster.
+    this.entrance = new Entrance();
+    this.star = new GoldLettering(floor, 'ov-star', BILLED, { rise: 0.16, fall: 0.45 });
+    this.billing = new PlainLettering(floor, 'ov-billing', BILLED + 2.2);
+    this.billing.rise = 0.3;
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
     this.points = new Points(floor);
     this.arcade = new Arcade(root);
     this.health = new Health(root);
     this.health.changed = (n, of) => (this.health.element.ariaLabel = fillIn(TEXT.health, { n, of }));
+    this.company = new Company(root);
+    this.watch = new Stopwatch();
+    this.prize = new Fade(createElement('div', 'ov-prize', root), 0.25, 0.4);
     this.titles = new Title(this, floor);
     this.card = new Card(root);
     for (const [k, v] of [
@@ -68,6 +93,7 @@ export class UserInterface {
       ['aria-labelledby', HEADING],
     ])
       this.card.paper.setAttribute(k, v);
+    this.journey = new Journey(root, { ready, names: this.names, hear: this.hear });
     this.hints = new Hints(this.hint, this.records, this.names);
 
     new ResizeObserver(() => this.squeeze()).observe(this.card.paper); // a longer page, or larger lettering
@@ -85,7 +111,7 @@ export class UserInterface {
       this.health.resize(em);
       this.letter();
     }
-    this.wave.wide = this.end.wide = this.titles.name.wide = 0;
+    this.wave.wide = this.end.wide = this.star.wide = this.titles.name.wide = 0;
     this.fit();
   }
   /** How large the lettering is: as the player chose, or larger if the window is so small that the small print couldn't be read. */
@@ -114,10 +140,44 @@ export class UserInterface {
     this.carded = 0;
     this.ended = '';
     this.report = null;
-    for (const line of [this.wave, this.end, this.hint]) line.cut(0);
+    this.watch.reset();
+    this.cleared = [];
+    this.hung = 0;
+    this.prize.cut(0);
+    for (const line of [this.wave, this.end, this.hint, this.star, this.billing]) line.cut(0);
+    this.entrance.reset();
+    this.company.clear();
     this.points.clear();
     this.hints.fresh();
     this.health.reset();
+  }
+
+  /** The whole company comes back on. Whatever was to be read afterwards is kept for them, and `then` is what follows. */
+  bow(then) {
+    const { report, over, ended } = this;
+    this.records.bow();
+    this.titles.show(false);
+    this.fresh();
+    this.then = () => {
+      Object.assign(this, { report, over, ended });
+      then();
+    };
+    this.bowing = 0;
+    this.show('bows');
+  }
+  /** The end of a night: the report, or if it was the last night there is, everybody first. */
+  close() {
+    const { report, records } = this;
+    const last = report.won && !report.encore && report.instrument === INSTRUMENTS.length - 1;
+    if (last && this.posted && !records.bowed) this.act.bows(() => this.show('results'));
+    else this.show('results');
+  }
+  /** A card for the road, when you are going to another instrument. The game waits under it. */
+  travel(stop) {
+    if (this.posted) this.journey.start(stop);
+  }
+  get away() {
+    return this.journey.on;
   }
 
   // ── what the app says ─────────────────────────────────────────────────────
@@ -143,9 +203,10 @@ export class UserInterface {
     const was = this.screen;
     this.screen = screen;
     if (screen === 'results') this.carded = this.over;
-    if (screen === 'title' || screen === 'play' || screen === 'pause' || screen === 'results') this.under = screen;
+    if (screen === 'title' || screen === 'play' || screen === 'pause' || screen === 'results' || screen === 'bows')
+      this.under = screen;
     this.night.want = this.under === 'title' ? 1 : 0;
-    this.dusk.want = screen === 'title' || screen === 'play' ? 0 : 1;
+    this.dusk.want = screen === 'title' || screen === 'play' || screen === 'bows' ? 0 : 1;
     this.root.classList.toggle('is-carded', !!this.dusk.want);
     this.titles.show(screen === 'title', was);
     this.end.want = this.end.want && screen !== 'results' && screen !== 'title' ? 1 : 0;
@@ -211,10 +272,14 @@ export class UserInterface {
   }
 
   input(word) {
+    if (this.screen === 'bows') {
+      if (this.bowing > SOON) this.then();
+      return true;
+    }
     if (this.screen === 'play') {
       // Beaten, or done: a press brings the report at once. Only a line on it starts anything.
       if (word !== 'pick' || !(this.over > SOON)) return false;
-      this.show('results');
+      this.close();
       return true;
     }
     // Someone hurrying the report along mustn't choose from it before it has landed.
@@ -246,6 +311,7 @@ export class UserInterface {
   // ── every picture ─────────────────────────────────────────────────────────
   update(F, dt, paused = false) {
     if (!paused) this.fight(F, dt);
+    this.journey.step(dt);
     this.night.step(dt);
     this.dusk.step(dt);
     this.titles.move(dt);
@@ -265,12 +331,15 @@ export class UserInterface {
   }
   fight(F, dt) {
     this.arcade.update(F);
+    this.award(F, dt);
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
       if (e.points && F.mode === 'play') this.points.write(e.points, e.x, e.z, e.name);
       if (e.type === 'wave') {
         if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
         layOnFloor(this.wave.element, FLOOR.title);
+        // The big ones aren't named until they are standing there.
+        if (starOf(F.script?.groups)) continue;
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;
@@ -293,8 +362,10 @@ export class UserInterface {
       this.named = Math.max(0, this.named - dt);
       if (!this.named) this.wave.want = 0;
     }
+    this.bill(F, dt);
+    if (F.bows) this.applaud(F, dt);
     const playing = F.mode === 'play';
-    if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown);
+    if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown && this.entrance.over && !this.star.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
     this.points.move(dt);
@@ -302,8 +373,67 @@ export class UserInterface {
     this.hint.step(dt);
     if (this.over) this.after(dt);
     this.end.move(dt);
-    this.health.want = this.under === 'title' || this.screen === 'results' || this.over > 1.5 ? 0 : 1;
+    slap(this.end);
+    this.health.want =
+      this.under === 'title' || F.mode === 'title' || this.screen === 'results' || this.over > 1.5 ? 0 : 1;
     this.health.update(F.player, playing, this.project, dt);
+  }
+  /** The company, then you, then the name of it all. */
+  applaud(F, dt) {
+    const { bows } = F;
+    const watching = this.screen === 'bows';
+    this.company.update(F, this.project, dt, watching);
+    if (!watching) {
+      this.star.want = this.billing.want = 0;
+      return;
+    }
+    this.bowing += dt;
+    if (bows.word && !this.star.want) {
+      this.star.write(TEXT.name);
+      this.star.want = 1;
+    }
+    if (bows.thanks && !this.billing.want) {
+      this.billing.write(TEXT.thanks);
+      this.billing.want = 1;
+    }
+    if (bows.over) this.then();
+  }
+  /** A stop is behind you: here is what it was worth, over the next one's curtain. */
+  award(F, dt) {
+    const done = this.watch.see(F);
+    if (done && !F.review) {
+      const { stop, time, hurts } = done;
+      const earned = this.records.clear(this.settings.level, TOUR[stop].id, { time, hurts });
+      this.cleared.push({ ...done, ...earned, stop });
+      // The last of a night is given out with the report.
+      if (F.mode === 'play') {
+        const { element } = this.prize;
+        element.replaceChildren(medal(earned.medal, stop));
+        const words = createElement('div', '', element);
+        createElement('b', '', words, `${TOUR[stop].name}, ${TEXT.cards.ranks[earned.medal].toLowerCase()}`);
+        createElement('span', '', words, `${clock(time)}, ${lost(hurts)}`);
+        this.prize.want = 1;
+        this.hung = AWARDED;
+        this.hear('medal', RANKS.indexOf(earned.medal) / (RANKS.length - 1));
+      }
+    }
+    if (this.hung && !(this.hung = Math.max(0, this.hung - dt))) this.prize.want = 0;
+    if (F.mode !== 'play') this.prize.want = 0;
+    this.prize.step(dt);
+  }
+  /** A name as large as they think it ought to be. */
+  bill(F, dt) {
+    const { entrance, star, billing } = this;
+    if (entrance.step(F, F.heard, dt)) {
+      const [name, words] = TEXT.stars[entrance.kind];
+      star.write(name);
+      billing.write(words);
+      star.want = billing.want = 1;
+    }
+    if (entrance.over && !F.bows) star.want = billing.want = 0;
+    star.move(dt);
+    slap(star);
+    billing.step(dt);
   }
   finish(how, F) {
     this.ended = how;
@@ -324,6 +454,9 @@ export class UserInterface {
       encore: !!F.encore,
       wave: F.wave,
       instrument: F.instrument,
+      passed: this.cleared,
+      trap: this.watch.trap,
+      best: this.watch.throw,
       ...(F.review ? { before: {}, fresh: [] } : this.records.add(level, won, run)),
     };
   }
@@ -332,6 +465,6 @@ export class UserInterface {
     const was = this.over;
     this.over += dt;
     if (was <= word && this.over > word) this.end.want = 1;
-    if (was <= card && this.over > card && this.screen === 'play') this.show('results');
+    if (was <= card && this.over > card && this.screen === 'play') this.close();
   }
 }

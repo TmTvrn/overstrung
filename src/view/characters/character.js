@@ -8,6 +8,8 @@ const DROP = 0.8, // seconds a creature is in the air on its way in, as the rule
   FROM = 16, // units up
   FLASH = 5; // a blow's light is gone in a fifth of a second
 
+const HELLO = { type: 'hello' };
+
 /** How much longer than usual every warning lasts, by difficulty. Poses that wind up to a moment are set by it. */
 export const warningScale = W => W.rules?.tell ?? 1;
 
@@ -46,6 +48,7 @@ export class Character {
     this.up = this.bx = this.bz = this.sunk = this.pressed = 0;
     this.shadowX = this.shadowZ = this.shadow = 0;
     this.high = this.posed = false;
+    this.hail = 99; // seconds since it was last given a cue
   }
   /** Follow where the rules say it is, and note how far that was. */
   follow(f, dt) {
@@ -54,6 +57,7 @@ export class Character {
     this.z = f.z;
     this.face = f.face;
     this.age += dt;
+    this.hail += dt;
     this.flash = Math.max(0, this.flash - dt * FLASH);
     this.dials.flash.value = this.flash * this.flash;
     this.root.position.set(f.x, 0, f.z);
@@ -102,6 +106,16 @@ export class Character {
   /** Puffs raised without a break, so many a second whatever the frame rate. */
   dust(effects, key, dt, rate, x, z, y, power = 1, size = 0.4, glow = 0.07) {
     effects.wisp(key, dt, rate, x, z, power, y, size, glow);
+  }
+  /** The light is on it and everybody is looking. What it does about that is in its own on('hello') and its own pose. */
+  greet() {
+    this.hail = 0;
+    this.on(HELLO);
+  }
+  /** Up from 0 to 1 and down again, over `long` seconds, `after` seconds from its cue. */
+  flourish(long, after = 0) {
+    const u = (this.hail - after) / long;
+    return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0;
   }
   on() {}
 }

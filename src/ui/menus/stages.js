@@ -4,6 +4,9 @@ import { encoreRecord } from '../records.js';
 import { createElement } from '../dom.js';
 import { Action, Tabs } from './menu-items.js';
 import { TEXT } from '../text.js';
+import { RANKS, medal } from '../medals.js';
+import { clock } from './results.js';
+import { goal, lost } from './album.js';
 
 const words = TEXT.stages;
 
@@ -43,6 +46,13 @@ export class Stages {
         ui.act.start({ wave: (first + i) * STOP_LENGTH }),
       );
       row.note = words[stop.id];
+      const rank = records.medal(settings.level, stop.id);
+      if (rank) {
+        // Once you have been through it you know what to do there, so it says how well you have done it instead.
+        const { time, hurts } = records.stop(settings.level, stop.id);
+        row.element.append(medal(rank, first + i));
+        row.note = `${clock(time)}, ${lost(hurts)}. ${rank === RANKS.at(-1) ? '' : goal(stop.id)}`;
+      }
       rows.push(row);
     });
     if (records.beaten(instrument)) {

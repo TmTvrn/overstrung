@@ -20,8 +20,10 @@ import { Glass } from './effects/glass.js';
 import { LooseBodies } from './physics/index.js';
 import { Characters } from './characters/index.js';
 import { Areas } from './areas.js';
+import { lightThem } from './characters/materials.js';
 import { WonGround } from './won-ground.js';
 import { House } from './house.js';
+import { Show } from './show.js';
 import { largePhoto, loadAssets } from './assets.js';
 
 const DICE = 11, // the view's own seed: the same fight always throws the same splinters
@@ -69,6 +71,7 @@ export class Stage {
     this.glass = new Glass(this.scene, this.bodies);
     this.characters = new Characters(this.scene, this.bodies, this.glass, rand);
     this.bodies.onHit = (p, v) => this.effects.knock(p, v);
+    this.show = new Show(this);
     this.overlay = new PerformanceOverlay(r);
     this.adaptive = new AdaptiveQuality();
     this.settings = { quality: 'high', sharpness: 1, shake: 1, flashes: 1, stats: false };
@@ -237,6 +240,7 @@ export class Stage {
     this.areas.reset();
     this.ground.reset();
     this.house.reset();
+    this.show.reset();
   }
 
   // ── One picture ───────────────────────────────────────────────────────────
@@ -251,7 +255,9 @@ export class Stage {
     this.ground.pose(W, dt);
     backdrop.uniforms.contest.value = this.ground.contest;
     backdrop.uniforms.clock.value = W.t || 0;
-    camera.pose(W, dt);
+    this.show.pose(W, dt);
+    camera.pose(W, dt, this.show.light);
+    lightThem(this.show.light, camera.lens);
     effects.begin();
     const heard = W.heard || W.events;
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
@@ -283,6 +289,7 @@ export class Stage {
     this.characters.on(e, W, this.effects);
     this.effects.on(e, W);
     this.house.on(e, W);
+    this.show.on(e);
     if (e.type === 'hurt') this.sour = 1;
     STAGE_REACTIONS[e.type]?.(this, e, W);
   }

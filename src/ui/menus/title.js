@@ -9,12 +9,15 @@ import { clock } from './results.js';
 import { INSTRUMENTS, startOf } from '../../shared/tour.js';
 
 const words = TEXT.title;
+const HIGH = -3.1; // and of the name, over the first night's list,
+const SHORT = 4; // which is so many lines
+const PUSHED = 0.45;
 const LAST = 6.4; // depth on the floor of the foot of the list, clear of the rim
 
 export class Title {
   constructor(ui, floor) {
     this.ui = ui;
-    this.name = new GoldLettering(floor, 'ov-title', -3.1, { again: 6.8 });
+    this.name = new GoldLettering(floor, 'ov-title', HIGH, { again: 6.8 });
     this.name.element.style.left = '11.4em'; // its left edge over the list's, clear of the old string
     this.name.write(TEXT.name);
     this.fade = new Fade(createElement('div', 'ov-list', floor), 0.5, 0.25);
@@ -53,12 +56,19 @@ export class Title {
       const play = new Action(list, words.play, () => ui.act.start({ wave: start }));
       play.element.append(best);
       rows.push(play);
-      if (records.farthest || records.wonAny) rows.push(new Action(list, words.stages, () => ui.show('stages')));
+      if (records.farthest || records.wonAny) {
+        rows.push(new Action(list, words.stages, () => ui.show('stages')));
+        rows.push(new Action(list, words.cards, () => ui.show('cards')));
+        if (records.bowed) rows.push(new Action(list, words.bows, () => ui.act.bows(() => ui.act.quit())));
+      }
     }
     rows.push(this.level);
     rows.push(new Action(list, words.how, () => ui.show('how')));
     rows.push(new Action(list, words.options, () => ui.show('options')));
     for (const row of rows) list.append(row.element);
+    // A longer list pushes the name up the floor.
+    layOnFloor(this.name.element, HIGH - PUSHED * Math.max(0, rows.length - SHORT));
+    ui.night.element.classList.toggle('is-abroad', records.at > 0);
     this.menu = new Menu(list, rows, { hear: ui.hear });
     this.menu.mark(true);
   }

@@ -12,6 +12,7 @@ const RAD = Math.PI / 360, // half an angle, in degrees, to radians
   LEAD = 0.8, // how far it looks ahead of you, toward where you aim
   SPENT = 1.5, // trauma worn off a second
   HEADROOM = 1.09, // above its top edge the photograph folds back on itself in the dark; this much of that may show
+  CLOSER = 0.2, // how much further in, for whoever has the light
   RIM = 0.985;
 const FACES = [2.5, 0, -2.5]; // the set isn't flat, so ask at the floor, and above and below it
 
@@ -66,16 +67,17 @@ export class Camera {
     this.trauma = Math.min(1, this.trauma + k);
   }
 
-  pose(W, dt) {
+  /** `star`: { x, z, dark }, somebody being shown off. The camera leans in to them as far as the house is dark. */
+  pose(W, dt, star = null) {
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - SPENT * dt);
-    const pull = this.frame(W, dt);
+    const pull = this.frame(W, dt, star);
     this.stand(pull, dt);
     this.stay();
   }
 
   /** Decide what matters: you, your string, whoever is closest. Returns how far your string is drawn. */
-  frame(W, dt) {
+  frame(W, dt, star) {
     const p = W.player;
     let x = p.x,
       z = p.z,
@@ -90,7 +92,8 @@ export class Camera {
       z += (s.a[1] + s.b[1]) * 0.3;
       n += 0.6;
     }
-    for (let i = 0; i < W.enemies.length; i++) {
+    const steady = W.mode === 'title' && !W.bows; // there is lettering to be read
+    for (let i = 0; i < W.enemies.length && !steady; i++) {
       const f = W.enemies[i],
         dx = f.x - p.x,
         dz = f.z - p.z;
@@ -103,17 +106,22 @@ export class Camera {
     const play = W.mode === 'play',
       lead = play ? LEAD * (1 + pull) : 0;
     const zoom =
-      W.mode === 'title' ? 1.15 : boss ? 0.95 + smooth(pull) * 0.04 : 1.045 + smooth(pull) * 0.085 + (play ? 0 : 0.06);
-    this.zoom.step(zoom, dt);
+      W.mode === 'title' && !boss
+        ? 1.15
+        : boss
+          ? 0.95 + smooth(pull) * 0.04
+          : 1.045 + smooth(pull) * 0.085 + (play ? 0 : 0.06);
+    const lean = star && !boss && !W.bows ? star.dark * (star.on ?? 1) : 0;
+    this.zoom.step(zoom + CLOSER * lean, dt);
     const room = Math.max(0, OVER - 0.007 - 1 / this.zoom.x),
       ax = this.leadX.step(Math.cos(p.aim) * lead, dt),
       az = this.leadZ.step(Math.sin(p.aim) * lead, dt);
-    this.x.step(clamp((x / n) * FOLLOW + ax, -WIDE * room, WIDE * room), dt);
+    this.x.step(clamp(lerp((x / n) * FOLLOW + ax, star ? star.x * 0.8 : 0, lean), -WIDE * room, WIDE * room), dt);
     // The metronome is taller than the picture: with it here, look as high as the photograph goes.
     this.z.step(
       boss
         ? -DEEP * (OVER * HEADROOM * RIM - 1 / this.zoom.x)
-        : clamp((z / n) * FOLLOW + az, -DEEP * room, DEEP * room),
+        : clamp(lerp((z / n) * FOLLOW + az, star ? star.z * 0.8 - 0.8 : 0, lean), -DEEP * room, DEEP * room),
       dt,
     );
     return pull;

@@ -52,6 +52,14 @@ export function idle(t, W, v, dt) {
     t.eyes.x = Math.sin(W.t * 0.7) * 0.6;
     t.eyes.y = Math.sin(W.t * 0.43) * 0.3 + 0.2;
   }
+  if (W.bows) {
+    // Off to one side while the others have their turn, it only has eyes for them.
+    t.want = W.player.aim;
+    if (W.player.bow === undefined) t.want = 0.35;
+    else if (W.player.bow > 0) bow(t, W.player.bow);
+    else if (v < 0.3) t.want = TO_US;
+    return;
+  }
   if (t.idle < 2 || t.afraid > 0.2) {
     t.habit = null;
     t.wait = title ? 0.8 : 1.2;
@@ -113,6 +121,20 @@ export function win(t, w, effects) {
   t.liftL.to = lerp(-0.1, 0.82 + Math.sin(k * 6.3) * 0.07, up);
   t.liftR.to = lerp(-0.1, 0.82 + Math.sin(k * 6.3 + 1) * 0.07, up);
   t.yawL.to = t.yawR.to = 0;
+  bow(t, (k - BOWS) / 1.15);
+}
+const BOWS = 3.35; // seconds after the last blow: as the word is written on the floor
+/** Thank you, thank you. One arm across, the other thrown out behind, and down as far as a reel can go. `u` 0..1 through it. */
+export function bow(t, u) {
+  if (u <= 0 || u >= 1) return;
+  const low = smooth(u * 4) * smooth((1 - u) * 3.4);
+  t.hop *= 1 - low;
+  t.pitch.to = lerp(t.pitch.to, 0.95, low);
+  t.squash.to = lerp(t.squash.to, -0.35, low);
+  t.liftL.to = lerp(t.liftL.to, -0.25, low);
+  t.liftR.to = lerp(t.liftR.to, 1.05, low);
+  t.yawL.to = 0.7 * low;
+  t.yawR.to = -0.5 * low;
 }
 
 /** Knocked upright and rigid, it teeters once each way, goes over on its side facing us, and the light goes out of it. */

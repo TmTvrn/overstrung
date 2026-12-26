@@ -30,11 +30,13 @@ src/
     instruments/         after the piano: each one's waves, creatures and encore
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
+    theatre.js           what goes on when nobody plays: the title's two creatures, and the curtain call. It makes a `W` of its own; no rules run
   view/                three.js
     stage.js             who goes when
     event-reactions.js   what the lamp and the camera do about each event
     areas.js             the places of the tour, and the lights down and up between them
     won-ground.js        the shine and the brass that run out over ground you win
+    show.js              the light on whoever makes an entrance, and the party when a night is won
     house.js             the room's applause: light and a hop that run out from a good trap
     camera.js  assets.js
     rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
@@ -44,10 +46,13 @@ src/
       trap-plan.js         the trap you could close this instant: aim-guide.js chalks it, dust-figures.js lights it
     physics/             loose things that fall, roll and settle
   audio/               index.js is the engine
+    show.js              the band in the pit: a roll and a sting for an entrance, a flourish for a night won
     synthesis/           every sound made from numbers, in a worker
     reactions/           what each event sounds like
     physical/            the wires, worked out on the audio thread; controller.js says when, README.md the rest
   ui/                  index.js; menus/, hud/, styles/, fonts/, and text.js for every word
+    records.js  medals.js  what is kept, and what a medal is given for
+    post/                postcards: the paper, the robot's hand (strokes, letter by letter), what it writes, and the card that covers a journey
   dev/                 the bot that plays, and the harness the tools drive
 assets/                what players download, made by blender/
 tests/  tools/  vendor/
@@ -60,6 +65,8 @@ tests/  tools/  vendor/
 |---|---|
 | change how it feels | `sim/tuning.js` |
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
+| add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/text.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/show.mjs` says what is missing |
+| add a stop | besides its set: a card in `ui/post/words.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
 | add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
 | add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, a line in `LOOK` in `view/areas.js`, and its id in `shared/tour.js` |
 | change a word | `ui/text.js` |

@@ -36,7 +36,10 @@ export class Octopus extends Character {
       this.cheeks.v = -6;
       this.squash.v += 8;
     } else if (e.type === 'octoslip' || e.type === 'octoboing') this.squash.v += 10;
-    else if (e.type === 'octohop') this.squash.v += 6;
+    else if (e.type === 'hello') {
+      this.squash.v += 9;
+      this.cheeks.v += 7;
+    } else if (e.type === 'octohop') this.squash.v += 6;
   }
   struck(dir, dmg) {
     super.struck(dir, dmg);
@@ -46,6 +49,7 @@ export class Octopus extends Character {
     this.follow(f, dt);
     const hiding = f.mode === 'hide' || f.mode === 'peep',
       silly = f.mode === 'reel' || f.stun > 0 ? 1 : 0,
+      wave = this.flourish(1.15), // hello, with all of them at once
       wind = smooth(f.wind || 0),
       leap = clamp(f.leap || 0),
       arc = Math.sin(leap * Math.PI),
@@ -102,7 +106,8 @@ export class Octopus extends Character {
         0.22 * Math.max(0, walk) -
         0.75 * arc -
         silly * 0.3 * (1 + Math.sin(this.age * 13 + late * 2)) -
-        0.22 * wind * Math.abs(Math.sin(a)) +
+        0.22 * wind * Math.abs(Math.sin(a)) -
+        wave * (0.75 + 0.3 * Math.sin(this.age * 15 + i * 2.1)) +
         (hiding ? -0.9 - 0.2 * swim : 0);
       arm.set(
         up * (1 - fore) - fore * (0.12 + 0.1 * Math.sin(this.age * 31)),

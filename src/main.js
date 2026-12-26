@@ -8,6 +8,7 @@ import { Input } from './game/input.js';
 import { Rumble } from './game/rumble.js';
 import { GameLoop } from './game/loop.js';
 import { Session } from './game/session.js';
+import { TOUR } from './shared/tour.js';
 import { floorStarts } from './sim/index.js';
 
 const ask = new URLSearchParams(location.search);
@@ -54,11 +55,20 @@ const act = {
   restart: () => session.restart(),
   resume: () => session.pause(false),
   quit: () => session.quit(),
+  bows: then => session.bows(then),
   set: (key, value) => settings.set(key, value),
   fullscreen: () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
 };
-const ui = new UserInterface($('lettering'), { settings: settings.now, act, practice });
+const ui = new UserInterface($('lettering'), {
+  settings: settings.now,
+  act,
+  practice,
+  cards: !filming || ask.has('cards'),
+  ready: () => stage.areas.has(session.W.area),
+});
+// Everything open, to look at or to test: only on this machine or by asking for it by name.
+ui.records.open = ask.has('open');
 ui.project = (x, y, z, out) => stage.project(x, y, z, out);
 const input = new Input(box, {
   onWord: word => session?.onWord(word) ?? true,
@@ -89,12 +99,12 @@ try {
   await stage.load(v => $('wait').style.setProperty('--v', v * 0.8));
   fit();
   await stage.warm();
+  // The title is wherever you had got to. If that can't be had, the first floor will do until it can.
+  if (!filming) await stage.areas.fetch(TOUR[ui.records.at].id);
 } catch (e) {
   for (const what of ['keydown', 'pointerdown']) addEventListener(what, () => location.reload(), { once: true });
   sorry('Part of the piano went missing on the way here. Press any key to try again.', e);
 }
-// Everything open, to look at or to test: only on this machine or by asking for it by name.
-ui.records.open = ask.has('open');
 session = new Session({ stage, ui, input, rumble, settings });
 session.wake = filming ? null : wake;
 settings.tell(s => {
@@ -123,7 +133,7 @@ if (filming) {
   );
   loop.start();
   prepare(48000); // tune the piano before the first key, not on it
-  stage.areas.travel(ui.records.instrument); // the rest of where you are going, while the title is up
+  stage.areas.travel(ui.records.instrument, TOUR[ui.records.at].id); // the rest of where you are going, while the title is up
 }
 if (ask.has('test'))
   window.game = {

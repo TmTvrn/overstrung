@@ -3,6 +3,7 @@ import { createElement } from '../dom.js';
 import { INSTRUMENTS, STOP_LENGTH, TOUR, startOf, stopAt } from '../../shared/tour.js';
 import { Action } from './menu-items.js';
 import { TEXT } from '../text.js';
+import { medal } from '../medals.js';
 
 const words = TEXT.results;
 export const clock = seconds => {
@@ -27,12 +28,37 @@ export class Results {
   constructor(ui, report) {
     Object.assign(this, { ui, report });
   }
+  /** A medal for every stop you got through tonight, hung up one after another. */
+  medals(paper) {
+    const { passed } = this.report;
+    if (!passed?.length) return;
+    const row = createElement('div', 'ov-medals', paper);
+    passed.forEach(({ stop, medal: rank, better }, i) => {
+      const one = createElement('figure', better ? 'is-better' : '', row);
+      one.style.setProperty('--late', `${0.35 + i * 0.16}s`);
+      one.append(medal(rank, stop));
+      createElement('figcaption', '', one, TOUR[stop].name);
+    });
+  }
+  /** The two things you would tell somebody about. */
+  told(table) {
+    const { trap, best } = this.report;
+    const where = stop => (stop >= 0 ? TOUR[stop].name : '');
+    const tell = (word, place, what) => {
+      createElement('dt', '', table, word);
+      createElement('dd', 'ov-old', table, place);
+      createElement('dd', 'ov-figure', table, what);
+    };
+    if (trap?.most > 1) tell(words.trap, where(trap.stop), `${trap.most} ${words.atOnce}`);
+    if (best?.most) tell(words.best, where(best.stop), `${best.most} ${words.hits[best.most > 1 ? 1 : 0]}`);
+  }
   build(paper) {
     const { ui, report } = this;
     const { run, before, fresh, won, encore } = report;
     createElement('h2', 'ov-head', paper, words.head);
+    this.medals(paper);
     const table = createElement('dl', 'ov-table', paper);
-    for (const k of ['wave', 'score', 'time', 'trapped', 'parries', 'best', 'hurts']) {
+    for (const k of ['wave', 'score', 'time', 'trapped', 'hurts']) {
       if (run[k] === undefined) continue;
       const print = k === 'time' ? clock : String;
       createElement('dt', '', table, words[k]);
@@ -41,6 +67,7 @@ export class Results {
       createElement('dd', beaten ? 'ov-fresh' : 'ov-old', table, beaten ? words.fresh : old);
       createElement('dd', 'ov-figure', table, print(run[k]));
     }
+    this.told(table);
     const stamp = createElement('div', `ov-stamp ${won || encore ? '' : 'is-lost'}`, paper);
     createElement('span', '', stamp, verdict(report));
     this.stamp = stamp;

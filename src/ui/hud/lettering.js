@@ -64,8 +64,8 @@ export class GoldLettering extends Fade {
       this.slot.style.visibility = on ? '' : 'hidden';
     }
     if (!on) return;
-    this.slot.style.transform = `translateX(${x.toFixed(2)}em) skewX(${SLANT}deg)`;
-    this.bright.style.transform = `skewX(${-SLANT}deg) translateX(${(-x).toFixed(2)}em)`;
+    this.slot.style.transform = `translateX(calc(${x.toFixed(2)} * var(--u))) skewX(${SLANT}deg)`;
+    this.bright.style.transform = `skewX(${-SLANT}deg) translateX(calc(${(-x).toFixed(2)} * var(--u)))`;
   }
 }
 

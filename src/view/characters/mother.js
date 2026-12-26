@@ -38,6 +38,9 @@ export class Mother extends Character {
       this.puff.v += 5;
       this.jaw.x = 0;
       this.jaw.v = 0;
+    } else if (e.type === 'hello') {
+      this.puff.v += 4;
+      this.bun.v += 12;
     } else if (e.type === 'choke') {
       this.puff.v -= 6;
       this.bun.v -= 9;
@@ -59,7 +62,8 @@ export class Mother extends Character {
     this.follow(f, dt);
     this.big = this.big ? damp(this.big, f.r, 7, dt) : f.r;
     const size = this.big / RADIUS,
-      swell = smooth(f.swell || 0),
+      proud = this.flourish(1.1), // she fills up until her eyes stand out, looks round at you all, and lets it go
+      swell = Math.max(smooth(f.swell || 0), proud),
       draw = clamp(f.draw || 0),
       leap = clamp(f.leap || 0),
       choke = f.mode === 'choke' ? 1 : 0,
@@ -76,7 +80,14 @@ export class Mother extends Character {
     this.air = leap;
     this.puff.to =
       0.2 * swell * (1 - draw) - 0.1 * draw + 0.16 * Math.abs(Math.cos(leap * Math.PI)) * (leap > 0 ? 1 : 0);
-    this.jaw.to = f.mode === 'breathe' ? 1 : silly ? 0.55 : tired ? 0.4 : SHUT * (1 - swell);
+    this.jaw.to =
+      f.mode === 'breathe' || (this.hail > 0.95 && this.hail < 1.35)
+        ? 1
+        : silly
+          ? 0.55
+          : tired
+            ? 0.4
+            : SHUT * (1 - swell);
     this.flap.to = 1.05 * draw - 0.5 * arc;
     this.bun.to = 0.25 * swell - 0.5 * draw;
     this.turn.v += clamp(this.was - f.face, -0.5, 0.5) * 6;
