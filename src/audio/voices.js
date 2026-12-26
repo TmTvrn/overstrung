@@ -1,14 +1,15 @@
 /** Who is sounding. Each lane owns a few channel strips that are built once and used again and again; only the player of the recording
-    itself is new each time, because Web Audio allows no other way. When a lane is full, the least important and oldest voice is
-    faded out over a few milliseconds, never cut. */
+    itself is new each time, because Web Audio allows no other way. When a lane is full, the least important voice, and of those the one
+    that has rung out furthest, is faded over a few milliseconds, never cut. */
 import { clamp } from '../shared/math.js';
 import { NEAREST, PriorityOne } from './samples.js';
 
 /** Voices at once, and strips kept spare so that some can fade while others begin. The wire has many, because its rings are let go
     slowly. A strip costs nothing while it is silent. */
-const LANES = { tell: 8, wire: 20, foley: 14, score: 14, last: 4, ui: 4 };
-const SPARE = { tell: 4, wire: 24, foley: 4, score: 4, last: 4, ui: 4 };
+const LANES = { tell: 12, wire: 24, foley: 26, score: 24, last: 4, ui: 4 };
+const SPARE = { tell: 6, wire: 24, foley: 10, score: 8, last: 4, ui: 4 };
 const FADE = 0.008;
+const YIELD = 0.022; // slower, for one that only makes room: it is not the one you were meant to notice
 const FADED = 7; // time constants until a fade can't be heard
 export const WIDE = 0.68; // hard left and hard right are for headphones demos
 const NEAR = 7; // z of the front rim, where your ears are
@@ -42,7 +43,7 @@ class Strip {
     this.leaving = false;
     this.turn = 0; // counts its sounds, so an old handle can't stop a new one
   }
-  /** Plugged into the desk only while it sounds: a filter with nothing in it costs as much as one at work, and there are eighty. */
+  /** Plugged into the desk only while it sounds: a filter with nothing in it costs as much as one at work, and there are well over a hundred. */
   plug(on) {
     if (on === this.on) return;
     this.on = on;
@@ -80,6 +81,7 @@ export class Voices {
     let free = null;
     let busy = 0;
     let victim = null;
+    let most = 0;
     for (let i = 0; i < strips.length; i++) {
       const s = strips[i];
       if (s.end <= now) {
@@ -88,11 +90,14 @@ export class Voices {
       }
       if (s.leaving) continue;
       busy++;
-      if (s.rank <= rank && (!victim || s.rank < victim.rank || (s.rank === victim.rank && s.born < victim.born)))
-        victim = s;
+      if (s.rank > rank) continue;
+      const rung = (now - s.born) / (s.end - s.born);
+      if (victim && (s.rank > victim.rank || (s.rank === victim.rank && rung <= most))) continue;
+      victim = s;
+      most = rung;
     }
     if (busy >= LANES[name] && free) {
-      if (victim) this.fade(victim, now, FADE);
+      if (victim) this.fade(victim, now, YIELD);
       else free = null;
       this.stolen++;
     }
