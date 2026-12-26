@@ -10,10 +10,11 @@ import { TELL, become, mayStrike } from './behaviour.js';
 import { offRim, offWire } from './marble.js';
 
 const CALM = 0.8; // seconds after landing before it can hurt you
-const REV = { first: 0.72, wire: 0.2, wanes: 0.052, asleep: 0.14, fast: 0.5, lead: 0.3 };
+const REV = { first: 0.72, wire: 0.2, wanes: 0.07, dart: 0.17, asleep: 0.14, fast: 0.5, lead: 0.3 };
 //    first   as it lands. All of these are shares of flat out
 //    wire    what a wire gives it
 //    wanes   a second, on its own
+//    dart    and that each time it comes at you
 //    asleep  under this it is over on its side
 //    fast    over this lead does it no harm,
 //    lead    but takes this much off it
@@ -71,9 +72,7 @@ export const top = {
     if (f.mode === 'wind') return windUp(W, f);
     f.rev = Math.max(0, f.rev - REV.wanes * DT);
     if (f.rev < REV.asleep) {
-      become(f, 'sleep');
-      W.events.push({ type: 'topNap', enemy: f.id, x: f.x, z: f.z });
-      return;
+      return nap(W, f);
     }
     // It wanders in curls, as a top does, and tighter the slower it goes.
     const want = lerp(PACE[0], PACE[1], f.rev),
@@ -119,6 +118,10 @@ export const top = {
   },
 };
 
+function nap(W, f) {
+  become(f, 'sleep');
+  W.events.push({ type: 'topNap', enemy: f.id, x: f.x, z: f.z });
+}
 function wake(W, f) {
   become(f, 'roll');
   f.rev = REV.first;
@@ -138,7 +141,7 @@ function windUp(W, f) {
   if (f.modeT < wind - 0.16) f.face = Math.atan2(p.z - f.z, p.x - f.x);
   if (f.modeT < wind) return;
   become(f, 'roll');
-  f.rev = Math.max(f.rev, 0.6);
+  f.rev = Math.max(REV.asleep, f.rev - REV.dart);
   f.vx = Math.cos(f.face) * DART;
   f.vz = Math.sin(f.face) * DART;
   f.wait = W.rand(REST[0], REST[1]) * W.rules.rest;
@@ -188,6 +191,6 @@ function bowl(W, f) {
   if (--f.hp <= 0) killEnemy(W, f, f.face, 'throw');
   else {
     f.hurt = 1;
-    become(f, 'sleep');
+    nap(W, f);
   }
 }

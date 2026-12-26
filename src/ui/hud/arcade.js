@@ -1,6 +1,9 @@
 import { createElement } from '../dom.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
+// What lies on your wire, where it isn’t lead.
+const AMMO = { bolt: 'Bolt', gear: 'Gear', drop: 'Rain', ember: 'Ember', jingle: 'Bell' };
+
 function write(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
@@ -46,7 +49,10 @@ export class Arcade {
     }
     const held = F.shots.filter(q => q.held);
     const types = new Set(
-      held.map(q => (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead')),
+      held.map(q => {
+        if (!q.heavy) return AMMO[q.ammo] || 'Lead';
+        return F.enemies.some(f => f.id === q.enemy && f.kind === 'top') ? 'Top' : 'Marble';
+      }),
     );
     const ammo = held.length ? [...types].join(' + ') + (held.length > 1 ? ' ×' + held.length : '') : '';
     write(this.load, [F.overdrive ? 'Overdrive' : '', ammo].filter(Boolean).join('  ·  '));

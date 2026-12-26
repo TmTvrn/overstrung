@@ -113,7 +113,7 @@ export class LooseBodies {
   /** Only a few may lie about; the oldest roll away under the rim. */
   tidy(dt) {
     let rest = 0;
-    for (let i = this.list.length; i--; ) {
+    for (let i = this.list.length; i--;) {
       const b = this.list[i];
       b.age += dt;
       if (b.going) this.leave(b, dt);
