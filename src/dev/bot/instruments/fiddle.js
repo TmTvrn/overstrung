@@ -1,4 +1,5 @@
 // What the bot has to know to play here. The shape of this is in ./index.js.
+import { figureAt } from '../../../sim/enemies/skates.js';
 import { hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../../sim/geometry.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
@@ -104,7 +105,20 @@ const MINDS = {
         if (f.mode === 'cut' && d < f.figR && ready && M.rnd() < 0.04 + 0.12 * M.skill) dash(G, M, p.x - x, p.z - z);
       }
     }
-    if (f.mode === 'cut' && hyp(f.x - p.x, f.z - p.z) < 3) push(G, p.x - f.x, p.z - f.z, 4);
+    if (f.mode !== 'cut') return;
+    // Off the line it is still to cut, and over the blade if there is no time for that.
+    for (let i = 1; i < 6; i++) {
+      const s = f.figS + 0.07 * i;
+      if (s > 2) return;
+      const q = figureAt(f, s),
+        dx = p.x - q.x,
+        dz = p.z - q.z,
+        d = hyp(dx, dz);
+      if (d > 2.3) continue;
+      push(G, dx, dz, 6);
+      if (i < 4 && ready && M.rnd() < 0.05 + 0.2 * M.skill) dash(G, M, f.x - p.x, f.z - p.z);
+      return;
+    }
   },
   bird(f, W, p, M, G, push, ready) {
     if (f.mode === 'perch') {

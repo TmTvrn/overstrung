@@ -17,7 +17,7 @@ import { spawnEnemy } from './spawn.js';
 const GLIDE = 5.4;
 const RINGS = { pair: 2.75, one: 2.1, least: 1.5 }; // how big a ring they cut, together and apart
 const SHOW = 1.5; // the figure is scratched out this much longer than any other warning
-const CUT = 12.4; // units a second, round it
+const CUT = 11.2; // units a second, round it
 const EDGE = 0.72; // how near a wire has to be to a blade
 const WIRES = 2; // before a pair of them is blunt; one of them by itself takes one
 const DOWN = 3.7; // seconds with their feet in the air
@@ -185,7 +185,7 @@ const MIND = {
       dropString(W, s, n.x, n.z);
       if (dull(W, f)) return;
     }
-    if (p.mode !== 'dash' && f.hot <= 0 && hyp(p.x - f.x, p.z - f.z) < f.r * 0.75 + p.r * 0.8) {
+    if (p.mode !== 'dash' && f.hot <= 0 && hyp(p.x - f.x, p.z - f.z) < f.r * 0.85 + p.r) {
       f.hot = 0.6;
       hurtPlayer(W, f.x, f.z);
     }
@@ -228,7 +228,8 @@ function closeRing(W, f, side) {
   spill(W, x, z, f.figR * 0.75, 3.6);
   if (p.mode !== 'dash' && hyp(p.x - x, p.z - z) < f.figR - 0.35) hurtPlayer(W, x, z);
   for (const o of W.enemies)
-    if (o !== f && !o.dead && !o.ghost && o.kind !== 'skates' && hyp(o.x - x, o.z - z) < f.figR) o.stun = Math.max(o.stun, 1.4);
+    if (o !== f && !o.dead && !o.ghost && o.kind !== 'skates' && hyp(o.x - x, o.z - z) < f.figR)
+      o.stun = Math.max(o.stun, 1.4);
 }
 /** One more nick in the blade. True if that was one too many. */
 function dull(W, f) {

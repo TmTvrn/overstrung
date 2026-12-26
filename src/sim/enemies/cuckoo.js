@@ -232,6 +232,11 @@ function windOut(W, f) {
 AMMO.hand = {
   power: 2,
   bounces: 2,
+  /** It skims along the edge, and is on its way back already. */
+  rim(W, q, e, d) {
+    q.vx -= d * e.nx * 1.3;
+    q.vz -= d * e.nz * 1.3;
+  },
   /** Its own, in its own face, at whatever time it is. Anybody else is merely hit with a large hand. */
   hit(W, q, f) {
     if (q.dead) return;
