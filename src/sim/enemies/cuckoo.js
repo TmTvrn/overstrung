@@ -7,7 +7,7 @@
 //          Ring the wire that it is sitting on and it falls off. Shut the bird in: the clock is only a house.
 //   four   All of it. And then midnight: twelve strokes, quicker and quicker, with the one safe hour going round, and after the last of them its
 //          springs are out all over the floor. That is the last trap of the tour.
-import { curtain, hurtPlayer, killEnemy } from '../combat.js';
+import { curtain, hurtPlayer, killEnemy, mend } from '../combat.js';
 import { keepIn, sees, wayTo } from '../../shared/arena.js';
 import { TAU, clamp, hyp, turn } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
@@ -419,6 +419,7 @@ function beaten(W, f) {
   if (f.phase === 4 && f.last4) return last(W, f);
   if (f.phase === 4) f.nights = 1;
   else f.phase++;
+  if (f.phase === 3 || (f.phase === 4 && !f.nights)) mend(W); // it was wound with wire, and a turn of that comes off it
   f.last = '';
   leapTo(W, f, f.nights ? -1 : ENDS[f.x < 0 ? 1 : 0], f.nights ? -1.5 : -1);
   W.events.push({ type: 'phase', enemy: f.id, n: f.phase + f.nights });
