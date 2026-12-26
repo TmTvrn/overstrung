@@ -18,9 +18,9 @@ const REV = { first: 0.72, wire: 0.2, wanes: 0.052, asleep: 0.14, fast: 0.5, lea
 //    fast    over this lead does it no harm,
 //    lead    but takes this much off it
 const PACE = [2.6, 8.4]; // units a second, from nearly asleep to flat out
-const DART = 13;
-const REST = [2, 3.2];
-const NAP = 3.4; // seconds asleep
+const DART = 15;
+const REST = [1.3, 2.3];
+const NAP = 2.8; // seconds asleep
 const SILLY = { knocks: 4.4, forget: 1.5, for: 1.9 }; // so many knocks, forgotten so many a second, and it is dizzy this long
 const YOURS = { for: 4.5, speed: 10.5, dmg: 2, steer: 5 }; // seconds it runs for you, how fast, what it does, and how it hunts
 

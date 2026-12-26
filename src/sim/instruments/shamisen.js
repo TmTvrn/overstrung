@@ -18,53 +18,53 @@ export const shamisen = {
   enemies: { top, daruma, fan, kasa, lantern, lion },
   waves: [
     // Drum. A top is a marble that wants waking up. The skin itself is there to be shared out, and then somebody falls on it.
-    { name: 'Top of the Bill', groups: [[CORNER], ['top', 'thimble']] },
+    { name: 'Top of the Bill', groups: [[CORNER], ['top', 'thimble', 'thimble']] },
     {
       name: 'Whip Round',
       rail: [2, 0, 0.4],
       groups: [
-        ['top', 'top'],
-        ['top', 'bobbin'],
+        ['top', 'top', 'thimble'],
+        ['top', 'bobbin', 'bobbin'],
       ],
     },
     { name: 'Skin in the Game', territory: true, groups: marbles(2, 4) },
     { name: 'Seven Falls, Eight Rises', groups: [['daruma']] },
 
     // Plectrum. Wind blows straight down a narrow place, and stops at a wire.
-    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble']] },
+    { name: 'Fan Mail', groups: [[HANDLE], ['fan', 'thimble', 'thimble']] },
     {
       name: 'Second Wind',
       rail: [1, 0, 0.25],
       groups: [
-        ['fan', 'top'],
-        ['fan', 'cushion'],
+        ['fan', 'top', 'thimble'],
+        ['fan', 'cushion', 'top'],
       ],
     },
     {
       name: 'Paper Round',
       groups: [
-        ['moth', 'top'],
-        ['fan', 'fan'],
+        ['moth', 'top', 'fork'],
+        ['fan', 'fan', 'thimble'],
       ],
     },
     { name: 'Rain, Heavy at Times', groups: [['kasa']] },
 
     // Flower Path. Lights, then everybody at once, then the one they came to see.
-    { name: 'House Lights', groups: [[WALKWAY], ['lantern', 'thimble']] },
+    { name: 'House Lights', groups: [[WALKWAY], ['lantern', 'lantern', 'thimble']] },
     {
       name: 'Understudies',
       rail: [2, 0, -0.35],
       groups: [
-        ['lantern', 'top'],
-        ['fan', 'lantern'],
+        ['lantern', 'top', 'top'],
+        ['fan', 'lantern', 'bobbin'],
       ],
     },
     {
       name: 'Dress Rehearsal',
       groups: [
         ['top', 'top', 'top'],
-        ['lantern', 'fan', 'thimble'],
-        ['lantern', 'lantern'],
+        ['lantern', 'fan', 'thimble', 'thimble'],
+        ['lantern', 'fan', 'top'],
       ],
     },
     { name: 'The Lion', groups: [['lion']] },

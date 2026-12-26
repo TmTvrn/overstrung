@@ -14,25 +14,27 @@ import { dropString, isTaut, nearestOnString, stringOf } from '../strings/wire.j
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { leapTo, leaping } from './leap.js';
+import { spawnEnemy } from './spawn.js';
 
 export const CLOTH = { nodes: 7, apart: 0.95, neck: 1.25 }; // how many places along it, how far apart, and how far behind its nose it begins
 const PROWL = [0, 6.4, 6.9, 5]; // units a second, by how many traps it has left in it
 const CLACKS = 3;
 const WIND = 1.55; // its warning is this many times the usual one: long enough for three clacks
-const LUNGE = { speed: 17, for: 0.62 };
+const LUNGE = { speed: 18.5, for: 0.66 };
 const POUNCE = { for: 0.62, far: 9, under: 1.7 }; // seconds in the air, units at most, and how near its landing hurts
-const SKID = 1.15; // seconds to pick itself up when there was nothing there
-const BITE = { through: 2.8, held: 6.5, haul: 1.75, tug: 2.6 };
+const SKID = [1.1, 0.42]; // seconds to pick itself up when there was nothing there, and when it means to go straight on
+const BITE = { through: 2.4, held: 5.4, haul: 2.2, tug: 3.4 };
 //    through  seconds to bite through a wire nobody is holding
 //    held     ...and one that somebody is
 //    haul     seconds at full draw to have its feet from under it
 //    tug      units a second it pulls you, when it pulls
-const DOWN = 3.8; // seconds on its back
-const PINNED = 4.4; // seconds before the cloth tears free
-const SNEEZE = 2; // seconds with something up its nose
-const BELLS = { many: 9, gap: 1.1, speed: 6.2, tell: 1.15 };
+const DOWN = 3; // seconds on its back
+const PINNED = 3.6; // seconds before the cloth tears free
+const SNEEZE = 1.5; // seconds with something up its nose
+const BELLS = { many: 9, gap: 1.05, speed: 7.2, tell: 1.15, after: 0.42 }; // the second ring of them comes so long after the first, once it has been trapped
 const NOD = { close: 0.4, ring: 0.32, wears: 0.012, wakes: 7 }; // how sleepy each makes it, how fast that wears off, and seconds before it is out
-const REST = [1.3, 2.1];
+const REST = [0.55, 1.1];
+const LOW = ['down', 'pinned', 'sneeze', 'reel']; // where a trap has it for good
 const LEAP = 1;
 const DOZE = 2.1; // seconds from its last yawn to the end
 
@@ -74,17 +76,23 @@ export const lion = {
     if (by === 'chord') {
       f.pin = 0;
       if (f.hp > 1) {
+        // Awake, no wall of wire will hold it: up and out. It has to be on its back, or stretched out on its own tail.
+        if (!LOW.includes(f.mode)) {
+          f.stun = 0;
+          f.more = 0;
+          leapTo(W, f, f.x > 2 ? -1 : 8.5, W.rand(-2.5, 2.5), 'lionOut');
+          return 0;
+        }
         f.lost = true;
         return 1;
       }
       f.drowse = Math.min(1, f.drowse + (dmg > 1 ? NOD.close : NOD.ring));
-      f.stun = Math.min(f.stun, 0.4);
+      f.stun = 0; // it is not dazed, only drowsy
       f.prey = 0;
       become(f, 'nod');
       W.events.push({ type: 'lionNod', enemy: f.id, x: f.x, z: f.z, drowse: f.drowse });
       if (f.drowse >= 1) {
-        f.keep = true;
-        f.stun = 0;
+        f.keep = f.ghost = true; // nothing may wake it now
         become(f, 'doze');
       }
       return 0;
@@ -107,6 +115,7 @@ export const lion = {
       f.lost = false;
       leapTo(W, f, f.x > 2 ? -1 : 8.5, W.rand(-2.5, 2.5));
       W.events.push({ type: 'lionWiser', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+      company(W, f);
       return;
     }
     MIND[f.mode]?.(W, f);
@@ -117,6 +126,13 @@ export const lion = {
     else if (f.hp < 3 && f.mode !== 'pinned' && f.mode !== 'nod' && !f.ghost && !f.stun) underWire(W, f);
   },
 };
+
+/** Somebody from the wings each time, so that there is always something about to throw. */
+function company(W, f) {
+  const spot = { x: -f.x * 0.6, z: 4, r: 1.2 };
+  keepIn(spot);
+  spawnEnemy(W, f.hp === 2 ? 'top' : 'lantern', spot.x, spot.z);
+}
 
 const towards = (W, f) => Math.atan2(W.player.z - f.z, W.player.x - f.x);
 const rested = (W, f) => (f.wait = W.rand(REST[0], REST[1]) * W.rules.rest * (f.hp === 1 ? 0.8 : 1));
@@ -145,12 +161,12 @@ const MIND = {
     if (f.wait > 0 || !seen || !mayStrike(W, 1.2)) return;
     f.turn *= -1;
     f.clacks = 0;
-    if (f.lunges >= 2) {
+    if (f.lunges > 0) {
       f.lunges = 0;
       return become(f, 'shake');
     }
     f.lunges++;
-    f.more = f.hp === 1 ? 1 : 0;
+    f.more = f.hp === 3 ? 1 : 2;
     become(f, 'clack');
   },
   /** Clack, clack, CLACK. */
@@ -167,7 +183,7 @@ const MIND = {
     W.events.push({ type: 'lionClack', enemy: f.id, x: f.x, z: f.z, n: f.clacks });
     if (f.clacks < CLACKS) return;
     // It leaps when it has learnt to; at the last it does the one and then the other.
-    if (f.hp === 2 || (f.hp === 1 && f.more === 0)) return pounce(W, f);
+    if (f.hp === 2 || (f.hp === 1 && f.more !== 1)) return pounce(W, f);
     become(f, 'lunge');
     f.jaw = 1;
     W.events.push({ type: 'lionLunge', enemy: f.id, x: f.x, z: f.z, dir: f.face });
@@ -175,9 +191,15 @@ const MIND = {
   lunge(W, f) {
     const p = W.player,
       v = LUNGE.speed * W.rules.shot ** 0.5;
+    face(f, towards(W, f), 0.9); // it can bend its run a little, and no more
     f.vx = Math.cos(f.face) * v;
     f.vz = Math.sin(f.face) * v;
-    if (p.mode !== 'dash' && p.mode !== 'hold' && hyp(p.x - f.x, p.z - f.z) < f.r * 0.8 + p.r && hurtPlayer(W, f.x, f.z))
+    if (
+      p.mode !== 'dash' &&
+      p.mode !== 'hold' &&
+      hyp(p.x - f.x, p.z - f.z) < f.r * 0.8 + p.r &&
+      hurtPlayer(W, f.x, f.z)
+    )
       return become(f, 'skid');
     if (f.modeT >= LUNGE.for) become(f, 'skid');
   },
@@ -200,7 +222,7 @@ const MIND = {
   skid(W, f) {
     f.jaw = Math.max(0, f.jaw - DT * 3);
     go(f, 0, 0, 0.09);
-    if (f.modeT >= SKID) prowlAgain(W, f);
+    if (f.modeT >= SKID[f.more > 0 ? 1 : 0]) prowlAgain(W, f);
   },
   /** Its teeth in a wire. If nobody has the other side of it, it is soon through. If you have, it is a question of who gives first. */
   bite(W, f) {
@@ -249,13 +271,20 @@ const MIND = {
       const n = nearestOnString(f.x, f.z, s);
       if (s.old) return become(f, 'skid');
       dropString(W, s, n.x, n.z);
-      become(f, 'skid');
+      // Through it, and there you are.
+      f.face = towards(W, f);
+      f.jaw = 1;
+      become(f, 'lunge');
     }
   },
   down(W, f) {
     f.jaw = 0.5;
     go(f, 0, 0, 0.05);
     if (f.modeT >= DOWN) prowlAgain(W, f);
+  },
+  /** Shaken by a trap, before it is off over the wire. */
+  reel(W, f) {
+    prowlAgain(W, f);
   },
   sneeze(W, f) {
     f.jaw = 0.8;
@@ -293,8 +322,9 @@ const MIND = {
     face(f, towards(W, f), 4);
     f.jaw = 0.25;
     if (f.modeT < wind) return;
-    if (!f.clacks) {
-      f.clacks = 1;
+    const rings = f.hp < 3 ? 2 : 1;
+    if (f.clacks < rings && f.modeT >= wind + f.clacks * BELLS.after) {
+      f.clacks++;
       const open = f.face + W.rand(-0.5, 0.5); // the way out is near you, but not quite where you stand
       for (let i = 0; i < BELLS.many; i++) {
         const a = open + BELLS.gap / 2 + (i / (BELLS.many - 1)) * (Math.PI * 2 - BELLS.gap);
@@ -305,7 +335,7 @@ const MIND = {
       }
       W.events.push({ type: 'lionShake', enemy: f.id, x: f.x, z: f.z });
     }
-    if (f.modeT >= wind + 0.5) prowlAgain(W, f);
+    if (f.modeT >= wind + rings * BELLS.after) prowlAgain(W, f);
   },
   vault(W, f) {
     if (!leaping(W, f, LEAP)) return;

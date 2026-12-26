@@ -15,12 +15,12 @@ export const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34,
 //   you          units a second it blows you, close to
 //   turn         what a shot keeps of its speed, turned round
 //   sway         how wide it sets a wire swinging
-const PINS = { many: 3, apart: 0.27, speed: 8 };
+const PINS = { many: 3, apart: 0.2, speed: 9.5 };
 const STRUT = 3.7;
 const NEAR = 4.4; // closer than this it stabs
-const STAB = { speed: 17, for: 0.3, tell: 0.8 };
+const STAB = { speed: 19, for: 0.34, tell: 0.8 };
 const GASP = 1.7; // seconds open and out of breath, or bent double after a stab
-const REST = [1.6, 2.6];
+const REST = [1, 1.8];
 
 export const fan = {
   r: 1,
@@ -55,12 +55,7 @@ export const fan = {
       const seen = sees(f.x, f.z, p.x, p.z);
       // Two quick steps and a pause, never straight at you.
       const step = Math.sin(f.modeT * 5) > -0.35 ? 1 : 0.1;
-      go(
-        f,
-        seen ? at + f.turn * (d > 8.5 ? 0.7 : d < 5 ? 2.2 : 1.5) : wayTo(f.x, f.z, p.x, p.z),
-        STRUT * step,
-        0.16,
-      );
+      go(f, seen ? at + f.turn * (d > 8.5 ? 0.7 : d < 5 ? 2.2 : 1.5) : wayTo(f.x, f.z, p.x, p.z), STRUT * step, 0.16);
       f.wait -= DT;
       if (f.wait <= 0 && seen && mayStrike(W, 1)) become(f, d < NEAR ? 'poise' : 'aim');
     } else if (f.mode === 'aim') {
@@ -73,7 +68,7 @@ export const fan = {
       become(f, 'blow');
       W.events.push({ type: 'fanBlow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
       for (let i = 0; i < PINS.many; i++) {
-        const a = f.face + (i - 1) * PINS.apart;
+        const a = f.face + (i - (PINS.many - 1) / 2) * PINS.apart;
         const [x, z] = [f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r];
         shoot(W, x, z, a, PINS.speed * W.rules.shot, { from: f.id, pin: true });
       }

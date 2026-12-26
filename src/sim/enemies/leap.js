@@ -2,8 +2,9 @@
 import { keepIn } from '../../shared/arena.js';
 import { become } from './behaviour.js';
 
-/** Over the wire to (x, z), or as near it as there is room. Says `vault`, which counts as a trap well made. */
-export function leapTo(W, f, x, z) {
+/** Over the wire to (x, z), or as near it as there is room. Says `vault`, which counts as a trap well made,
+    unless it has something else to say. */
+export function leapTo(W, f, x, z, says = 'vault') {
   const spot = { x, z, r: f.r + 0.4 };
   keepIn(spot);
   f.fromX = f.x;
@@ -14,7 +15,7 @@ export function leapTo(W, f, x, z) {
   f.ghost = true;
   f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
   become(f, 'vault');
-  W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+  W.events.push({ type: says, enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
 /** One tick of it. True once it is down. */
 export function leaping(W, f, seconds) {

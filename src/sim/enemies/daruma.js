@@ -1,6 +1,6 @@
 // Daruma: a great round papier-mache fellow with lead in his seat. Nothing keeps him down. He begins with no eyes, so he goes by ear: he
-// rolls at the last wire that sounded, and any wire you pluck calls him. Each trap paints him an eye, and with one he can see you; with two
-// he comes twice. Nobody can push him over, but a wire across his path trips him, and he lies there rocking long enough to be shut in.
+// rolls at the last wire that sounded, and any wire you pluck calls him. Each trap paints him an eye, and with one he can see you, and comes twice; with
+// two, three times. Nobody can push him over, but a wire across his path trips him, and he lies there rocking long enough to be shut in.
 import { hurtPlayer } from '../combat.js';
 import { sees, wayTo } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
@@ -12,9 +12,9 @@ import { leapTo, leaping } from './leap.js';
 
 const WALK = 2.5; // units a second, in hops
 const ROCK = 1.35; // his warning is this many times the usual one
-const ROLL = { speed: 12, eyed: 13, for: 1.5 };
-const DOWN = { trip: 3.3, wall: 1.7, up: 0.45 }; // seconds he lies there: tripped, or only stopped by a wall; and the last of it he spends coming up
-const REST = [1.7, 2.6];
+const ROLL = { speed: 13, eyed: 14.5, for: 1.5 };
+const DOWN = { trip: 3.3, wall: 1.35, up: 0.45 }; // seconds he lies there: tripped, or only stopped by a wall; and the last of it he spends coming up
+const REST = [1, 1.7];
 const LEAP = 0.95;
 const HEARS = ['pluck', 'bite', 'loose', 'fire']; // what sounds a wire
 const CHIPS = { many: 5, apart: 0.36, speed: 7.5 }; // red lacquer off his nose, when he meets a wall with his eyes open
@@ -41,6 +41,13 @@ export const daruma = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost || f.lost) return 0;
     if (by === 'chord') {
+      // Caught on his feet he only goes over. Caught on his back, or rung again while he is, it costs him.
+      if (f.mode !== 'down' && f.mode !== 'reel') {
+        f.tripped = true;
+        become(f, 'down');
+        W.events.push({ type: 'darumaDown', enemy: f.id, x: f.x, z: f.z, tripped: true });
+        return 0;
+      }
       f.lost = f.hp > 1;
       return 1;
     }
@@ -70,15 +77,10 @@ export const daruma = {
       f.tripped = false;
       face(f, at, 3.4);
       const way = sees(f.x, f.z, f.atX, f.atZ) ? at : wayTo(f.x, f.z, f.atX, f.atZ);
-      go(
-        f,
-        way,
-        hyp(f.atX - f.x, f.atZ - f.z) > 2 ? WALK * (0.5 + Math.max(0, Math.sin(f.modeT * 7))) : 0,
-        0.12,
-      );
+      go(f, way, hyp(f.atX - f.x, f.atZ - f.z) > 2 ? WALK * (0.5 + Math.max(0, Math.sin(f.modeT * 7))) : 0, 0.12);
       f.wait -= DT;
       if (f.wait <= 0 && mayStrike(W, 1.4)) {
-        f.again = f.hp === 1 ? 1 : 0;
+        f.again = f.maxHp - f.hp;
         become(f, 'aim');
       }
     } else if (f.mode === 'aim') {
@@ -93,7 +95,7 @@ export const daruma = {
       W.events.push({ type: 'darumaRoll', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'roll') roll(W, f);
     else {
-      // On his back, rocking. He always comes up again.
+      // On his back, rocking ('reel' is the same, with a trap still ringing in his ears). He always comes up again.
       go(f, 0, 0, 0.045);
       if (f.modeT < (f.tripped ? DOWN.trip : DOWN.wall)) return;
       f.hurry = f.again > 0;

@@ -8,10 +8,10 @@ import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { dropEmber } from './ember.js';
 
 const FLOAT = 3.3; // units a second
-const LOW = { for: 2.9, speed: 1.7, embers: 3, every: 0.62 }; // near the floor
+const LOW = { for: 2.9, speed: 1.7, embers: 4, every: 0.5 }; // near the floor
 const RISE = 0.7;
 const NEAR = [3, 7.5]; // it comes down this far from you
-const REST = [1.4, 2.6];
+const REST = [0.9, 1.8];
 const OUT = 2; // seconds it sits on the floor when it has been hit
 
 export const lantern = {
@@ -48,8 +48,7 @@ export const lantern = {
       const way = d > 6 ? at + f.turn * 0.5 : d < 4 ? at + f.turn * 2.3 : at + f.turn * 1.4;
       go(f, way + 0.5 * Math.sin(f.modeT * 1.7 + f.id), FLOAT, 0.03);
       f.wait -= DT;
-      if (f.wait <= 0 && d > NEAR[0] && d < NEAR[1] && sees(f.x, f.z, p.x, p.z) && mayStrike(W, 0.8))
-        become(f, 'dip');
+      if (f.wait <= 0 && d > NEAR[0] && d < NEAR[1] && sees(f.x, f.z, p.x, p.z) && mayStrike(W, 0.8)) become(f, 'dip');
     } else if (f.mode === 'dip') {
       const wind = TELL * 1.2 * W.rules.tell;
       go(f, 0, 0, 0.06);
@@ -65,7 +64,7 @@ export const lantern = {
       face(f, at, 2);
       go(f, at + f.turn * 1.5, LOW.speed, 0.05);
       if (f.shed < LOW.embers && f.modeT > 0.35 + f.shed * LOW.every) {
-        const a = at + (f.shed - 1) * 0.75;
+        const a = at + (f.shed - 1.5) * 0.6;
         dropEmber(W, f, f.x + Math.cos(a) * 0.6, f.z + Math.sin(a) * 0.6, a, 6.5 * W.rules.shot);
         f.shed++;
         W.events.push({ type: 'emberDrop', enemy: f.id, x: f.x, z: f.z, dir: a });

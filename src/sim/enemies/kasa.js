@@ -15,12 +15,12 @@ import { ENEMIES } from './registry.js';
 
 const SIZE = [0.95, 1.95]; // shut, and open
 const HOP = { speed: 6.4, beat: 0.5 };
-const WHIRL = { for: 1.45, every: 0.15, turn: 2.6, speed: 5.8 };
-const RIDE = { tell: 0.55, speed: 11.5, for: 2 };
+const WHIRL = { for: 1.45, every: 0.13, turn: 2.6, speed: 6.4 };
+const RIDE = { tell: 0.55, speed: 13, for: 1.9 };
 const OUT = { blade: 2.7, handle: 4.2 }; // seconds inside out: in the open, and in the narrow end
 const HANDLE = -5.5; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
-const REST = [1.1, 1.9];
+const REST = [0.7, 1.3];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
 const SPLASH = { shove: 13, reach: 2.2 };
 
@@ -47,6 +47,13 @@ export const kasa = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost || f.lost) return 0;
     if (by === 'chord') {
+      // Caught the right way out, it only turns inside out. Caught like that already, or rung again, it loses some paper.
+      if (f.mode !== 'flipped' && f.mode !== 'reel') {
+        f.open = 1;
+        f.rides = 0;
+        flip(W, f);
+        return 0;
+      }
       f.lost = f.hp > 1;
       return 1;
     }
@@ -81,15 +88,10 @@ export const kasa = {
       face(f, at, 5);
       const seen = sees(f.x, f.z, p.x, p.z),
         up = Math.sin(((f.modeT / HOP.beat) % 1) * Math.PI);
-      go(
-        f,
-        seen ? at + f.turn * (d > 8 ? 0.4 : d < 5.5 ? 2.5 : 1.5) : wayTo(f.x, f.z, p.x, p.z),
-        HOP.speed * up,
-        0.3,
-      );
+      go(f, seen ? at + f.turn * (d > 8 ? 0.4 : d < 5.5 ? 2.5 : 1.5) : wayTo(f.x, f.z, p.x, p.z), HOP.speed * up, 0.3);
       f.wait -= DT;
       if (f.wait > 0 || !seen || d < 3 || !mayStrike(W, 1.5)) return;
-      f.rides = f.hp === 1 ? 2 : 1;
+      f.rides = f.hp === 3 ? 1 : 2;
       f.turn *= -1;
       become(f, 'aim');
     } else if (f.mode === 'aim') {
@@ -149,7 +151,8 @@ export const kasa = {
     const x = Math.cos(f.face) + rim.nx * into * 1.02,
       z = Math.sin(f.face) + rim.nz * into * 1.02;
     f.face = Math.atan2(z, x);
-    if (W.tick % 5 === 0) W.events.push({ type: 'kasaScrape', x: f.x - rim.nx * f.r, z: f.z - rim.nz * f.r, dir: f.face });
+    if (W.tick % 5 === 0)
+      W.events.push({ type: 'kasaScrape', x: f.x - rim.nx * f.r, z: f.z - rim.nz * f.r, dir: f.face });
   },
 };
 
