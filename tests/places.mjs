@@ -252,8 +252,11 @@ for (const { id } of TOUR) {
     W.player.safe = 1;
     if (f.ghost) jumps++;
     assert(!f.ghost || f.mode === 'vault', 'she comes down again');
-    if (W.place.mode !== 'on' || W.place.t + 0.99 / 60 < 0.35 + W.place.swells * 1.15) return;
-    Object.assign(f, { x: -10.8, z: 0, hp: 3, stun: 0, mode: 'walk', ghost: false, lost: true });
+    if (W.place.mode !== 'on') return;
+    // Shut in until the last tick before a swell, and in that one she goes.
+    const next = 0.35 + W.place.swells * 1.15 - W.place.t;
+    if (next > 0.06) return;
+    Object.assign(f, { x: -10.8, z: 0, hp: 3, stun: 0, mode: 'walk', ghost: false, lost: next < 0.0165 });
     for (const c of W.cells) c.rest = 0;
   });
   assert(jumps, 'and she did jump');
