@@ -9,3 +9,25 @@ import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
 
 export const WAYS = [null, ukulele, shamisen, hollow];
+
+/** On the road they are all in it together, so it has to know everybody at once. */
+const EVERY = [ukulele, shamisen, hollow];
+export const ANYWHERE = {
+  perceive(E, W, M) {
+    for (const one of EVERY) one.perceive?.(E, W, M);
+  },
+  feet(E, M, G, push) {
+    for (const one of EVERY) one.feet?.(E, M, G, push);
+  },
+  ripe: f => EVERY.some(one => one.ripe?.(f)),
+  hands(E, M, G) {
+    for (const one of EVERY) one.hands?.(E, M, G);
+  },
+  worth(f, heavy) {
+    for (const one of EVERY) {
+      const worth = one.worth?.(f, heavy);
+      if (worth !== undefined) return worth;
+    }
+    return undefined;
+  },
+};

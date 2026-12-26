@@ -52,8 +52,8 @@ function part(W, f, o) {
   if (closing < 3) return true;
   W.events.push({ type: 'bump', x: f.x - nx * f.r, z: f.z - nz * f.r, speed: closing, heavy: true });
   if (closing > BOWLED) {
-    if (b.rolls && !a.rolls && !a.fixed) become(f, 'reel');
-    if (a.rolls && !b.rolls && !b.fixed) become(o, 'reel');
+    if (b.rolls && !a.rolls && !a.fixed && !a.steady) become(f, 'reel');
+    if (a.rolls && !b.rolls && !b.fixed && !b.steady) become(o, 'reel');
   }
   return true;
 }

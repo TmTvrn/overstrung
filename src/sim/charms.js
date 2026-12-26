@@ -24,7 +24,7 @@ const TURNS = 2.7; // how near a shot has to come before a da capo sends it back
 const BACK = 21; // and how fast
 
 /** The largest space that rings. */
-export const trapSize = W => TUNE.tuned * (W.playing.forte > 0 ? 1.7 : 1);
+export const trapSize = W => TUNE.tuned * (W.playing.forte > 0 ? 1.7 : 1) * (W.fittings.longscale ? 1.6 : 1);
 
 export function stepCharms(W) {
   const { playing } = W;
@@ -54,7 +54,8 @@ function shaken(W) {
     }
   if (!n) return;
   W.owed += n;
-  if ((W.owed < EVERY && n < 2) || W.charms.length) return;
+  const { plate } = W.fittings;
+  if ((W.owed < (plate ? 2 : EVERY) && n < 2) || W.charms.length > (plate ? 2 : 0)) return;
   W.owed = 0;
   const kind = choose(W);
   const a = Math.atan2(W.player.z - last.z, W.player.x - last.x);

@@ -77,8 +77,24 @@ function feet(E, M, G) {
   }
   if (mum) push(G, p.x - mum.x, p.z - mum.z, 6);
   for (const c of E.W.charms) if (!hot.length) push(G, c.x - p.x, c.z - p.z, 2.6);
+  if (E.W.road?.parts.length) shop(E, M, G);
   E.ways?.feet?.(E, M, G, push);
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
+}
+
+/** Three to choose from, and it has no idea what they are for. */
+function shop({ W, p }, M, G) {
+  const { parts } = W.road;
+  if (!parts.some(c => c.id === M.fancy)) M.fancy = parts[Math.floor(M.rnd(0, parts.length))].id;
+  const c = parts.find(o => o.id === M.fancy);
+  G.gx = G.gz = 0;
+  const way = c.ready ? wayTo(p.x, p.z, c.x, c.z) : Math.atan2(-c.z, -c.x || 1);
+  push(G, Math.cos(way), Math.sin(way), 6);
+  // round any of the others that are in the way
+  for (const o of parts) {
+    const d = hyp(p.x - o.x, p.z - o.z);
+    if (o !== c && o.ready && d < 2.4) push(G, p.x - o.x, p.z - o.z, (2.4 - d) * 6);
+  }
 }
 
 /** Face whatever is most urgent. */

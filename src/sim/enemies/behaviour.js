@@ -1,6 +1,7 @@
 // What more than one creature does.
 import { clamp, lerp, turn } from '../../shared/math.js';
 import { nearestOnSegment } from '../geometry.js';
+import { kick } from '../road/fittings.js';
 import { DT } from '../tuning.js';
 import { ENEMIES } from './registry.js';
 import { stringOf } from '../strings/wire.js';
@@ -67,6 +68,7 @@ export function blocked(W, f) {
     f.leans = s.id;
     const into = -(f.vx * out.x + f.vz * out.z);
     if (into <= 0) continue;
+    kick(W, f, s, out.x, out.z);
     const hard = into > 4;
     s.amp = Math.max(s.amp, hard ? 0.4 : 0.08);
     const back = into * (hard ? 1 + ROPE : 1);

@@ -6,6 +6,7 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
+import { hums } from '../road/fittings.js';
 import { trapSize } from '../charms.js';
 import { stringOf, closesOff, dropString } from './wire.js';
 import { confineMarble } from '../enemies/marble.js';
@@ -167,6 +168,7 @@ export function stepSpaces(W) {
     c.held = in_ && c.enemies.length > 0;
     // Whatever comes last closes it: the string landing or snapping straight, you stepping out, or, into one standing empty, somebody
     // falling or being thrown. Walkers never get in.
+    if (hums(W, c)) chord(W, c, AGAIN, 'hum');
     if (!c.tuned || c.sprung || !c.enemies.length) continue;
     c.sprung = true;
     chord(W, c, CLOSING, 'close');

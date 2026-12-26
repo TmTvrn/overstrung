@@ -3,6 +3,7 @@ import { INSTRUMENTS, STOP_LENGTH, TOUR, stopAt } from '../shared/tour.js';
 import { NIGHTS } from './instruments/index.js';
 import { dropString } from './strings/wire.js';
 import { mend } from './combat.js';
+import { atCrossroads, crossroads, harden, readBill } from './road/index.js';
 import { spawnEnemy } from './enemies/spawn.js';
 import { FLOOR, depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
@@ -42,6 +43,7 @@ const ENCORE = {
 export function stepWaves(W) {
   if (W.mode !== 'play' || W.enemies.length) return;
   const at = W.script;
+  if (W.road && at.fresh && atCrossroads(W)) return crossroads(W);
   at.wait -= DT;
   if (at.wait > 0) return;
   if (at.fresh) return announce(W, at);
@@ -68,6 +70,7 @@ function clearFloor(W) {
 
 /** Which place wave `n` is fought in. An encore goes round the stops of one instrument. */
 export function areaOf(W, n) {
+  if (W.road) return W.road.stops[W.road.stop].id;
   if (!W.encore) return TOUR[stopAt(n)].id;
   const { stops } = INSTRUMENTS[W.instrument];
   return stops[Math.max(0, n - 1) % stops.length].id;
@@ -75,12 +78,17 @@ export function areaOf(W, n) {
 
 function announce(W, at) {
   if (W.wave > 1) dropOld(W); // the first one has had two waves to be of use
-  const wave = W.encore ? compose(W, W.wave) : WAVES[W.wave];
+  const was = W.road?.stop;
+  const wave = W.road ? readBill(W) : W.encore ? compose(W, W.wave) : WAVES[W.wave];
   if (!wave) return;
   W.wave++;
-  W.finale = !W.encore && W.wave % STOP_LENGTH === 0;
+  W.finale = W.road ? !!wave.finale : !W.encore && W.wave % STOP_LENGTH === 0;
   const from = W.area;
   W.area = areaOf(W, W.wave);
+  if (W.road) {
+    W.instrument = W.road.stops[W.road.stop].instrument;
+    harden(W);
+  }
   // A territory challenge starts with a clean floor. Only your cuts count.
   // Wire hooked to one rim can't cross another: a new place starts with a clean floor too.
   if (wave.territory || W.territory || W.area !== from) {
@@ -92,7 +100,7 @@ function announce(W, at) {
   W.round = W.territory ? 1 : 0;
   W.rounds = W.territory ? wave.groups.length : 0;
   if (wave.rail) standOld(W, ...wave.rail);
-  if (W.wave > 1) mend(W);
+  if (W.road ? W.road.stop !== was && W.road.stop % 3 === 0 : W.wave > 1) mend(W);
   if (!W.encore && W.wave > 1 && W.area !== from) mend(W); // whoever kept the last stop has paid for another turn
   at.fresh = false;
   at.groups = wave.groups;

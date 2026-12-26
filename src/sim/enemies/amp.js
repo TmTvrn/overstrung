@@ -38,6 +38,7 @@ export const amp = {
   r: 2,
   hp: 3,
   weight: 7,
+  steady: true,
   trapOnly: true,
   flies: f => f.mode === 'vault',
   alone: f => f.mode === 'aim' || f.mode === 'crash' || f.mode === 'bow',

@@ -21,6 +21,7 @@ import { mother } from './mother.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { bobbin, fork, bell } from './workbench.js';
+import { wading } from '../road/fittings.js';
 import { NIGHTS } from '../instruments/index.js';
 import { DT } from '../tuning.js';
 
@@ -72,10 +73,11 @@ function falling(W, f) {
 }
 
 function move(W, f, kind) {
-  if (f.stun > 0) shaken(f, kind);
+  if (f.stun > 0 && !kind.steady) shaken(f, kind);
   else kind.step(W, f);
-  f.x += f.vx * DT;
-  f.z += f.vz * DT;
+  const k = f.ghost || kind.flies?.(f) ? 1 : wading(W, f);
+  f.x += f.vx * DT * k;
+  f.z += f.vz * DT * k;
   if (!kind.rolls && f.mode !== 'snip' && !kind.flies?.(f)) blocked(W, f);
   // what is up in the air passes over a wall as it does over a wire
   const rim = f.ghost && kind.flies?.(f) ? keepOver(f) : keepIn(f);

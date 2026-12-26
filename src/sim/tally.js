@@ -28,8 +28,9 @@ export function countEvents(W) {
       T.score += 200 * T.streak;
       if (!W.overdrive) {
         W.overdrive = true;
+        W.spare = !!W.fittings.twinbarrel;
         W.events.push({ type: 'charged', x: e.x, z: e.z });
-      }
+      } else if (W.fittings.twinbarrel) W.spare = true;
     } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += 100;
     else if (e.type === 'claimed') {
       // Pay for overshooting the target and keeping a group in one pocket.
