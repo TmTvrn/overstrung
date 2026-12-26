@@ -120,6 +120,9 @@ export class Session {
   onDevice(device) {
     this.ui.useDevice(device);
   }
+  onLost() {
+    this.pause(true);
+  }
   onKey(code) {
     return this.ui.key(code);
   }

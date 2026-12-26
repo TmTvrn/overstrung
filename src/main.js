@@ -81,6 +81,7 @@ const input = new Input(box, {
   onWord: word => session?.onWord(word) ?? true,
   onKey: code => session?.onKey(code) ?? true,
   onDevice: device => session?.onDevice(device),
+  onLost: () => session?.onLost(),
 });
 const rumble = new Rumble(input);
 

@@ -233,6 +233,25 @@ try {
     ],
     save: before,
   });
+  // A gamepad that goes dead with its trigger down: nothing stays held, and the fight waits.
+  const unplugged = await page.evaluate(() => {
+    const { session, input } = game;
+    const pad = { connected: true, id: '', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({})) };
+    const real = navigator.getGamepads;
+    navigator.getGamepads = () => [pad];
+    session.start({ seed: 2 });
+    input.poll(0);
+    pad.buttons[7].pressed = true;
+    input.poll(20);
+    const held = input.trigger.down;
+    pad.connected = false;
+    input.poll(40);
+    const found = [held, input.trigger.down, session.paused];
+    navigator.getGamepads = real;
+    session.quit();
+    return found;
+  });
+  assert.deepEqual(unplugged, [true, false, true]);
   assert.deepEqual(g.problems, []);
   console.log(
     'PASS tap, reload, hold, territory HUD, coaching clearance, Keys checkpoint, finale lighting and isolated practice',

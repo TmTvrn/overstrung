@@ -261,7 +261,7 @@ export const TEXT = {
     conductor: 'Dodge the third bolt',
     charm: 'A trap shook a charm loose. Walk over it',
     part: 'Walk over one of the three to fit it to your reel',
-    charged: 'That trap loaded your next throw. It goes through everyone',
+    charged: 'Overdrive! Your next throw goes through everyone',
     gear: 'Catch a gear. Throw it to skip between two targets',
     bolt: 'Catch a bolt. Throw it into a crowd to hit them all',
     out: 'Small enough. Step out, and it is trapped',

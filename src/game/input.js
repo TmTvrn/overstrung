@@ -38,7 +38,8 @@ export class Input {
   /** box: where the picture is. `listener` hears about everything first, and answers true to keep it from moving you:
         onWord(word)      a menu word ('up', 'pick', 'back', 'next'...), 'pause', or 'any' for a press that means nothing else
         onKey(code)       every key, while one is being chosen
-        onDevice(device)  'keys' or 'pad', when the player changes from one to the other */
+        onDevice(device)  'keys' or 'pad', when the player changes from one to the other
+        onLost()          the gamepad in hand is gone */
   constructor(box, listener) {
     this.box = box;
     this.listener = listener;
@@ -125,7 +126,9 @@ export class Input {
     let pad = null;
     const all = navigator.getGamepads?.() || [];
     for (let i = 0; i < all.length && !pad; i++) if (all[i]?.connected) pad = all[i];
+    const lost = this.pad.now && !pad && this.device === 'pad';
     this.pad.now = pad;
+    if (lost) this.unplugged();
     if (!pad) return;
     const { was } = this.pad;
     for (const b in PAD) {
@@ -135,6 +138,13 @@ export class Input {
       was[b] = on;
     }
     this.lean(pad, now);
+  }
+  /** Its battery went, in the middle of things. Nothing stays pressed, and the fight waits. */
+  unplugged() {
+    this.pad.was = {};
+    this.pad.held = '';
+    this.release();
+    this.listener.onLost();
   }
   button(word, act) {
     this.using('pad');
