@@ -61,7 +61,7 @@ export const shamisen = {
     for (;;) {
       const p = h.me;
       const ember = h.W.shots.find(q => q.ammo === 'ember' && q.lies && hyp(q.vx, q.vz) < 1);
-      if (!ember) evade(h, 6, 4.4);
+      if (!ember) evade(h, 5.4, 4.4);
       else {
         yield* h.walk(ember.x, ember.z + 1.6, 0.3, 2);
         yield* h.take(middle.x, middle.z);

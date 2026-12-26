@@ -48,7 +48,7 @@ export function evade(h, x, z, { dash = true, room = 0.5 } = {}) {
   let best = null;
   const weigh = (mx, mz, speed, rush) => {
     const c = cost(mx, mz, speed, rush);
-    if (!best || c < best.c) best = { c, mx, mz, rush, still: !speed };
+    if (!best || c < best.c) best = { c, mx, mz, rush, k: speed / TUNE.speed };
   };
   weigh(0, 0, 0, false);
   for (let i = 0; i < WAYS; i++) {
@@ -56,7 +56,10 @@ export function evade(h, x, z, { dash = true, room = 0.5 } = {}) {
     weigh(Math.cos(a), Math.sin(a), TUNE.speed, false);
     if (dash && p.cool <= 0) weigh(Math.cos(a), Math.sin(a), TUNE.speed, true);
   }
-  if (best.still) return h.stand();
-  h.push(best.mx, best.mz);
+  // Straight there, and no farther.
+  const d = hyp(x - p.x, z - p.z) || 1;
+  if (d < TUNE.speed * AHEAD) weigh((x - p.x) / d, (z - p.z) / d, d / AHEAD, false);
+  h.now.mx = best.mx * best.k;
+  h.now.mz = best.mz * best.k;
   if (best.rush) h.now.dash = true;
 }

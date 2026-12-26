@@ -12,7 +12,6 @@ const FACTS = {
   dashes: 0,
   arrows: 0, // ...off a drawn string
   wires: 0, // fired
-  holds: 0, // taken hold of again
   traps: 0, // closed on somebody
   chimes: 0, // ...and rung again by hand
   throws: 0, // of anything
@@ -53,9 +52,13 @@ const FACTS = {
   lulled: 0, // how far gone the lion is, in fifths
   lets: 0, // times you let a wire go
   yanked: 0,
-  roasted: 0, // most seconds a hot one was carried
+  roasted: 0, // hot ones let go at the very last
+  nerve: 0, // most seconds one was carried
+  answers: 0, // throws that hit somebody
+  snags: 0, // times the dice have caught their cord
   burnt: 0, // gone off in your hands
   buzzed: 0, // downed by a throw off a buzzing wire
+  plain: 0, // ...and by one off a wire that wasn't
   borrowed: 0, // traps with a side that isn't yours
   missed: 0, // shots that got to the wall behind you
   jolts: 0,
@@ -92,6 +95,12 @@ const NEWS = {
     n.handful = Math.max(n.handful, e.count);
     const s = stringOf(W, e.string);
     if (s?.from && hyp(e.x - s.from[0], e.z - s.from[1]) > SLIDE) n.slid++;
+    for (const q of W.shots)
+      if (q.fuse > 0 && q.mine && !q.held && !q.told) {
+        q.told = true;
+        n.nerve = Math.max(n.nerve, q.fuse);
+        if (q.fuse > LATE) n.roasted++;
+      }
     if (s?.buzz > 0) for (const { volley } of W.shots) if (volley?.x === e.x) volley.buzz = true;
   },
   twang(n, e) {
@@ -118,6 +127,7 @@ const NEWS = {
     n.spree = Math.max(n.spree, volley.downed || 0);
     if (volley.lit) n.lit++;
     if (volley.buzz) n.buzzed++;
+    else n.plain++;
   },
   geckoflung: n => n.flung++,
   pufferpop: n => n.popped++,
@@ -140,9 +150,11 @@ const NEWS = {
   valveburst(n, e) {
     if (e.held) n.burnt++;
   },
+  dicesnag: n => n.snags++,
   ampjolt: n => n.jolts++,
   amphowl: n => n.howls++,
 };
+const LATE = 2.4; // seconds in the hand, of the 3.4 there are
 const SLIDE = 9; // units along the wire, to be a slide
 const FAR = 13; // units, as tricks.js has it
 
@@ -178,6 +190,16 @@ export function count(W, n) {
     if (v > 0.3) n.walked += v * DT;
   }
   for (const e of W.events) NEWS[e.type]?.(n, e, W);
+  for (const q of W.shots) {
+    if (q.volley?.hits && !q.volley.told) {
+      q.volley.told = true;
+      n.answers++;
+    }
+    if (q.spent && !q.mine && !q.told) {
+      q.told = true;
+      n.missed++;
+    }
+  }
   skip(W, n, p);
   let bare = 0;
   for (const f of W.enemies) if (f.bare && !f.dead) bare++;
