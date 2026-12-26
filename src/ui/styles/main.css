@@ -236,6 +236,14 @@
 }
 
 /* Brass numerals on the upper rim, clear of the lower rim's health wire. */
+/* there are lanterns and white sand behind it at some stops */
+.ov-arcade::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(7 * var(--u));
+  background: linear-gradient(rgba(19, 8, 5, 0.6), rgba(19, 8, 5, 0.34) 45%, transparent);
+}
 .ov-arcade {
   position: absolute;
   inset: 0;

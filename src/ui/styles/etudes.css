@@ -146,13 +146,6 @@
 
 /* over the picture */
 /* a little shade to read it by: some rooms have lanterns up there */
-.ov-etude::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: calc(7 * var(--u));
-  background: linear-gradient(rgba(19, 8, 5, 0.66), rgba(19, 8, 5, 0.42) 45%, transparent);
-}
 .ov-etude .ov-pip {
   width: 1.7em;
   height: 1.7em;
