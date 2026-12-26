@@ -1,0 +1,58 @@
+import { hyp, turn } from '../../shared/math.js';
+import { rimAt } from '../../shared/arena.js';
+import { TUNE } from '../../sim/tuning.js';
+
+const WAYS = 16;
+const AHEAD = 0.9; // seconds they look
+const STEP = 0.06;
+
+/** One tick of keeping out of the way: every way they could go is tried in the head, against where all of it will be, and the safest that
+    is nearest to (x, z), where they would rather be, is gone. A dash, if nothing else will do. */
+export function evade(h, x, z, { dash = true, room = 0.5 } = {}) {
+  const p = h.me;
+  const { W } = h;
+  const bodies = W.enemies.filter(f => !f.dead && !f.ghost && f.kind !== 'metronome');
+  const shots = W.shots.filter(q => !q.mine && !q.held && !q.lies && !q.spent && !q.past);
+  const cost = (mx, mz, speed, rush) => {
+    let sum = 0;
+    let px = p.x;
+    let pz = p.z;
+    for (let t = STEP; t < AHEAD; t += STEP) {
+      const v = rush && t <= TUNE.dash ? TUNE.dashSpeed : speed;
+      px += mx * v * STEP;
+      pz += mz * v * STEP;
+      const e = rimAt(px, pz);
+      if (e.d < p.r) {
+        px += e.nx * (p.r - e.d);
+        pz += e.nz * (p.r - e.d);
+      }
+      const soon = 1.6 - t;
+      if (!rush || t > TUNE.dash + 0.05)
+        for (const q of shots) {
+          const d = hyp(q.x + q.vx * t - px, q.z + q.vz * t - pz);
+          const free = q.r + p.r * 0.75;
+          if (d < free + room) sum += (d < free + 0.08 ? 60 : 5) * soon;
+        }
+      for (const f of bodies) {
+        const d = hyp(f.x + f.vx * t - px, f.z + f.vz * t - pz) - f.r - p.r;
+        if (d < 1) sum += (d < 0.2 ? 30 : 4) * soon;
+        if (f.mode === 'wind' && Math.abs(turn(f.face, Math.atan2(pz - f.z, px - f.x))) < 0.25) sum += 2;
+      }
+    }
+    return sum + hyp(px - x, pz - z) * 0.5 + (rush ? 20 : 0);
+  };
+  let best = null;
+  const weigh = (mx, mz, speed, rush) => {
+    const c = cost(mx, mz, speed, rush);
+    if (!best || c < best.c) best = { c, mx, mz, rush, still: !speed };
+  };
+  weigh(0, 0, 0, false);
+  for (let i = 0; i < WAYS; i++) {
+    const a = (i / WAYS) * 2 * Math.PI;
+    weigh(Math.cos(a), Math.sin(a), TUNE.speed, false);
+    if (dash && p.cool <= 0) weigh(Math.cos(a), Math.sin(a), TUNE.speed, true);
+  }
+  if (best.still) return h.stand();
+  h.push(best.mx, best.mz);
+  if (best.rush) h.now.dash = true;
+}

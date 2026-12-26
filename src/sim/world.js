@@ -15,12 +15,23 @@ import { DT, LEVELS, ROAD } from './tuning.js';
 import { drawRoad, harden } from './road/index.js';
 import { stepFittings } from './road/fittings.js';
 import { areaOf, openLane, stepWaves } from './waves.js';
+import { judge, openEtude } from './etudes/index.js';
 
 const FADE = 1.2; // seconds a fallen string is kept, for whoever is drawing it
 
 /** level: 'gentle', 'true' or 'fierce'. wave: begin after that many of them. encore: no boss to beat, no end, and harder every wave,
-    on whichever `instrument` you like. road: true, or what nextLap says (road/index.js): nine stops from anywhere. */
-export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false, instrument = 0, road } = {}) {
+    on whichever `instrument` you like. road: true, or what nextLap says (road/index.js): nine stops from anywhere.
+    etude: the id of one, and tries: how many times running you have begun it (etudes/). */
+export function createWorld({
+  seed = 1,
+  wave = 0,
+  level = 'true',
+  encore = false,
+  instrument = 0,
+  road,
+  etude,
+  tries,
+} = {}) {
   const way = road ? drawRoad(seed, road === true ? {} : road) : null;
   const night = way ? way.stops[0].instrument : encore ? instrument : instrumentAt(wave + 1);
   const rules = { ...(LEVELS[level] || LEVELS.true) }; // a copy: an encore tightens its own
@@ -83,6 +94,7 @@ export function createWorld({ seed = 1, wave = 0, level = 'true', encore = false
     harden(W);
   } else if (!wave && !encore) openLane(W); // only the piano has a string from before you
   W.cells = findSpaces(W);
+  if (etude) openEtude(W, etude, tries);
   return W;
 }
 /** input: { mx, mz: -1..1, aim: radians, fire: held, dash: pressed this tick } */
@@ -108,11 +120,12 @@ export function step(W, input) {
   stepEnemies(W);
   keepIn(p); // a big body may have shoved you
   stepShots(W);
-  lendHand(W);
+  if (!W.etude) lendHand(W); // there it is all about finding the way yourself
   stepSpaces(W);
   territory(W);
   stepFittings(W);
-  stepCharms(W);
+  if (W.etude) judge(W);
+  else stepCharms(W);
   sweepUp(W);
   countEvents(W);
   return W;

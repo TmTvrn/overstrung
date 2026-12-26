@@ -1,0 +1,167 @@
+// What an étude is judged by: plain numbers, counted from what each tick says. A piece asks for so much of one and not too much of another
+// by name, and what each of them is called on the page is in ui/etudes-text.js.
+import { hyp } from '../../shared/math.js';
+import { ENEMIES } from '../enemies/registry.js';
+import { DT } from '../tuning.js';
+import { stringOf } from '../strings/wire.js';
+
+const FACTS = {
+  time: 0, // seconds
+  hurts: 0,
+  walked: 0, // units, on foot
+  dashes: 0,
+  arrows: 0, // ...off a drawn string
+  wires: 0, // fired
+  holds: 0, // taken hold of again
+  traps: 0, // closed on somebody
+  chimes: 0, // ...and rung again by hand
+  throws: 0, // of anything
+  thrown: 0, // how much, in all
+  handful: 0, // most in one throw
+  catches: 0,
+  bats: 0, // turned back by a wire
+  parries: 0, // ...at the last instant
+  // who has gone, and how
+  downed: 0,
+  trapped: 0,
+  shot: 0,
+  arrowed: 0,
+  stray: 0, // not by the arrow
+  bowled: 0, // glass, by glass
+  banked: 0, // off a wall
+  direct: 0, // by a throw that met no wall
+  far: 0, // from a long way off
+  near: 0, // and from not so far
+  spree: 0, // most downed by one throw
+  crowd: 0, // most in one trap
+  // things only somebody does
+  slid: 0, // caught at one end of a wire and thrown from the other
+  skipped: 0, // times over the Metronome's arm,
+  side: 0, // ...and which side of it you are
+  flung: 0,
+  capped: 0,
+  homeless: 0, // most hermits without a shell at once
+  sparked: 0, // shots gone through a live wire
+  inked: 0,
+  dizzy: 0,
+  gales: 0,
+  tripped: 0,
+  drowsy: 0, // rings the lion has nodded at
+  yanked: 0,
+  roasted: 0, // most seconds a hot one was carried
+  burnt: 0, // gone off in your hands
+  buzzed: 0, // downed by a throw off a buzzing wire
+  borrowed: 0, // traps with a side that isn't yours
+  missed: 0, // shots that got to the wall behind you
+  jolts: 0,
+  howls: 0,
+};
+export const createFacts = () => ({ ...FACTS });
+
+/** What each kind of news adds. */
+const NEWS = {
+  hurt: n => n.hurts++,
+  dash(n, e) {
+    n.dashes++;
+    if (e.arrow) n.arrows++;
+  },
+  fire: n => n.wires++,
+  chord(n, e, W) {
+    if (e.cause !== 'close') return n.chimes++;
+    n.traps++;
+    n.crowd = Math.max(n.crowd, e.enemies.length);
+    const cell = W.cells[e.cell];
+    if (cell?.strings.some(id => stringOf(W, id)?.cable)) n.borrowed++;
+  },
+  catch(n, e, W) {
+    n.catches++;
+    const s = stringOf(W, e.string);
+    if (s) s.from = [e.x, e.z];
+  },
+  loose(n, e, W) {
+    if (!e.count) return;
+    n.throws++;
+    n.thrown += e.count;
+    n.handful = Math.max(n.handful, e.count);
+    const s = stringOf(W, e.string);
+    if (s?.from && hyp(e.x - s.from[0], e.z - s.from[1]) > SLIDE) n.slid++;
+    if (s?.buzz > 0) for (const { volley } of W.shots) if (volley?.x === e.x) volley.buzz = true;
+  },
+  twang(n, e) {
+    n.bats++;
+    if (e.parry) n.parries++;
+  },
+  die(n, e, W) {
+    if (e.by === 'end' || ENEMIES[e.kind].part) return;
+    n.downed++;
+    if (e.by === 'chord') n.trapped++;
+    if (e.by === 'arrow') n.arrowed++;
+    else n.stray++;
+    if (e.by !== 'shot') return;
+    n.shot++;
+    const q = struckBy(W, e);
+    if (!q) return;
+    if (q.heavy) n.bowled++;
+    if (q.banked) n.banked++;
+    else n.direct++;
+    const { volley } = q;
+    if (!volley) return;
+    n.spree = Math.max(n.spree, volley.downed || 0);
+    if (hyp(e.x - volley.x, e.z - volley.z) > FAR) n.far++;
+    else n.near++;
+    if (volley.buzz) n.buzzed++;
+  },
+  geckoflung: n => n.flung++,
+  bowlcap: n => n.capped++,
+  jellyspark: n => n.sparked++,
+  octoink: n => n.inked++,
+  topDizzy: n => n.dizzy++,
+  fanBlow: n => n.gales++,
+  darumaDown(n, e) {
+    if (e.tripped) n.tripped++;
+  },
+  lionNod: n => n.drowsy++,
+  jackyank: n => n.yanked++,
+  valveburst(n, e) {
+    if (e.held) n.burnt++;
+  },
+  ampjolt: n => n.jolts++,
+  amphowl: n => n.howls++,
+};
+const SLIDE = 9; // units along the wire, to be a slide
+const FAR = 13; // as tricks.js has it
+
+/** The shot that has just finished somebody: the nearest of yours to where they were. */
+function struckBy(W, e) {
+  let best = null;
+  let least = 4;
+  for (const q of W.shots) {
+    if (!q.mine || q.held || q.lies) continue;
+    const d = hyp(q.x - e.x, q.z - e.z);
+    if (d < least) [best, least] = [q, d];
+  }
+  return best;
+}
+
+export function count(W, n) {
+  const p = W.player;
+  n.time += DT;
+  if (p.mode !== 'dash') {
+    const v = hyp(p.vx, p.vz);
+    if (v > 0.3) n.walked += v * DT;
+  }
+  for (const e of W.events) NEWS[e.type]?.(n, e, W);
+  skip(W, n, p);
+  let bare = 0;
+  for (const f of W.enemies) if (f.bare && !f.dead) bare++;
+  n.homeless = Math.max(n.homeless, bare);
+}
+
+/** Over the Metronome's arm: it was coming, and now it is behind you, and you were off the floor in between. */
+function skip(W, n, p) {
+  const f = W.enemies[0];
+  if (f?.kind !== 'metronome') return;
+  const side = Math.sign(Math.atan2(p.z - f.z, p.x - f.x) - f.arm);
+  if (side !== n.side && p.mode === 'dash' && !f.resting && side !== Math.sign(f.armV)) n.skipped++;
+  n.side = side;
+}
