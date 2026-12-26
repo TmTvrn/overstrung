@@ -42,7 +42,7 @@ export const ukulele = {
     coconut: { Act: Coconut, ready: 2, build: coconutModel, look: { edge: 0.26 } },
     husk: { Act: Husk, ready: 4, build: huskModel, look: { edge: 0.22 } },
     puffer: { Act: Puffer, ready: 1, build: pufferModel, look: { edge: 0.24 } },
-    hermit: { Act: Hermit, ready: 3, build: hermitModel, look: { edge: 0.26 } },
+    hermit: { Act: Hermit, ready: 3, build: hermitModel, look: { edge: 0.4 } },
     octopus: { Act: Octopus, ready: 1, build: octopusModel, look: { edge: 0.34 } },
     jelly: { Act: Jelly, ready: 2, build: jellyModel, look: { edge: 0.5 } },
     conch: { Act: Conch, ready: 1, build: conchModel, look: { edge: 0.26, front: 0.08 } },

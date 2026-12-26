@@ -162,7 +162,10 @@ function plug(W, f) {
     W.events.push({ type: 'jackplug', enemy: f.id, x: f.ax, z: f.az });
     return;
   }
-  f.wait = 1; // nowhere to go from here
+  // Nowhere to go from here: a spark for whoever put that wire there, and round the other way.
+  f.turn *= -1;
+  f.wait = 1;
+  become(f, 'aim');
 }
 
 function run(W, f) {
