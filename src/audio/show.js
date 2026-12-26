@@ -24,6 +24,8 @@ const STINGS = {
   dice: { from: 50, steps: [0, 3], gap: 0.17 }, // one each
   wah: { from: 50, steps: [0, 4, 0], gap: 0.16 },
   amp: { from: 38, steps: [0, 3, 5], gap: 0 }, // to see whether it is on
+  globe: { from: 57, steps: [7, 5, 6, 4, 5, 3], gap: 0.11 }, // it has been wound up
+  skates: { from: 50, steps: [0, 2, 1, 3, 2, 5], gap: 0.09 }, // a run at it, and round
   cuckoo: { from: 57, steps: [4, 2, 4, 2], gap: 0.22 }, // what else
 };
 const COMING = 1.35; // seconds of roll: a breath, and the fall

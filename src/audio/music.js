@@ -9,6 +9,7 @@ import { isBoss } from '../shared/tour.js';
 
 /** What is played where. `roots`: the bass, a bar each, from 26 up. `run`: the muted figure that joins as things get worse, eight notes.
     `tune`: a note a beat over eight bars, 0 for a rest; the title plays the piano's slowly, all through, and a fight remembers bits of it.
+    `reel`, where there is one: the tune for when things are bad, two notes a beat. `drone`: the open strings that go with either.
     `tempo`: beats a minute, for easy, busy and hard, and for a boss that keeps no time of its own. Everything belongs to its scale. */
 const PIANO = {
   roots: [26, 26, 34, 34, 31, 31, 33, 33], // D, B flat, G, A: all of them sit under D minor pentatonic
@@ -187,7 +188,8 @@ export class Music {
     // The tune in full, and everybody keeping time.
     if (W.bows) {
       const up = CARRIES[W.instrument];
-      this.sing(i, t, 0.24 * up);
+      if (this.part.reel) this.dance(i, t, len, 0.24 * up);
+      else this.sing(i, t, 0.24 * up);
       if (up > 1) this.felt(this.part.run[i % 8] + 12, t + len * 0.5, 0.12 * up, 1700);
       if (at % 2) this.one('knock', t, 0.2);
     }
@@ -197,7 +199,9 @@ export class Music {
     if (heat > 0) {
       if (at === 3) this.one('knock', t + len * 0.5, 0.18);
       this.felt(this.part.run[i % 8], t + len * 0.5, 0.11 + 0.06 * this.press, 1000, 0.3);
-      if (!replied && (i >> 4) % 2) this.sing(i, t, 0.12);
+      const wild = this.part.reel && (heat > 1 || this.press > 0.6);
+      if (!replied && wild) this.dance(i, t, len, 0.1 + 0.04 * this.press);
+      else if (!replied && (i >> 4) % 2) this.sing(i, t, 0.12);
     }
     if (heat > 1 || this.press > 0.6) {
       this.felt(this.part.run[(i + 3) % 8], t, 0.1 + 0.05 * this.press, 1000, 0.3);
@@ -208,6 +212,20 @@ export class Music {
   sing(i, t, vol) {
     const note = this.part.tune[i % this.part.tune.length];
     if (note) this.felt(note, t, vol, 1700);
+    this.under(i, t, vol);
+  }
+  dance(i, t, len, vol) {
+    const { reel } = this.part;
+    for (let k = 0; k < 2; k++) {
+      const note = reel[(i * 2 + k) % reel.length];
+      if (note) this.felt(note, t + k * 0.5 * len, vol * (k ? 0.75 : 1), 2200, len * 0.5);
+    }
+    this.under(i, t, vol);
+  }
+  /** The bow is wide enough for two strings, and the other one is open. */
+  under(i, t, vol) {
+    const { drone } = this.part;
+    if (drone && i % 2 === 0) this.felt(drone[(i >> 1) % 2], t, vol * 0.5, 900);
   }
   /** Say back what the player played, two notes a beat. True if there was anything to say. */
   reply(t, len) {
@@ -225,7 +243,8 @@ export class Music {
       this.felt(note, t + (fast > 1 ? k * 0.5 : 0.5) * len, 0.15 + 0.05 * this.press, 1100, 0.3);
     }
     if (heat > 3) this.one('knock', t + len * 0.75, 0.16);
-    if (heat > 2 && this.press > 0.3) this.sing(i, t, 0.13);
+    if (this.part.reel) this.dance(i, t, len, 0.11 + 0.05 * this.press);
+    else if (heat > 2 && this.press > 0.3) this.sing(i, t, 0.13);
     if (i % 16 === 14) this.one('scrape', t, 0.2);
   }
 }

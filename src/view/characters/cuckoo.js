@@ -263,11 +263,23 @@ export class Cuckoo extends Character {
         i ? 2 : 1,
       );
     }
-    const c = Math.cos(f.arm),
-      s = Math.sin(f.arm);
-    for (let i = 1; i < 6; i++) {
-      const t = ((this.age * 1.6 + i / 5) % 1) * 5 + f.r;
-      effects.air.put(GLEAM, f.x + c * t, 0.2, f.z + s * t, 0, 0, 0, GOLD, 0.5 * strong * (1 - (t - f.r) / 5), 0.35, 1);
+    // Lamplight from between the numerals, along both edges and down the middle.
+    for (let i = 0; i < 24; i++) {
+      const t = ((this.age * 1.3 + Math.floor(i / 3) / 8) % 1) * 7,
+        a = f.arm + ((i % 3) - 1) * 0.5;
+      effects.air.put(
+        GLEAM,
+        f.x + Math.cos(a) * (t + f.r),
+        0.12,
+        f.z + Math.sin(a) * (t + f.r),
+        0,
+        0,
+        0,
+        GOLD,
+        0.8 * strong * (1 - t / 7),
+        i % 3 === 1 ? 0.75 : 0.4,
+        1,
+      );
     }
   }
 }
