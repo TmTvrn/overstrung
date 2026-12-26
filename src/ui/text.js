@@ -32,6 +32,7 @@ export const TEXT = {
     ranks: { copper: 'Copper', silver: 'Silver', gold: 'Gold' },
     none: 'No medal yet',
     untold: 'You have been. You haven’t got through',
+    untimed: 'You got through before anyone kept time',
     gold: 'Gold: lose no turns, in',
     clean: 'no turns lost',
     turn: 'turn lost',

@@ -140,9 +140,9 @@ const LEAVES = 6.5;
 const COMES = 1; // the Tuner, to the middle
 const THERE = 4;
 const LOW = [4.6, 7]; // and its bow
-const WORD = 6;
-const THANKS = 9;
-const DONE = 26;
+const WORD = 8;
+const THANKS = 11;
+const DONE = 28;
 
 export class Bows {
   constructor() {
@@ -235,7 +235,7 @@ export class Bows {
     p.bow = clamp((beat - LOW[0]) / (LOW[1] - LOW[0]));
     const was = bows.word;
     bows.line = LINES.length;
-    bows.you = beat > LOW[0] && beat < WORD + 1.5;
+    bows.you = beat > THERE && beat < WORD - 0.6;
     bows.word = beat > WORD;
     bows.thanks = beat > THANKS;
     bows.over = beat > DONE;

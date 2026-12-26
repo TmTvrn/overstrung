@@ -30,7 +30,16 @@ export class Album {
     const { time, hurts } = records.stop(settings.level, id);
     const lines = createElement('div', '', under);
     createElement('b', '', lines, rank ? words.ranks[rank] : words.none);
-    createElement('span', '', lines, time === undefined ? words.untold : `${clock(time)}   ·   ${lost(hurts)}`);
+    createElement(
+      'span',
+      '',
+      lines,
+      time === undefined
+        ? stop < ui.records.at
+          ? words.untimed
+          : words.untold
+        : `${clock(time)}   ·   ${lost(hurts)}`,
+    );
     if (rank !== RANKS.at(-1)) createElement('span', 'ov-goal', lines, goal(id));
     createElement('span', 'ov-page', under, `${at + 1} / ${TOUR.length}`);
     const box = createElement('div', 'ov-rows', paper);
