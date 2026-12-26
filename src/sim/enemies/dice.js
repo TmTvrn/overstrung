@@ -22,6 +22,9 @@ const OVER = 2.4; // ...and after a trip over one
 const HAUL = 0.7; // seconds over the wire
 const LUCK = [1, 6, 3, 5, 2, 4]; // one of each before any comes round again, wherever it begins
 
+const HERE = [0, 0], // the two ends of the cord, this tick
+  THERE = [0, 0];
+
 export const dice = {
   r: 1.15,
   hp: 5,
@@ -131,11 +134,13 @@ export const dice = {
       dz = o.z - f.z,
       d = hyp(dx, dz) || 1;
     if (!f.free && !o.free) {
-      const a = [f.x, f.z],
-        b = [o.x, o.z];
+      HERE[0] = f.x;
+      HERE[1] = f.z;
+      THERE[0] = o.x;
+      THERE[1] = o.z;
       for (const s of W.strings) {
         if (s.mode !== 'set') continue;
-        const at = segmentCrossing(a, b, s.a, s.b);
+        const at = segmentCrossing(HERE, THERE, s.a, s.b);
         if (!at) continue;
         const [x, z] = at;
         for (const [die, k] of [
