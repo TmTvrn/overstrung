@@ -41,6 +41,7 @@ export class Dice extends Character {
   }
   on(e) {
     if (e.type === 'diceshow') this.squash.v -= 8;
+    else if (e.type === 'hello') this.squash.v += 9;
     else if (e.type === 'spit') this.squash.v += 7;
   }
   struck(dir, dmg) {
@@ -72,7 +73,7 @@ export class Dice extends Character {
     const hop =
         mode === 'walk' ? Math.max(0, Math.sin(((f.modeT || 0) / 0.5) * Math.PI)) * clamp(this.trail.pace * 0.3) : 0,
       tumble = rolling ? Math.abs(Math.sin(((f.modeT || 0) / ROLL) * Math.PI * 2)) * (1 - (f.modeT || 0) / ROLL) : 0,
-      rattle = mode === 'aim' ? wind : 0,
+      rattle = mode === 'aim' ? wind : this.flourish(1.1),
       fat = clamp(this.squash.x - this.sunk * 0.15, -0.35, 0.35),
       { cube, eyes, mouth } = this.part;
     this.root.position.y =

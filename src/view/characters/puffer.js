@@ -33,6 +33,7 @@ export class Puffer extends Character {
       this.wob.v += 14;
       this.flap.v += 14;
     } else if (e.type === 'pufferjump') this.wob.v += 9;
+    else if (e.type === 'hello') this.wob.v += 11;
     else if (e.type === 'pufferflat') this.wob.v -= 5;
   }
   struck(dir, dmg) {
@@ -49,13 +50,13 @@ export class Puffer extends Character {
       flat = smooth(1 - air / 0.3) * (loose ? 0 : 1),
       tight = smooth((air - 0.6) / 0.4),
       silly = f.mode === 'flat' || f.stun > 0 ? 1 : 0,
-      filling = f.mode === 'aim' ? 1 : 0,
+      filling = f.mode === 'aim' ? 1 : this.flourish(1.1), // a kiss for the back row, both fins going
       arc = Math.sin(leap * Math.PI);
     if (this.was > 0 && leap === 0) this.wob.v -= 13;
     this.was = leap;
     this.wob.to = f.mode === 'squat' ? -0.2 : 0.06 * tight;
-    this.flap.to = filling ? 0.9 * Math.sin(this.age * 18) : 0.35 * Math.sin(this.age * (2.4 + 9 * arc));
-    this.pout.to = filling ? 0.9 + 0.5 * Math.sin(this.age * 9) : loose ? 1.5 : tight ? 0.1 : 0.35;
+    this.flap.to = filling ? 0.9 * filling * Math.sin(this.age * 18) : 0.35 * Math.sin(this.age * (2.4 + 9 * arc));
+    this.pout.to = filling > 0.2 ? 0.9 + 0.5 * Math.sin(this.age * 9) : loose ? 1.5 : tight ? 0.1 : 0.35;
     this.stepSprings(dt);
     const size = (this.big / RADIUS) * (1 + 0.02 * tight * Math.sin(this.age * 31)),
       wob = clamp(this.wob.x, -0.4, 0.4),

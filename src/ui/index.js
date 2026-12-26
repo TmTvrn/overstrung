@@ -1,9 +1,11 @@
 /** Everything written: the title, the wave names, the hints, the wire on the rim, and the card that carries the menus. The app says
     which of 'title', 'play' and 'pause' it is; 'options', 'how' and 'results' are opened from here. */
 import { createElement, Fade } from './dom.js';
+import { motion } from './calm.js';
 import { EYE } from './hud/perspective.js';
 import { FLOOR } from '../shared/arena.js';
 import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
+import { Entrance, starOf } from '../shared/entrance.js';
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
@@ -23,6 +25,7 @@ import { TEXT, fillIn } from './text.js';
 const NAMED = 2; // seconds a wave's name stays
 /** After an ending: when the gold word comes, when the card does, and when a press will do. The last note arrives with 'In tune'. */
 const AFTER = { won: { word: 3.4, card: 5.4 }, lost: { word: 0.5, card: 1.7 } };
+const BILLED = 4.6; // units down the floor
 const PLAYED = 0.9; // and the name of a charm
 const SOON = 0.6; // seconds after an ending, or after the report is let down, that a press isn't yet taken at its word
 const STAMPED = 0.55; // seconds after the report is down
@@ -32,6 +35,13 @@ const LARGEST = 1.4; // times the usual size, however small the window
 const TOLD = 1.3; // seconds 'Trapped' stays, the first time in a game
 const HEADING = 'ov-heading';
 const CARDS = { stages: Stages, pause: Pause, options: Options, how: HowToPlay };
+/** A big word is not faded in. It comes down on the floor from a little above it. */
+const slap = line => {
+  if (!line.want || line.down === line.shown) return;
+  line.down = line.shown;
+  const from = motion.calm ? 0 : 0.5 * (1 - line.shown) ** 2;
+  line.gold.style.transform = from ? `scale(${(1 + from).toFixed(3)})` : '';
+};
 export class UserInterface {
   /** settings: what the player has chosen, read as it stands. act: what a menu may ask of the game. */
   constructor(root, { settings, act, practice = null }) {
@@ -52,7 +62,12 @@ export class UserInterface {
     this.dusk = new Fade(createElement('div', 'ov-dusk', root), 0.25, 0.2);
     const floor = layFloor(root);
     this.wave = new GoldLettering(floor, 'ov-wave', FLOOR.title, {});
-    this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
+    this.end = new GoldLettering(floor, 'ov-end', -2.2, { rise: 0.3 });
+    // Whoever has an entrance is billed across the front of the floor, as on a poster.
+    this.entrance = new Entrance();
+    this.star = new GoldLettering(floor, 'ov-star', BILLED, { rise: 0.16, fall: 0.45 });
+    this.billing = new PlainLettering(floor, 'ov-billing', BILLED + 2.2);
+    this.billing.rise = 0.3;
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
     this.arcade = new Arcade(root);
@@ -83,7 +98,7 @@ export class UserInterface {
       this.health.resize(em);
       this.letter();
     }
-    this.wave.wide = this.end.wide = this.titles.name.wide = 0;
+    this.wave.wide = this.end.wide = this.star.wide = this.titles.name.wide = 0;
     this.fit();
   }
   /** How large the lettering is: as the player chose, or larger if the window is so small that the small print couldn't be read. */
@@ -112,7 +127,8 @@ export class UserInterface {
     this.carded = 0;
     this.ended = '';
     this.report = null;
-    for (const line of [this.wave, this.end, this.hint]) line.cut(0);
+    for (const line of [this.wave, this.end, this.hint, this.star, this.billing]) line.cut(0);
+    this.entrance.reset();
     this.hints.fresh();
     this.health.reset();
   }
@@ -267,6 +283,8 @@ export class UserInterface {
       if (e.type === 'wave') {
         if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
         layOnFloor(this.wave.element, FLOOR.title);
+        // The big ones aren't named until they are standing there.
+        if (starOf(F.script?.groups)) continue;
         this.wave.write(e.name);
         this.wave.want = 1;
         this.named = NAMED;
@@ -289,16 +307,32 @@ export class UserInterface {
       this.named = Math.max(0, this.named - dt);
       if (!this.named) this.wave.want = 0;
     }
+    this.bill(F, dt);
     const playing = F.mode === 'play';
-    if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown);
+    if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown && this.entrance.over && !this.star.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
     this.hint.makeRoom(F.player, F.enemies);
     this.hint.step(dt);
     if (this.over) this.after(dt);
     this.end.move(dt);
+    slap(this.end);
     this.health.want = this.under === 'title' || this.screen === 'results' || this.over > 1.5 ? 0 : 1;
     this.health.update(F.player, playing, this.project, dt);
+  }
+  /** A name as large as they think it ought to be. */
+  bill(F, dt) {
+    const { entrance, star, billing } = this;
+    if (entrance.step(F, F.heard, dt)) {
+      const [name, words] = TEXT.stars[entrance.kind];
+      star.write(name);
+      billing.write(words);
+      star.want = billing.want = 1;
+    }
+    if (entrance.over) star.want = billing.want = 0;
+    star.move(dt);
+    slap(star);
+    billing.step(dt);
   }
   finish(how, F) {
     this.ended = how;

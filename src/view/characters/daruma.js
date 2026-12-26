@@ -49,6 +49,11 @@ export class Daruma extends Character {
     } else if (e.type === 'darumaDown') {
       this.fat.v -= 8;
       this.side.v += this.dice() < 0.5 ? -2.4 : 2.4;
+    } else if (e.type === 'hello') {
+      // Pushed, he comes back. That is the whole of his act, so he does it himself.
+      this.sway.v -= 6;
+      this.side.v += 2;
+      this.fat.v += 3;
     } else if (e.type === 'vault') for (const eye of this.eyes) eye.v += 4;
   }
   pose(f, W, dt, effects) {

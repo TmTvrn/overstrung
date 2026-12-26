@@ -108,6 +108,20 @@ export const TEXT = {
     /** An encore only ever ends one way, so it is judged by how long it went on. */
     encored: { 2: 'Piano', 4: 'Mezzo', 7: 'Forte', 999: 'Fortissimo' },
   },
+  /** Whoever makes an entrance: the name, and what it says under it on the poster. */
+  stars: {
+    mother: ['Dust Mother', 'Will not be tidied'],
+    metronome: ['The Metronome', 'Has never been late'],
+    puffer: ['The Puffer', 'Full of air'],
+    octopus: ['The Octopus', 'All hands'],
+    conch: ['Old Conch', 'Sleeps in. Hits back'],
+    daruma: ['The Daruma', 'Seven falls, eight rises'],
+    kasa: ['The Umbrella', 'Rain, heavy at times'],
+    lion: ['The Lion', 'There is nobody inside'],
+    dice: ['Snake Eyes', 'Never alone'],
+    wah: ['The Wah', 'Says its own name'],
+    amp: ['The Amp', 'Everything was plugged into it'],
+  },
   trapped: 'Trapped',
   /** What a charm is called, and what it is doing while it does it. */
   charms: {

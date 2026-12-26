@@ -72,6 +72,12 @@ export class Metronome extends Character {
         this.jolt.v -= 1.2 + 0.4 * e.phase;
         this.crank.v += 6;
         break;
+      case 'hello': // it draws itself up, winds itself a turn, and gives you a glimpse of the works
+        this.lean.v -= 2.6;
+        this.door.v += 5;
+        this.crank.v += 16;
+        this.jolt.v += 5;
+        break;
       case 'jam':
         this.lean.v += 1.6;
         this.sway.v += 1.4;

@@ -78,7 +78,6 @@
 }
 .ov-glint .ov-leaf {
   position: absolute;
-  font-size: 1em;
   will-change: transform;
 }
 .ov-bright::before {
@@ -96,12 +95,30 @@
   letter-spacing: 0.035em;
 }
 .ov-end {
-  font-size: 6.4em;
+  font-size: 9em;
   letter-spacing: 0.02em;
 }
 .ov-wave {
   font-size: 4.4em;
   letter-spacing: 0.03em;
+}
+
+/* a name on a poster: it is slapped down, so it lands from a little above the floor */
+.ov-star {
+  font-size: 7.2em;
+  letter-spacing: 0.02em;
+}
+.ov-billing {
+  font:
+    var(--size-name) / 1.2 'Overstrung Text',
+    'Gill Sans',
+    sans-serif;
+  letter-spacing: 0.09em;
+  color: #fbe6b4;
+  text-shadow:
+    0 0 0.09em #160a04,
+    0 0 0.16em #160a04,
+    0 0.06em 0.3em #160a04;
 }
 
 .ov-hint {

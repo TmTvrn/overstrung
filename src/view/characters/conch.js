@@ -42,7 +42,11 @@ export class Conch extends Character {
       this.shiver.v += 8;
     } else if (e.type === 'conchcrack' || e.type === 'conchcarom') this.shiver.v += 9;
     else if (e.type === 'hermitout' || e.type === 'conchbare') this.hop.v += 12;
-    else if (e.type === 'hermithome') this.chest.v += 8;
+    else if (e.type === 'hello') {
+      this.chest.v += 7;
+      this.cross.v -= 12;
+      this.shiver.v += 5;
+    } else if (e.type === 'hermithome') this.chest.v += 8;
     else if (e.type === 'choke') {
       this.chest.v -= 8;
       this.cross.v -= 9;
@@ -71,7 +75,17 @@ export class Conch extends Character {
     this.chest.to = 0.3 * breathing;
     this.cross.to = breathing || whirl ? 1 : bare ? -0.8 : silly ? -0.5 : 0.35 + 0.25 * Math.sin(this.age * 0.8);
     this.jaw.to =
-      f.mode === 'blow' ? 1.3 : breathing ? 0.35 : panting ? 0.7 + 0.3 * Math.sin(this.age * 10) : bare ? 0.7 : 0.15;
+      f.mode === 'blow'
+        ? 1.3
+        : breathing
+          ? 0.35
+          : this.flourish(1) > 0.3
+            ? 1
+            : panting
+              ? 0.7 + 0.3 * Math.sin(this.age * 10)
+              : bare
+                ? 0.7
+                : 0.15;
     this.stepSprings(dt);
     this.open = damp(this.open, shelled ? 0 : 1, 10, dt);
     if (whirl) this.turned = (f.spin || 0) % 6.2832;
@@ -151,7 +165,8 @@ export class Conch extends Character {
     const jaw = Math.max(0.1, this.jaw.x);
     mouth.scale.set(0.6 + 0.6 * jaw, 0.4 + 1.1 * jaw, 1);
     // It shakes a claw at you; with nothing on, both, and for another reason.
-    const up = bare ? 0.75 + 0.3 * Math.sin(this.age * 17) : 0,
+    const grand = this.flourish(1.15), // both arms out, as if you had come to see him
+      up = grand ? 1.1 * grand : bare ? 0.75 + 0.3 * Math.sin(this.age * 17) : 0,
       fist = shelled && !panting ? 0.5 * Math.max(0, Math.sin(this.age * 1.1)) ** 8 * Math.sin(this.age * 22) : 0;
     clawL.set(
       -up - 0.5 * breathing + fist - 0.2 * Math.max(0, Math.sin(this.age * 1.1)) ** 8,

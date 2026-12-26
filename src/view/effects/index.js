@@ -11,6 +11,7 @@ import { TAU } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
+import { Confetti } from './confetti.js';
 import { Shocks } from './shock.js';
 import { ODDMENTS } from '../instruments/index.js';
 
@@ -57,6 +58,7 @@ export class Effects extends Particles {
     this.charms = {};
     for (const [kind, shape] of CHARM_SHAPES) this.charms[kind] = new Chunks(scene, shape(), solid, { each: 2 });
     this.shocks = new Shocks(scene);
+    this.confetti = new Confetti(scene, solid, rand);
     this.oddments = {}; // whatever else can be thrown, by its name
     for (const [name, { shape }] of Object.entries(ODDMENTS))
       this.oddments[name] = new Chunks(scene, shape(), solid, { each: 16 });
@@ -70,6 +72,7 @@ export class Effects extends Particles {
       this.coils,
       this.guard,
       this.shocks,
+      this.confetti,
       ...Object.values(this.charms),
     ];
     this.families.push(...Object.values(this.oddments));
@@ -153,6 +156,7 @@ export class Effects extends Particles {
     this.figures.mark(this.chalk.trap.pocket, this.chalk.offer);
     this.figures.pose(W, dt, this.air, this.clock.value, this.detail);
     this.tired(W, dt);
+    this.confetti.pose(dt);
     for (const f of this.families) f.flush(this.clock.value);
   }
 }

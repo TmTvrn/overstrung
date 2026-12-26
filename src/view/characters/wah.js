@@ -33,6 +33,9 @@ export class Wah extends Character {
       this.jaw.v -= 3;
       this.squash.v -= 8;
       this.loll.v += 12;
+    } else if (e.type === 'hello') {
+      this.loll.v += 9;
+      this.squash.v += 5;
     } else if (e.type === 'wahchoke') {
       this.cheek.v += 9;
       this.squash.v += 6;
@@ -58,8 +61,10 @@ export class Wah extends Character {
       size = f.r / RADIUS;
     if (this.air > 0 && leap === 0) this.squash.v -= 9;
     this.air = leap;
-    this.jaw.to =
-      rock < 0
+    const say = this.flourish(1.15); // its own name, once, with the lid going up and down
+    this.jaw.to = say
+      ? 0.95 * say
+      : rock < 0
         ? -rock
         : mode === 'wow'
           ? 0.55 * clamp(-pull)
@@ -70,7 +75,7 @@ export class Wah extends Character {
               : 0.1 + 0.07 * Math.sin(this.age * 2.3);
     this.squash.to = full ? 0.12 : 0;
     this.cheek.to = full || choke ? 1 : 0;
-    this.loll.to = tired || silly ? 1 : pull > 0 ? 0.4 : 0;
+    this.loll.to = tired || silly || say > 0.3 ? 1 : pull > 0 ? 0.4 : 0;
     this.stepSprings(dt);
     const pant = tired * 0.06 * Math.sin(this.age * 12),
       cough = choke * 0.2 * Math.max(0, Math.sin(this.age * 16)),
