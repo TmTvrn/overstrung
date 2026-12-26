@@ -299,11 +299,11 @@ export class UserInterface {
     return this.recital.asked(word);
   }
   key(code) {
-    if (this.recital.piece && !this.page?.key?.(code) && (code === 'KeyR' || code === 'KeyH')) {
-      const taken = Object.values(this.settings.keys).some(codes => codes.includes(code));
-      if (!taken && !this.page?.asking) return this.asked(code === 'KeyR' ? 'again' : 'hear');
-    }
     if (this.page?.key?.(code)) return true;
+    if (this.recital.piece && !this.page?.asking && (code === 'KeyR' || code === 'KeyH')) {
+      const taken = Object.values(this.settings.keys).some(codes => codes.includes(code));
+      if (!taken) return this.asked(code === 'KeyR' ? 'again' : 'hear');
+    }
     if (code !== 'Space' || this.screen === 'play') return false;
     this.input('pick');
     return true;

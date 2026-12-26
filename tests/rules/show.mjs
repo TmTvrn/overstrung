@@ -16,9 +16,24 @@ const { PAR, RANKS, Stopwatch, medalOf } = await import('../../src/ui/medals.js'
 const { layOut } = await import('../../src/ui/post/handwriting.js');
 const { CARDS, MARKS } = await import('../../src/ui/words/postcards.js');
 const { TEXT } = await import('../../src/ui/words/index.js');
+const { UserInterface } = await import('../../src/ui/index.js');
 
 const idle = { mx: 0, mz: 0, aim: 0, fire: false, dash: false };
 createWorld({});
+
+// ── a key, asked for on the card in the middle of an étude ──────────────────
+{
+  const taken = [];
+  const ui = {
+    recital: { piece: 'rubato' },
+    settings: { keys: {} },
+    screen: 'options',
+    page: { asking: 'dash', key: code => ui.page.asking && taken.push(code) && !(ui.page.asking = null) },
+    input: word => taken.push(word),
+  };
+  assert(UserInterface.prototype.key.call(ui, 'Space'));
+  assert.deepEqual(taken, ['Space'], 'it is the new key, and not also a press');
+}
 
 // ── entrances ───────────────────────────────────────────────────────────────
 for (const { bosses } of INSTRUMENTS) for (const b of bosses) assert(b in STARS, `${b} comes on without an entrance`);
