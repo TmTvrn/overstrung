@@ -1,4 +1,15 @@
-/** Pieces of shader that more than one family of small things is made with. */
+/** What more than one family of small things is drawn with. */
+import * as THREE from 'three';
+
+/** How light and dust go over what is there already: the colour is added, and the alpha is what is kept back of the rest. So a spark has none. */
+export const LAID_OVER = {
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+};
 
 /** Soft lumps without a texture. */
 export const NOISE = /* glsl */ `

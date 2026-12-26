@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FLOOR, toRim } from '../../shared/arena.js';
 import { soundRun } from '../../shared/shelter.js';
-import { NOISE } from './glsl.js';
+import { NOISE, LAID_OVER } from './glsl.js';
 
 const LANES = 64, // strips across the way it runs
   ROWS = 8, // and along it, from the front back
@@ -57,12 +57,7 @@ export class Tide {
         uniforms: { sea: { value: this.sea } },
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
+        ...LAID_OVER,
       }),
     );
     mesh.frustumCulled = false;

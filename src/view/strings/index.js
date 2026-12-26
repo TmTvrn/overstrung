@@ -154,27 +154,37 @@ export class Strings {
     const d = this.rows.data,
       ux = (s.b[0] - s.a[0]) / s.L,
       uz = (s.b[1] - s.a[1]) / s.L,
-      flying = s.mode === 'fly',
       climbA = smooth((s.la - 0.85) / 0.15),
       climbB = smooth((s.lb - 0.85) / 0.15);
     d.fill(0, o, o + this.rows.stride);
+    d[o + ROW.climbA] = climbA;
+    d[o + ROW.climbB] = climbB;
+    this.run(s, q, d, o, ux, uz);
+    for (let i = 0; i < 12; i++) q.last[i] = d[o + ((i / 3) | 0) * 4 + (i % 3)];
+    this.shake(s, q, W, d, o);
+    this.mark(s, q, W, d, o);
+    this.fittings.hook(d, o + ROW.a, -uz, ux, climbA, s.la < 1 ? s.age * 22 : 0);
+    this.fittings.hook(d, o + ROW.b, uz, -ux, climbB, s.lb < 1 ? s.age * 22 : 0);
+    for (let k = 0; k < 3; k++) if (q.sore[k] >= 0) this.fittings.fray(d, o, q, k);
+    return d[o + ROW.hum] > 0.02;
+  }
+  /** The way it runs: from hook to hook, still flying, drawn, or bent by whatever leans on it. */
+  run(s, q, d, o, ux, uz) {
     point(
       d,
       o + ROW.a,
-      lerp(s.o[0], s.a[0], s.la) - ux * OVER * climbA,
+      lerp(s.o[0], s.a[0], s.la) - ux * OVER * d[o + ROW.climbA],
       HEIGHT,
-      lerp(s.o[1], s.a[1], s.la) - uz * OVER * climbA,
+      lerp(s.o[1], s.a[1], s.la) - uz * OVER * d[o + ROW.climbA],
     );
     point(
       d,
       o + ROW.b,
-      lerp(s.o[0], s.b[0], s.lb) + ux * OVER * climbB,
+      lerp(s.o[0], s.b[0], s.lb) + ux * OVER * d[o + ROW.climbB],
       HEIGHT,
-      lerp(s.o[1], s.b[1], s.lb) + uz * OVER * climbB,
+      lerp(s.o[1], s.b[1], s.lb) + uz * OVER * d[o + ROW.climbB],
     );
-    d[o + ROW.climbA] = climbA;
-    d[o + ROW.climbB] = climbB;
-    if (flying) {
+    if (s.mode === 'fly') {
       point(d, o + ROW.m, s.o[0], HEIGHT, s.o[1]);
       point(d, o + ROW.n, s.o[0], HEIGHT, s.o[1]);
       d[o + ROW.round] = 0.05;
@@ -192,16 +202,19 @@ export class Strings {
       point(d, o + ROW.n, x + ux * half, HEIGHT, z + uz * half);
       d[o + ROW.round] = 0.5 - 0.3 * open;
     }
-    for (let i = 0; i < 12; i++) q.last[i] = d[o + ((i / 3) | 0) * 4 + (i % 3)];
+  }
+  /** How it shakes: ringing, drawn to the limit, worn, or torn at the edges. */
+  shake(s, q, W, d, o) {
     // Ringing. Short strings swing less.
-    const wide = flying ? 0 : Math.max(Math.min(0.34, s.amp * 0.3) * clamp(s.L / 9, 0.35, 1), q.armed * ARMED),
+    const wide =
+        s.mode === 'fly' ? 0 : Math.max(Math.min(0.34, s.amp * 0.3) * clamp(s.L / 9, 0.35, 1), q.armed * ARMED),
       worn = s.mode === 'set' ? q.tremble() : 0;
     for (let k = 0; k < q.off.length; k++) d[o + ROW.modes + k] = q.off[k];
     d[o + ROW.modes + 7] += s.pull ** 2 * 0.03 * Math.sin(W.t * 82);
     d[o + ROW.modes + 4] += worn * 0.022 * Math.sin(W.t * 71 + q.phase);
     d[o + ROW.modes + 8] += worn * 0.016 * Math.sin(W.t * 93);
     // Torn at the edges: a toad has been at it, or it is about to howl.
-    const torn = Math.min(1, s.buzz || 0) + (s.howl || 0) ** 2;
+    const torn = tornness(s);
     d[o + ROW.modes + 5] += torn * 0.07 * Math.sin(W.t * 97 + q.phase);
     d[o + ROW.modes + 8] += torn * 0.05 * Math.sin(W.t * 131);
     d[o + ROW.hum] = wide;
@@ -210,22 +223,22 @@ export class Strings {
     d[o + ROW.hum + 3] = smooth(q.together);
     q.round = d[o + ROW.round];
     for (let k = 0; k < 4; k++) q.sway[k] = d[o + ROW.hum + k];
+  }
+  /** What shows of all that on the wire itself: dents, light, sore places, dullness. */
+  mark(s, q, W, d, o) {
     d[o + ROW.dent] = q.dentAt;
     d[o + ROW.dent + 1] = q.dimple();
     d[o + ROW.dent + 2] = 0.5 + q.dentT * 6;
     // Drawn, with something on it, it comes to the boil: more for more, and trembling at the last.
     const load = s.pull * Math.min(5, s.loads || 0) * (0.09 + 0.03 * s.pull * Math.sin(W.t * 38));
-    d[o + ROW.dent + 3] = q.flash + load * this.flashes + 0.35 * torn + q.armed * (0.3 + 0.1 * Math.sin(W.t * 5.5));
+    d[o + ROW.dent + 3] =
+      q.flash + load * this.flashes + 0.35 * tornness(s) + q.armed * (0.3 + 0.1 * Math.sin(W.t * 5.5));
     for (let k = 0; k < 3; k++) d[o + ROW.sore + k] = q.sore[k];
     d[o + ROW.sore + 3] = clamp(q.wear);
     d[o + ROW.fly + 3] = -1;
-    d[o + ROW.body] = flying ? s.la * s.A + s.lb * s.B : s.L;
+    d[o + ROW.body] = s.mode === 'fly' ? s.la * s.A + s.lb * s.B : s.L;
     d[o + ROW.body + 1] = s.old ? 0.62 : 0.4 * clamp(q.wear);
     d[o + ROW.body + 2] = 0.55;
-    this.fittings.hook(d, o + ROW.a, -uz, ux, climbA, s.la < 1 ? s.age * 22 : 0);
-    this.fittings.hook(d, o + ROW.b, uz, -ux, climbB, s.lb < 1 ? s.age * 22 : 0);
-    for (let k = 0; k < 3; k++) if (q.sore[k] >= 0) this.fittings.fray(d, o, q, k);
-    return wide > 0.02;
   }
   /** Each leg runs to a hand; between the hands the wire is flat, and what you caught sits on it. */
   held(s, d, o, ux, uz) {
@@ -297,6 +310,7 @@ function point(d, o, x, y, z) {
   d[o + 1] = y;
   d[o + 2] = z;
 }
+const tornness = s => Math.min(1, s.buzz || 0) + (s.howl || 0) ** 2;
 function find(list, id) {
   for (const s of list) if (s.id === id) return s;
   return null;
