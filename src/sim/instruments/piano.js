@@ -1,6 +1,17 @@
 // Five stops inside the piano. Each brings one new thing in alone, lets you learn it, then mixes it with what you know.
 // What they teach together is the trap: the thimbles show it, the marble tries it, the pincushion needs it, the scissors cut it.
 import { marbles } from '../marbles.js';
+import { marble } from '../enemies/piano/marble.js';
+import { key } from '../enemies/piano/key.js';
+import { metronome } from '../enemies/piano/metronome.js';
+import { cushion } from '../enemies/piano/pincushion.js';
+import { bunny } from '../enemies/piano/bunny.js';
+import { moth } from '../enemies/piano/moth.js';
+import { cymbal } from '../enemies/piano/cymbal.js';
+import { mother } from '../enemies/piano/mother.js';
+import { scissors } from '../enemies/piano/scissors.js';
+import { thimble } from '../enemies/piano/thimble.js';
+import { bobbin, fork, bell } from '../enemies/piano/workbench.js';
 
 const FIRST = { kind: 'thimble', x: -9, z: -3.5, dazed: 8 }; // seconds before it will spit
 
@@ -12,6 +23,15 @@ const WING = { kind: 'cymbal', x: 10.6, z: -3 };
 
 export const piano = {
   champions: { captain: 'thimble', conductor: 'fork', shears: 'scissors' },
+  // Each is one idea about string:
+  //   thimble  shot worth catching                 marble    a cannonball, if you are holding when it arrives
+  //   cushion  nothing but a trap will do          scissors  the end of your best string
+  //   metronome  all of it, on the beat            key       its key, which has to be caught
+  //   bunny    two of it for every shot, and none for a trap
+  //   moth     eats the string you leave standing
+  //   cymbal   a crash that any string will stop
+  //   mother   eats her young to grow back, unless a string stands between them
+  enemies: { thimble, marble, cushion, scissors, metronome, key, bobbin, fork, bell, bunny, moth, cymbal, mother },
   waves: [
     // Soundboard. The first straight lane gives way to a diagonal bank.
     { name: 'Thimbles', groups: [[FIRST], ['thimble'], ['thimble', 'thimble']] },
