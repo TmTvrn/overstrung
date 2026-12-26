@@ -50,7 +50,7 @@ export class Tide {
     geometry.setAttribute('lane', this.lane);
     geometry.setIndex(index);
     this.sea = new THREE.Vector4();
-    const mesh = new THREE.Mesh(
+    const mesh = (this.mesh = new THREE.Mesh(
       geometry,
       new THREE.ShaderMaterial({
         name: 'tide',
@@ -59,10 +59,10 @@ export class Tide {
         fragmentShader: FRAGMENT,
         ...LAID_OVER,
       }),
-    );
+    ));
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
-    scene.add(mesh); // at no strength it stays in the scene, so that its shader is made before the curtain
+    scene.add(mesh);
   }
   begin() {
     this.sea.z = 0;
@@ -86,8 +86,11 @@ export class Tide {
     }
     this.lane.needsUpdate = true;
   }
-  flush() {}
+  flush() {
+    this.mesh.visible = this.sea.z > 0;
+  }
   clear() {
     this.sea.z = 0;
+    this.flush();
   }
 }

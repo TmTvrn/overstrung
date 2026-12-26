@@ -76,10 +76,10 @@ export class Shocks {
     stop.needsUpdate = true;
   }
   flush() {
-    // An unused one stays in the scene at no strength, so that its shader is made before the curtain and never in play.
-    for (let i = 0; i < AT_ONCE; i++) if (i >= this.used) this.rings[i].where.w = 0;
+    for (let i = 0; i < AT_ONCE; i++) this.rings[i].mesh.visible = i < this.used;
   }
   clear() {
     this.used = 0;
+    this.flush();
   }
 }
