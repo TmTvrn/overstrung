@@ -1,10 +1,10 @@
 // What the bot has to know to play here. The shape of this is in ./index.js.
-import { figureAt } from '../../../sim/enemies/skates.js';
+import { figureAt } from '../../../sim/enemies/fiddle/skates.js';
 import { hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../../sim/geometry.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
-import { DOME } from '../../../sim/enemies/globe.js';
-import { weightAt } from '../../../sim/enemies/cuckoo.js';
+import { DOME } from '../../../sim/enemies/fiddle/globe.js';
+import { weightAt } from '../../../sim/enemies/fiddle/cuckoo.js';
 
 const SPOT = createSpot();
 const noticed = (W, M, f) => Math.floor(f.born * 7 + W.t / 3) % 10 >= M.lapse * 10;

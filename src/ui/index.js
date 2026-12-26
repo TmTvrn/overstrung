@@ -25,7 +25,7 @@ import { Pause } from './menus/pause.js';
 import { Road } from './menus/road.js';
 import { EtudeDone, Etudes } from './menus/etudes.js';
 import { EtudeStrip } from './hud/etude.js';
-import { ETUDES, PIECES } from './etudes-text.js';
+import { ETUDES, PIECES } from './words/etudes.js';
 import { cameTo, etudeOf } from '../sim/etudes/index.js';
 import { FINISHES } from '../shared/finishes.js';
 import { starsIn } from './star.js';
@@ -33,8 +33,8 @@ import { Tags } from './hud/tags.js';
 import { Options } from './menus/options.js';
 import { HowToPlay } from './menus/how-to-play.js';
 import { Results, clock, runOf } from './menus/results.js';
-import { inputNames } from './input-names.js';
-import { TEXT, fillIn } from './text.js';
+import { inputNames } from './words/input-names.js';
+import { TEXT, fillIn } from './words/index.js';
 
 const NAMED = 2; // seconds a wave's name stays,
 const PIECE_NAMED = 1.2; // and an étude's: whoever you are up against is under it

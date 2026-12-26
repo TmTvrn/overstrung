@@ -1,6 +1,6 @@
 /** Six engravings, as in the back of an instruction book. */
 import { createElement, createSvg } from '../dom.js';
-import { TEXT, fillIn } from '../text.js';
+import { TEXT, fillIn } from '../words/index.js';
 
 const words = TEXT.how;
 const reel = (x, y, turn = 0) =>

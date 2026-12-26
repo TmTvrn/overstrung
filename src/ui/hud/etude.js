@@ -1,9 +1,9 @@
 /** What an étude shows while it is played: its name, what it is after, what there is only so much of, and which of its stars can still be had. Lost,
     it says why in three words, and which button has another go. */
-import { ETUDES, FACTS, PIECES, whyOf } from '../etudes-text.js';
+import { ETUDES, FACTS, PIECES, whyOf } from '../words/etudes.js';
 import { inReach } from '../../sim/etudes/index.js';
 import { createElement } from '../dom.js';
-import { fillIn } from '../text.js';
+import { fillIn } from '../words/index.js';
 import { GoldLettering } from './lettering.js';
 import { printStars } from '../star.js';
 

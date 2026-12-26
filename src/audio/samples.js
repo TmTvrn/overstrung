@@ -1,7 +1,7 @@
 /** The recordings, once per sample rate. A live game starts them in a worker and plays whatever has arrived; the tools ask for
     everything at once. Buffers are shared between contexts, so a second Audio costs nothing. */
 import { ABROAD, MANIFEST, WIRE, FELT } from './synthesis/manifest.js';
-import { TAKE_LIMITS } from './priority-one.js';
+import { TAKE_LIMITS } from './takes.js';
 
 const banks = new Map();
 

@@ -10,7 +10,7 @@ These files are available under [CC0 1.0 Universal](https://creativecommons.org/
 
 ## Six game effects
 
-The [comparison pack](computed.osp) contains one prepared take per effect. To audition the pack in the game, [start a local server](../docs/priority-one-review.md), open `?reviewP1`, choose **Load CC0 effects** and press **Play pack**. Normal gameplay stays unchanged.
+The [comparison pack](computed.osp) contains one prepared take per effect. To audition the pack in the game, [start a local server](../docs/recorded-takes.md), open `?reviewP1`, choose **Load CC0 effects** and press **Play pack**. Normal gameplay stays unchanged.
 
 | WAV | What to listen for |
 | --- | --- |

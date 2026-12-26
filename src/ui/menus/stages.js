@@ -3,7 +3,7 @@ import { INSTRUMENTS, STOP_LENGTH, firstStop } from '../../shared/tour.js';
 import { encoreRecord } from '../records.js';
 import { createElement } from '../dom.js';
 import { Action, Tabs } from './menu-items.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { RANKS, medal } from '../medals.js';
 import { clock } from './results.js';
 import { goal, lost } from './album.js';

@@ -1,17 +1,17 @@
 /** What is seen of Japan besides its photographs. The shape of this is in ./index.js. */
 import * as THREE from 'three';
-import { Daruma } from '../characters/daruma.js';
-import { darumaDoll } from '../characters/daruma-model.js';
-import { Fan } from '../characters/fan.js';
-import { foldingFan } from '../characters/fan-model.js';
-import { Kasa } from '../characters/kasa.js';
-import { umbrella } from '../characters/kasa-model.js';
-import { Lantern } from '../characters/lantern.js';
-import { paperLantern } from '../characters/lantern-model.js';
-import { Lion } from '../characters/lion.js';
-import { lionHead } from '../characters/lion-model.js';
-import { Top } from '../characters/top.js';
-import { spinningTop } from '../characters/top-model.js';
+import { Daruma } from '../characters/shamisen/daruma.js';
+import { darumaDoll } from '../characters/shamisen/daruma-model.js';
+import { Fan } from '../characters/shamisen/fan.js';
+import { foldingFan } from '../characters/shamisen/fan-model.js';
+import { Kasa } from '../characters/shamisen/kasa.js';
+import { umbrella } from '../characters/shamisen/kasa-model.js';
+import { Lantern } from '../characters/shamisen/lantern.js';
+import { paperLantern } from '../characters/shamisen/lantern-model.js';
+import { Lion } from '../characters/shamisen/lion.js';
+import { lionHead } from '../characters/shamisen/lion-model.js';
+import { Top } from '../characters/shamisen/top.js';
+import { spinningTop } from '../characters/shamisen/top-model.js';
 import { BRASS, GLASS } from '../effects/colours.js';
 import { drop, ember, jingle, star } from '../effects/ammo.js';
 

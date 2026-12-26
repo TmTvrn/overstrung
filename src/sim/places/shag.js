@@ -3,8 +3,8 @@
 // would like to bite you too; go through it at a dash and it has gone to earth. With no wire near, it takes the nearest body. Don't be that.
 import { depthInside } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
-import { spill } from '../enemies/amp.js';
-import { crackle } from '../enemies/jelly.js';
+import { spill } from '../enemies/hollow/amp.js';
+import { crackle } from '../enemies/ukulele/jelly.js';
 import { nearestOnString } from '../strings/wire.js';
 import { light, stands, strike, strikeYou } from './bodies.js';
 

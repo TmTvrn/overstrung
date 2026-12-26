@@ -1,6 +1,6 @@
 /** Who is who, while they take their bow: a name at each one's feet, and when everybody has been, the name of the thing itself. */
 import { createElement, Fade } from '../dom.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 
 const MOST = 4; // in a line
 const FEET = 2.3; // units in front of where they stand

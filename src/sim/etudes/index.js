@@ -12,7 +12,7 @@
 //   set(W)          a last touch before it begins; turn(W, facts), one every tick
 import { useFloor } from '../../shared/arena.js';
 import { createPlayer } from '../player.js';
-import { leave } from '../enemies/coconut.js';
+import { leave } from '../enemies/ukulele/coconut.js';
 import { spawnEnemy } from '../enemies/spawn.js';
 import { findSpaces } from '../strings/chords.js';
 import { DT, LEVELS } from '../tuning.js';

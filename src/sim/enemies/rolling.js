@@ -1,7 +1,7 @@
 // For whatever comes at you rolling, sliding or spinning: it meets walls and wires as the marble does, and hurts to be in the way of.
 import { hurtPlayer } from '../combat.js';
 import { hyp } from '../../shared/math.js';
-import { bounceMarble, marbleMeetsString, offWire } from './marble.js';
+import { bounceMarble, marbleMeetsString, offWire } from './piano/marble.js';
 
 const SHOVE = 0.4; // it bounces off you as well
 

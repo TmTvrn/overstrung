@@ -1,8 +1,8 @@
 /** A rest in the music. */
 import { createElement } from '../dom.js';
 import { Action } from './menu-items.js';
-import { TEXT } from '../text.js';
-import { ETUDES } from '../etudes-text.js';
+import { TEXT } from '../words/index.js';
+import { ETUDES } from '../words/etudes.js';
 
 const words = TEXT.pause;
 

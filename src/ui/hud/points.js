@@ -3,7 +3,7 @@
 import { clamp, smooth } from '../../shared/math.js';
 import { depthInside } from '../../shared/arena.js';
 import { createElement } from '../dom.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { across, down } from './perspective.js';
 
 const MOST = 8;

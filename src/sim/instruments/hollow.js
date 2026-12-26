@@ -3,12 +3,12 @@
 // What the first two nights taught about standing wire, this one takes back: glass breaks it, a jack lays its own, a toad makes it buzz,
 // and the Amp at the end of it all feeds on it.
 import { marbles } from '../marbles.js';
-import { valve } from '../enemies/valve.js';
-import { dice } from '../enemies/dice.js';
-import { jack } from '../enemies/jack.js';
-import { wah } from '../enemies/wah.js';
-import { fuzz } from '../enemies/fuzz.js';
-import { amp } from '../enemies/amp.js';
+import { valve } from '../enemies/hollow/valve.js';
+import { dice } from '../enemies/hollow/dice.js';
+import { jack } from '../enemies/hollow/jack.js';
+import { wah } from '../enemies/hollow/wah.js';
+import { fuzz } from '../enemies/hollow/fuzz.js';
+import { amp } from '../enemies/hollow/amp.js';
 
 const HORN = { kind: 'valve', x: 11, z: 2 };
 const LEFT = { kind: 'dice', x: -4, z: -2 };

@@ -1,7 +1,7 @@
 /** The paper tags on the three parts that lie on the road: what each is called, and what it does. They stay where the parts are, whatever the
     camera does, and the one you are walking up to comes forward. */
 import { createElement, Fade } from '../dom.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 
 const BELOW = 1.55; // units toward you from the middle of the part to the top of its tag
 const FROM = 4.2; // units off, and it begins to come forward

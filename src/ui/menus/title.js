@@ -3,7 +3,7 @@ import { GoldLettering, layOnFloor } from '../hud/lettering.js';
 import { createElement, Fade } from '../dom.js';
 import { Menu } from './menu.js';
 import { Action, Choice } from './menu-items.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { tourRecord } from '../records.js';
 import { clock } from './results.js';
 import { INSTRUMENTS, startOf } from '../../shared/tour.js';

@@ -45,13 +45,13 @@ From the second stop on, losing offers an area retry with fresh health and score
 
 **The Road** opens when the piano is won. Nine stops drawn from every instrument, a different nine each time, with creatures who have never met before. After each stop three brass parts lie on the floor. Walk over one and it is on your reel until the run ends: wires that go bang when they break, a dash that leaves a wire behind it, sixteen more. One of the five great ones waits at the ninth stop. Beat it and you may go round again, harder, with everything you wear. Today’s road is the same for everybody.
 
-**[Listen to the CC0 audio](audio/README.md)**. Download the game effects, compare the wire models or [play the six-effect pack](docs/priority-one-review.md) in a seeded encounter.
+**[Listen to the CC0 audio](audio/README.md)**. Download the game effects, compare the wire models or [play the six-effect pack](docs/recorded-takes.md) in a seeded encounter.
 
 ## How it is made
 
 - **Rules** (`src/sim`): plain data at 60 ticks a second, seeded, no graphics.
 - **Room** (`blender/room.py`): modelled in Blender from code and path traced from exactly where the game's camera stands. The renderer projects that photograph back onto the same geometry, so live wire, metal and shadow sit inside it.
-- **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`. The Bobbin, Fork and Bell use procedural rigs in `src/view/characters/workbench-models.js`.
+- **Characters** (`blender/characters.py`): modelled from code, with paint, wear and dents packed into `assets/`. The Bobbin, Fork and Bell use procedural rigs in `src/view/characters/piano/workbench-model.js`.
 - **Picture** (`src/view`): three.js. **Sound** (`src/audio`): every string, knock and note is synthesized. The wires you play are worked out live as steel under tension (`src/audio/physical`): where you hold one, how far you draw it and what hits it all change what you hear. String length sets pitch, all in D minor.
 
 Normal play uses the bundled artwork and computes the sounds. The optional listening studies include CC0 instrument samples. [`docs/architecture.md`](docs/architecture.md) has the map of the code, the rules, and the shape of the state; [`blender/README.md`](blender/README.md) says how the art is made.

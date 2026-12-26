@@ -1,12 +1,12 @@
 // Japan, in three places. The drum has a room in each corner, and sends you tops, and then something that can't be kept down. The plectrum is one long
 // funnel, for wind and umbrellas to blow about in. The theatre has a walkway to be cornered in, lanterns to come down on it, and the Lion.
 import { marbles } from '../marbles.js';
-import { daruma } from '../enemies/daruma.js';
-import { fan } from '../enemies/fan.js';
-import { kasa } from '../enemies/kasa.js';
-import { lantern } from '../enemies/lantern.js';
-import { lion } from '../enemies/lion.js';
-import { top } from '../enemies/top.js';
+import { daruma } from '../enemies/shamisen/daruma.js';
+import { fan } from '../enemies/shamisen/fan.js';
+import { kasa } from '../enemies/shamisen/kasa.js';
+import { lantern } from '../enemies/shamisen/lantern.js';
+import { lion } from '../enemies/shamisen/lion.js';
+import { top } from '../enemies/shamisen/top.js';
 
 /** Whoever comes first to a new floor stands where its walls would hold it, so the first thing you see there is a door to string. */
 const CORNER = { kind: 'top', x: 10.6, z: -4.6 };

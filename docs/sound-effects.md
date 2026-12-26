@@ -75,4 +75,4 @@ Verdict per row: the take, or *keep the present one*, with a sentence why.
 
 ## Putting them in
 
-Same names, same events, same levels and the same dice, so only the source of the buffer changes (`samples.js`). The computed sound stays as the fallback for any file that is missing or not yet loaded. Match each to the loudness of what it replaces. `npm test` passes; `tests/wires.mjs` still finds both engines making the same choices. Then the README's "no samples" line is corrected, and says where these came from.
+Same names, same events, same levels and the same dice, so only the source of the buffer changes (`samples.js`). The computed sound stays as the fallback for any file that is missing or not yet loaded. Match each to the loudness of what it replaces. `npm test` passes; `tests/sound/wires.mjs` still finds both engines making the same choices. Then the README's "no samples" line is corrected, and says where these came from.

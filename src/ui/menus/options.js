@@ -2,8 +2,8 @@
 import { createElement } from '../dom.js';
 import { Action, Choice, Slider, Tabs, KeyBinding } from './menu-items.js';
 import { DEFAULT_KEYS } from '../../shared/default-keys.js';
-import { TEXT, fillIn } from '../text.js';
-import { keyName } from '../input-names.js';
+import { TEXT, fillIn } from '../words/index.js';
+import { keyName } from '../words/input-names.js';
 
 const words = TEXT.options;
 const list = named => Object.entries(named);

@@ -2,7 +2,7 @@
 // way, and everything in its way goes with it. It is a plectrum, though: whichever of your wires are made fast along that edge, it plays, and a wire
 // that is played spits lead at whoever is nearest. Leave it some.
 import { clamp, lerp, smooth } from '../../shared/math.js';
-import { flip } from '../enemies/kasa.js';
+import { flip } from '../enemies/shamisen/kasa.js';
 import { strum } from '../road/fittings.js';
 import { DT } from '../tuning.js';
 import { light, sound, stands, strike, strikeYou } from './bodies.js';

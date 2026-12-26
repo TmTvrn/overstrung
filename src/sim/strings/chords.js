@@ -9,7 +9,7 @@ import { DT, TUNE } from '../tuning.js';
 import { trapTrick } from '../tricks.js';
 import { trapSize } from '../charms.js';
 import { stringOf, closesOff, dropString } from './wire.js';
-import { confineMarble } from '../enemies/marble.js';
+import { confineMarble } from '../enemies/piano/marble.js';
 import { emptyShare } from '../territory.js';
 
 const FENCES = 5; // up to four wires separating five marbles, plus a fresh cut

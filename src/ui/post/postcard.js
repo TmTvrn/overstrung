@@ -3,7 +3,7 @@
 import { createElement } from '../dom.js';
 import { INSTRUMENTS, TOUR } from '../../shared/tour.js';
 import { handwriting } from './handwriting.js';
-import { CARDS, MARKS } from './words.js';
+import { CARDS, MARKS } from '../words/postcards.js';
 
 const LINE = 150; // units of handwriting across the foot of the card
 const photo = id => new URL(`../../../assets/${id === 'soundboard' ? 'set' : id}.webp`, import.meta.url).href;

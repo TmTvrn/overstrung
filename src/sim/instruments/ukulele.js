@@ -1,13 +1,13 @@
 // Three stops on a beach. Koa has two round ends and a waist, and brings what runs on wire and what rolls into walls. Pegs has bays, and brings
 // what hides. The Soundhole has no corners at all: there you make your own. What they teach together is that the trap can come first.
 import { marbles } from '../marbles.js';
-import { coconut, husk } from '../enemies/coconut.js';
-import { conch } from '../enemies/conch.js';
-import { gecko } from '../enemies/gecko.js';
-import { hermit } from '../enemies/hermit.js';
-import { jelly } from '../enemies/jelly.js';
-import { octopus } from '../enemies/octopus.js';
-import { puffer } from '../enemies/puffer.js';
+import { coconut, husk } from '../enemies/ukulele/coconut.js';
+import { conch } from '../enemies/ukulele/conch.js';
+import { gecko } from '../enemies/ukulele/gecko.js';
+import { hermit } from '../enemies/ukulele/hermit.js';
+import { jelly } from '../enemies/ukulele/jelly.js';
+import { octopus } from '../enemies/ukulele/octopus.js';
+import { puffer } from '../enemies/ukulele/puffer.js';
 
 /** Whoever is new comes alone, and lands where the floor itself makes the lesson. */
 const SMALL_END = { kind: 'gecko', x: 9.6, z: -1.5 }; // one string across the narrow end, and it is in

@@ -2,14 +2,14 @@
 // do the teaching. What was always sure until now isn't: a soldier bites your wire, a mitten throws back what you throw, and ice takes your feet.
 // But a rattled soldier, a mitten that has missed and a man without his head have all been put there for you.
 import { marbles } from '../marbles.js';
-import { nutcracker } from '../enemies/nutcracker.js';
-import { mitten } from '../enemies/mitten.js';
-import { icicle } from '../enemies/icicle.js';
-import { snowman } from '../enemies/snowman.js';
-import { globe } from '../enemies/globe.js';
-import { skates } from '../enemies/skates.js';
-import { cuckoo } from '../enemies/cuckoo.js';
-import { bird } from '../enemies/bird.js';
+import { nutcracker } from '../enemies/fiddle/nutcracker.js';
+import { mitten } from '../enemies/fiddle/mitten.js';
+import { icicle } from '../enemies/fiddle/icicle.js';
+import { snowman } from '../enemies/fiddle/snowman.js';
+import { globe } from '../enemies/fiddle/globe.js';
+import { skates } from '../enemies/fiddle/skates.js';
+import { cuckoo } from '../enemies/fiddle/cuckoo.js';
+import { bird } from '../enemies/fiddle/bird.js';
 
 const NECK = { kind: 'nutcracker', x: 10, z: -1 };
 const PAIR = { kind: 'mitten', x: -7, z: -1 };

@@ -4,7 +4,7 @@ import { roadRecord } from '../records.js';
 import { createElement } from '../dom.js';
 import { Action, Choice } from './menu-items.js';
 import { printFitting } from './fitting-print.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 
 const words = TEXT.road;
 /** The day where you are, as a number: 20261226. It is the seed of the road everybody has today. */

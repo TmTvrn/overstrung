@@ -69,12 +69,12 @@ tests/  tools/  vendor/
 |---|---|
 | change how it feels | `sim/tuning.js` |
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
-| add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/text.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/show.mjs` says what is missing |
-| add a stop | besides its set: a card in `ui/post/words.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
-| change what a floor does | its file in `sim/places/` and in `view/places/`; its sounds in `audio/instruments/places.js`, its hint in `ui/hud/places.js`, and how the bot copes in `dev/bot/places.js`. `node tests/places.mjs` |
+| add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/words/index.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/rules/show.mjs` says what is missing |
+| add a stop | besides its set: a card in `ui/words/postcards.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
+| change what a floor does | its file in `sim/places/` and in `view/places/`; its sounds in `audio/instruments/places.js`, its hint in `ui/instruments/places.js`, and how the bot copes in `dev/bot/places.js`. `node tests/rules/places.mjs` |
 | add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
 | add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, a line in `LOOK` in `view/areas.js`, and its id in `shared/tour.js` |
-| change a word | `ui/text.js` |
+| change a word | `ui/words/index.js` |
 | lay out anything you read or press | [`docs/design.md`](design.md) first, then `ui/styles/scale.css` |
 | move something for show | read `motion.calm` in `ui/calm.js`: some players have asked for less |
 | add a setting | `game/settings.js`, then a line in `ui/menus/options.js` |
@@ -106,7 +106,7 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 ## The tour
 Five instruments, each in its own part of the world and a night of its own: the piano in a workshop (5 stops), a ukulele on a beach, a shamisen in Japan, a hollow body guitar in a van, a fiddle in a snowed-in cabin (3 each). `shared/instruments/<name>.js` has a night's stops, their outlines and its bosses; `shared/tour.js` strings them together, and wave numbers run on from one to the next. Beat a boss and the next is open.
 
-What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, score), `ui/instruments` (words, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/tour.mjs` watches that.
+What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, score), `ui/instruments` (words, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/rules/tour.mjs` watches that.
 
 `ROAD` in `sim/tuning.js` is how much harder each is than the piano: shorter warnings, shorter rests, faster lead. The string voices are in `audio/physical/tones.js`: one engine, and four sets of numbers for steel, nylon, silk and a pickup. A bot of .85 should win a night about nine times in ten, and one of .35 between a third and two thirds.
 
@@ -126,14 +126,14 @@ Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced e
 ## The road
 The other way to play, open once the piano is won. `createWorld({ road: true })` draws nine stops from every instrument, with their own chance (`drawRoad` in `src/sim/road/index.js`), and keeps them in `W.road`: `stops`, the `bill` of encounters, which `stop` you are at, the `order` you picked your parts up in, and the `parts` lying there to choose from. On the tour `W.road` is null and `W.fittings` is empty, and nothing in `sim/road/` runs.
 
-`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/road.mjs`, which won't pass without all of them.
+`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/rules/road.mjs`, which won't pass without all of them.
 
 After a win `nextLap(W)` is what to pass as `road` for another lap. Today's road is an ordinary one whose seed is the date; the rules never look at a clock.
 
 ## The études
-Eight little pieces to an instrument, each about one thing, open once you have been to that instrument. `createWorld({ etude: id })` puts everybody in their places and keeps the going in `W.etude`; without it nothing in `sim/etudes/` runs. A piece is one entry in its instrument's file: where, who, `goal`, `most` (more than that and it is over), and what the second star and the third want, all in facts that `facts.js` counts from the events. The words are in `ui/etudes-text.js`. Stars are kept a bit each, so they add up from one go to another, and buy finishes for the reel (`shared/finishes.js`, a coat in the character shader and nothing else).
+Eight little pieces to an instrument, each about one thing, open once you have been to that instrument. `createWorld({ etude: id })` puts everybody in their places and keeps the going in `W.etude`; without it nothing in `sim/etudes/` runs. A piece is one entry in its instrument's file: where, who, `goal`, `most` (more than that and it is over), and what the second star and the third want, all in facts that `facts.js` counts from the events. The words are in `ui/words/etudes.js`. Stars are kept a bit each, so they add up from one go to another, and buy finishes for the reel (`shared/finishes.js`, a coat in the character shader and nothing else).
 
-Another go is a new world with the same seed, straight away: `session.play` lets go of the trigger but not of the feet, and `AudioEngine.again` leaves the score alone. `game/composer/` has a performance of each. The tests use it to prove a piece can be done, and the game loads it when you ask to hear one played. To add a piece: an entry, its words, a performance, and `tests/etudes.mjs`, which won't pass without all of them.
+Another go is a new world with the same seed, straight away: `session.play` lets go of the trigger but not of the feet, and `AudioEngine.again` leaves the score alone. `game/composer/` has a performance of each. The tests use it to prove a piece can be done, and the game loads it when you ask to hear one played. To add a piece: an entry, its words, a performance, and `tests/rules/etudes.mjs`, which won't pass without all of them.
 
 ## The world
 An old concert grand, lid up, half restrung, at night in a restorer's workshop. One warm work lamp from the upper left, cold window light from behind right. Seen from a thumb's height scaled up: gilded cast iron, amber spruce with real grain, moth-eaten crimson felt, copper-wound bass strings, blued steel pins, brass, black lacquer, a century of dust.
@@ -249,6 +249,6 @@ The picture comes first: a saving anyone could see is not a saving.
 - One idea a module, about 80 to 300 lines. Names say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line.
 - Nothing in a per-frame path makes rubbish: no closures, spreads, `map`/`filter`/`find` chains, temporary vectors, template strings or `Math.hypot`. Pools, typed arrays, module-level scratch, plain loops. Elsewhere, write whatever reads best.
 - No new dependencies. Formatted by Prettier with `.prettierrc.json`.
-- `node tests/wires.mjs` after touching the sound of the wires: that one of the two voices always speaks, and never both. `tools/render-audio.mjs` writes a run to a file with either, `--strings live` or `classic`, and `--alone` without the music.
-- `node tests/fuzz.mjs` plays badly on purpose, on every wave, road, étude and encore: nobody off the floor, no number that isn't one, no list that grows for ever. Give it 6000 ticks after touching a creature or a floor.
-- `node tests/replay.mjs` after touching the rules: thirty whole games, tick for tick. If it changes and you didn't mean it to, you broke something.
+- `node tests/sound/wires.mjs` after touching the sound of the wires: that one of the two voices always speaks, and never both. `tools/render-audio.mjs` writes a run to a file with either, `--strings live` or `classic`, and `--alone` without the music.
+- `node tests/rules/fuzz.mjs` plays badly on purpose, on every wave, road, étude and encore: nobody off the floor, no number that isn't one, no list that grows for ever. Give it 6000 ticks after touching a creature or a floor.
+- `node tests/replay/replay.mjs` after touching the rules: thirty whole games, tick for tick. If it changes and you didn't mean it to, you broke something.

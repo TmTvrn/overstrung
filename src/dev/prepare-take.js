@@ -1,5 +1,5 @@
 /** Shared by the blind listening page and OSP1 packer. Input is decoded mono at 48 kHz. */
-import { measure } from '../audio/physical/lab/level.js';
+import { measure } from './level.js';
 import { MANIFEST } from '../audio/synthesis/manifest.js';
 
 export const rate = 48000;

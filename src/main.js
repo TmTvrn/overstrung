@@ -134,7 +134,7 @@ if (filming) {
   await stage.areas.travel(Number(ask.get('instrument')) || 0); // a film can't be kept waiting for one
   window.film = createHarness({ session, stage, ui, fit });
 } else {
-  const review = ask.has('reviewP1') && local ? (await import('./dev/priority-one.js')).review(session) : null;
+  const review = ask.has('reviewP1') && local ? (await import('./dev/review-takes.js')).review(session) : null;
   const loop = new GameLoop(
     () => session.paused || session.tick(review?.()),
     (k, dt) => {

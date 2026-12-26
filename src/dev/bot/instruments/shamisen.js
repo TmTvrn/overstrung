@@ -1,7 +1,7 @@
 // What the bot has to know to play here. The shape of this is in ./index.js.
 import { hyp, turn } from '../../../shared/math.js';
 import { onFloor } from '../../../shared/arena.js';
-import { inGale } from '../../../sim/enemies/fan.js';
+import { inGale } from '../../../sim/enemies/shamisen/fan.js';
 import { TUNE } from '../../../sim/tuning.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
 import { clear, coming } from '../planning.js';

@@ -2,20 +2,20 @@
 import { Color } from 'three';
 import { STREAK } from '../effects/sprites.js';
 import { GLASS } from '../effects/colours.js';
-import { Coconut, Husk } from '../characters/coconut.js';
-import { bowlShape, coconutModel, huskModel, inkShape } from '../characters/coconut-model.js';
-import { Conch } from '../characters/conch.js';
-import { conchModel } from '../characters/conch-model.js';
-import { Gecko } from '../characters/gecko.js';
-import { geckoModel, tailShape } from '../characters/gecko-model.js';
-import { Hermit } from '../characters/hermit.js';
-import { hermitModel, shellShape } from '../characters/hermit-model.js';
-import { Jelly } from '../characters/jelly.js';
-import { jellyModel } from '../characters/jelly-model.js';
-import { Octopus } from '../characters/octopus.js';
-import { octopusModel } from '../characters/octopus-model.js';
-import { Puffer } from '../characters/puffer.js';
-import { pufferModel } from '../characters/puffer-model.js';
+import { Coconut, Husk } from '../characters/ukulele/coconut.js';
+import { bowlShape, coconutModel, huskModel, inkShape } from '../characters/ukulele/coconut-model.js';
+import { Conch } from '../characters/ukulele/conch.js';
+import { conchModel } from '../characters/ukulele/conch-model.js';
+import { Gecko } from '../characters/ukulele/gecko.js';
+import { geckoModel, tailShape } from '../characters/ukulele/gecko-model.js';
+import { Hermit } from '../characters/ukulele/hermit.js';
+import { hermitModel, shellShape } from '../characters/ukulele/hermit-model.js';
+import { Jelly } from '../characters/ukulele/jelly.js';
+import { jellyModel } from '../characters/ukulele/jelly-model.js';
+import { Octopus } from '../characters/ukulele/octopus.js';
+import { octopusModel } from '../characters/ukulele/octopus-model.js';
+import { Puffer } from '../characters/ukulele/puffer.js';
+import { pufferModel } from '../characters/ukulele/puffer-model.js';
 
 const of = (...names) => names.map(c => new Color(c));
 const HUSK = of('#6b3d1e', '#fff6e6'),

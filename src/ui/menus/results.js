@@ -3,7 +3,7 @@ import { createElement } from '../dom.js';
 import { INSTRUMENTS, STOP_LENGTH, TOUR, startOf, stopAt } from '../../shared/tour.js';
 import { printFitting } from './fitting-print.js';
 import { Action } from './menu-items.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { medal } from '../medals.js';
 
 const words = TEXT.results;

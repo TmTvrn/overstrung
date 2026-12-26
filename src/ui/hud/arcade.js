@@ -1,5 +1,5 @@
 import { createElement } from '../dom.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { AMMO } from '../instruments/index.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 

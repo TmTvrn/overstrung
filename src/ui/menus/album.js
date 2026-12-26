@@ -3,7 +3,7 @@ import { STOP_LENGTH, TOUR } from '../../shared/tour.js';
 import { createElement } from '../dom.js';
 import { PAR, RANKS, medal } from '../medals.js';
 import { postcard } from '../post/postcard.js';
-import { TEXT } from '../text.js';
+import { TEXT } from '../words/index.js';
 import { Action } from './menu-items.js';
 import { clock } from './results.js';
 

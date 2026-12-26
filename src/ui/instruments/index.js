@@ -8,7 +8,7 @@ import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
 import { fiddle } from './fiddle.js';
-import { places } from '../hud/places.js';
+import { places } from './places.js';
 
 export const ABROAD = [ukulele, shamisen, hollow, fiddle];
 export const AMMO = Object.assign({}, places.ammo, ...ABROAD.map(one => one.ammo));

@@ -3,9 +3,9 @@
 import { BOOKS } from '../../sim/etudes/index.js';
 import { FINISHES, finishOf } from '../../shared/finishes.js';
 import { INSTRUMENTS } from '../../shared/tour.js';
-import { ETUDES, PIECES } from '../etudes-text.js';
+import { ETUDES, PIECES } from '../words/etudes.js';
 import { createElement } from '../dom.js';
-import { TEXT, fillIn } from '../text.js';
+import { TEXT, fillIn } from '../words/index.js';
 import { printReel } from './reel-print.js';
 import { printStars } from '../star.js';
 import { Action, Choice, Tabs } from './menu-items.js';

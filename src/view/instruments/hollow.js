@@ -3,18 +3,18 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { GLASS, BRASS } from '../effects/colours.js';
 import { GLEAM } from '../effects/sprites.js';
-import { Amp } from '../characters/amp.js';
-import { combo } from '../characters/amp-model.js';
-import { Dice } from '../characters/dice.js';
-import { fuzzyDie } from '../characters/dice-model.js';
-import { Fuzz } from '../characters/fuzz.js';
-import { pileShape, stompToad } from '../characters/fuzz-model.js';
-import { Jack } from '../characters/jack.js';
-import { plug } from '../characters/jack-model.js';
-import { Valve } from '../characters/valve.js';
-import { glassValve } from '../characters/valve-model.js';
-import { Wah } from '../characters/wah.js';
-import { rocker } from '../characters/wah-model.js';
+import { Amp } from '../characters/hollow/amp.js';
+import { combo } from '../characters/hollow/amp-model.js';
+import { Dice } from '../characters/hollow/dice.js';
+import { fuzzyDie } from '../characters/hollow/dice-model.js';
+import { Fuzz } from '../characters/hollow/fuzz.js';
+import { pileShape, stompToad } from '../characters/hollow/fuzz-model.js';
+import { Jack } from '../characters/hollow/jack.js';
+import { plug } from '../characters/hollow/jack-model.js';
+import { Valve } from '../characters/hollow/valve.js';
+import { glassValve } from '../characters/hollow/valve-model.js';
+import { Wah } from '../characters/hollow/wah.js';
+import { rocker } from '../characters/hollow/wah-model.js';
 
 const AMBER = new THREE.Color('#ff8a30'),
   ARC = new THREE.Color('#7fc4ff'),

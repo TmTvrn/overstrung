@@ -1,7 +1,7 @@
 /** Teaches by situation: each thing is said when it would help, until you have done it once, and then never again. */
-import { TEXT, fillIn } from '../text.js';
+import { TEXT, fillIn } from '../words/index.js';
 import { ABROAD } from '../instruments/index.js';
-import { places } from './places.js';
+import { places } from '../instruments/places.js';
 
 const near = (a, b, r) => {
   const dx = a.x - b.x;

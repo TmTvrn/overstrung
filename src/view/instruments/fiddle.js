@@ -3,21 +3,21 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { stained } from '../effects/chunks.js';
 import { GLEAM } from '../effects/sprites.js';
-import { Bird } from '../characters/bird.js';
-import { Cuckoo } from '../characters/cuckoo.js';
-import { clockHand, cuckooClock, woodenBird } from '../characters/cuckoo-model.js';
-import { Globe } from '../characters/globe.js';
-import { snowGlobe } from '../characters/globe-model.js';
-import { Icicle } from '../characters/icicle.js';
-import { hanger, rime, shard, sheetOfIce } from '../characters/icicle-model.js';
-import { Mitten } from '../characters/mitten.js';
-import { mittenPair } from '../characters/mitten-model.js';
-import { Nutcracker } from '../characters/nutcracker.js';
-import { soldier, walnut } from '../characters/nutcracker-model.js';
-import { Skates } from '../characters/skates.js';
-import { pairOfSkates } from '../characters/skates-model.js';
-import { Snowman } from '../characters/snowman.js';
-import { PALETTE, headPieces, snowPerson } from '../characters/snowman-model.js';
+import { Bird } from '../characters/fiddle/bird.js';
+import { Cuckoo } from '../characters/fiddle/cuckoo.js';
+import { clockHand, cuckooClock, woodenBird } from '../characters/fiddle/cuckoo-model.js';
+import { Globe } from '../characters/fiddle/globe.js';
+import { snowGlobe } from '../characters/fiddle/globe-model.js';
+import { Icicle } from '../characters/fiddle/icicle.js';
+import { hanger, rime, shard, sheetOfIce } from '../characters/fiddle/icicle-model.js';
+import { Mitten } from '../characters/fiddle/mitten.js';
+import { mittenPair } from '../characters/fiddle/mitten-model.js';
+import { Nutcracker } from '../characters/fiddle/nutcracker.js';
+import { soldier, walnut } from '../characters/fiddle/nutcracker-model.js';
+import { Skates } from '../characters/fiddle/skates.js';
+import { pairOfSkates } from '../characters/fiddle/skates-model.js';
+import { Snowman } from '../characters/fiddle/snowman.js';
+import { PALETTE, headPieces, snowPerson } from '../characters/fiddle/snowman-model.js';
 
 const COLD = new THREE.Color(0.45, 0.8, 1.3),
   GOLD = new THREE.Color('#ffc864'),

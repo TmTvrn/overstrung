@@ -3,7 +3,7 @@
 import { createElement, Fade } from '../dom.js';
 import { motion } from '../calm.js';
 import { Spring } from '../../shared/motion.js';
-import { fillIn, TEXT } from '../text.js';
+import { fillIn, TEXT } from '../words/index.js';
 import { postcard } from './postcard.js';
 
 const LONG = 3.6; // seconds it lies there if nobody presses anything: long enough to read it
