@@ -5,7 +5,7 @@ import { FLOOR, depthInside } from '../../shared/arena.js';
 import { AMMO } from '../ammo.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { adrift, carry, carryLoose, carryYou, light, stands, strike } from './bodies.js';
+import { adrift, carry, carryLoose, carryYou, daze, light, stands, strike } from './bodies.js';
 
 export const SHEET = { wide: 4.7, from: -8.4, in: 1.35, hang: 0.35, out: 1.75 }; // half as wide as its middle is long; seconds in, still, and out
 const FLOW = { in: 7.2, out: -5.4 }; // units a second it carries you
@@ -57,7 +57,7 @@ export const koa = {
         W.events.push({ type: 'placehit', place: 'koa', x: f.x, z: f.z, enemy: f.id });
         // Whatever is full of air floats, and that is no good to anybody who meant to come down hard.
         if (f.kind === 'puffer') strike(W, f, 1, Math.PI / 2);
-        else if (light(f)) f.stun = Math.max(f.stun, 0.8);
+        else if (light(f)) daze(f, 0.8);
       }
       carry(W, f, 0, step * (light(f) ? 1 : 0.55));
     }

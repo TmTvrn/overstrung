@@ -53,7 +53,11 @@ export function strike(W, f, dmg, dir, push = 0, stun = 0) {
     f.vx = Math.cos(dir) * push;
     f.vz = Math.sin(dir) * push;
   }
-  if (stun) f.stun = Math.max(f.stun, stun);
+  if (stun) daze(f, stun);
+}
+/** Glass has nothing to daze, and shaken it only sets off sooner than it said it would. */
+export function daze(f, seconds) {
+  if (!ENEMIES[f.kind].rolls) f.stun = Math.max(f.stun, seconds);
 }
 /** The first time round it only shoves you, so that you find out what it does before you pay for it. */
 export function strikeYou(W, x, z, push = 9) {
@@ -88,7 +92,7 @@ export function tossed(W, f) {
   f.toss = null;
   f.ghost = false;
   f.vx = f.vz = 0;
-  f.stun = Math.max(f.stun, o.stun);
+  daze(f, o.stun);
   W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
   return false;
 }

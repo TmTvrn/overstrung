@@ -11,6 +11,8 @@ function floor(mode = 'aim') {
   const W = createWorld({ wave: 15, seed: 3 });
   step(W, { mx: 0, mz: 0, aim: 0 });
   W.script.wait = 1e9;
+  W.place.shown = true;
+  W.place.wait = 1e9; // and nobody at the pedal
   W.strings.length = 0;
   W.player.safe = 0;
   Object.assign(W.player, { x: 1, z: 0, hp: 9, maxHp: 9 });

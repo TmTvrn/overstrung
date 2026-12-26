@@ -254,7 +254,11 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
         else if (W.t - h.at > 5) bad['an enemy going nowhere'] ??= at;
       }
       for (const q of W.shots)
-        watch('a shot going nowhere', `${q.id}, seed ${seed}`, !q.held && !q.spent && Math.hypot(q.vx, q.vz) < 1);
+        watch(
+          'a shot going nowhere',
+          `${q.id}, seed ${seed}`,
+          !q.held && !q.lies && !q.spent && Math.hypot(q.vx, q.vz) < 1,
+        );
     }
   }
   const all = Object.entries(bad).map(([what, where]) => `${what}: ${where}`);
