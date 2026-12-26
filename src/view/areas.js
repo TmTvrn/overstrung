@@ -89,6 +89,12 @@ export class Areas {
   }
   async keep(first, ours) {
     this.wanted = ours;
+    // Given up on in the last game, it is asked for again in this one.
+    for (const id of ours)
+      if (this.failed[id] >= GIVE_UP) {
+        this.failed[id] = 0;
+        this.asked[id] = null;
+      }
     for (const id in this.sets)
       if (id !== HOME && id !== this.shown && !ours.includes(id)) {
         const { photo, paint, env, set } = this.sets[id];

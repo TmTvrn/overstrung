@@ -124,6 +124,8 @@ session.quit();
 
 addEventListener('resize', fit);
 addEventListener('blur', () => session.pause(true));
+// The graphics chip taken away in the middle of a fight: nobody can play in the dark. The stage puts itself back.
+$('view').addEventListener('webglcontextlost', () => session.pause(true));
 document.addEventListener('visibilitychange', () => document.hidden && session.pause(true));
 
 if (filming) {
