@@ -70,12 +70,30 @@ function choose({ W, enemies, p }, M) {
   return best;
 }
 
+/** On a floor with a corner in it the best cut from here may be one that never comes off. After a while of that, have a look from somewhere else. */
+const ELSEWHERE = [
+  [-8, 0],
+  [8, 3],
+  [0, 5],
+];
+function wander(W, M, G) {
+  if (M.gained !== W.percent) [M.gained, M.gainedAt] = [W.percent, W.t];
+  const dull = W.t - M.gainedAt;
+  if (dull % 14 < 10) return false;
+  const [x, z] = ELSEWHERE[Math.floor(dull / 14) % ELSEWHERE.length];
+  G.gx = x - W.player.x;
+  G.gz = z - W.player.z;
+  M.cut = null;
+  return true;
+}
+
 export function divide(E, M, G) {
   const { W, p, enemies, roller } = E;
   if (p.mode !== 'free' || !enemies.length || W.secured) {
     M.cut = null;
     return;
   }
+  if (FLOOR.hook && wander(W, M, G)) return;
   if (!M.cut || M.thinkT <= 0) {
     M.cut = choose(E, M);
     M.thinkT = M.react;

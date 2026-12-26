@@ -85,5 +85,53 @@ function electric(midi, sr) {
   }
   return tidy(level(out, 0.85), sr, 0.3);
 }
+/** What the box of a fiddle makes of a string: hardly any of the lowest, and three places where it sings. [Hz, how much, how wide] */
+const SINGS = [
+  [285, 1, 55],
+  [470, 0.8, 90],
+  [1080, 0.45, 300],
+  [2700, 0.75, 650],
+];
+/** Gut and horsehair, for once not plucked at all: a short stroke of the bow that is let ring. The bow drags the string aside and lets it go, over and
+    over, so every partial is there; the finger rocks a little, once it has settled. */
+function arco(midi, sr) {
+  const long = 2.6 * 2 ** (-(midi - 40) / 40);
+  const seconds = Math.max(1.1, Math.min(3.4, long * 1.2));
+  const out = new Float32Array(Math.floor(seconds * sr));
+  const rnd = seededRandom(17 + midi * 131);
+  const f0 = hz(midi);
+  // One turn of the string, twice: as it is under the hair, and as it is once that has left it.
+  const SIZE = 2048;
+  const under = new Float32Array(SIZE + 1);
+  const after = new Float32Array(SIZE + 1);
+  for (let n = 1; n < 40 && n * f0 < Math.min(sr * 0.42, 9000); n++) {
+    const f = n * f0;
+    let sung = 0.16 / (1 + (90 / f) ** 2);
+    for (const [at, much, wide] of SINGS) sung += much / (1 + ((f - at) / wide) ** 2);
+    const a = (sung / n) * (Math.sin(Math.PI * n * 0.11) ** 2 * 0.5 + 0.5);
+    const turn = rnd() * 0.9;
+    for (let i = 0; i <= SIZE; i++) {
+      const w = Math.sin((2 * Math.PI * n * i) / SIZE + turn);
+      under[i] += a * w;
+      after[i] += (a / (1 + (f / 700) ** 1.5)) * w;
+    }
+  }
+  const drawn = Math.min(0.42, seconds * 0.3);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sr;
+    const rock = 0.0042 * Math.sin(2 * Math.PI * 5.4 * t + midi) * Math.min(1, Math.max(0, t - 0.12) * 5);
+    phase += ((f0 * (1 + rock)) / sr) * SIZE;
+    if (phase >= SIZE) phase -= SIZE;
+    const k = phase | 0;
+    const u = phase - k;
+    const bow = Math.min(1, t / 0.035) * (t < drawn ? 1 : Math.exp(-(t - drawn) * 9));
+    const ring = Math.min(1, t / 0.05) * Math.exp((-t * 4.2) / long);
+    out[i] = (under[k] + (under[k + 1] - under[k]) * u) * bow + (after[k] + (after[k + 1] - after[k]) * u) * ring * 0.8;
+  }
+  level(out, 0.8);
+  noise(out, sr, rnd, { len: drawn, amp: 0.035, lo: 1800, hi: 7500, attack: 0.03, curve: 1 });
+  return tidy(level(out, 0.8), sr, 0.25);
+}
 /** In the order of the tour, after the piano. */
-export const PLUCKED = [nylon, silk, electric];
+export const PLUCKED = [nylon, silk, electric, arco];

@@ -4,6 +4,7 @@ import { EDGES } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
 import { nearestOnString } from '../../sim/strings/wire.js';
 import { createSpot } from '../../sim/geometry.js';
+import { dropAt } from '../../sim/places/case.js';
 import { keyAt } from '../../sim/places/keys.js';
 import { wallAt } from '../../sim/places/plectrum.js';
 import { HATCH } from '../../sim/places/path.js';
@@ -58,6 +59,20 @@ const FEARS = {
   },
   path({ p }, P) {
     if (P.part !== 'down') away(p, P.x, P.z, HATCH + 1, 2);
+  },
+  bouts({ p }, P, left) {
+    const d = p.x - P.x;
+    if (Math.abs(d) > 2.2 || (P.mode === 'on' && P.t > 1.9)) return;
+    WAY.x += (Math.abs(P.x) > 8 ? -Math.sign(P.x) : Math.sign(d) || 1) * (2.6 - Math.abs(d)) * 3;
+    WAY.k = 1;
+    WAY.soon = left + 0.3;
+  },
+  case({ p }, P, left) {
+    const deep = dropAt(p.x) + 0.9 - p.z;
+    if (P.mode !== 'tell' || deep < 0) return;
+    WAY.z += 4 + deep * 2;
+    WAY.k = 1;
+    WAY.soon = left;
   },
   shag({ W, p }, P, left) {
     if (P.mode === 'tell') {

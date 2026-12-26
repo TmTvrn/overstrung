@@ -1,17 +1,19 @@
 // Scroll. The window sill is one sheet of ice. The lamp thaws it, and for a good second it runs with water; then the cold comes in under the sash and it
 // freezes over, black and as smooth as glass. For a while nobody on it can stop or turn. Whoever slides hard into a wire or a wall goes down with a
-// bump, so give them something to slide into. Lead goes like a curling stone: whatever you throw gets faster the longer it runs. A wire in your hands
+// bump; and the draught that freezes it sends them all off down the sill to begin with. Give them something to slide into. Lead goes like a curling stone: whatever you throw gets faster the longer it runs. A wire in your hands
 // is something to hold on to, and a dash goes where it is pointed.
 import { keepIn } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { TUNE, DT } from '../tuning.js';
 import { adrift, carry, light, stands, strike } from './bodies.js';
 
-const GRIP = { you: 0.055, them: 0.045 }; // how much of what your feet want comes true in a tick
+const GRIP = { you: 0.055, them: 0.014 }; // how much of what your feet want comes true in a tick
 const FRONT = 34; // units a second the frost runs
 const SKID = 1.9; // times as fast as they walk, once they are going
-const HARD = 3.2; // coming up against something faster than this hurts
+const HARD = 3; // coming up against something faster than this hurts
 const FAST = { gain: 1.1, most: 1.55 }; // what the ice does for a shot of yours: more a second, up to this many times what it had
+const DRAUGHT = { you: 3.5, them: 7.5 }; // units a second it has everybody going at, away from the window
+const FRESH = 30; // units the frost has run, by when the draught has blown itself out
 const TOP = 11; // units a second, and nobody slides faster
 
 export const scroll = {
@@ -39,7 +41,7 @@ export const scroll = {
     you(W, P);
     for (const f of W.enemies) {
       if (!stands(f) || !light(f) || !frozen(P, f)) f.slip = null;
-      else slide(W, f);
+      else slide(W, P, f);
     }
     for (const q of W.shots) skim(P, q);
   },
@@ -75,6 +77,11 @@ function you(W, P) {
       p.vz = p.vz * 0.5 + (p.z - wantZ) * 30;
     }
   }
+  if (!P.on && p.mode !== 'dash' && P.ice < FRESH) {
+    const d = hyp(p.x - P.x, p.z - P.z) || 1;
+    p.vx += ((p.x - P.x) / d) * DRAUGHT.you;
+    p.vz += ((p.z - P.z) / d) * DRAUGHT.you;
+  }
   P.on = true;
   // Out of a dash you keep a good part of it: that is the fun of ice.
   const most = p.mode === 'dash' ? Math.min(1, (TUNE.speed * 1.5) / (hyp(p.vx, p.vz) || 1)) : 1;
@@ -82,10 +89,12 @@ function you(W, P) {
   P.vz = p.vz * most;
 }
 /** The same for them. Whatever moved them, legs or a blow, it is the going that lasts. */
-function slide(W, f) {
+function slide(W, P, f) {
   const o = f.slip;
   if (!o) {
-    f.slip = { x: f.x, z: f.z, vx: 0, vz: 0 };
+    const d = hyp(f.x - P.x, f.z - P.z) || 1;
+    const k = P.ice < FRESH ? DRAUGHT.them / d : 0;
+    f.slip = { x: f.x, z: f.z, vx: (f.x - P.x) * k, vz: (f.z - P.z) * k, again: 0 };
     return;
   }
   const mx = (f.x - o.x) / DT;
@@ -101,28 +110,26 @@ function slide(W, f) {
     vx *= TOP / v;
     vz *= TOP / v;
   }
-  const dir = Math.atan2(vz, vx);
-  if (carry(W, f, (vx - mx) * DT, (vz - mz) * DT)) {
-    const real = hyp(f.x - o.x, f.z - o.z) / DT;
-    if (v > HARD && real < v * 0.55 && W.t >= (f.bowled || 0)) {
-      f.bowled = W.t + 1.2;
-      const { x, z } = f;
-      strike(W, f, 1, dir + Math.PI, 4, 1.1);
-      W.events.push({
-        type: 'placehit',
-        place: 'scroll',
-        x: x + Math.cos(dir) * f.r,
-        z: z + Math.sin(dir) * f.r,
-        enemy: f.id,
-      });
-    }
-    vx *= 0.3;
-    vz *= 0.3;
+  carry(W, f, (vx - mx) * DT, (vz - mz) * DT);
+  // Along a wall it goes on sliding; what went into the wall is what it feels.
+  const lostX = vx - (f.x - o.x) / DT;
+  const lostZ = vz - (f.z - o.z) / DT;
+  if (hyp(lostX, lostZ) > HARD) {
+    if (W.t >= o.again) bump(W, f, Math.atan2(lostZ, lostX));
+    vx -= lostX * 0.9;
+    vz -= lostZ * 0.9;
   }
   o.x = f.x;
   o.z = f.z;
   o.vx = vx;
   o.vz = vz;
+}
+function bump(W, f, dir) {
+  const x = f.x + Math.cos(dir) * f.r;
+  const z = f.z + Math.sin(dir) * f.r;
+  f.slip.again = W.t + 1.2;
+  strike(W, f, 1, dir + Math.PI, 4, 1.1);
+  W.events.push({ type: 'placehit', place: 'scroll', x, z, enemy: f.id });
 }
 function skim(P, q) {
   if (!adrift(q) || !q.mine || q.lies || !frozen(P, q)) return;
