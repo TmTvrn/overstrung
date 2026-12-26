@@ -2,7 +2,7 @@
     they are remembered until the page closes. */
 import { RANKS, medalOf } from './medals.js';
 import { starsIn } from './star.js';
-import { BOSS_START, TOUR, firstStop } from '../shared/tour.js';
+import { BOSS_START, INSTRUMENTS, TOUR, firstStop } from '../shared/tour.js';
 const PLACE = 'overstrung.records';
 // Earlier records predate multi-round territory and its scoring bonuses.
 // Keep their old scores and unlocks without racing against their times.
@@ -31,7 +31,7 @@ const LATER = {
   etudes: isBook,
   found: v => Array.isArray(v),
   reel: v => typeof v === 'string',
-  bowed: v => typeof v === 'boolean',
+  bowed: v => v === true || Number.isInteger(v), // how many instruments there were when it was seen; once it was a yes or no
 };
 function sound(kept) {
   for (const name in LATER) if (name in kept && !LATER[name](kept[name])) delete kept[name];
@@ -109,13 +109,17 @@ export class Records {
     const last = Math.min(this.farthest, TOUR.length - 1);
     return TOUR.map((_, i) => i).filter(i => i <= last);
   }
-  /** Have you seen everybody take their bow? */
+  /** Have you seen the company take its bow? */
   get bowed() {
     return !!this.all.bowed;
   }
+  /** All of it, that is: it has grown since some people saw it, and then this is not a number yet. */
+  get met() {
+    return this.all.bowed === INSTRUMENTS.length;
+  }
   bow() {
-    if (this.all.bowed) return;
-    this.all.bowed = true;
+    if (this.met) return;
+    this.all.bowed = INSTRUMENTS.length;
     this.keep();
   }
   /** The brass parts you have ever picked up on the road. */

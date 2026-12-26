@@ -1,4 +1,4 @@
-"""The last stop: a hollow-body electric on the carpet of an old van. The end of the day, a coloured evening, and a party."""
+"""The fourth stop: a hollow-body electric on the carpet of an old van. The end of the day, a coloured evening, and a party."""
 from props import *
 
 LIGHT = {

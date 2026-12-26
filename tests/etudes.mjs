@@ -41,6 +41,7 @@ const limits = ({ most, well, best }) => [most, well.most, well.least, best.most
     assert(COMPOSER[id], `${id} can be heard`);
   }
   for (const book of BOOKS) {
+    if (!book.length) continue; // an instrument nobody has written for yet
     assert.equal(book.length, 8);
     assert(book.at(-1).finale, 'the eighth is the boss');
   }

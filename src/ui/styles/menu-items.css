@@ -142,6 +142,10 @@
   text-shadow: none; /* only the open one is the line you are on */
   white-space: nowrap;
 }
+.is-many .ov-page {
+  padding: 0 0.32em;
+  font-size: 0.82em;
+}
 .ov-page.is-open {
   background: #3b1f0e;
   color: #f0dcae;

@@ -12,7 +12,7 @@ const LANDING = [-9, 8, -5, 1.5];
 
 /** `iron`: which of its edges a hook rings on, from and to; the rest are wood. `title`: how far down it the name of a wave is written.
     `print`: is there room for a line of print along the back? `home`: where you stand when a night begins there. `landing`: where
-    creatures may come down, x from and to, z from and to. `steps`: the notes its strings are cut to, up from D. */
+    creatures may come down, x from and to, z from and to. `hook`: a wall doubles back, so that the nearest corner may be the wrong one. `steps`: the notes its strings are cut to, up from D. */
 export const FLOORS = Object.fromEntries(
   INSTRUMENTS.flatMap(({ steps, stops }) => stops.map(stop => [stop.id, { ...floor(stop), steps }])),
 );
@@ -28,7 +28,7 @@ export const CAMERA = { at: [0, 29.04, 24.13], to: [0, 0.7, 0.35], fov: 26, aspe
 
 /** An outline and all that is asked of it. EDGES is the rim, edge by edge: where it starts (ax, az), how it runs (ex, ez; tx, tz for one
     unit of that), and which way is in (nx, nz). */
-function floor({ outline, iron = [1, 0], title = 4.9, print = false, home = HOME, landing = LANDING }) {
+function floor({ outline, iron = [1, 0], title = 4.9, print = false, home = HOME, landing = LANDING, hook = false }) {
   const edges = outline.map(([ax, az], i) => {
     const [bx, bz] = outline[(i + 1) % outline.length];
     const ex = bx - ax;
@@ -55,6 +55,8 @@ function floor({ outline, iron = [1, 0], title = 4.9, print = false, home = HOME
     home,
     landing,
     posts: convex ? [] : posts(outline, edges),
+    hook,
+    ways: null, // how far it is from any post to any other, once somebody has had to ask
   };
 }
 
@@ -133,6 +135,7 @@ export function sees(x, z, tx, tz) {
 /** The way to walk from (x,z) to (tx,tz), radians: straight there, or for the best corner to go round. */
 export function wayTo(x, z, tx, tz) {
   if (!sees(x, z, tx, tz)) {
+    if (FLOOR.hook) return wayRound(x, z, tx, tz);
     let least = Infinity;
     let best = null;
     for (const p of FLOOR.posts) {
@@ -145,6 +148,44 @@ export function wayTo(x, z, tx, tz) {
     if (best) [tx, tz] = best;
   }
   return Math.atan2(tz - z, tx - x);
+}
+
+/** The same where a wall doubles back on itself, and going for the nearest corner would end at the bottom of the bay: the whole way is looked at. */
+function wayRound(x, z, tx, tz) {
+  const { posts } = FLOOR;
+  const ways = (FLOOR.ways ||= measure(posts));
+  const n = posts.length;
+  for (let q = 0; q < n; q++)
+    LAST[q] = sees(posts[q][0], posts[q][1], tx, tz) ? hyp(posts[q][0] - tx, posts[q][1] - tz) : 1e9;
+  let least = 1e9;
+  let best = -1;
+  for (let i = 0; i < n; i++) {
+    const d = hyp(posts[i][0] - x, posts[i][1] - z);
+    if (d < 0.4 || d >= least || !sees(x, z, posts[i][0], posts[i][1])) continue;
+    for (let q = 0; q < n; q++) {
+      const long = d + ways[i * n + q] + LAST[q];
+      if (long >= least) continue;
+      least = long;
+      best = i;
+    }
+  }
+  if (best >= 0) [tx, tz] = posts[best];
+  return Math.atan2(tz - z, tx - x);
+}
+const LAST = new Float64Array(64);
+/** From every post to every other, by way of the rest. */
+function measure(posts) {
+  const n = posts.length;
+  const ways = new Float64Array(n * n).fill(1e9);
+  posts.forEach(([x, z], i) =>
+    posts.forEach(([tx, tz], q) => {
+      if (sees(x, z, tx, tz)) ways[i * n + q] = hyp(x - tx, z - tz);
+    }),
+  );
+  for (let by = 0; by < n; by++)
+    for (let i = 0; i < n; i++)
+      for (let q = 0; q < n; q++) ways[i * n + q] = Math.min(ways[i * n + q], ways[i * n + by] + ways[by * n + q]);
+  return ways;
 }
 
 /** Push a round body back inside the rim. Returns the edge it was touching (nx, nz point inward), or null. */

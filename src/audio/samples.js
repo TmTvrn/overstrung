@@ -145,4 +145,4 @@ const stand = notes =>
     notes.reduce((best, m) => (Math.abs(m - midi) < Math.abs(best - midi) ? m : best)),
   );
 const felt = stand(FELT);
-export const NEAREST = { wire: stand(WIRE), felt, pluck1: felt, pluck2: felt, pluck3: felt };
+export const NEAREST = { wire: stand(WIRE), felt, pluck1: felt, pluck2: felt, pluck3: felt, pluck4: felt };

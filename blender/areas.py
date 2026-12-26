@@ -256,7 +256,7 @@ def font():
 
 BUILD = {'hammers': hammers, 'keys': keys, 'pedals': pedals, 'concert': concert}
 # The rest of the tour, a file to an instrument.
-for abroad in ('ukulele', 'shamisen', 'hollow'):
+for abroad in ('ukulele', 'shamisen', 'hollow', 'fiddle'):
     try: module = __import__(abroad)
     except ModuleNotFoundError as e:
         if e.name != abroad: raise

@@ -21,9 +21,10 @@ import { piano } from './piano.js';
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { fiddle } from './fiddle.js';
 
-/** By instrument, in order of difficulty. */
-export const BOOKS = [piano, ukulele, shamisen, hollow];
+/** By instrument, in order of difficulty. An instrument may be without. */
+export const BOOKS = [piano, ukulele, shamisen, hollow, fiddle];
 export const ETUDES = BOOKS.flatMap((book, instrument) => book.map((piece, i) => ({ ...piece, instrument, n: i + 1 })));
 export const etudeOf = id => ETUDES.find(piece => piece.id === id);
 

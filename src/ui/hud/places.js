@@ -17,6 +17,9 @@ const FLOORS = {
   cutaway: ['In at one hole and out at the other. Shots too', e => e.you || (e.shot && e.mine)],
   trapeze: ['A wire across the slope catches them all', e => e.enemy > 0],
   shag: ['The spark jumps to the nearest wire. Keep clear', e => e.string > 0],
+  bouts: ['The bow plays any wire it crosses, and rings its trap', e => e.string > 0],
+  scroll: ['On the ice they can’t stop. Give them a wire to hit', e => e.enemy > 0],
+  case: ['Throw through the northern lights for lightning', e => e.bolt || e.string > 0],
 };
 const spoken = e => e.type === 'placehit' || (e.type === 'catch' && !!e.ammo);
 

@@ -106,7 +106,7 @@ function skitter(q) {
 
 const LEFT = { drag: 3.2, life: 24, reach: 0.35 }; // what is left lying slides to a stop, and is there for a while
 /** Somebody's shell, or half of one. Draw a wire across it and it is in your sling. */
-function lie(W, q) {
+export function lie(W, q) {
   const slow = Math.exp(-LEFT.drag * DT);
   q.vx *= slow;
   q.vz *= slow;
@@ -369,7 +369,8 @@ function meetRim(W, q) {
   if (q.mine && AMMO[q.ammo]?.land) {
     AMMO[q.ammo].land(W, q, null);
     q.dead = true;
-  } else if (q.mine && q.bounced++ < (q.heavy ? 3 : AMMO[q.ammo]?.bounces || 1)) {
+  } else if (!q.mine && AMMO[q.ammo]?.rim) AMMO[q.ammo].rim(W, q, e, d);
+  else if (q.mine && q.bounced++ < (q.heavy ? 3 : AMMO[q.ammo]?.bounces || 1)) {
     q.banked = true;
     q.vx = (q.vx - 2 * d * e.nx) * 0.75;
     q.vz = (q.vz - 2 * d * e.nz) * 0.75;

@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { damp } from '../../shared/math.js';
 import { Chunks } from '../effects/chunks.js';
 import { KIND, PLACE } from './floor.js';
+import { bouts } from './bouts.js';
+import { velvet } from './case.js';
 import { concert } from './concert.js';
 import { cutaway } from './cutaway.js';
 import { drum } from './drum.js';
@@ -18,6 +20,7 @@ import { path } from './path.js';
 import { pedals } from './pedals.js';
 import { pegs } from './pegs.js';
 import { plectrum } from './plectrum.js';
+import { scroll } from './scroll.js';
 import { shag } from './shag.js';
 import { soundboard } from './soundboard.js';
 import { soundhole } from './soundhole.js';
@@ -38,6 +41,9 @@ const VIEWS = {
   cutaway,
   trapeze,
   shag,
+  bouts,
+  scroll,
+  case: velvet,
 };
 const SAYS = { placetell: 'tells', placeon: 'begins', placehit: 'hits', placeoff: 'ends' };
 
@@ -53,6 +59,7 @@ export class Places {
     this.list = [];
     for (const view of Object.values(VIEWS))
       for (const [name, made] of Object.entries(view.shapes || {})) {
+        if (this.made[name]) continue; // two floors may share one
         const { shape, each = 1, colour = WHITE, metal = 0, rough = 0.6 } = made;
         const one = { chunks: new Chunks(scene, shape(), effects.fittings.solid, { each }), colour, metal, rough };
         this.made[name] = one;
@@ -66,6 +73,7 @@ export class Places {
     this.v = null;
     this.id = '';
     this.roll = 0;
+    this.night = 0; // how far the lights have gone down, for whoever is on the floor
     PLACE.place.value.set(0, 0, 0, 0);
     PLACE.doing.value.set(0, 0, 0, 0);
     PLACE.also.value.set(0, 0, 0, 0);
@@ -106,7 +114,7 @@ export class Places {
     }
     this.dt = dt;
     this.t += dt;
-    this.lean = 0;
+    this.lean = this.night = 0;
     if (P) VIEWS[this.id].pose(this.v, P, this, W);
     // The camera goes over with the floor, a little.
     this.roll = damp(this.roll, this.lean, 9, dt);

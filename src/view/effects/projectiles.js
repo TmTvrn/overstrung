@@ -103,6 +103,16 @@ function capped(W, f, effects) {
     0.85,
   );
 }
+/** Frozen where they stand, and looking out over the top of it. */
+function iced(W, f, effects) {
+  const own = ODDMENTS.rime,
+    left = f.iced - W.t,
+    grown = Math.min(1, (W.t - f.icedAt) * 9 + 0.15),
+    going = left < 0.5 ? Math.sin(W.t * 70) * 0.05 * (1 - left * 2) : 0,
+    k = f.r * 1.02 * (0.7 + 0.3 * grown);
+  turn.setFromEuler(euler.set(0, f.id * 1.3 + going, 0));
+  effects.oddments.rime.put(f.x, 0, f.z, k, f.r * grown * 1.15, k, turn, own.colour, own.metal, own.rough);
+}
 
 function special(q, x, z, fresh, effects) {
   const wheel = q.ammo === 'gear';
@@ -123,6 +133,7 @@ export function poseProjectiles(W, effects) {
     }
   }
   for (let i = 0; i < W.enemies.length; i++) if (W.enemies[i].capped > W.t) capped(W, W.enemies[i], effects);
+  for (let i = 0; i < W.enemies.length; i++) if (W.enemies[i].iced > W.t) iced(W, W.enemies[i], effects);
   for (const q of W.shots) {
     // The marble itself is one of the cast, so nothing of a heavy one is drawn here but its streak.
     const speed = Math.sqrt(q.vx * q.vx + q.vz * q.vz),

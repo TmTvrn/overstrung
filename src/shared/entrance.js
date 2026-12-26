@@ -20,6 +20,9 @@ export const STARS = {
   dice: 0,
   wah: 0,
   amp: 0,
+  globe: 0,
+  skates: 0,
+  cuckoo: 0,
 };
 // seconds
 const LOOK = 1.15; // with the lights down, once it has landed

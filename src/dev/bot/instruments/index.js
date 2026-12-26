@@ -7,11 +7,12 @@
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { fiddle } from './fiddle.js';
 
-export const WAYS = [null, ukulele, shamisen, hollow];
+export const WAYS = [null, ukulele, shamisen, hollow, fiddle];
 
 /** On the road they are all in it together, so it has to know everybody at once. */
-const EVERY = [ukulele, shamisen, hollow];
+const EVERY = [ukulele, shamisen, hollow, fiddle];
 export const ANYWHERE = {
   perceive(E, W, M) {
     for (const one of EVERY) one.perceive?.(E, W, M);

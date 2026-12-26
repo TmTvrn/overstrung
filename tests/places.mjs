@@ -550,4 +550,98 @@ for (const { id } of TOUR) {
   through(W);
   assert.equal(W.player.hp, W.player.maxHp - 1, 'with no wire near, it takes the nearest body');
 }
+
+// Bouts. It takes them along as far as the rim, and plays what it lies across, on both strokes: whoever is shut in behind that hears it twice.
+{
+  const W = begin(floor('bouts', [['cushion', 5, 2]]), { x: 5, from: 5, way: 1, creep: 1 });
+  Object.assign(W.player, { x: -10, z: 3 });
+  let far = 0;
+  const heard = through(W, W => {
+    if (W.place.mode === 'tell') hold([5, 2])(W);
+    if (W.enemies[0]) far = Math.max(far, W.enemies[0].z);
+  });
+  assert(far > 4, 'along it goes');
+  assert(
+    hits(heard).some(e => e.enemy > 0),
+    'and comes up against the rim',
+  );
+}
+{
+  const W = floor('bouts', [['thimble', -11, 0]]);
+  const s = lay(W, 0, 3, Math.PI / 2);
+  begin(W, { x: 5, from: 5, way: 1, creep: 1 });
+  Object.assign(W.player, { x: -4, z: -3 });
+  const heard = through(W, hold([-11, 0]));
+  assert.equal(hits(heard).filter(e => e.string === s.id).length, 2, 'once down, once up');
+}
+{
+  const W = begin(floor('bouts', [['cushion', -11, 0]]), { x: 5, from: 5, way: 1, creep: 1 });
+  through(W, W => {
+    hold([-11, 0])(W);
+    if (W.place.mode === 'tell') Object.assign(W.player, { x: 5, z: 3 });
+  });
+  assert.equal(W.player.hp, W.player.maxHp - 1, 'the same goes for you');
+}
+
+// Scroll. Off its feet and into the wall; you go on going; and lead gets faster the further it runs.
+{
+  const W = begin(floor('scroll', [['cushion', -6, 3]]), { x: -6 });
+  Object.assign(W.player, { x: 11, z: 5 });
+  let pushed = false;
+  const heard = through(W, W => {
+    const f = W.enemies[0];
+    if (W.place.mode === 'tell') hold([-6, 3])(W);
+    if (W.place.mode === 'on' && W.place.t > 1 && !pushed) {
+      pushed = true;
+      Object.assign(f, { vx: 0, vz: 14 });
+    }
+  });
+  assert(
+    hits(heard).some(e => e.enemy > 0),
+    'into the wall',
+  );
+}
+{
+  const W = begin(floor('scroll', [['cushion', -11, 5]]), { x: 0 });
+  const p = W.player;
+  const RUN = { mx: 1, mz: 0, aim: 0, fire: false, dash: false };
+  while (W.place.mode !== 'on' || W.place.t < 1) step(W, STILL);
+  Object.assign(p, { x: -8, z: 5, vx: 0, vz: 0 });
+  for (let i = 0; i < 60; i++) step(W, RUN);
+  const at = p.x;
+  shoot(W, p.x, 2, 0, 14, { mine: true, tag: true });
+  let best = 0;
+  for (let i = 0; i < 30; i++) {
+    step(W, STILL);
+    for (const q of W.shots) if (q.tag) best = Math.max(best, Math.hypot(q.vx, q.vz));
+  }
+  assert(p.x > at + 1.2, 'no stopping');
+  assert(best > 15, 'and lead that gathers way');
+}
+
+// Case. The snow comes down along the back, on whoever is there. Then the lights go over, ring what is wired, and charge what goes through them.
+{
+  const W = floor('case', [['cushion', -4, -5]]);
+  const s = lay(W, 0, 2, 0);
+  begin(W);
+  Object.assign(W.player, { x: 8, z: 6 });
+  let bolts = false;
+  const heard = through(W, W => {
+    if (W.place.mode === 'tell') hold([-4, -5])(W);
+    if (W.place.mode === 'on' && W.place.lit > 0.9 && !W.shots.some(q => q.tag))
+      shoot(W, -9, W.place.z - 4, Math.PI / 2, 16, { mine: true, tag: true });
+    for (const q of W.shots) if (q.tag && q.charged) bolts = true;
+  });
+  assert(
+    hits(heard).some(e => e.enemy > 0),
+    'under it',
+  );
+  assert.equal(hits(heard).filter(e => e.string === s.id).length, 1, 'a wire hums once as they pass');
+  assert(bolts, 'lightning');
+}
+{
+  const W = begin(floor('case', [['cushion', -11, 3]]));
+  through(W, W => W.place.mode === 'tell' && Object.assign(W.player, { x: 2, z: -5 }));
+  assert.equal(W.player.hp, W.player.maxHp - 1, 'not where to be standing');
+}
 console.log('ok   what every floor does');

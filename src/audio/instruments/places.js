@@ -21,6 +21,11 @@ function mount(a, name, { x, z, long = 1 }, { gap, vol, up = 0, rate = 1, ...res
 }
 const heavy = (a, x, z, vol = 0.8, rate = 0.8) => a.one('thump', { vol, rate, x, z, rank: 3 });
 
+/** One stroke of a very large bow. */
+const scrape = (a, x, midi, after) =>
+  a.note('felt', midi, { vol: 0.6, at: a.now + after, x, z: 0, rank: 3, hold: 1.05 });
+const LIGHTS = [0, 7, 3, 10, 14]; // semitones over a high D
+
 const PLACES = {
   /** Steel on spruce, going round behind you. */
   soundboard: {
@@ -215,6 +220,60 @@ const PLACES = {
       if (string) run(a, 'tick', 8, { after: 0.06, gap: 0.05, vol: 0.35, fade: 0.88, rate: 2, x, z });
     },
     off: (a, { x, z }) => run(a, 'tick', 3, { gap: 0.09, vol: 0.2, fade: 0.7, rate: 1.6, x, z }),
+  },
+  /** Creaking down out of the dark, and then a down-bow and an up-bow, as loud as a door. */
+  bouts: {
+    tell(a, e) {
+      run(a, 'creak', 3, { gap: 0.42, vol: 0.3, rate: 0.7, up: 0.12, ...tell(e.x, e.z) });
+      a.one('air', { ...tell(e.x, e.z), at: a.now + 0.6, vol: 0.4, rate: 0.7 });
+    },
+    on(a, { x, z }) {
+      a.one('knock', { vol: 0.45, rate: 1.3, x, z, rank: 3 });
+      scrape(a, x, 38, 0);
+      scrape(a, x, 45, 1.25);
+    },
+    hit(a, { x, z, string, stroke = 0 }) {
+      if (string) a.note('felt', 62 + stroke * 5, { vol: 0.5, x, z, rank: 3, hold: 0.7 });
+      else if (a.apart('bowed', 0.08)) heavy(a, x, z, 0.7, 1.2);
+    },
+    off: (a, { x, z }) => a.one('whip', { vol: 0.25, rate: 0.7, x, z }),
+  },
+  /** Drips, closer and closer together. Then a crack that runs from one end of the sill to the other. */
+  scroll: {
+    tell: (a, e) => mount(a, 'pin', e, { gap: 0.13, vol: 0.34, rate: 1.7, up: -0.6 }),
+    on(a, { x, z }) {
+      a.one('crack', { vol: 0.8, rate: 0.6, x, z, rank: 3 });
+      run(a, 'crack', 4, { after: 0.07, gap: 0.09, vol: 0.4, fade: 0.75, rate: 1.1, up: 0.25, x, z, rank: 2 });
+      run(a, 'glass', 3, { after: 0.12, gap: 0.12, vol: 0.2, fade: 0.8, rate: 1.7, up: 0.2, x, z });
+    },
+    hit(a, { x, z }) {
+      if (!a.apart('skidded', 0.08)) return;
+      a.one('thump', { vol: 0.6, rate: 1.4, x, z, rank: 3 });
+      a.one('glass', { vol: 0.3, rate: 1.5, x, z, rank: 2 });
+    },
+    off: (a, { x, z }) => run(a, 'pin', 3, { gap: 0.16, vol: 0.2, fade: 0.8, rate: 1.4, x, z }),
+  },
+  /** Two hinges in the wind. A roof's worth of snow. And then hardly anything: something very high, a long way up. */
+  case: {
+    tell(a, e) {
+      a.one('creak', { ...tell(e.x, e.z), vol: 0.45, rate: 0.55 });
+      a.one('creak', { ...tell(e.x, e.z), at: a.now + 0.85, vol: 0.6, rate: 0.45 });
+      a.one('air', { ...tell(e.x, e.z), at: a.now + 0.3, vol: 0.45, rate: 0.5 });
+    },
+    on(a, { x, z }) {
+      a.one('slab', { vol: 0.75, rate: 0.6, x, z, rank: 3 });
+      heavy(a, x, z, 0.95, 0.55);
+      run(a, 'thump', 5, { after: 0.06, gap: 0.07, vol: 0.45, fade: 0.8, rate: 0.9, up: 0.1, x, z });
+      for (let i = 0; i < 5; i++)
+        a.note('felt', 74 + LIGHTS[i], { vol: 0.16, at: a.now + 1.1 + i * 0.85, x: 0, z: -2 + i * 2, hold: 3 });
+    },
+    hit(a, { x, z, string, bolt }) {
+      if (bolt) {
+        if (a.apart('lit', 0.1)) a.one('spang', { vol: 0.35, rate: 1.8, x, z, rank: 2 });
+      } else if (string) a.note('felt', 74 + LIGHTS[string % 5], { vol: 0.4, x, z, rank: 3, hold: 1.4 });
+      else heavy(a, x, z, 0.8, 0.9);
+    },
+    off: (a, { x, z }) => a.one('creak', { vol: 0.3, rate: 0.7, x, z }),
   },
 };
 const says = what => (a, e, W) => PLACES[e.place][what]?.(a, e, W);

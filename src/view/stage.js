@@ -264,6 +264,7 @@ export class Stage {
     effects.begin();
     const heard = W.heard || W.events;
     this.places.pose(W, slow);
+    if (this.places.night) lights.dim(up * (1 - this.places.night));
     for (let i = 0; i < heard.length; i++) this.hear(heard[i], W);
     characters.poseYou(W, slow, effects);
     strings.hands = characters.hands();
