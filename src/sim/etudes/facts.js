@@ -64,6 +64,16 @@ const FACTS = {
   missed: 0, // shots that got to the wall behind you
   jolts: 0,
   howls: 0,
+  snapped: 0, // icicles, by a wire
+  iced: 0, // shut in while they were frozen
+  rattled: 0,
+  bitten: 0, // wires cracked
+  clapped: 0, // mittens, on a wire
+  tipped: 0,
+  headed: 0, // struck by somebody's head,
+  headless: 0, // and most at once without one
+  spilled: 0,
+  strokes: 0, // of twelve
 };
 export const createFacts = () => ({ ...FACTS });
 
@@ -78,6 +88,7 @@ const NEWS = {
   chord(n, e, W) {
     if (e.cause !== 'close') return n.chimes++;
     n.traps++;
+    for (const f of W.enemies) if (f.iced > W.t && e.enemies.includes(f.id)) n.iced++;
     n.crowd = Math.max(n.crowd, e.enemies.length);
     const cell = W.cells[e.cell];
     if (cell?.strings.some(id => stringOf(W, id)?.cable)) n.borrowed++;
@@ -154,6 +165,18 @@ const NEWS = {
   dicesnag: n => n.snags++,
   ampjolt: n => n.jolts++,
   amphowl: n => n.howls++,
+  iciclesnap: n => n.snapped++,
+  nutrattle: n => n.rattled++,
+  nutcrack: n => n.bitten++,
+  mittenwire: n => n.clapped++,
+  globetip: n => n.tipped++,
+  snowmansplat(n, e) {
+    if (e.big) n.headed++;
+  },
+  skatesover: n => n.spilled++,
+  cuckoostrike(n, e) {
+    if (e.twelve) n.strokes = e.n;
+  },
 };
 const LATE = 2.4; // seconds in the hand, of the 3.4 there are
 const SLIDE = 9; // units along the wire, to be a slide
@@ -206,6 +229,9 @@ export function count(W, n) {
   let bare = 0;
   for (const f of W.enemies) if (f.bare && !f.dead) bare++;
   n.homeless = Math.max(n.homeless, bare);
+  let without = 0;
+  for (const f of W.enemies) if (f.head === false && !f.dead) without++;
+  n.headless = Math.max(n.headless, without);
 }
 
 /** Over the Metronome's arm: it was coming, and now it is behind you, and you were off the floor in between. */

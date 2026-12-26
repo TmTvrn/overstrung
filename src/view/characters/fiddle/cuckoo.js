@@ -242,7 +242,7 @@ export class Cuckoo extends Character {
   }
   /** On the floor, in chalk and in light: the one hour there will be nothing from. */
   hour(f, effects, wind) {
-    const strong = 0.35 + 0.9 * wind;
+    const strong = 0.7 + 0.7 * wind;
     for (let i = -1; i <= 1; i++) {
       const a = f.arm + i * 0.5,
         c = Math.cos(a),
@@ -275,14 +275,15 @@ export class Cuckoo extends Character {
         0,
         0,
         0,
-        GOLD,
-        0.8 * strong * (1 - t / 7),
+        LAMP,
+        1.5 * strong * (1 - t / 7),
         i % 3 === 1 ? 0.75 : 0.4,
         1,
       );
     }
   }
 }
+const LAMP = new Color(1, 0.52, 0.08); // stronger than gold is: it has to be seen on blue
 const CHAIN = new Quaternion(),
   UP = new Vector3(0, 1, 0),
   QUARTER = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);

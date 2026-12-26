@@ -5,7 +5,7 @@ import { evade } from './evade.js';
 import { plan, shut } from './plan.js';
 
 /** To the nearest place on a line that has a little room before it, and then through. */
-function* through(h, a, b) {
+export function* through(h, a, b) {
   const n = nearestOnSegment(h.me.x, h.me.z, a, b);
   if (n.d > 2) evade(h, n.x, n.z, { dash: false });
   else if (h.me.cool <= 0) return yield* h.dash(n.x - h.me.x, n.z - h.me.z);
@@ -13,7 +13,7 @@ function* through(h, a, b) {
   yield;
 }
 /** A held wire, in front of it, drawn just enough to throw. */
-function* answer(h, mark, k = 0.6) {
+export function* answer(h, mark, k = 0.6) {
   yield* h.draw(k, mark);
   yield* h.loose(mark);
 }
