@@ -10,7 +10,7 @@ LIGHT = {
                   fill=dict(at=(4, 26, 22), color=(0.66, 0.82, 1.0), watts=3000, size=18.0), world=(0.030, 0.038, 0.050)),
     'scroll': dict(key=dict(at=(-15.0, 18, -16.0), to=(0.4, 0, 0.2), color=(0.50, 0.66, 1.0), watts=34000), cold=dict(at=(24, 13, 15), to=(3, 0, -1), color=(1.0, 0.56, 0.22), watts=7000, size=6.0),
                    fill=dict(at=(4, 26, 22), color=(0.62, 0.62, 1.0), watts=2400, size=18.0), world=(0.022, 0.028, 0.052)),
-    'case': dict(key=dict(at=(-14.0, 22, -13.0), to=(0.2, 0, -0.2), color=(0.66, 0.80, 1.0), watts=25000), cold=dict(at=(25, 19, -20), to=(3, 0, -1), color=(0.10, 1.0, 0.56), watts=8500, size=12.0),
+    'case': dict(key=dict(at=(-14.0, 22, -13.0), to=(0.2, 0, -0.2), color=(0.66, 0.80, 1.0), watts=25000), cold=dict(at=(25, 19, -20), to=(3, 0, -1), color=(0.10, 1.0, 0.56), watts=5600, size=12.0),
                  fill=dict(at=(4, 26, 22), color=(0.42, 0.60, 1.0), watts=2000, size=18.0), world=(0.012, 0.020, 0.040)),
 }
 
@@ -138,7 +138,7 @@ def bouts():
     # What somebody has had for breakfast, and what they were knitting instead of clearing the path.
     EN = enamel('enamel', (0.055, 0.17, 0.29), 0.55, 0.8, (0.62, 0.72, 0.80)); CO = plain('cocoa', (0.115, 0.045, 0.020), 0.3); mug((15.9, 6.7, -1.65), 1.75, EN, CO, -0.6); MW = plain('marshmallow', (0.88, 0.80, 0.76), 0.7, Subsurface_Weight=0.3, Subsurface_Scale=0.2)
     for x, y, a in ((-0.5, 0.3, 0.2), (0.6, 0.55, 0.9), (0.2, -0.6, 0.5)): o = block('marshmallow', (0.85, 0.85, 0.7), (15.9 + x, 6.7 + y, 1.10), 0.24, MW); o.rotation_euler = (0.2 * a, 0.25, a)
-    gingerbread((0.7, -7.45, -1.42), 1.12, math.pi / 2 - 0.16); WL = plain('yarn', (0.50, 0.030, 0.034), 0.95, Sheen_Weight=0.4)
+    gingerbread((0.5, 10.6, -1.62), 1.25, math.pi - 0.35); WL = plain('yarn', (0.50, 0.030, 0.034), 0.95, Sheen_Weight=0.4)
     C = Vector((13.7, -8.0, -0.35)); 
     for i in range(46 if fine() else 8):
         a = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(); b = a.orthogonal().normalized(); c = a.cross(b); h = rnd.uniform(-0.25, 0.25); R = 1.62; r = R * math.sqrt(1 - h * h); tube('yarn', [C + a * h * R + (b * math.cos(t) + c * math.sin(t)) * r for t in [math.tau * k / 24 for k in range(25)]], 0.10, 6, WL, None, False)
@@ -260,7 +260,7 @@ def lid(y):
     SN = snow('lidsnow'); return e
 
 def case():
-    rnd = random.Random(227); x0, y0, x1, y1 = B.OUT.bounds; VE = velvet('velvet', (0.021, 0.056, 0.200), (0.040, 0.112, 0.340)); PL = velvet('plush', (0.030, 0.080, 0.270), (0.055, 0.150, 0.430), 0.15); BK = plain('leather', (0.018, 0.017, 0.022), 0.45); BR = BRASSY(); near = B.OUT.buffer(1.5, quad_segs=8)
+    rnd = random.Random(227); x0, y0, x1, y1 = B.OUT.bounds; VE = velvet('velvet', (0.018, 0.036, 0.128), (0.036, 0.080, 0.232)); PL = velvet('plush', (0.026, 0.056, 0.190), (0.048, 0.112, 0.320), 0.15); BK = plain('leather', (0.018, 0.017, 0.022), 0.45); BR = BRASSY(); near = B.OUT.buffer(1.5, quad_segs=8)
     B.slab('floor', B.OUT.buffer(0.6, quad_segs=8), -0.4, 0.0, VE, 0.002, 1); GO = plain('goldthread', (0.62, 0.40, 0.13), 0.45, 0.35)
     # Worked in gold thread in the bottom of it: a star with eight points, and small ones round about.
     C = (-3.4, 0.0)
@@ -295,9 +295,9 @@ def case():
         n = 8 - k
         for i in range(n): spruce_twig((0, 0, 0.55 + k * 0.78), math.tau * i / n + k * 0.7, 2.5 - 0.42 * k, 20 + k * 9 + i, 0.55 if (i + k) % 3 == 0 else 0, FI, 0.0)
     # A lantern, for whoever comes back for it. The one warm thing out here.
-    LA = empty('lantern', (15.9, 6.9, -0.6)); IR = IRON(); lathe('base', [(0, 0), (1.35, 0), (1.35, 0.25), (1.1, 0.45), (0, 0.45)], 40, IR, LA); lathe('roof', [(1.35, 2.9), (1.25, 3.05), (0.5, 3.6), (0.4, 3.9), (0, 3.95)], 40, IR, LA); lathe('glass', [(0.95, 0.45), (1.10, 1.6), (0.95, 2.9)], 48, plain('lit', (1.0, 0.52, 0.17), 0.4, 0, 1.8), LA).visible_shadow = False; ball('flame', 0.3, (0, 0, 1.5), (1, 1, 2), plain('flame', (1.0, 0.60, 0.20), 1, 0, 30), LA, 3)
+    LA = empty('lantern', (15.9, 6.9, -0.6)); IR = IRON(); lathe('base', [(0, 0), (1.35, 0), (1.35, 0.25), (1.1, 0.45), (0, 0.45)], 40, IR, LA); lathe('roof', [(1.35, 2.9), (1.25, 3.05), (0.5, 3.6), (0.4, 3.9), (0, 3.95)], 40, IR, LA); lathe('glass', [(0.95, 0.45), (1.10, 1.6), (0.95, 2.9)], 48, plain('lit', (1.0, 0.52, 0.17), 0.4, 0, 1.2), LA).visible_shadow = False; ball('flame', 0.3, (0, 0, 1.5), (1, 1, 2), plain('flame', (1.0, 0.60, 0.20), 1, 0, 30), LA, 3)
     for i in range(4): a = math.tau * i / 4 + 0.4; tube('cage', [(math.cos(a) * 1.25, math.sin(a) * 1.25, 0.3), (math.cos(a) * 1.25, math.sin(a) * 1.25, 3.0)], 0.07, 8, IR, LA)
-    tube('bail', [(math.cos(a) * 1.3, 0.3, 3.0 + math.sin(a) * 1.5) for a in [math.pi * i / 14 for i in range(15)]], 0.07, 8, IR, LA); L = bpy.data.lights.new('lanternlight', 'POINT'); L.color = (1.0, 0.46, 0.13); L.energy = 2600; L.shadow_soft_size = 0.5; o = link(bpy.data.objects.new('lanternlight', L), LA); o.location = (-0.8, -1.4, 2.2)
+    tube('bail', [(math.cos(a) * 1.3, 0.3, 3.0 + math.sin(a) * 1.5) for a in [math.pi * i / 14 for i in range(15)]], 0.07, 8, IR, LA); L = bpy.data.lights.new('lanternlight', 'POINT'); L.color = (1.0, 0.46, 0.13); L.energy = 1100; L.shadow_soft_size = 0.5; o = link(bpy.data.objects.new('lanternlight', L), LA); o.location = (-0.8, -1.4, 2.2)
     o = spruce_twig((10.4, -9.6, -0.3), 0.25, 3.0, 61, 0.7); berries((12.0, -8.9, -0.2), 9, 4)
 
 BUILD = {'bouts': bouts, 'scroll': scroll, 'case': case}

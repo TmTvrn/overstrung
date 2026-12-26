@@ -16,6 +16,9 @@ export const KIND = {
   concert: 9,
   shag: 10,
   pegs: 11,
+  bouts: 12,
+  scroll: 13,
+  case: 14,
 };
 
 /** Shared by everything the photograph is on.
@@ -47,6 +50,18 @@ export const PLACE_FRAGMENT = /* glsl */ `
   vec3 turnedPeg(vec3 p){
     vec2 o = p.xz - place.yz; float c = cos(doing.x), s = sin(doing.x); return vec3(place.y + c*o.x + s*o.y, p.y, place.z - s*o.x + c*o.y); }
   bool onPeg(vec3 p){ return place.x == ${KIND.pegs}. && p.y > 1.98 && distance(p.xz, place.yz) < 1.22; }
+
+  /** The northern lights: a curtain that stands on a line across the floor, looked through at eight heights. The line is the one in
+      sim/places/case.js. place.y: its own clock; place.z: where it has got to; also.x: how it is folded. */
+  float hangs(float x){ return place.z + sin(x*.34 + place.y*.8 + also.x)*1.3 + sin(x*.85 - place.y*1.3)*.4; }
+  float wash(float x, float z){ float e = (z - hangs(x))/2.6; return exp(-e*e); }
+  vec3 aurora(vec2 p, vec2 lean){
+    vec3 sum = vec3(0.);
+    for (int i = 0; i < 9; i++) { float h = .05 + (float(i) + hash1(p*91.))*.44; vec2 q = p + lean*h; float e = (q.y - hangs(q.x))/(.26 + h*.05); if (e*e > 9.) continue;
+      float k = h/4., ray = vnoise(vec2(q.x*1.5 + place.y*.7, place.y*.35)), fine = vnoise(vec2(q.x*7. - place.y*1.1, 3.));
+      sum += exp(-e*e)*(.20 + 1.25*ray*ray)*(.45 + .95*fine*fine)*(1. - k)*mix(vec3(.10, .86, .26), vec3(.55, .10, .60), smoothstep(.25, .95, k + .25*fine)); }
+    return sum*.55;
+  }
 
   /** p: where the floor would be, flat. at: which bit of the floor is seen there now. tone: how it is lit. over: what is in front of it. wet: how it shines. */
   void floorDoes(vec2 p, inout vec2 at, inout vec3 tone, inout vec4 over, inout float wet){
@@ -130,5 +145,44 @@ export const PLACE_FRAGMENT = /* glsl */ `
       if (doing.z < .004 || d > 4.2) return;
       float a = atan(off.y, off.x)*doing.w - t*(1.5 + 5.*doing.z), dash1 = smoothstep(.25, .6, sin(a*7.)), track = exp(-pow((d - 2.75)*5., 2.));
       over.rgb = vec3(1., .55, .20)*doing.z*(track*(.10 + .55*dash1) + .10*smoothstep(3., 1.8, d));
+    } else if (place.x == ${KIND.bouts}.) { // doing: how far down the hair is; how far it has been drawn; half its width; how hard it is going
+      if (doing.x < .004) return;
+      float e = abs(off.x), up = 1. - doing.x; vec2 q = p + vec2(.55, .0)*up*2.2; float f = abs(q.x - mid.x);
+      tone *= 1. - (.30 + .34*doing.x)*smoothstep(doing.z + .25 + up*1.3, doing.z - .10 - up*.5, f)*smoothstep(0., .25, doing.x); // its shadow, sharper the nearer
+      float down1 = smoothstep(.86, 1., doing.x); if (down1 <= 0.) return;
+      // a hundred and fifty hairs, with rosin in them that shows which way they go
+      float along = p.y - doing.y, hair = vnoise(vec2(off.x*34., along*.35)), rosin = vnoise(vec2(off.x*9., along*.9) + vnoise(p*7.)*.8), edge = smoothstep(doing.z, doing.z - .05, e);
+      vec3 ivory = vec3(.62, .53, .37)*(.55 + .6*hair)*(1. - .35*pow(e/doing.z, 4.)) + vec3(.22, .20, .16)*smoothstep(.45, 1., rosin);
+      over = vec4(ivory, 1.)*edge*down1*.94;
+      // and dust of it, blown out at either side
+      float dust = smoothstep(1.5, 0., e - doing.z)*step(doing.z, e)*smoothstep(.45, .9, vnoise(vec2(p.x*2.2 - sign(off.x)*t*1.6, along*1.3))); over += vec4(vec3(.80, .74, .62), 1.)*dust*.30*doing.w*down1;
+    } else if (place.x == ${KIND.scroll}.) { // doing: how wet it is; how far the ice has got; how much of it is left
+      float a = vnoise(p*1.4 + t*.25), b = vnoise(p*2.9 - vec2(t*.5, t*.2) + a);
+      if (doing.x > .004) { float run = smoothstep(.36, .62, a + .45*doing.x - .1)*doing.x; at = p + (vec2(a, b) - .5)*.34*run; tone *= mix(vec3(1.), vec3(.62, .72, .80) + .75*pow(1. - abs(b*2. - 1.), 9.), run); wet = run*3.4; }
+      if (doing.z > .004) {
+        float ragged = (vnoise(p*1.7) - .5)*2.6 + (vnoise(p*6.) - .5)*.9, back = doing.y - d + ragged, in1 = smoothstep(-.05, .15, back)*doing.z;
+        float an = atan(off.y, off.x), fern = pow(1. - abs(vnoise(vec2(an*17., d*.8 + vnoise(p*2.4)*1.6))*2. - 1.), 6.);
+        tone = mix(tone, vec3(.50, .68, .92), in1*.82); wet = mix(wet, 6.5, in1);
+        float front = smoothstep(-.1, .1, back)*exp(-max(back, 0.)*.62), rime = max(front*(.35 + .9*fern), .16*fern*smoothstep(.5, .75, a))*doing.z;
+        over = vec4(vec3(.70, .86, 1.), 1.)*clamp(rime, 0., .92); }
+    } else if (place.x == ${KIND.case}.) { // doing: how dark, how much of the lights, how much snow lies there, how far the shadow of the lid has come
+      float rim = -2.5 + sin(p.x*.7)*.35, lump = vnoise(p*1.3 + 5.)*.7 + vnoise(p*4.1)*.3;
+      tone *= 1. - .62*smoothstep(.5, -.7, p.y - mix(-8.5, rim, doing.w))*smoothstep(0., .2, doing.w);
+      tone *= mix(vec3(1.), vec3(.30, .36, .54), doing.x);
+      if (doing.z > .004) { float deep = (rim - p.y)*.55 + (lump - .5)*1.6, in1 = smoothstep(.0, .22, deep - (1. - doing.z)*4.2);
+        float lit = clamp(.80 + .75*(vnoise(p*1.3 + 5.) - vnoise(p*1.3 + 4.72)) + .30*(vnoise(p*4.1 + .2) - vnoise(p*4.1)), .5, 1.1); lit *= .55 + .45*smoothstep(.1, .9, deep - (1. - doing.z)*4.2); over = vec4(vec3(.62, .72, .90)*lit*(.8 + .3*lump)*mix(1., .42, doing.x), 1.)*in1*.96; }
+      if (doing.y > .004) over.rgb += doing.y*(aurora(p, lean) + tone*wash(p.x, p.y)*vec3(.12, .62, .26));
+    }
+  }
+  /** The rest of the room, while a floor is at it. on: where in the picture. */
+  void roomDoes(vec3 p, vec2 on, inout vec3 c){
+    if (place.x == ${KIND.bouts}.) { // the stove is lit, and draws
+      float draw = .82 + .30*vnoise(vec2(place.w*3.1, 1.)) + .12*vnoise(vec2(place.w*11., 7.)); c *= mix(1., draw, smoothstep(9., 3., distance(p.xz, vec2(-7., -14.))));
+    } else if (place.x == ${KIND.scroll}.) { // what freezes the ice gets in at the edges of the picture too
+      float k = also.x; if (k < .01) return;
+      vec2 e = min(on, 1. - on)*vec2(1.78, 1.); float edge = min(e.x, e.y) + .18*max(0., .3 - max(e.x, e.y)), a = vnoise(on*vec2(23., 13.)), side = e.x < e.y ? on.y : on.x*1.78, fern = pow(1. - abs(vnoise(vec2(side*42. + a*2.4, edge*17. + a*3.))*2. - 1.), 4.), fine = pow(1. - abs(vnoise(on*vec2(210., 118.) + fern*2.)*2. - 1.), 3.); fern = max(fern, fine*.5);
+      float in1 = smoothstep(.10*k, .0, edge + (a - .5)*.07)*k; c = mix(c, vec3(.42, .60, .80)*(.45 + .75*fern), in1*(.30 + .40*fern));
+    } else if (place.x == ${KIND.case}.) {
+      c *= mix(vec3(1.), vec3(.36, .42, .60), doing.x); c += doing.y*c*wash(p.x, p.z)*vec3(.5, 2.8, 1.5);
     }
   }`;
