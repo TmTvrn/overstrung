@@ -1,6 +1,6 @@
 // On the dividing floor a tap leaves a wall. Look for a cut that gives up
 // the least occupied ground, allowing time to walk over and turn to face it.
-import { FLOOR, depthInside, toRim, wayTo } from '../../shared/arena.js';
+import { FLOOR, depthInside, toRim } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { TUNE } from '../../sim/tuning.js';
@@ -9,15 +9,23 @@ import { clear } from './planning.js';
 
 const pocket = createPocket();
 
+/** Round the scroll, what lies in line with a wire is not always what it goes through. */
+function through(poly, x, z, dx, dz, ahead, behind) {
+  for (let d = 0.4 - behind; d < ahead; d += 0.8) if (insidePolygon(x + dx * d, z + dz * d, poly)) return true;
+  return false;
+}
 // Count fresh wood only. If all the good edges are blocked, split a
 // crowd in two: the next cut can trim both occupied spaces at once.
 function gain(cells, x, z, angle) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const flight = Math.max(toRim(x, z, -s, c), toRim(x, z, s, -c)) / TUNE.fence;
+  const ahead = toRim(x, z, -s, c);
+  const behind = toRim(x, z, s, -c);
+  const flight = Math.max(ahead, behind) / TUNE.fence;
   let area = 0;
   let split = false;
   for (const cell of cells) {
+    if (FLOOR.hook && !through(cell.poly, x, z, -s, c, ahead, behind)) continue;
     let left = false;
     let right = false;
     for (const f of cell.balls) {
@@ -62,20 +70,19 @@ function choose({ W, enemies, p }, M) {
   return best;
 }
 
-const PATIENCE = [9, 13]; // seconds of getting nowhere before it walks off, and when it is ready to try again
-/** Round the back of the curl nothing it can reach is of any use, and it would stand there all night. Off to the open end, one or the other. */
-function stumped({ W, p }, M, G) {
-  if (M.share !== W.percent || M.round !== W.round) {
-    M.share = W.percent;
-    M.round = W.round;
-    M.since = W.t;
-  }
-  const idle = W.t - M.since;
-  if (idle > PATIENCE[1]) M.since = W.t;
-  if (idle < PATIENCE[0]) return false;
-  const way = wayTo(p.x, p.z, Math.floor(W.t / 20) % 2 ? 9 : -7, 4);
-  G.gx = Math.cos(way);
-  G.gz = Math.sin(way);
+/** On a floor with a corner in it the best cut from here may be one that never comes off. After a while of that, have a look from somewhere else. */
+const ELSEWHERE = [
+  [-8, 0],
+  [8, 3],
+  [0, 5],
+];
+function wander(W, M, G) {
+  if (M.gained !== W.percent) [M.gained, M.gainedAt] = [W.percent, W.t];
+  const dull = W.t - M.gainedAt;
+  if (dull % 14 < 10) return false;
+  const [x, z] = ELSEWHERE[Math.floor(dull / 14) % ELSEWHERE.length];
+  G.gx = x - W.player.x;
+  G.gz = z - W.player.z;
   M.cut = null;
   return true;
 }
@@ -86,7 +93,7 @@ export function divide(E, M, G) {
     M.cut = null;
     return;
   }
-  if (FLOOR.hook && stumped(E, M, G)) return;
+  if (FLOOR.hook && wander(W, M, G)) return;
   if (!M.cut || M.thinkT <= 0) {
     M.cut = choose(E, M);
     M.thinkT = M.react;

@@ -174,6 +174,7 @@ export class Tabs extends Row {
     this.turnTo = turnTo;
     this.keys = Object.keys(names);
     this.element.setAttribute('role', 'tablist');
+    this.element.classList.toggle('is-many', this.keys.length > 4);
     this.tabs = this.keys.map(key => createElement('span', 'ov-page', this.element, names[key]));
     for (const tab of this.tabs) tab.setAttribute('role', 'tab');
     this.at = 0;

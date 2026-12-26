@@ -118,6 +118,7 @@ const FRAGMENT = fires => /* glsl */ `
     float inside = smoothstep(0., .006, min(min(uv.x, 1. - uv.x), uv.y))*(1. - .8*smoothstep(.985, 1.07, uv.y));
     vec3 c = (moved ? textureGrad(photo, uv, dx1, dy1) : texture2D(photo, uv, -.6)).rgb*tone, N = normalize(vN);
     if (boards < .5 && onPeg(vP)) { vec4 on1 = view*vec4(turnedPeg(vP), 1.); c = mix(c, textureGrad(photo, on1.xy/on1.w*.5 + .5, dx1, dy1).rgb, doing.y); }
+    if (boards < .5 && place.x > 0.) roomDoes(vP, gl_FragCoord.xy*pixel, c);
     // What the lamp doesn't reach, the window and the room still do. Nothing here throws a shadow past the rim.
     if (abs(vP.x) < 13.4 && abs(vP.z) < 8.6) { SpotLightShadow S = spotLightShadows[0];
       c *= mix(shade, vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }

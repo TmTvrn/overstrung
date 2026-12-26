@@ -5,7 +5,7 @@ import { openGame } from '../tools/browser.mjs';
 
 const g = await openGame();
 try {
-  const page = await g.open('?test&film&cards&instrument=3', { width: 640, height: 360 });
+  const page = await g.open('?test&film&cards&instrument=4', { width: 640, height: 360 });
   const seen = await page.evaluate(async () => {
     const { ui, session, stage } = game;
     const { records } = ui;
@@ -19,7 +19,7 @@ try {
     const rows = () => ui.titles.menu.rows.map(row => row.label.textContent);
     const out = {};
     records.persistent = false;
-    records.reach(13);
+    records.reach(16);
     session.quit();
     out.title = [game.W.area, game.W.enemies.length, rows().includes('Curtain call')];
 
@@ -36,7 +36,7 @@ try {
     out.again = ui.away;
 
     // The end of the last night.
-    session.start({ wave: 55, instrument: 3 });
+    session.start({ wave: 67, instrument: 4 });
     session.onWord('any');
     await stage.areas.fetch(game.W.area);
     advance(1.5);
@@ -62,7 +62,7 @@ try {
     return out;
   });
   assert.deepEqual(seen, {
-    title: ['shag', 2, false],
+    title: ['case', 2, false],
     card: [true, 0],
     waits: [true, 0],
     gone: [false, true],

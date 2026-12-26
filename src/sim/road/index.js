@@ -1,5 +1,5 @@
 // The road: another way to play. Nine stops drawn from every instrument there is, never the same one twice running, a different nine for
-// every seed. Two or three encounters at each, somebody larger at the third and the sixth, and one of the four great ones at the end. Between
+// every seed. Two or three encounters at each, somebody larger at the third and the sixth, and one of the five great ones at the end. Between
 // stops the floor goes quiet, three brass parts lie on it, and you walk over to one of them (fittings.js).
 // All that is only true on the road is in W.road, which on the tour is null.
 //   seed       what it was drawn from

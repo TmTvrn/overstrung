@@ -59,6 +59,7 @@ export class Places {
     this.list = [];
     for (const view of Object.values(VIEWS))
       for (const [name, made] of Object.entries(view.shapes || {})) {
+        if (this.made[name]) continue; // two floors may share one
         const { shape, each = 1, colour = WHITE, metal = 0, rough = 0.6 } = made;
         const one = { chunks: new Chunks(scene, shape(), effects.fittings.solid, { each }), colour, metal, rough };
         this.made[name] = one;
@@ -72,6 +73,7 @@ export class Places {
     this.v = null;
     this.id = '';
     this.roll = 0;
+    this.night = 0; // how far the lights have gone down, for whoever is on the floor
     PLACE.place.value.set(0, 0, 0, 0);
     PLACE.doing.value.set(0, 0, 0, 0);
     PLACE.also.value.set(0, 0, 0, 0);
@@ -112,7 +114,7 @@ export class Places {
     }
     this.dt = dt;
     this.t += dt;
-    this.lean = 0;
+    this.lean = this.night = 0;
     if (P) VIEWS[this.id].pose(this.v, P, this, W);
     // The camera goes over with the floor, a little.
     this.roll = damp(this.roll, this.lean, 9, dt);
