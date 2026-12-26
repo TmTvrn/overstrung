@@ -1,6 +1,8 @@
 /** An acorn, from a long way up, and what a skin does about it. */
 import { TAU } from '../../shared/math.js';
-import { ball, col, rod, stained, turned } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { ball, rod, turned } from '../build/shapes.js';
+import { col } from '../colours.js';
 
 export const acornShape = () =>
   stained([

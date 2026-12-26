@@ -1,8 +1,8 @@
 /** The Lantern: red paper on hoops of split bamboo, black wooden caps, and a candle that shows through. A tassel hangs under it, and tells you how
     fast it is coming down. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
-import { cord, hoop, rod, turned } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, cord, hoop, rod, turned } from '../../build/shapes.js';
 
 export const RADIUS = 1.05; // as modelled
 
@@ -32,11 +32,14 @@ export function paperLantern() {
         mid = (a + b) / 2;
       // Each hoop holds the paper in, and between two of them it bellies.
       add(
-        turned([
-          [round(a), a],
-          [round(mid) * 1.035, mid],
-          [round(b), b],
-        ]),
+        turned(
+          [
+            [round(a), a],
+            [round(mid) * 1.035, mid],
+            [round(b), b],
+          ],
+          40,
+        ),
         i > 2 && i < 6 ? WARM : PAPER,
       );
       if (i) add(hoop(round(a), 0.022, 36).rotateX(Math.PI / 2), HOOP, 0, a);
@@ -46,12 +49,13 @@ export function paperLantern() {
     add(
       turned(
         [
-          [0, 0.16],
-          [0.4, 0.16],
-          [0.52, 0.1],
-          [0.52, -0.06],
           [0, -0.06],
-        ].toReversed(),
+          [0.52, -0.06],
+          [0.52, 0.1],
+          [0.4, 0.16],
+          [0, 0.16],
+        ],
+        40,
       ),
       BLACK,
     );
@@ -63,12 +67,13 @@ export function paperLantern() {
     add(
       turned(
         [
-          [0, 0.08],
-          [0.48, 0.08],
-          [0.5, -0.04],
-          [0.4, -0.12],
           [0, -0.12],
-        ].toReversed(),
+          [0.4, -0.12],
+          [0.5, -0.04],
+          [0.48, 0.08],
+          [0, 0.08],
+        ],
+        40,
       ),
       BLACK,
     );

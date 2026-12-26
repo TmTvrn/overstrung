@@ -1,7 +1,7 @@
 /** The Icicle: long, cold, and thinner the further down you look. What it hung from has come away with it, and it wears that as a hat. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { eyes, litBox, turned } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, eyes, turned } from '../../build/shapes.js';
 
 const PAINT = [
   [0x8fc8e6, 12, 40, 0x1f6fb0], // ice, with the snow light in it
@@ -12,14 +12,14 @@ const PAINT = [
   [0x5fa4cc, 10, 60, 0x154f86], // deeper in
 ];
 const [ICE, THIN, SNOW, IVORY, INK, DEEP] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 /** Ringed, as they grow: a drop at a time. */
 const spike = (r, long, rings, sides = 11) => {
   const line = [];
   for (let i = 0; i <= rings * 3; i++) {
     const t = i / (rings * 3);
-    line.push([r * (1 - t) ** 0.8 * (1 + 0.09 * Math.sin(t * rings * Math.PI * 2)), -t * long]);
+    line.unshift([r * (1 - t) ** 0.8 * (1 + 0.09 * Math.sin(t * rings * Math.PI * 2)), -t * long]);
   }
   return turned(line, sides);
 };

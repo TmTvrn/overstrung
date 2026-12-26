@@ -3,8 +3,8 @@ import { damp, smooth } from '../../shared/math.js';
 import { col } from '../colours.js';
 import { auroraAt, dropAt } from '../../sim/places/case.js';
 import { GLEAM, PUFF } from '../effects/sprites.js';
-import { ball } from './shapes.js';
 import { breath, flake, snow } from './winter.js';
+import { ball } from '../build/shapes.js';
 
 const SNOW = col('#cfdcf2');
 const GREEN = col('#4dffb0');

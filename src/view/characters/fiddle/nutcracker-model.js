@@ -1,7 +1,7 @@
 /** The Nutcracker: turned on a lathe and painted by somebody with a steady hand, and all of him made round one large mouth. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { block, eyes, hoop, litBox, tin, turned } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, eyes, ring, tin, turned } from '../../build/shapes.js';
 
 const PAINT = [
   [0xb3202a, 70], // the coat
@@ -18,7 +18,7 @@ const PAINT = [
   [0x26437c, 80], // cuffs and collar
 ];
 const [COAT, BLACK, GOLD, SKIN, WHITE, HAIR, IVORY, INK, WOOD, DARK, ROSE, BLUE] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 /** His officer's clothes: places in the box, and what is in them instead. */
 export const MAJOR = { [COAT]: 0x23407e, [BLUE]: 0xb3202a, [WHITE]: 0xf7f2e6, [ROSE]: 0xf0e6d0 };
 
@@ -28,26 +28,26 @@ export function soldier() {
     part(scene, side > 0 ? 'legL' : 'legR', side * 0.27, 0.86, 0, add => {
       add(tin(0.2, 0.5, 0.22), WHITE, 0, -0.18);
       add(tin(0.22, 0.4, 0.2), BLACK, 0, -0.58);
-      add(hoop(0.21, 0.03), GOLD, 0, -0.39);
+      add(ring(0.21, 0.03), GOLD, 0, -0.39);
       add(ball(0.23, 0.14, 0.33), BLACK, 0, -0.75, 0.1);
     });
   part(scene, 'body', 0, 0.84, 0, add => {
     add(
       turned([
-        [0.3, 0.98],
-        [0.5, 0.9],
-        [0.55, 0.72],
-        [0.47, 0.42],
-        [0.46, 0.28],
-        [0.6, 0.02],
-        [0.58, -0.06],
         [0.1, -0.08],
+        [0.58, -0.06],
+        [0.6, 0.02],
+        [0.46, 0.28],
+        [0.47, 0.42],
+        [0.55, 0.72],
+        [0.5, 0.9],
+        [0.3, 0.98],
       ]),
       COAT,
     );
-    add(hoop(0.475, 0.055), WHITE, 0, 0.33);
+    add(ring(0.475, 0.055), WHITE, 0, 0.33);
     add(block(0.2, 0.17, 0.08, 0.03), GOLD, 0, 0.33, 0.47);
-    add(hoop(0.585, 0.035), GOLD, 0, 0.0);
+    add(ring(0.585, 0.035), GOLD, 0, 0.0);
     for (const side of [-1, 1]) {
       // crossed over his chest, flat to it
       const belt = new T.TorusGeometry(0.52, 0.045, 6, 24, 2.5).scale(1, 1, 0.75);
@@ -66,7 +66,7 @@ export function soldier() {
     part(scene, side > 0 ? 'armL' : 'armR', side * 0.62, 1.62, 0, add => {
       add(tin(0.13, 0.62, 0.16), COAT, side * 0.04, -0.33);
       add(tin(0.165, 0.17, 0.155), BLUE, side * 0.05, -0.6);
-      add(hoop(0.165, 0.025), GOLD, side * 0.05, -0.52);
+      add(ring(0.165, 0.025), GOLD, side * 0.05, -0.52);
       add(ball(0.15, 0.17, 0.15), WHITE, side * 0.05, -0.77);
     });
   // The head is a box with a face on the front, as they are; what is under the moustache comes away.
@@ -86,8 +86,8 @@ export function soldier() {
     for (let i = 0; i < 5; i++) add(ball(0.15, 0.24, 0.12), HAIR, (i - 2) * 0.19, 0.4, -0.38);
     // the hat
     add(tin(0.42, 0.58, 0.47), BLACK, 0, 1.18, -0.08);
-    add(hoop(0.43, 0.045), GOLD, 0, 0.94, -0.08);
-    add(hoop(0.47, 0.045), GOLD, 0, 1.45, -0.08);
+    add(ring(0.43, 0.045), GOLD, 0, 0.94, -0.08);
+    add(ring(0.47, 0.045), GOLD, 0, 1.45, -0.08);
     add(tin(0.46, 0.05, 0.46), BLACK, 0, 1.47, -0.08);
     add(block(0.72, 0.06, 0.2, 0.08).rotateX(0.1), BLACK, 0, 0.93, 0.34);
     const star = new T.CylinderGeometry(0.17, 0.17, 0.06, 8).rotateX(Math.PI / 2);

@@ -1,7 +1,7 @@
 /** What is in the air of a cabin in the snow: flakes that fall past outside the rim, and everybody's breath. The three floors of the fiddle share it. */
 import { PUFF } from '../effects/sprites.js';
-import { ball } from './shapes.js';
 import { col } from '../colours.js';
+import { ball } from '../build/shapes.js';
 
 const FLAKES = 130;
 const BREATH = col('#dbeaff');

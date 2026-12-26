@@ -66,36 +66,6 @@ export function chunkMaterial(clock) {
   return { paint, shadow };
 }
 
-/** One shape out of several, each its own colour. What a copy is coloured comes per copy, so this is what is taken away from it: nothing, where a
-    shape has no stain at all. `pieces`: [geometry, THREE.Color] */
-export function stained(pieces) {
-  let n = 0;
-  for (const [g] of pieces) n += g.attributes.position.count;
-  const at = new Float32Array(n * 3),
-    normal = new Float32Array(n * 3),
-    stain = new Float32Array(n * 3),
-    index = [];
-  let v = 0;
-  for (const [g, c] of pieces) {
-    const { position: p, normal: m } = g.attributes;
-    if (g.index) for (const i of g.index.array) index.push(v + i);
-    else for (let i = 0; i < p.count; i++) index.push(v + i);
-    at.set(p.array, v * 3);
-    normal.set(m.array, v * 3);
-    for (let i = 0; i < p.count; i++, v++) {
-      stain[v * 3] = 1 - c.r;
-      stain[v * 3 + 1] = 1 - c.g;
-      stain[v * 3 + 2] = 1 - c.b;
-    }
-  }
-  const whole = new THREE.BufferGeometry();
-  whole.setAttribute('position', new THREE.BufferAttribute(at, 3));
-  whole.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  whole.setAttribute('stain', new THREE.BufferAttribute(stain, 3));
-  whole.setIndex(index);
-  return whole;
-}
-
 export class Chunks {
   constructor(scene, shape, look, room) {
     this.pool = new InstancePool(NAMES, room);

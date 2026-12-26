@@ -1,7 +1,7 @@
 /** The Valve: blown glass with a silvered crown, a bakelite collar, and pins for feet. Everything it feels, it feels in the glass. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { eyes, hoop, litBox, tin, turned } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, eyes, ring, tin, turned } from '../../build/shapes.js';
 
 const PAINT = [
   [0x7fa3a0, 40, 60, 0xff6a1c], // glass, and what comes through it
@@ -15,14 +15,14 @@ const PAINT = [
   [0xb9d6d2, 30, 40, 0xff8a30], // where the lamp catches the shoulder
 ];
 const [GLASS, SILVER, BAKELITE, BRASS, IVORY, BLACK, PLATE, BROW, SHINE] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 export function glassValve() {
   const scene = new T.Group();
   part(scene, 'base', 0, 0.42, 0, add => {
     add(tin(0.56, 0.36), BAKELITE);
-    add(hoop(0.56, 0.05), BRASS, 0, 0.14);
-    add(hoop(0.55, 0.035), BRASS, 0, -0.12);
+    add(ring(0.56, 0.05), BRASS, 0, 0.14);
+    add(ring(0.55, 0.035), BRASS, 0, -0.12);
     add(ball(0.13, 0.13, 0.16), BAKELITE, 0, -0.06, 0.55);
   });
   // Six pins. Three and three, so that it can run.
@@ -39,30 +39,30 @@ export function glassValve() {
   part(scene, 'bulb', 0, 0.56, 0, add => {
     add(
       turned([
-        [0.001, 1.62],
-        [0.09, 1.6],
-        [0.12, 1.5],
-        [0.34, 1.42],
-        [0.5, 1.28],
-        [0.56, 1.12],
-        [0.58, 0.98],
-        [0.72, 0.82],
-        [0.8, 0.62],
-        [0.78, 0.4],
-        [0.66, 0.2],
         [0.54, 0.02],
+        [0.66, 0.2],
+        [0.78, 0.4],
+        [0.8, 0.62],
+        [0.72, 0.82],
+        [0.58, 0.98],
+        [0.56, 1.12],
+        [0.5, 1.28],
+        [0.34, 1.42],
+        [0.12, 1.5],
+        [0.09, 1.6],
+        [0.001, 1.62],
       ]),
       GLASS,
     );
     // The silvering, run down a little at the edge.
     add(
       turned([
-        [0.001, 1.66],
-        [0.1, 1.64],
-        [0.13, 1.52],
-        [0.36, 1.45],
-        [0.52, 1.3],
         [0.585, 1.13],
+        [0.52, 1.3],
+        [0.36, 1.45],
+        [0.13, 1.52],
+        [0.1, 1.64],
+        [0.001, 1.66],
       ]),
       SILVER,
     );

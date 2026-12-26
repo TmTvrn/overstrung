@@ -1,8 +1,7 @@
 /** The Snowman: three balls that did not come out quite round, two sticks, and somebody's scarf. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { litBox, tin } from '../lit.js';
-import { cord } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, cord, tin } from '../../build/shapes.js';
 
 const PAINT = [
   [0xf2f7fc, 235, 0, 0x1a2638], // snow
@@ -16,7 +15,7 @@ const PAINT = [
   [0xe7c25c, 80, 200],
 ];
 const [SNOW, ROLLED, COAL, CARROT, SCARF, STRIPE, TWIG, BUCKET, BAND] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 export const HEAD = 0.56;
 
 /** Lumps: a snowball is made with two hands. */

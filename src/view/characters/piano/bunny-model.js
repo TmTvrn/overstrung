@@ -2,7 +2,9 @@
     Every fibre is modelled, but it is all one mesh, so a floor full of them is a handful of draw calls. */
 import * as T from 'three';
 import { seededRandom } from '../../../shared/random.js';
-import { ball, coat, paintBox } from '../soft.js';
+import { paintBox } from '../../build/paint.js';
+import { ball } from '../../build/shapes.js';
+import { coat } from '../../build/fur.js';
 
 export const RADIUS = 0.8; // as modelled; the rules say how big each one is
 

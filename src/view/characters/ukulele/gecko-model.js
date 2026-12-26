@@ -1,8 +1,9 @@
 /** The Gecko: leaf green, with a pinch of gold dust on its neck and three red marks on its back. All eyes, feet and tail. */
 import * as T from 'three';
 import { col } from '../../colours.js';
-import { stained } from '../../effects/chunks.js';
-import { INK, ball, horn, part } from './beach-kit.js';
+import { INK, part } from './beach-kit.js';
+import { stained } from '../../build/paint.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 0.9;
 /** The four legs, by name: which side, how far along, and which way they reach. */

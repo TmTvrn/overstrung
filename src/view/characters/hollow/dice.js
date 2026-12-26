@@ -2,7 +2,7 @@
 import { TAU, clamp, damp, smooth } from '../../../shared/math.js';
 import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { cord } from '../cable.js';
+import { curlyCord } from '../../effects/coils.js';
 import { dyed } from './dice-model.js';
 
 const CORD = col('#ffe2a0');
@@ -102,7 +102,7 @@ export class Dice extends Character {
     for (let i = 0; i < W.enemies.length; i++) {
       const o = W.enemies[i];
       if (o.id !== f.mate || o.enter > 0 || f.enter > 0) continue;
-      cord(
+      curlyCord(
         effects,
         f.x,
         1.7 + this.root.position.y,

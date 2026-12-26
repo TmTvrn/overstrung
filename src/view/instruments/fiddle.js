@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { WHITE, col, cols } from '../colours.js';
 import { DOWN } from '../camera.js';
-import { stained } from '../effects/chunks.js';
 import { GLEAM } from '../effects/sprites.js';
 import { Bird } from '../characters/fiddle/bird.js';
 import { Cuckoo } from '../characters/fiddle/cuckoo.js';
@@ -20,6 +19,7 @@ import { Skates } from '../characters/fiddle/skates.js';
 import { pairOfSkates } from '../characters/fiddle/skates-model.js';
 import { Snowman } from '../characters/fiddle/snowman.js';
 import { PALETTE, headPieces, snowPerson } from '../characters/fiddle/snowman-model.js';
+import { stained } from '../build/paint.js';
 
 const COLD = new THREE.Color(0.45, 0.8, 1.3),
   GOLD = col('#ffc864'),

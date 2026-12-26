@@ -5,7 +5,7 @@ import { clamp, damp, smooth } from '../../../shared/math.js';
 import { WHITE, col } from '../../colours.js';
 import { Character } from '../character.js';
 import { CHALK } from '../../effects/sprites.js';
-import { cord } from '../cable.js';
+import { curlyCord } from '../../effects/coils.js';
 import { figureAt } from '../../../sim/enemies/fiddle/skates.js';
 
 const LACE = col('#d2303f'),
@@ -165,7 +165,7 @@ export class Skates extends Character {
       s = Math.sin(f.face),
       k = smooth(clamp(f.modeT * 3)) * 1.3;
     for (const side of f.single ? [f.single] : [-1, 1])
-      cord(
+      curlyCord(
         effects,
         f.x,
         0.5,

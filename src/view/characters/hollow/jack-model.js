@@ -1,7 +1,7 @@
 /** The Jack: a guitar plug on two solder lugs. The shaft of it is its nose, and it leads with that. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { eyes, hoop, litBox, pipe } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, eyes, pipe, ring } from '../../build/shapes.js';
 
 const PAINT = [
   [0xdfe6ec, 55, 235, 0x2a6cff], // chrome, and what it looks like live
@@ -15,7 +15,7 @@ const PAINT = [
   [0xffd08a, 130, 0],
 ];
 const [CHROME, BRASS, JACKET, LIGHT, BLACK, IVORY, PUPIL, BOOT, TOE] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 export function plug() {
   const scene = new T.Group();
@@ -44,7 +44,7 @@ export function plug() {
     part(scene, side < 0 ? 'heel' : 'toe', side * 0.36, 0.2, 0.05, add => {
       add(ball(0.22, 0.17, 0.34), BOOT, 0, -0.02, 0.06);
       add(ball(0.18, 0.12, 0.14), TOE, 0, -0.02, 0.32);
-      add(hoop(0.14, 0.05, 14), BRASS, 0, 0.12, -0.04);
+      add(ring(0.14, 0.05, 14), BRASS, 0, 0.12, -0.04);
       add(pipe(0.07, 0.4).rotateX(Math.PI / 2), BRASS, 0, 0.26, -0.04);
     });
   return scene;

@@ -3,7 +3,8 @@ import { depthInside } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { DOWN } from '../camera.js';
 import { col } from '../colours.js';
-import { ball, hoop, stained } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { ball, hoop } from '../build/shapes.js';
 
 export const castorShape = () =>
   stained([
@@ -16,7 +17,7 @@ export const castorShape = () =>
       [-1, 1, -1],
       [1, -1, -1],
       [-1, -1, 1],
-    ].map(([x, y, z]) => [ball(0.2).translate(x * 0.485, y * 0.485, z * 0.485), col('#3b3a40')]),
+    ].map(([x, y, z]) => [ball(0.2, 0.2, 0.2, 24).translate(x * 0.485, y * 0.485, z * 0.485), col('#3b3a40')]),
   ]);
 
 export const soundboard = {

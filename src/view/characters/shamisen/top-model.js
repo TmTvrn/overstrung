@@ -1,8 +1,8 @@
 /** The Top: turned pearwood on a steel point, lacquered in bands, with petals on its shoulders so that you can see it spin. The cap in the middle
     doesn't turn: that is where it keeps its face. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
-import { cord, hoop, rod, turned } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, cord, hoop, rod, turned } from '../../build/shapes.js';
 
 export const RADIUS = 0.95; // as modelled
 
@@ -25,7 +25,7 @@ export function spinningTop() {
   const scene = new T.Group();
   part(scene, 'body', 0, 0, 0, add => {
     add(rod(0.03, 0.12, 0.3, 14), STEEL, 0, 0.15);
-    const band = (line, colour) => add(turned(line), colour);
+    const band = (line, colour) => add(turned(line, 40), colour);
     band(
       [
         [0.12, 0.28],

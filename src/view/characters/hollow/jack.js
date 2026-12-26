@@ -3,8 +3,8 @@ import { Color, Vector3 } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
 import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
-import { cable, cord } from '../cable.js';
+import { cable, curlyCord } from '../../effects/coils.js';
+import { repainted } from '../../build/paint.js';
 
 const WIRE = col('#8a3fc4'),
   LIVE = new Color(0.3, 0.85, 1.6),
@@ -100,7 +100,7 @@ export class Jack extends Character {
     else if (live) cable(effects, f.ax, f.az, f.bx, f.bz, 0.7, wire, LIVE, 1, this.age);
     else {
       const wag = 0.5 * Math.sin(this.age * (silly ? 13 : 4));
-      cord(
+      curlyCord(
         effects,
         tx,
         ty,

@@ -2,8 +2,8 @@
 import { clamp, damp, smooth } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
 import { BLADES, RADIUS, SPREAD } from './fan-model.js';
+import { repainted } from '../../build/paint.js';
 
 const WIDE = 0.56, // radians either side the wind reaches, and how far, as the rules have it
   REACH = 11.5,

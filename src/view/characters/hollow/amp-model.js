@@ -1,8 +1,8 @@
 /** The Amp: a little valve combo in seafoam cloth and cream piping. Its grille is its grin, its lid is on a hinge, and what it is made of
     comes up on springs when that opens: three valves, all in a row, with nothing in front of them. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { block, eyes, hoop, litBox, pipe, tin, turned } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, eyes, pipe, ring, tin, turned } from '../../build/shapes.js';
 
 export const RADIUS = 2; // as modelled
 const PAINT = [
@@ -24,7 +24,7 @@ const PAINT = [
 ];
 const [CLOTH, SHADE, PIPING, GRILLE, WEAVE, CHROME, BLACK, IVORY, PUPIL, LEATHER, JEWEL, VALVE, SILVER, INSIDE, SHOE] =
   PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 const W = 3.5,
   H = 2.3,
@@ -46,7 +46,7 @@ export function combo() {
     for (const side of [-1, 1])
       add(tin(0.07, H - 0.56, 0.07), PIPING, side * (W / 2 - 0.25), H / 2 - 0.02, D / 2 + 0.06);
     // Where its lead comes out.
-    add(hoop(0.17, 0.06, 16).rotateZ(Math.PI / 2), CHROME, W / 2, 0.7, 0.1);
+    add(ring(0.17, 0.06, 16).rotateZ(Math.PI / 2), CHROME, W / 2, 0.7, 0.1);
     for (const y of [0.7, 1.5]) add(block(0.04, 0.05, D - 0.5, 0.02), SHADE, -W / 2 - 0.01, y, 0);
   });
   part(box, 'mouth', 0, 0.86, D / 2 + 0.1, add => {
@@ -71,13 +71,13 @@ export function combo() {
       add(tin(0.3, 0.22), BLACK, i * 0.92, 0.18);
       add(
         turned([
-          [0.001, 1.2],
-          [0.07, 1.18],
-          [0.24, 1.08],
-          [0.32, 0.9],
-          [0.4, 0.62],
-          [0.38, 0.36],
           [0.27, 0.12],
+          [0.38, 0.36],
+          [0.4, 0.62],
+          [0.32, 0.9],
+          [0.24, 1.08],
+          [0.07, 1.18],
+          [0.001, 1.2],
         ]),
         VALVE,
         i * 0.92,
@@ -85,10 +85,10 @@ export function combo() {
       );
       add(
         turned([
-          [0.001, 1.23],
-          [0.08, 1.21],
-          [0.25, 1.11],
           [0.335, 0.9],
+          [0.25, 1.11],
+          [0.08, 1.21],
+          [0.001, 1.23],
         ]),
         SILVER,
         i * 0.92,
@@ -96,7 +96,7 @@ export function combo() {
       );
     }
     for (const side of [-1, 1])
-      for (let i = 0; i < 4; i++) add(hoop(0.12, 0.03, 12), SILVER, side * 1.2, -0.14 - i * 0.12);
+      for (let i = 0; i < 4; i++) add(ring(0.12, 0.03, 12), SILVER, side * 1.2, -0.14 - i * 0.12);
   });
   const lid = part(box, 'lid', 0, H + 0.02, -D / 2 + 0.12, add => {
     add(block(W - 0.04, 0.24, D - 0.1, 0.2), CLOTH, 0, 0.08, D / 2 - 0.14);

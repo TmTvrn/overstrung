@@ -1,8 +1,9 @@
 /** The Hermit: a coral crab with one good claw, in a shell it is very proud of. The shell is a part of its own, because it doesn't always have it. */
 import { col } from '../../colours.js';
 import * as T from 'three';
-import { INK, ball, horn, part, whorl } from './beach-kit.js';
-import { stained } from '../../effects/chunks.js';
+import { INK, part, whorl } from './beach-kit.js';
+import { stained } from '../../build/paint.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.05;
 export const LEGS = 6;

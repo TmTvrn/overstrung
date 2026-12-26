@@ -1,8 +1,8 @@
 /** The Nutcracker. Stiff as a post, and in step: his knees don't bend, and his face is one idea. Only his jaw has any play in it. */
 import { clamp, damp, smooth } from '../../../shared/math.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
 import { MAJOR } from './nutcracker-model.js';
+import { repainted } from '../../build/paint.js';
 
 const LOOKS_UP = -0.3; // everybody he has ever had to look at was taller
 const WIDE = 0.62; // radians his jaw hangs, at the most

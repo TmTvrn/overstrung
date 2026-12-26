@@ -3,7 +3,7 @@ import { Color, Quaternion, Vector3 } from 'three';
 import { TAU, clamp, damp, smooth, turn } from '../../../shared/math.js';
 import { WHITE, col } from '../../colours.js';
 import { Character } from '../character.js';
-import { cord } from '../cable.js';
+import { curlyCord } from '../../effects/coils.js';
 import { CHALK, GLEAM } from '../../effects/sprites.js';
 
 const LEAP = 4.2,
@@ -223,7 +223,7 @@ export class Cuckoo extends Character {
       const x = f.x + s * 0.62 * side,
         z = f.z - c * 0.62 * side,
         y = this.root.position.y;
-      cord(
+      curlyCord(
         effects,
         x + c * 0.1,
         y + 1.45,

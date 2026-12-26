@@ -4,7 +4,7 @@ import { Color, Quaternion, Vector3 } from 'three';
 import { clamp, damp, smooth } from '../../../shared/math.js';
 import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { cable } from '../cable.js';
+import { cable } from '../../effects/coils.js';
 
 const HIGH = 4.2;
 const REACH = 13; // units its ring runs, as the rules have it

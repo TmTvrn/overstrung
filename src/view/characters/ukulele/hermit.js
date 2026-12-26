@@ -2,9 +2,9 @@
 import { Color, Euler, Quaternion } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
 import { INK } from './beach-kit.js';
 import { LEGS, RADIUS } from './hermit-model.js';
+import { repainted } from '../../build/paint.js';
 
 /* What it reads past x, z, face, r, id, enter:
      bare   it has no shell

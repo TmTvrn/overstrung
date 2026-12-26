@@ -3,10 +3,10 @@ import { Quaternion } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
 import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { cord } from '../cable.js';
+import { curlyCord } from '../../effects/coils.js';
 import { GREEN } from './mitten-model.js';
-import { repainted } from '../soft.js';
 import { YARN } from '../../../sim/enemies/fiddle/mitten.js';
+import { repainted } from '../../build/paint.js';
 
 const RED = col('#d23a40'),
   PINE = col('#2f8a68'),
@@ -111,7 +111,7 @@ export class Mitten extends Character {
       );
     }
     if (mate && f.id < mate.id && !(f.enter > 0) && !(mate.enter > 0))
-      cord(
+      curlyCord(
         effects,
         f.x - c * 0.35,
         0.42,

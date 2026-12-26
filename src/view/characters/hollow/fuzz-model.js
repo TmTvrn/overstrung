@@ -1,8 +1,7 @@
 /** The Fuzz: a round stomp-box in toad green, with two dials for eyes, a switch on its head, and the widest smile anybody ever stamped. */
 import * as T from 'three';
-import { stained } from '../../effects/chunks.js';
-import { ball } from '../soft.js';
-import { hoop, litBox, tin, turned } from '../lit.js';
+import { paintBox, stained } from '../../build/paint.js';
+import { ball, ring, tin, turned } from '../../build/shapes.js';
 
 export const RADIUS = 1.2;
 const PAINT = [
@@ -18,24 +17,24 @@ const PAINT = [
   [0xf28aa0, 150], // tongue
 ];
 const [ENAMEL, LIGHT, WART, CHROME, CREAM, MOUTH, IVORY, BLACK, LAMP, TONGUE] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 export function stompToad() {
   const scene = new T.Group();
   const body = part(scene, 'body', 0, 0.1, 0, add => {
     add(
       turned([
-        [0.001, 1.02],
-        [0.5, 1.0],
-        [0.86, 0.9],
-        [1.08, 0.7],
-        [1.2, 0.42],
-        [1.18, 0.2],
         [1.04, 0.05],
+        [1.18, 0.2],
+        [1.2, 0.42],
+        [1.08, 0.7],
+        [0.86, 0.9],
+        [0.5, 1.0],
+        [0.001, 1.02],
       ]),
       ENAMEL,
     );
-    add(hoop(1.17, 0.07, 36), CHROME, 0, 0.2);
+    add(ring(1.17, 0.07, 36), CHROME, 0, 0.2);
     // The smile: once round the front of it, and up at the ends.
     const grin = [];
     for (let i = 0; i <= 16; i++) {
@@ -55,17 +54,17 @@ export function stompToad() {
     ])
       add(ball(r, r * 0.7, r), WART, x, 1.02 - 0.32 * (x * x + z * z) ** 1.5 * 0.9, z);
     add(ball(0.11), LAMP, 0, 0.93, 0.52);
-    add(hoop(0.13, 0.03, 16), CHROME, 0, 0.92, 0.52);
+    add(ring(0.13, 0.03, 16), CHROME, 0, 0.92, 0.52);
   });
   part(body, 'switch', 0, 1.0, -0.12, add => {
-    add(hoop(0.27, 0.07, 6), CHROME, 0, 0.04);
+    add(ring(0.27, 0.07, 6), CHROME, 0, 0.04);
     add(tin(0.17, 0.3), CHROME, 0, 0.16);
     add(ball(0.2, 0.09, 0.2), CHROME, 0, 0.31);
   });
   for (const side of [-1, 1]) {
     const dial = part(body, side < 0 ? 'left' : 'right', side * 0.62, 0.92, 0.42, add => {
       add(tin(0.4, 0.26, 0.36), ENAMEL, 0, 0.02);
-      add(hoop(0.38, 0.05, 22), CHROME, 0, 0.12);
+      add(ring(0.38, 0.05, 22), CHROME, 0, 0.12);
       add(ball(0.36), IVORY, 0, 0.2, 0.05);
       // A toad's eye goes the other way.
       add(ball(0.24, 0.12, 0.12), BLACK, 0, 0.41, 0.26);

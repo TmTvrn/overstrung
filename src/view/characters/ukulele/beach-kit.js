@@ -1,7 +1,7 @@
-/** What the creatures of the beach are made of: one paint box between them, eyes, and a horn, which is an arm, a tail or a shell depending on
-    how you wind it. */
+/** What the creatures of the beach are made of: one paint box between them, eyes, shells and flowers. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, horn } from '../../build/shapes.js';
 
 const PAINT = {
   BLACK: [0x140f1a, 45],
@@ -39,68 +39,6 @@ const PAINT = {
 /** By name, its place in the box. */
 export const INK = Object.fromEntries(Object.keys(PAINT).map((name, i) => [name, i]));
 export const part = paintBox(Object.values(PAINT));
-
-const UP = new T.Vector3(0, 1, 0);
-/** A rod from one point to another. */
-export function rod(from, to, r0, r1 = r0, sides = 9) {
-  const a = new T.Vector3(...from),
-    b = new T.Vector3(...to),
-    along = b.clone().sub(a),
-    g = new T.CylinderGeometry(r1, r0, along.length(), sides);
-  return g
-    .applyQuaternion(new T.Quaternion().setFromUnitVectors(UP, along.normalize()))
-    .translate(...a.add(b).multiplyScalar(0.5));
-}
-
-/** A round thing that bends and tapers. `at(t)` gives [x, y, z] and `thick(t)` how thick it is there, t from `from` to `to`. */
-export function horn(at, thick, { from = 0, to = 1, steps = 16, sides = 12, flat = 1, level = false } = {}) {
-  const place = [],
-    normal = [],
-    uv = [],
-    index = [];
-  const here = new T.Vector3(),
-    ahead = new T.Vector3(),
-    along = new T.Vector3(),
-    side = new T.Vector3(),
-    up = new T.Vector3(),
-    out = new T.Vector3();
-  let last = null;
-  for (let i = 0; i <= steps; i++) {
-    const t = from + ((to - from) * i) / steps;
-    here.set(...at(t));
-    ahead.set(...at(t + 1e-3));
-    along.subVectors(ahead, here).normalize();
-    // Carry the last ring's sideways along, so that nothing twists.
-    // `level`: from the upright each time, so that two lengths of the same horn meet.
-    side.copy((!level && last) || (Math.abs(along.y) < 0.9 ? UP : new T.Vector3(1, 0, 0)));
-    side.addScaledVector(along, -side.dot(along)).normalize();
-    last ||= new T.Vector3();
-    last.copy(side);
-    up.crossVectors(along, side);
-    const r = Math.max(1e-3, thick(t));
-    for (let k = 0; k <= sides; k++) {
-      const a = (k / sides) * Math.PI * 2;
-      out
-        .set(0, 0, 0)
-        .addScaledVector(side, Math.cos(a) * flat)
-        .addScaledVector(up, Math.sin(a));
-      place.push(here.x + out.x * r, here.y + out.y * r, here.z + out.z * r);
-      out.normalize();
-      normal.push(out.x, out.y, out.z);
-      uv.push(0, 0);
-    }
-    if (!i) continue;
-    const row = sides + 1,
-      n = i * row;
-    for (let k = 0; k < sides; k++) index.push(n + k - row, n + k + 1 - row, n + k, n + k, n + k + 1 - row, n + k + 1);
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(place, 3));
-  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  g.setIndex(index);
-  return g;
-}
 
 /** Two big round eyes, looking a little up, because that is where you are. */
 export function eyes(add, { r = 0.24, apart = 0.26, x = 0, y = 0, z = 0, rim = -1, pupil = 0.62, look = 0.42 } = {}) {
@@ -150,4 +88,3 @@ export function plumeria(add, x, y, z, r, lean = 0, turn = 0) {
     );
   }
 }
-export { ball };
