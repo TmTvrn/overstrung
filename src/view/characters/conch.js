@@ -70,7 +70,8 @@ export class Conch extends Character {
     this.inside.to = riding ? 1 : clamp(f.tuck || 0);
     this.chest.to = 0.3 * breathing;
     this.cross.to = breathing || whirl ? 1 : bare ? -0.8 : silly ? -0.5 : 0.35 + 0.25 * Math.sin(this.age * 0.8);
-    this.jaw.to = f.mode === 'blow' ? 1.3 : breathing ? 0.35 : panting ? 0.7 + 0.3 * Math.sin(this.age * 10) : bare ? 0.7 : 0.15;
+    this.jaw.to =
+      f.mode === 'blow' ? 1.3 : breathing ? 0.35 : panting ? 0.7 + 0.3 * Math.sin(this.age * 10) : bare ? 0.7 : 0.15;
     this.stepSprings(dt);
     this.open = damp(this.open, shelled ? 0 : 1, 10, dt);
     if (whirl) this.turned = (f.spin || 0) % 6.2832;
@@ -84,27 +85,64 @@ export class Conch extends Character {
       run = this.trail.walked * (shelled ? 3.2 : 4.4),
       // As drawn, not as the rules have it: the crab is the same crab with its shell off.
       size = shelled ? 1.9 / RADIUS : (NAKED / 1.2) * 1.12,
-      { shell, crab, eyes, browL, browR, tache, mouth, clawL, clawR, crackA, crackB, crown, hat: small, flower } = this.part;
+      {
+        shell,
+        crab,
+        eyes,
+        browL,
+        browR,
+        tache,
+        mouth,
+        clawL,
+        clawR,
+        crackA,
+        crackB,
+        crown,
+        hat: small,
+        flower,
+      } = this.part;
     this.root.scale.setScalar(size);
     this.root.position.y = this.up + arc * HIGH + Math.max(0, this.hop.x) * 0.9;
     this.model.rotation.set(
       this.bz * 0.25 - 0.22 * breathing + 0.14 * (f.mode === 'blow' ? 1 : 0),
       this.turned,
-      -this.bx * 0.25 + 0.05 * Math.sin(run) * pace + 0.05 * shake + silly * 0.09 * Math.sin(this.age * 7) + (whirl ? 0.1 : 0),
+      -this.bx * 0.25 +
+        0.05 * Math.sin(run) * pace +
+        0.05 * shake +
+        silly * 0.09 * Math.sin(this.age * 7) +
+        (whirl ? 0.1 : 0),
     );
     this.model.scale.set(1 - chest * 0.25, 1 + chest * 0.4, 1 - chest * 0.25);
     shell.scale.setScalar(shelled ? 1 + 0.05 * breathing + 0.03 * shake : 1e-3);
-    shell.set(-0.06 * (1 - tuck) - 0.16 * breathing, 0, 0.04 * Math.sin(run) * pace, 0, 0.1 * (1 - tuck) - 0.18 * tuck, 0);
+    shell.set(
+      -0.06 * (1 - tuck) - 0.16 * breathing,
+      0,
+      0.04 * Math.sin(run) * pace,
+      0,
+      0.1 * (1 - tuck) - 0.18 * tuck,
+      0,
+    );
     crackA.scale.setScalar(f.hp <= 4 ? 1 : 1e-3);
     crackB.scale.setScalar(f.hp <= 3 ? 1 : 1e-3);
     crown.set(0, 0, 0.03 * shake);
     const k = shelled ? 1 - 0.75 * tuck : 1;
     crab.scale.setScalar(k);
-    crab.set(-0.12 * breathing, 0, silly * 0.1 * Math.sin(this.age * 8), 0, (shelled ? -0.12 * tuck : 0) + 0.06 * Math.abs(Math.sin(run)) * pace, shelled ? 0.5 * (1 - tuck) - 0.5 * tuck : -0.5);
+    crab.set(
+      -0.12 * breathing,
+      0,
+      silly * 0.1 * Math.sin(this.age * 8),
+      0,
+      (shelled ? -0.12 * tuck : 0) + 0.06 * Math.abs(Math.sin(run)) * pace,
+      shelled ? 0.5 * (1 - tuck) - 0.5 * tuck : -0.5,
+    );
     const blink = Math.max(0, Math.cos(this.age * 1.2)) ** 80,
       cross = this.cross.x;
     eyes.scale.set(1, (1 - 0.8 * blink) * (1 - 0.18 * Math.max(0, cross)) * (bare ? 1.2 : 1), 1);
-    eyes.set(silly * 0.18 * Math.sin(this.age * 9), 0.14 * Math.sin(this.age * 0.9), silly * 0.28 * Math.cos(this.age * 9));
+    eyes.set(
+      silly * 0.18 * Math.sin(this.age * 9),
+      0.14 * Math.sin(this.age * 0.9),
+      silly * 0.28 * Math.cos(this.age * 9),
+    );
     const brow = 0.15 * cross - (bare ? -0.1 : 0);
     browL.set(0, 0, -0.55 * cross, 0, -brow + 0.03 * Math.sin(this.age * 3), 0);
     browR.set(0, 0, 0.55 * cross, 0, -brow + 0.03 * Math.sin(this.age * 3 + 1), 0);
@@ -115,12 +153,20 @@ export class Conch extends Character {
     // It shakes a claw at you; with nothing on, both, and for another reason.
     const up = bare ? 0.75 + 0.3 * Math.sin(this.age * 17) : 0,
       fist = shelled && !panting ? 0.5 * Math.max(0, Math.sin(this.age * 1.1)) ** 8 * Math.sin(this.age * 22) : 0;
-    clawL.set(-up - 0.5 * breathing + fist - 0.2 * Math.max(0, Math.sin(this.age * 1.1)) ** 8, 0.3 + 0.12 * Math.sin(run) * pace, 0);
+    clawL.set(
+      -up - 0.5 * breathing + fist - 0.2 * Math.max(0, Math.sin(this.age * 1.1)) ** 8,
+      0.3 + 0.12 * Math.sin(run) * pace,
+      0,
+    );
     clawR.set(-up * 0.9 - 0.5 * breathing, -0.3 + 0.12 * Math.sin(run) * pace, 0);
     for (let i = 0; i < LEGS; i++) {
       const side = i % 2 ? 1 : -1,
         step = Math.sin(run + i * 2.1);
-      this.part[`leg${i}`].set(0, 0.32 * step * pace, side * (0.3 * Math.max(0, step) * pace - 0.5 * arc + silly * 0.12 * Math.sin(this.age * 19 + i)));
+      this.part[`leg${i}`].set(
+        0,
+        0.32 * step * pace,
+        side * (0.3 * Math.max(0, step) * pace - 0.5 * arc + silly * 0.12 * Math.sin(this.age * 19 + i)),
+      );
     }
     small.scale.setScalar(hat ? 1 + 0.12 * breathing : 1e-3);
     small.set(-0.12 * breathing, 0, 0.12 * Math.sin(run * 0.8) * pace + 0.1 * shake);

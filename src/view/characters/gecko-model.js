@@ -36,7 +36,13 @@ export function geckoModel() {
     add(ball(0.5, 0.33, 0.52), INK.LEAF, 0, 0, 0.28);
     add(ball(0.4, 0.22, 0.34), INK.LEAF, 0, -0.06, 0.62);
     // One long pleased mouth, right round.
-    add(new T.TorusGeometry(0.42, 0.035, 6, 24, Math.PI).rotateX(Math.PI / 2).scale(0.98, 1, 1.18), INK.THROAT, 0, -0.1, 0.42);
+    add(
+      new T.TorusGeometry(0.42, 0.035, 6, 24, Math.PI).rotateX(Math.PI / 2).scale(0.98, 1, 1.18),
+      INK.THROAT,
+      0,
+      -0.1,
+      0.42,
+    );
     for (const side of [-1, 1]) add(ball(0.035), INK.BLACK, side * 0.12, 0.1, 0.9);
     add(ball(0.13, 0.05, 0.2), INK.RED, 0, 0.29, 0.42);
   });
@@ -50,16 +56,27 @@ export function geckoModel() {
     }
   });
   part(head, 'tongue', 0, -0.06, 0.86, add => {
-    add(horn(t => [0, 0, t], () => 0.075, { steps: 4, sides: 8 }), INK.PINK);
+    add(
+      horn(
+        t => [0, 0, t],
+        () => 0.075,
+        { steps: 4, sides: 8 },
+      ),
+      INK.PINK,
+    );
     add(ball(0.15, 0.1, 0.1), INK.PINK, 0, 0, 1);
   });
   for (const [name, side, z, reach] of LEGS)
     part(body, name, side * 0.34, -0.06, z, add => {
       add(
-        horn(t => [side * 0.62 * t, 0.12 * Math.sin(t * Math.PI) - 0.16 * t, reach * 0.55 * t * t], t => 0.15 - 0.04 * t, {
-          steps: 8,
-          sides: 9,
-        }),
+        horn(
+          t => [side * 0.62 * t, 0.12 * Math.sin(t * Math.PI) - 0.16 * t, reach * 0.55 * t * t],
+          t => 0.15 - 0.04 * t,
+          {
+            steps: 8,
+            sides: 9,
+          },
+        ),
         INK.LEAF,
       );
       // Five round toes that will hold to anything.
@@ -75,9 +92,24 @@ export function geckoModel() {
   const thick = [0.27, 0.2, 0.13, 0.03];
   for (let i = 0; i < 3; i++)
     on = part(on, `tail${i}`, 0, i ? 0 : -0.02, i ? -0.5 : -0.72, add => {
-      add(horn(t => [0, 0, -0.56 * t], t => thick[i] + (thick[i + 1] - thick[i]) * t, { steps: 5, sides: 10 }), i === 1 ? INK.LEAF : i ? INK.LEAFPALE : INK.LEAF);
+      add(
+        horn(
+          t => [0, 0, -0.56 * t],
+          t => thick[i] + (thick[i + 1] - thick[i]) * t,
+          { steps: 5, sides: 10 },
+        ),
+        i === 1 ? INK.LEAF : i ? INK.LEAFPALE : INK.LEAF,
+      );
       add(ball(thick[i] * 1.02), i === 2 ? INK.LEAFPALE : INK.LEAF);
-      if (i) add(horn(t => [0, 0, -0.1 - 0.16 * t], () => thick[i] * 1.0, { steps: 1, sides: 10 }), INK.LEAFDARK);
+      if (i)
+        add(
+          horn(
+            t => [0, 0, -0.1 - 0.16 * t],
+            () => thick[i] * 1.0,
+            { steps: 1, sides: 10 },
+          ),
+          INK.LEAFDARK,
+        );
     });
   return scene;
 }

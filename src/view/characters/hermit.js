@@ -54,17 +54,39 @@ export class Hermit extends Character {
     this.root.scale.setScalar(bare ? 1.12 : f.r / RADIUS);
     this.root.position.y = this.up + hop * (bare ? 1.5 : 0.4);
     this.model.scale.set(1 - fat * 0.4, 1 + fat, 1 - fat * 0.4);
-    this.model.rotation.set(this.bz * 0.35, sliding || Math.abs(this.turned) > 0.01 ? this.turned : 0, -this.bx * 0.35 + jitter);
+    this.model.rotation.set(
+      this.bz * 0.35,
+      sliding || Math.abs(this.turned) > 0.01 ? this.turned : 0,
+      -this.bx * 0.35 + jitter,
+    );
     shell.scale.setScalar(bare ? 1e-3 : 1);
     // It lifts its house to walk, and sets it down to slide.
-    shell.set(-0.1 * (1 - tuck), 0, 0.09 * Math.sin(run) * pace + silly * 0.14 * Math.sin(this.age * 10), 0, 0.12 * (1 - tuck) + 0.05 * Math.abs(Math.sin(run)) * pace - 0.1 * tuck, 0);
+    shell.set(
+      -0.1 * (1 - tuck),
+      0,
+      0.09 * Math.sin(run) * pace + silly * 0.14 * Math.sin(this.age * 10),
+      0,
+      0.12 * (1 - tuck) + 0.05 * Math.abs(Math.sin(run)) * pace - 0.1 * tuck,
+      0,
+    );
     const small = 1 - 0.72 * tuck * (1 - bare);
     crab.scale.setScalar(small);
-    crab.set(-0.1 * wind, 0, silly * 0.16 * Math.sin(this.age * 9), 0, -0.1 * tuck + 0.05 * Math.abs(Math.sin(run)) * pace, -0.42 * tuck + (1 - tuck) * 0.22 * (1 - bare));
+    crab.set(
+      -0.1 * wind,
+      0,
+      silly * 0.16 * Math.sin(this.age * 9),
+      0,
+      -0.1 * tuck + 0.05 * Math.abs(Math.sin(run)) * pace,
+      -0.42 * tuck + (1 - tuck) * 0.22 * (1 - bare),
+    );
     const blink = Math.max(0, Math.cos(this.age * 1.8 + f.id)) ** 80,
       look = 0.16 * Math.sin(this.age * 1.4 + f.id * 2);
     eyes.scale.set(1 + 0.15 * bare, (1 - 0.8 * blink) * (1 + 0.25 * bare), 1 + 0.15 * bare);
-    eyes.set(0.2 * silly * Math.sin(this.age * 8), look, silly * 0.4 * Math.cos(this.age * 8) - 0.12 * Math.sin(run) * pace);
+    eyes.set(
+      0.2 * silly * Math.sin(this.age * 8),
+      look,
+      silly * 0.4 * Math.cos(this.age * 8) - 0.12 * Math.sin(run) * pace,
+    );
     // Bare, both claws go up in the air.
     const up = bare * (0.7 + 0.35 * Math.sin(this.age * 19)),
       nip = 0.2 * Math.max(0, Math.sin(this.age * 2.1 + f.id)) ** 6 + 0.3 * this.snap.x;
@@ -73,7 +95,11 @@ export class Hermit extends Character {
     for (let i = 0; i < LEGS; i++) {
       const side = i % 2 ? 1 : -1,
         step = Math.sin(run + i * 2.1);
-      this.part[`leg${i}`]?.set(0, 0.35 * step * pace, side * (0.3 * Math.max(0, step) * pace + silly * 0.25 * Math.sin(this.age * 21 + i)));
+      this.part[`leg${i}`]?.set(
+        0,
+        0.35 * step * pace,
+        side * (0.3 * Math.max(0, step) * pace + silly * 0.25 * Math.sin(this.age * 21 + i)),
+      );
     }
     if (f.mode === 'slide') this.dust(effects, `slide${f.id}`, dt, 22, f.x, f.z, 0.08, 1.4, 0.4, 0.07);
     else if (wind > 0.3) this.dust(effects, `rev${f.id}`, dt, 20 * wind, f.x, f.z, 0.08, 2, 0.3, 0.07);

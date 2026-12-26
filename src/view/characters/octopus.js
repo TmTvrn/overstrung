@@ -67,14 +67,24 @@ export class Octopus extends Character {
     this.root.position.y = this.up + arc * HIGH + this.rise.x * 2.1;
     this.model.rotation.set(this.bz * 0.3 - 0.12 * wind - 0.3 * grip * smooth(f.grip), 0, -this.bx * 0.3 + this.tilt.x);
     head.scale.set(1 - fat * 0.5, 1 + fat, 1 - fat * 0.5);
-    head.set(0.05 * Math.sin(this.age * 1.9), 0, 0.06 * Math.sin(this.trail.walked * 2.4) * pace, 0, 0.08 * Math.abs(Math.sin(this.trail.walked * 2.4)) * pace);
+    head.set(
+      0.05 * Math.sin(this.age * 1.9),
+      0,
+      0.06 * Math.sin(this.trail.walked * 2.4) * pace,
+      0,
+      0.08 * Math.abs(Math.sin(this.trail.walked * 2.4)) * pace,
+    );
     const blink = Math.max(0, Math.cos(this.age * 1.5 + f.id)) ** 80,
       inked = f.inked > W.t ? 1 : 0;
     eyes.scale.set(1 + 0.1 * silly, (1 - 0.84 * blink) * (1 - 0.7 * inked) * (1 + 0.14 * wind), 1);
     eyes.set(0, 0, silly * 0.28 * Math.sin(this.age * 10));
     const puff = Math.max(-0.4, this.cheeks.x);
     mouth.scale.set(1 + 0.5 * puff, 1 + 0.5 * puff, 1 + 1.5 * Math.max(0, puff));
-    snorkel.set(0.04 * Math.sin(this.age * 4.4) - 0.1 * fat, 0, 0.12 * this.tilt.x + 0.08 * silly * Math.sin(this.age * 15));
+    snorkel.set(
+      0.04 * Math.sin(this.age * 4.4) - 0.1 * fat,
+      0,
+      0.12 * this.tilt.x + 0.08 * silly * Math.sin(this.age * 15),
+    );
     // The two arms nearest it have the wire. They reach just as far as it is.
     const gx = f.gripX - f.x,
       gz = f.gripZ - f.z,
@@ -94,7 +104,11 @@ export class Octopus extends Character {
         silly * 0.3 * (1 + Math.sin(this.age * 13 + late * 2)) -
         0.22 * wind * Math.abs(Math.sin(a)) +
         (hiding ? -0.9 - 0.2 * swim : 0);
-      arm.set(up * (1 - fore) - fore * (0.12 + 0.1 * Math.sin(this.age * 31)), a * (1 - fore) + fore * (i ? -0.13 : 0.13) + 0.13 * swim * (1 - fore) + 0.25 * walk, 0);
+      arm.set(
+        up * (1 - fore) - fore * (0.12 + 0.1 * Math.sin(this.age * 31)),
+        a * (1 - fore) + fore * (i ? -0.13 : 0.13) + 0.13 * swim * (1 - fore) + 0.25 * walk,
+        0,
+      );
       arm.scale.set(1, 1, 1 + fore * (clamp(reach, 0.5, 2.6) - 1) - 0.2 * arc);
     }
     if (grip && dt > 0) effects.wisp(`grip${f.id}`, dt, 10, f.gripX, f.gripZ, 0.8, HEIGHT, 0.2, 0.09);

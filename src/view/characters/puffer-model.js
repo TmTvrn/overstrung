@@ -9,7 +9,20 @@ export function pufferModel() {
   const scene = new T.Group();
   const body = part(scene, 'body', 0, 1.05, 0, add => {
     // Panels, like a beach ball lying on its side, so the stripes run nose to tail.
-    const gores = [INK.GOLD, INK.IVORY, INK.CORAL, INK.IVORY, INK.AQUA, INK.IVORY, INK.GOLD, INK.IVORY, INK.CORAL, INK.IVORY, INK.AQUA, INK.IVORY],
+    const gores = [
+        INK.GOLD,
+        INK.IVORY,
+        INK.CORAL,
+        INK.IVORY,
+        INK.AQUA,
+        INK.IVORY,
+        INK.GOLD,
+        INK.IVORY,
+        INK.CORAL,
+        INK.IVORY,
+        INK.AQUA,
+        INK.IVORY,
+      ],
       n = gores.length;
     for (let i = 0; i < n; i++) {
       const g = new T.SphereGeometry(1, 7, 22, (i / n) * Math.PI * 2, (Math.PI * 2) / n).scale(1.2, 1.24, 1.02);
@@ -25,7 +38,11 @@ export function pufferModel() {
           w = Math.sqrt(1 - (z / 1.24) ** 2),
           from = [Math.cos(a) * 1.17 * w, Math.sin(a) * 1.0 * w, z];
         if (from[1] < -0.7) continue;
-        const g = horn(t => [from[0] * (1 + 0.24 * t), from[1] * (1 + 0.24 * t), from[2] - 0.14 * t], t => 0.13 * (1 - t) + 0.02, { steps: 3, sides: 8 });
+        const g = horn(
+          t => [from[0] * (1 + 0.24 * t), from[1] * (1 + 0.24 * t), from[2] - 0.14 * t],
+          t => 0.13 * (1 - t) + 0.02,
+          { steps: 3, sides: 8 },
+        );
         add(g, INK.CORALDARK);
       }
   });
@@ -37,17 +54,31 @@ export function pufferModel() {
   for (const side of [-1, 1])
     part(body, side < 0 ? 'finL' : 'finR', side * 1.08, 0.02, -0.05, add => {
       add(ball(0.46, 0.09, 0.34), INK.AQUA, side * 0.36, 0, -0.08);
-      add(new T.TorusGeometry(0.34, 0.035, 6, 20).rotateX(Math.PI / 2).scale(1.3, 1, 0.98), INK.SEA, side * 0.38, 0, -0.08);
+      add(
+        new T.TorusGeometry(0.34, 0.035, 6, 20).rotateX(Math.PI / 2).scale(1.3, 1, 0.98),
+        INK.SEA,
+        side * 0.38,
+        0,
+        -0.08,
+      );
     });
   part(body, 'tail', 0, 0.1, -1.2, add => {
-    for (const up of [-1, 1]) add(ball(0.13, 0.42, 0.34).rotateX(up * 0.6), up > 0 ? INK.CORAL : INK.AQUA, 0, up * 0.26, -0.3);
+    for (const up of [-1, 1])
+      add(ball(0.13, 0.42, 0.34).rotateX(up * 0.6), up > 0 ? INK.CORAL : INK.AQUA, 0, up * 0.26, -0.3);
     add(ball(0.18, 0.2, 0.2), INK.GOLD);
   });
   // The stopper, on its little strap.
   part(body, 'valve', 0.34, 0.98, -0.28, add => {
     add(new T.CylinderGeometry(0.13, 0.17, 0.24, 14), INK.IVORY, 0, 0.1);
     add(new T.CylinderGeometry(0.17, 0.17, 0.08, 14), INK.RED, 0, 0.24);
-    add(horn(t => [0.16 + 0.2 * Math.sin(t * Math.PI), 0.24 - 0.24 * t, 0], () => 0.03, { steps: 6, sides: 6 }), INK.IVORY);
+    add(
+      horn(
+        t => [0.16 + 0.2 * Math.sin(t * Math.PI), 0.24 - 0.24 * t, 0],
+        () => 0.03,
+        { steps: 6, sides: 6 },
+      ),
+      INK.IVORY,
+    );
   });
   // One for every trap.
   for (const [name, x, y, z, turn, c] of [

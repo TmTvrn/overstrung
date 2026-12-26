@@ -53,7 +53,11 @@ export class Coconut extends Character {
     this.root.scale.setScalar(size);
     this.root.position.y = this.up + 0.05 * Math.abs(waddle);
     this.model.scale.set(1 - fat * 0.5, 1 + fat, 1 - fat * 0.5);
-    this.model.rotation.set(this.bz * 0.25 + rock, 0, 0.16 * waddle - this.bx * 0.25 + silly * 0.13 * Math.sin(this.age * 9));
+    this.model.rotation.set(
+      this.bz * 0.25 + rock,
+      0,
+      0.16 * waddle - this.bx * 0.25 + silly * 0.13 * Math.sin(this.age * 9),
+    );
     body.set(this.turned - 0.12 * wind, silly * 0.3 * Math.sin(this.age * 4), 0);
     tuft.set(this.tuft.x - 0.6 * pace * (rolling ? 1 : 0.2), 0, -0.4 * waddle);
     const blink = Math.max(0, Math.cos(this.age * 1.6 + f.id)) ** 80,

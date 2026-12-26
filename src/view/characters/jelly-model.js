@@ -36,7 +36,10 @@ export function jellyModel() {
         };
         const [mx, , mz] = at(0.35);
         if (mz > 0.68 && Math.abs(mx) < 0.62) continue;
-        add(horn(at, () => 0.042, { steps: 10, sides: 6 }), i % 2 ? INK.ROPE : INK.ROPEDARK);
+        add(
+          horn(at, () => 0.042, { steps: 10, sides: 6 }),
+          i % 2 ? INK.ROPE : INK.ROPEDARK,
+        );
       }
     // The knot it was hung up by.
     add(ball(0.15, 0.13, 0.15), INK.ROPEDARK, 0, 0.96, 0);
@@ -47,10 +50,24 @@ export function jellyModel() {
   for (let i = 0; i < ROPES; i++) {
     const a = ropeAt(i);
     const upper = part(scene, `rope${i}`, Math.sin(a) * 0.72, 1.12, Math.cos(a) * 0.72, add => {
-      add(horn(t => [0.05 * Math.sin(t * 6), -0.56 * t, 0], () => 0.088, { steps: 6, sides: 8 }), i % 2 ? INK.ROPE : INK.ROPEDARK);
+      add(
+        horn(
+          t => [0.05 * Math.sin(t * 6), -0.56 * t, 0],
+          () => 0.088,
+          { steps: 6, sides: 8 },
+        ),
+        i % 2 ? INK.ROPE : INK.ROPEDARK,
+      );
     });
     part(upper, `end${i}`, 0, -0.55, 0, add => {
-      add(horn(t => [-0.05 * Math.sin(t * 6), -0.42 * t, 0], t => 0.08 - 0.02 * t, { steps: 5, sides: 8 }), i % 2 ? INK.ROPE : INK.ROPEDARK);
+      add(
+        horn(
+          t => [-0.05 * Math.sin(t * 6), -0.42 * t, 0],
+          t => 0.08 - 0.02 * t,
+          { steps: 5, sides: 8 },
+        ),
+        i % 2 ? INK.ROPE : INK.ROPEDARK,
+      );
       add(ball(0.11, 0.1, 0.11), i % 3 ? INK.AQUAPALE : INK.CORAL, 0, -0.43, 0);
     });
   }

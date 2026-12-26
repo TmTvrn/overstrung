@@ -44,7 +44,8 @@ export class Effects extends Particles {
     this.guard = new Chunks(scene, hoop, solid, { each: 3 });
     this.shocks = new Shocks(scene);
     this.oddments = {}; // whatever else can be thrown, by its name
-    for (const [name, { shape }] of Object.entries(AMMO)) this.oddments[name] = new Chunks(scene, shape(), solid, { each: 16 });
+    for (const [name, { shape }] of Object.entries(AMMO))
+      this.oddments[name] = new Chunks(scene, shape(), solid, { each: 16 });
     this.families = [this.floor, this.air, this.lead, this.chips, this.gears, this.bolts, this.guard, this.shocks];
     this.families.push(...Object.values(this.oddments));
     this.figures = new DustFigures(scene, rand, wood);

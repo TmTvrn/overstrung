@@ -67,13 +67,19 @@ export function boltShape() {
 /** Somebody's shell, half a coconut: each its own shape. Left lying it settles on the floor, and rocks there so that you notice it. */
 function oddment(q, own, x, z, fresh, effects, t) {
   const still = q.lies ? 1 : 0,
-    facing = q.held ? q.face : q.lies ? q.id * 2.4 + 0.12 * Math.sin(t * 3 + q.id) : Math.atan2(q.vz, q.vx) - (own.spins > 4 ? q.age * own.spins : 0),
+    facing = q.held
+      ? q.face
+      : q.lies
+        ? q.id * 2.4 + 0.12 * Math.sin(t * 3 + q.id)
+        : Math.atan2(q.vz, q.vx) - (own.spins > 4 ? q.age * own.spins : 0),
     k = own.size * (1 - 0.4 * fresh) * (q.held ? 0.8 : 1),
     y = still ? own.lies * (q.ammo === 'bowl' ? own.size * 0.72 : own.size) : HEIGHT;
-  turn.setFromEuler(euler.set(still * 0.16 * Math.sin(t * 2.2 + q.id), -facing, still * 0.12 * Math.cos(t * 1.7 + q.id)));
+  turn.setFromEuler(
+    euler.set(still * 0.16 * Math.sin(t * 2.2 + q.id), -facing, still * 0.12 * Math.cos(t * 1.7 + q.id)),
+  );
   effects.oddments[q.ammo].put(x, y, z, k, k, k, turn, own.colour, own.metal, own.rough);
   effects.shade(x, z, 0.62 * k);
-  if (still) effects.air.put(GLEAM, x, y + 0.5, z, 0, 0, 0, GOLD, 0.07 + 0.05 * Math.sin(t * 4), 1, 1);
+  if (still) effects.air.put(GLEAM, x, y + 0.5, z, 0, 0, 0, GOLD, 0.045 + 0.03 * Math.sin(t * 4), 1, 1);
 }
 /** Clapped under half a coconut, and going nowhere. */
 function capped(W, f, effects) {
@@ -83,7 +89,18 @@ function capped(W, f, effects) {
     k = f.r * 2.25 * (left < 0.2 ? 1 + (0.2 - left) * 1.5 : 1),
     jolt = Math.max(0, Math.sin(W.t * 13 + f.id)) ** 3;
   turn.setFromEuler(euler.set(Math.PI + 0.12 * jolt, W.t * 0.4, 0.14 * Math.sin(W.t * 9)));
-  effects.oddments.bowl.put(f.x, k * 0.32 + 0.16 * jolt + (1 - down) * 2, f.z, k, k * 1.15, k, turn, own.colour, 0, 0.85);
+  effects.oddments.bowl.put(
+    f.x,
+    k * 0.32 + 0.16 * jolt + (1 - down) * 2,
+    f.z,
+    k,
+    k * 1.15,
+    k,
+    turn,
+    own.colour,
+    0,
+    0.85,
+  );
 }
 
 function special(q, x, z, fresh, effects, t) {

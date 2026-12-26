@@ -22,7 +22,15 @@ export function shellInto(add, k = 1) {
 /** One lying about, or in the sling. All of a piece, and one colour each: the stripes are left to the light. */
 export function shellShape() {
   const pieces = [];
-  whorl((g, c) => pieces.push([g, c]), { wide: 0.24, tall: 0.72, turns: 2.6, fat: 0.35, colours: [0, 0, 1], bands: 14, tilt: LYING });
+  whorl((g, c) => pieces.push([g, c]), {
+    wide: 0.24,
+    tall: 0.72,
+    turns: 2.6,
+    fat: 0.35,
+    colours: [0, 0, 1],
+    bands: 14,
+    tilt: LYING,
+  });
   let n = 0;
   for (const [g] of pieces) n += g.attributes.position.count;
   const at = new Float32Array(n * 3),
@@ -53,14 +61,35 @@ export function shellShape() {
 /** A claw, open to the front. `k`: how big. */
 export function claw(add, k, c, dark) {
   add(ball(0.27 * k, 0.21 * k, 0.33 * k), c, 0, 0, 0.12 * k);
-  add(horn(t => [0.15 * k * Math.cos(t * 2.2), 0, k * (0.3 + 0.36 * t)], t => k * (0.14 * (1 - t) + 0.02), { steps: 6, sides: 8 }), c);
-  add(horn(t => [-0.19 * k * Math.cos(t * 1.5), 0, k * (0.28 + 0.38 * t)], t => k * (0.1 * (1 - t) + 0.02), { steps: 6, sides: 8 }), dark);
+  add(
+    horn(
+      t => [0.15 * k * Math.cos(t * 2.2), 0, k * (0.3 + 0.36 * t)],
+      t => k * (0.14 * (1 - t) + 0.02),
+      { steps: 6, sides: 8 },
+    ),
+    c,
+  );
+  add(
+    horn(
+      t => [-0.19 * k * Math.cos(t * 1.5), 0, k * (0.28 + 0.38 * t)],
+      t => k * (0.1 * (1 - t) + 0.02),
+      { steps: 6, sides: 8 },
+    ),
+    dark,
+  );
 }
 /** Eyes on stalks, as one part. */
 export function stalks(add, k, c, tall = 0.4) {
   for (const side of [-1, 1]) {
     const x = side * 0.2 * k;
-    add(horn(t => [side * k * (0.12 + 0.1 * t), tall * k * t, 0.05 * k * t], () => 0.055 * k, { steps: 4, sides: 7 }), c);
+    add(
+      horn(
+        t => [side * k * (0.12 + 0.1 * t), tall * k * t, 0.05 * k * t],
+        () => 0.055 * k,
+        { steps: 4, sides: 7 },
+      ),
+      c,
+    );
     add(ball(0.185 * k), INK.IVORY, x * 1.12, (tall + 0.09) * k, 0.08 * k);
     add(ball(0.115 * k), INK.BLACK, x * 1.05, (tall + 0.17) * k, 0.18 * k);
     add(ball(0.04 * k), INK.IVORY, x * 1.05 - 0.05 * k, (tall + 0.25) * k, 0.26 * k);
@@ -80,7 +109,14 @@ export function hermitModel() {
     add(ball(0.43, 0.32, 0.4), INK.CORAL);
     add(ball(0.33, 0.2, 0.2), INK.PEACH, 0, -0.08, 0.26);
     // What a hermit has under its shell and would rather you didn't see.
-    add(horn(t => [0.14 * Math.sin(t * 5), 0.02 + 0.18 * t, -0.25 - 0.42 * t], t => 0.27 * (1 - t) + 0.08, { steps: 8, sides: 10 }), INK.PEACH);
+    add(
+      horn(
+        t => [0.14 * Math.sin(t * 5), 0.02 + 0.18 * t, -0.25 - 0.42 * t],
+        t => 0.27 * (1 - t) + 0.08,
+        { steps: 8, sides: 10 },
+      ),
+      INK.PEACH,
+    );
     add(ball(0.09, 0.04, 0.04), INK.THROAT, 0, -0.02, 0.44);
     for (const side of [-1, 1]) add(ball(0.09, 0.05, 0.05), INK.PINK, side * 0.27, 0.02, 0.33);
   });
@@ -91,7 +127,14 @@ export function hermitModel() {
     const side = i % 2 ? 1 : -1,
       z = 0.12 - (i >> 1) * 0.2;
     part(crab, `leg${i}`, side * 0.34, -0.06, z, add => {
-      add(horn(t => [side * 0.56 * t, 0.26 * Math.sin(t * 2.6) - 0.36 * t * t, -0.05 * i * t], t => 0.085 * (1 - t) + 0.03, { steps: 8, sides: 7 }), INK.CORALDARK);
+      add(
+        horn(
+          t => [side * 0.56 * t, 0.26 * Math.sin(t * 2.6) - 0.36 * t * t, -0.05 * i * t],
+          t => 0.085 * (1 - t) + 0.03,
+          { steps: 8, sides: 7 },
+        ),
+        INK.CORALDARK,
+      );
     });
   }
   return scene;

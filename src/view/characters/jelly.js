@@ -10,7 +10,7 @@ const FLOAT = 0.35; // units its ropes hang clear
 const GLOW = new Color(0.25, 1, 0.92),
   SPARK = new Color(0.55, 1.1, 1.3),
   AT = new Vector3();
-const STEPS = 9; // kinks in the light along a live wire
+const STEPS = 24; // kinks in the light along a live wire
 
 /* What it reads past x, z, face, r, id, enter:
      wind   0..1  lighting up
@@ -92,7 +92,7 @@ export class Jelly extends Character {
         const k = clamp(t + way * wind * s.L * 0.5, 0, s.L);
         AT.set(s.a[0] + ex * k, HEIGHT, s.a[1] + ez * k);
         effects.air.put(GLEAM, AT.x, AT.y, AT.z, 0, 0, 0, SPARK, 1.1, 0.45, 1);
-        this.bolt(effects, s.a[0] + ex * t, s.a[1] + ez * t, AT.x, AT.z, 0.5, W.t, 3);
+        this.bolt(effects, s.a[0] + ex * t, s.a[1] + ez * t, AT.x, AT.z, 0.5, W.t, 10);
       }
       return;
     }
@@ -118,11 +118,11 @@ export class Jelly extends Character {
     for (let i = 1; i <= steps; i++) {
       const u = i / steps,
         // the same jag however fast the pictures come
-        j = i === steps ? 0 : (((Math.sin(beat * 12.99 + i * 78.2) * 43758.5) % 1) + 0) * 0.32,
+        j = i === steps ? 0 : (((Math.sin(beat * 12.99 + i * 78.2) * 43758.5) % 1) + 0) * 0.2,
         nx = ax + dx * u - (dz / L) * j,
         nz = az + dz * u + (dx / L) * j;
-      effects.air.put(STREAK, nx, HEIGHT + 0.06, nz, nx - x, 0, nz - z, SPARK, 1.5 * k, 0.085, 0);
-      effects.air.put(STREAK, x, HEIGHT + 0.06, z, x - nx, 0, z - nz, SPARK, 1.5 * k, 0.085, 0);
+      effects.air.put(STREAK, nx, HEIGHT + 0.24, nz, nx - x, 0, nz - z, SPARK, 1.5 * k, 0.085, 0);
+      effects.air.put(STREAK, x, HEIGHT + 0.24, z, x - nx, 0, z - nz, SPARK, 1.5 * k, 0.085, 0);
       x = nx;
       z = nz;
     }
