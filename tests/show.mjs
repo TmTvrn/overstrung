@@ -92,6 +92,18 @@ assert(!R.bowed);
 R.bow();
 assert(new Records().bowed);
 
+// A save that somebody has been at keeps what is sound in it, and loses only the rest.
+kept.set(
+  'overstrung.records',
+  JSON.stringify({ best: {}, won: {}, taught: ['hold'], farthest: '6', stops: 7, etudes: 'x', found: {}, reel: 4 }),
+);
+R = new Records();
+assert(R.taught('hold'));
+assert.deepEqual(
+  [R.farthest, R.stars, R.found.includes('silk'), R.reel, R.medal('true', 'koa')],
+  [0, 0, false, 'brass', ''],
+);
+
 // ── the stopwatch ───────────────────────────────────────────────────────────
 {
   const watch = new Stopwatch();

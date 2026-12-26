@@ -22,6 +22,22 @@ const BETTER = {
   best: {},
 };
 
+const isBook = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** What came later than the rest: an older save has none of it, and one that somebody has been at may have anything. Whatever isn't what it
+    should be is left out, and the rest is kept. */
+const LATER = {
+  farthest: v => Number.isInteger(v) && v >= 0,
+  stops: isBook,
+  etudes: isBook,
+  found: v => Array.isArray(v),
+  reel: v => typeof v === 'string',
+  bowed: v => typeof v === 'boolean',
+};
+function sound(kept) {
+  for (const name in LATER) if (name in kept && !LATER[name](kept[name])) delete kept[name];
+  return kept;
+}
+
 export class Records {
   constructor({ persistent = true } = {}) {
     this.all = { best: {}, won: {}, taught: [] };
@@ -29,8 +45,7 @@ export class Records {
     if (!persistent) return;
     try {
       const kept = JSON.parse(localStorage.getItem(PLACE));
-      // `stops` came later than the rest, and an older save has none.
-      if (kept?.best && kept.won && Array.isArray(kept.taught)) this.all = kept;
+      if (isBook(kept?.best) && isBook(kept.won) && Array.isArray(kept.taught)) this.all = sound(kept);
     } catch {
       /* nothing kept, or nothing readable */
     }

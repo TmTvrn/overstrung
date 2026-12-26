@@ -120,6 +120,14 @@
   position: relative;
   margin: 0 calc(-1 * var(--space-100));
 }
+/* the same, but between the pages' names and the lines: where in the world this page is */
+.ov-rows > .ov-under {
+  margin: var(--space-25) 0;
+  padding: 0 var(--space-100);
+  font-size: var(--size-small);
+  line-height: 1.35;
+  color: var(--ink-quiet);
+}
 /* one page is as tall as another, or the note would wander: the pages' names, seven lines, one of them
    apart, and a little more air before the note than after it */
 .ov-options .ov-rows {
