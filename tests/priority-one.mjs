@@ -127,8 +127,8 @@ const calls = players.map(engine => {
   };
   return log;
 });
-const world = createWorld({ seed: 2, wave: SCISSORS_START });
-const bot = createBot({ seed: 2, skill: 0.85 });
+const world = createWorld({ seed: 7, wave: SCISSORS_START });
+const bot = createBot({ seed: 7, skill: 0.85 });
 for (let i = 1; i <= 9000 && world.mode === 'play'; i++) {
   step(world, bot(world));
   card.currentTime = i / 60;
@@ -151,4 +151,4 @@ for (const name of names) assert.ok(counts[name] > 0, 'missing effect: ' + name)
 const next = absent.dice();
 assert.equal(installed.dice(), next);
 assert.equal(cleared.dice(), next);
-console.log('PASS seed 2, Last Stand, identical playback choices and dice', counts);
+console.log('PASS seed 7, Last Stand, identical playback choices and dice', counts);

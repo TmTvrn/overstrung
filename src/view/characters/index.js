@@ -23,6 +23,7 @@ import { dustMother } from './mother-model.js';
 import { Key } from './key.js';
 import { Metronome } from './metronome.js';
 import { RIM_LIGHT } from './materials.js';
+import { heightOf } from '../../sim/places/bodies.js';
 import * as abroad from '../instruments/index.js';
 
 export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'cushion', 'metronome', 'bits'];
@@ -56,6 +57,31 @@ const shutIn = (cells, id) => {
   for (let i = 0; i < cells.length; i++) if (cells[i].tuned && cells[i].enemies.includes(id)) return true;
   return false;
 };
+/** What the floor has done with it: thrown it up, taken it down, or had a hammer on it. Over whatever it thinks it is doing itself. */
+function handled(p, f, W) {
+  const { root } = p;
+  if (f.toss) {
+    const high = heightOf(f.toss);
+    const k = f.toss.t / f.toss.seconds;
+    root.position.y += high;
+    // Head over heels, once, and on its feet again.
+    if (high > 0 && f.toss.high > 1.6) root.rotation.x += Math.PI * 2 * k * k * (3 - 2 * k);
+  } else if (f.stands > W.t) {
+    // A fork with its prongs in the wood sticks up, and hums.
+    root.rotation.z += 0.09 * Math.sin(W.t * 90) * Math.min(1, f.stands - W.t);
+  }
+  if (f.flat > W.t) {
+    // Flat as a coin; and then it remembers what shape it was, too well.
+    const left = f.flat - W.t;
+    const k = left > 0.45 ? 1 : left / 0.45;
+    const tall = 1 - 0.74 * k - (left < 0.45 ? 0.22 * Math.sin(k * Math.PI * 2.5) * (1 - k) * -1 : 0);
+    root.scale.set(p.size * (1 + 0.42 * k), p.size * tall, p.size * (1 + 0.42 * k));
+    p.flattened = true;
+  } else if (p.flattened) {
+    root.scale.setScalar(p.size);
+    p.flattened = false;
+  }
+}
 const BOW = 0.62; // radians, the lowest anybody goes at the end of the night
 const FACING_US = Math.PI / 2;
 
@@ -176,10 +202,13 @@ export class Characters {
         this.enemies.push(p);
       }
       p.seen = now;
+      effects.under = !!f.toss && heightOf(f.toss) < -0.2;
       if (dt > 0 || !p.posed) {
         p.calm();
         p.pose(f, W, dt, effects);
       } else p.hold(effects);
+      effects.under = false;
+      if (dt > 0) handled(p, f, W);
       if (f.bow) p.root.rotation.x += BOW * f.bow; // to the house, whichever way it is facing
       p.posed = true;
       const marked = plan.on && !f.ghost && plan.poly && insidePolygon(f.x, f.z, plan.poly);

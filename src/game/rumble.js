@@ -19,6 +19,8 @@ const KNOCKS = {
   lionPop: [0.6, 0.7, 180],
   ampopen: [0.6, 0.5, 200],
   fuzzstamp: [0.5, 0.1, 110],
+  placeon: [0.25, 0.3, 110],
+  placehit: [0.45, 0.35, 90],
   won: [0.5, 0.8, 700],
   lost: [0.9, 0.4, 600],
 };

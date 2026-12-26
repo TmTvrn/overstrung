@@ -356,7 +356,7 @@ function dazed(W, f) {
 }
 
 /** Its back falls down, and there are its valves, glowing away with nothing in front of them. */
-function spill(W, f, long) {
+export function spill(W, f, long = OPEN) {
   f.lead = f.reach = f.wind = 0;
   f.knocks = 0;
   f.spilt = long;

@@ -1,4 +1,5 @@
 /* The promises the rules make to a player's hands, each tried on its own.   node tests/rules.mjs */
+import { segmentCrossing } from '../src/sim/geometry.js';
 import { createWorld, step, shoot, DT, TUNE } from '../src/sim/index.js';
 import { spawnEnemy } from '../src/sim/enemies/spawn.js';
 import { nearestOnSegment } from '../src/sim/geometry.js';
@@ -251,12 +252,19 @@ const toLine = (x, z, { a, b, L }) => Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1
         for (const s of W.strings)
           if (s.mode === 'set' && f.mode !== 'snip' && f.mode !== 'chew')
             watch('an enemy standing in a string', `${at} ${s.id}`, nearestOnSegment(f.x, f.z, s.a, s.b).d < f.r * 0.5);
+        // Behind wires of yours it can only wait at them. That is what they are for.
+        const { x, z } = W.player;
+        if (W.strings.some(s => s.mode !== 'gone' && segmentCrossing([f.x, f.z], [x, z], s.a, s.b))) rest.delete(f.id);
         const h = rest.get(f.id);
         if (!h || dist(f, h) > 0.4 || h.mode !== f.mode || f.stun > 0) rest.set(f.id, { ...f, at: W.t });
         else if (W.t - h.at > 5) bad['an enemy going nowhere'] ??= at;
       }
       for (const q of W.shots)
-        watch('a shot going nowhere', `${q.id}, seed ${seed}`, !q.held && !q.spent && Math.hypot(q.vx, q.vz) < 1);
+        watch(
+          'a shot going nowhere',
+          `${q.id}, seed ${seed}`,
+          !q.held && !q.lies && !q.spent && Math.hypot(q.vx, q.vz) < 1,
+        );
     }
   }
   const all = Object.entries(bad).map(([what, where]) => `${what}: ${where}`);

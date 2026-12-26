@@ -50,6 +50,7 @@ export class Camera {
     this.near = new Spring(150, 20); // leaning in over a trap that has just shut
     this.springs = [this.back, this.kickX, this.kickZ, this.breath, this.near];
     this.shake = 1;
+    this.roll = 0; // radians: the floor is going over, and the picture with it (places/)
     this.reset();
   }
   reset() {
@@ -151,7 +152,9 @@ export class Camera {
       near = this.near.x,
       rattle = this.trauma * this.trauma * this.shake,
       wide = Math.min(1, lens.aspect / CAMERA.aspect);
-    this.want.half = Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012 + near * 0.13) / wide;
+    // A picture that is turned has to be nearer, or its corners are off the photograph.
+    this.want.half =
+      Math.tan(CAMERA.fov * RAD) / (zoom.x + breath * 0.012 + near * 0.13 + Math.abs(this.roll) * 1.6) / wide;
     const x =
         this.x.x +
         (this.leanX - this.x.x) * near * 0.16 +
@@ -166,6 +169,7 @@ export class Camera {
     );
     lens.up.set(kx * 0.008, 1, 0);
     lens.lookAt(CAMERA.to[0] + x, CAMERA.to[1], CAMERA.to[2] + z);
+    if (this.roll) lens.quaternion.multiply(turn.setFromEuler(tilt.set(0, 0, this.roll)));
     if (rattle > 0)
       lens.quaternion.multiply(
         turn.setFromEuler(

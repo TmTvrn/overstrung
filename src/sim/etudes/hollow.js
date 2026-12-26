@@ -47,8 +47,8 @@ export const hollow = [
     floor: 'cutaway',
     home: [0, 4],
     cast: [
-      { kind: 'dice', x: -4, z: -2, hp: 1 },
-      { kind: 'dice', x: 1.5, z: -2, hp: 1 },
+      { kind: 'dice', x: -4, z: -2, hp: 1, back: true }, // and no second chances,
+      { kind: 'dice', x: 1.5, z: -2, hp: 1, back: true },
     ],
     goal: ['trapped', 2],
     well: { most: { hurts: 0 } },

@@ -83,6 +83,7 @@ export function* shut(h, marks, options) {
       yield* h.walk(way.x, way.z, options?.empty ? 0.15 : 0.25, options?.empty ? 2 : 0.5);
       if (hyp(h.me.x - way.x, h.me.z - way.z) > 0.6) continue;
     }
+    if (!some().length) return true; // the last one rang while they were on their way
     const again = plan(h, some(), { ...options, near: 0, way: way.a, clear: [] });
     if (!again && !options?.empty) continue;
     yield* h.lay((again || way).a);

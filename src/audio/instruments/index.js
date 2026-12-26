@@ -8,13 +8,14 @@
 import { ukulele } from './ukulele.js';
 import { shamisen } from './shamisen.js';
 import { hollow } from './hollow.js';
+import { places } from './places.js';
 
 const ALL = [ukulele, shamisen, hollow];
 const gather = what => Object.assign({}, ...ALL.map(one => one[what]));
 export const LANDS = gather('lands');
 export const FALLS = gather('falls');
 export const STRUCK = gather('struck');
-export const EVENTS = gather('events');
+export const EVENTS = { ...gather('events'), ...places.events };
 export const LASTING = gather('lasting');
 /** In the order of the tour. The piano's is music.js's own. */
 export const SCORES = [null, ...ALL.map(one => one.score || null)];

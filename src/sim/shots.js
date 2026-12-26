@@ -2,6 +2,7 @@
 import { AMMO } from './ammo.js';
 import { hitEnemy, hurtPlayer } from './combat.js';
 import { PULL, nearestTo } from './road/fittings.js';
+import { comesBack } from './places/pedals.js';
 import { keepIn } from '../shared/arena.js';
 import { clamp, hyp, turn } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
@@ -372,5 +373,12 @@ function meetRim(W, q) {
     q.banked = true;
     q.vx = (q.vx - 2 * d * e.nx) * 0.75;
     q.vz = (q.vz - 2 * d * e.nz) * 0.75;
-  } else q.dead = true;
+  } else {
+    // With the pedal down, nothing in here stops when it should.
+    const keeps = comesBack(W, q);
+    if (!keeps) return void (q.dead = true);
+    q.vx = (q.vx - 2 * d * e.nx) * keeps;
+    q.vz = (q.vz - 2 * d * e.nz) * keeps;
+    q.age = Math.min(q.age, 2);
+  }
 }

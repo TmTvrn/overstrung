@@ -120,15 +120,15 @@ function enliven(W, f, s) {
   W.events.push({ type: 'jellylive', enemy: f.id, string: s.id, x: n.x, z: n.z });
 }
 
-/** What a live wire does, a tick of it. */
-function crackle(W, s) {
+/** What a live wire does, a tick of it. `bites`: you, as well. */
+export function crackle(W, s, bites = true) {
   const p = W.player;
   if (!isTaut(s)) {
     s.live = 0;
     return;
   }
   const you = nearestOnString(p.x, p.z, s).d;
-  if (you < TOUCH) {
+  if (bites && you < TOUCH) {
     // At a dash you are through it before it knows, and it has gone to earth.
     const { x, z } = p;
     if (p.mode !== 'dash' && !hurtPlayer(W, x + 0.01, z)) return;

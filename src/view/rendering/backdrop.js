@@ -2,6 +2,7 @@
     move, and the lacquer gives back whatever is standing on it. */
 import * as THREE from 'three';
 import './shading.js';
+import { PLACE, PLACE_FRAGMENT, PLACE_VERTEX } from '../places/floor.js';
 import { CAMERA } from '../../shared/arena.js';
 import { FATHOM, SHORE } from '../won-ground.js';
 import { damp } from '../../shared/math.js';
@@ -65,6 +66,7 @@ const VERTEX = /* glsl */ `
   uniform mat4 view; uniform vec4 applause; uniform float boards, hop; varying vec4 vOn; varying vec3 vP, vN;
   #include <common>
   #include <shadowmap_pars_vertex>
+  ${PLACE_VERTEX}
   void main(){
     #include <beginnormal_vertex>
     #include <defaultnormal_vertex>
@@ -73,6 +75,7 @@ const VERTEX = /* glsl */ `
     #include <worldpos_vertex>
     #include <shadowmap_vertex>
     vP = worldPosition.xyz; vN = mat3(modelMatrix)*normal; vOn = view*worldPosition;
+    if (boards < .5 && place.x > 0.) gl_Position = projectionMatrix*viewMatrix*vec4(pressed(vP), 1.);
     // They hop as the applause reaches them, and take their paint along. What stands on the ground keeps its feet there.
     if (boards < .5 && applause.w > 0.) { float since = applause.z - distance(vP.xz, applause.xy)/${WAVE}.;
       if (since > 0.) { float out1 = smoothstep(.1, .7, max(abs(vP.x) - 13.3, abs(vP.z) - 8.5));
@@ -104,11 +107,17 @@ const FRAGMENT = fires => /* glsl */ `
     return mix(c, metal*(grey*2.1 + .02), brass*laid*.82) + metal*brass*fresh*1.6;
   }
   float shine(vec3 eye, vec3 L, vec3 N){ float h = max(dot(N, normalize(L + normalize(eye - vP))), 0.); h *= h; h *= h; h *= h; h *= h; h *= h; return h*h; }
+  ${PLACE_FRAGMENT}
+  uniform mat4 view;
   void main(){
     vec2 uv = vOn.xy/vOn.w*.5 + .5;
+    // The floor may be up to something: then what is seen here is another bit of it, and in another light.
+    vec3 tone = vec3(1.); vec4 over = vec4(0.); float wet = 0.; vec2 dx1 = dFdx(uv)*.66, dy1 = dFdy(uv)*.66; bool moved = boards > .5 && place.x > 0.;
+    if (moved) { vec2 at1 = vP.xz; floorDoes(vP.xz, at1, tone, over, wet); if (at1 != vP.xz) { vec4 on1 = view*vec4(at1.x, vP.y, at1.y, 1.); uv = on1.xy/on1.w*.5 + .5; } }
     // Off its sides there is nothing. Off its top it folds back on itself (the texture wraps so), sinking into the dark.
     float inside = smoothstep(0., .006, min(min(uv.x, 1. - uv.x), uv.y))*(1. - .8*smoothstep(.985, 1.07, uv.y));
-    vec3 c = texture2D(photo, uv, -.6).rgb, N = normalize(vN);
+    vec3 c = (moved ? textureGrad(photo, uv, dx1, dy1) : texture2D(photo, uv, -.6)).rgb*tone, N = normalize(vN);
+    if (boards < .5 && onPeg(vP)) { vec4 on1 = view*vec4(turnedPeg(vP), 1.); c = mix(c, textureGrad(photo, on1.xy/on1.w*.5 + .5, dx1, dy1).rgb, doing.y); }
     // What the lamp doesn't reach, the window and the room still do. Nothing here throws a shadow past the rim.
     if (abs(vP.x) < 13.4 && abs(vP.z) < 8.6) { SpotLightShadow S = spotLightShadows[0];
       c *= mix(shade, vec3(1.), getShadow(spotShadowMap[0], S.shadowMapSize, S.shadowIntensity, S.shadowBias, S.shadowRadius, vSpotLightCoord[0])); }
@@ -121,7 +130,8 @@ const FRAGMENT = fires => /* glsl */ `
       vec3 dark = c*vec3(.17, .18, .24), lime = c*vec3(1.95, 1.8, 1.55) + vec3(.032, .027, .02)*smoothstep(wide + .4, 0., w);
       c = mix(c, mix(dark, lime, inside) + dark*rim*vec3(1.6, .8, .3), star.w);
     }
-    float polish = gloss;
+    c = c*(1. - over.a) + over.rgb;
+    float polish = gloss + wet;
     if (boards > .5) {
       // A floor to be won lies dull under its dust. What you have shut off is polished, and the shine runs out over it.
       if (contest > 0.) { vec2 w = texture2D(won, vP.xz/span*.5 + .5).rg; float deep = w.g*${(FATHOM + SHORE).toFixed(2)} - ${SHORE.toFixed(2)}, rim = fwidth(deep)*.7 + .002, mine = w.r*smoothstep(-.08 - rim, -.08 + rim, deep), edge = w.r*(1. - w.r)*4.*step(0., deep), grey = dot(c, vec3(.3,.6,.1));
@@ -159,6 +169,7 @@ export class Backdrop {
     this.view = new THREE.Matrix4();
     this.uniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      ...PLACE,
       photo: { value: null },
       paint: { value: null },
       mirror: { value: mirror },

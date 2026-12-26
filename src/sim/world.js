@@ -12,6 +12,7 @@ import { stepStrings } from './strings/weapon.js';
 import { CHARMS, stepCharms } from './charms.js';
 import { countEvents, createTally } from './tally.js';
 import { DT, LEVELS, ROAD } from './tuning.js';
+import { openPlace, stepPlaces } from './places/index.js';
 import { drawRoad, harden } from './road/index.js';
 import { stepFittings } from './road/fittings.js';
 import { areaOf, openLane, stepWaves } from './waves.js';
@@ -64,6 +65,7 @@ export function createWorld({
     playing: { fermata: 0, forte: 0, dacapo: 0 }, // charms, and the seconds left of each
     marcato: 0, // lead waiting for the next string you hold
     charms: [],
+    place: null, // what the floor itself is up to (places/)
     hitstop: 0,
     tally: road?.tally ? { ...road.tally } : createTally(),
     player: createPlayer(rules.hp),
@@ -77,6 +79,7 @@ export function createWorld({
     easy,
     id: 1, // the next free one
     rand: seededRandom(seed), // the only chance there is
+    odds: seededRandom(seed ^ 0x91ace), // the places' own, for the same reason
     luck: seededRandom(seed ^ 0x5eed), // the charms' own, so that finding one changes nobody's mind
     deck: CHARMS.slice(),
     owed: 3, // trapped ones since the last charm: the first of a game always leaves one
@@ -94,6 +97,7 @@ export function createWorld({
     harden(W);
   } else if (!wave && !encore) openLane(W); // only the piano has a string from before you
   W.cells = findSpaces(W);
+  openPlace(W);
   if (etude) openEtude(W, etude, tries);
   return W;
 }
@@ -119,6 +123,7 @@ export function step(W, input) {
   stepStrings(W);
   stepWaves(W);
   stepEnemies(W);
+  if (!W.etude) stepPlaces(W); // a little piece is exact, and its floor keeps still
   keepIn(p); // a big body may have shoved you
   stepShots(W);
   if (!W.etude) lendHand(W); // there it is all about finding the way yourself
