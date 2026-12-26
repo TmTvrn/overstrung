@@ -57,7 +57,7 @@ AMMO.ember = {
     W.events.push({ type: 'emberBurst', x: q.x, z: q.z });
     for (let i = 0; i < BURST.many; i++) {
       const a = dir + ((i + 0.5) / BURST.many) * Math.PI * 2;
-      const s = shoot(W, q.x, q.z, a, BURST.speed, { mine: true, spark: true, volley: q.volley, bounced: 1 });
+      const s = shoot(W, q.x, q.z, a, BURST.speed, { mine: true, ammo: 'star', volley: q.volley, bounced: 1 });
       s.struck = [f.id]; // it has had its share
     }
   },

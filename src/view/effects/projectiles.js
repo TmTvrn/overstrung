@@ -4,6 +4,7 @@ import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { GLEAM, STREAK } from './sprites.js';
 import { LEAD } from '../strings/carried.js';
+import { AMMO } from '../instruments/index.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
   COLD = new THREE.Color('#c9cdd6'),
@@ -89,7 +90,8 @@ export function poseProjectiles(W, effects) {
       lag = q.ammo ? 0 : Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
       x = q.x - q.vx * lag,
       z = q.z - q.vz * lag;
-    if (q.ammo) special(q, x, z, new_, effects);
+    if (AMMO[q.ammo]) AMMO[q.ammo](q, x, z, new_, effects, W);
+    else if (q.ammo) special(q, x, z, new_, effects);
     else if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
     else if (!q.heavy) {
       const own = q.id * 1.7,
@@ -106,7 +108,7 @@ export function poseProjectiles(W, effects) {
       if (W.overdrive)
         effects.air.put(GLEAM, x, HEIGHT + 0.08, z, 0, 0, 0, GOLD, 0.105, 0.6, 0.8 + 0.2 * Math.sin(W.t * 6));
     }
-    if (q.held || q.riding || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
+    if (q.lying || q.held || q.riding || q.spent > 0 || speed < 4 || (q.heavy && !living(W, q))) continue;
     const len = Math.min(speed * (q.mine ? 0.075 : 0.06), q.age * speed + 0.05) / speed,
       color = q.charged ? GOLD : q.fierce ? FIERCE : q.mine ? HOT : q.ammo === 'bolt' ? ARC : PALE,
       wide = q.r * (q.charged ? 1.4 : q.heavy ? 0.7 : q.pin ? 0.3 : 0.95);

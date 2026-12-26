@@ -141,7 +141,7 @@ export class Carried {
 
   /** While it rides a shot, the marble is wherever the shot is drawn, and not the tick behind that the rules' copy is. */
   marble(f, W) {
-    if (f.kind !== 'marble') return;
+    if (f.kind !== 'marble' && f.kind !== 'top') return;
     if (f.shot)
       for (let i = 0; i < W.shots.length; i++)
         if (W.shots[i].id === f.shot) {
