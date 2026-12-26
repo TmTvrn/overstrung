@@ -19,21 +19,21 @@ import { spawnEnemy } from './spawn.js';
 export const CLOTH = { nodes: 7, apart: 0.95, neck: 1.25 }; // how many places along it, how far apart, and how far behind its nose it begins
 const PROWL = [0, 6.4, 6.9, 5]; // units a second, by how many traps it has left in it
 const CLACKS = 3;
-const WIND = 1.55; // its warning is this many times the usual one: long enough for three clacks
-const LUNGE = { speed: 18.5, for: 0.66 };
-const POUNCE = { for: 0.62, far: 9, under: 1.7 }; // seconds in the air, units at most, and how near its landing hurts
+const WIND = 1.35; // its warning is this many times the usual one: long enough for three clacks
+const LUNGE = { speed: 20, for: 0.66 };
+const POUNCE = { for: 0.62, far: 9, under: 2.3 }; // seconds in the air, units at most, and how near its landing hurts
 const SKID = [1.1, 0.42]; // seconds to pick itself up when there was nothing there, and when it means to go straight on
 const BITE = { through: 2.4, held: 5.4, haul: 2.2, tug: 3.4 };
 //    through  seconds to bite through a wire nobody is holding
 //    held     ...and one that somebody is
 //    haul     seconds at full draw to have its feet from under it
 //    tug      units a second it pulls you, when it pulls
-const DOWN = 3; // seconds on its back
-const PINNED = 3.6; // seconds before the cloth tears free
+const DOWN = 2.6; // seconds on its back
+const PINNED = 3.1; // seconds before the cloth tears free
 const SNEEZE = 1.5; // seconds with something up its nose
-const BELLS = { many: 9, gap: 1.05, speed: 7.2, tell: 1.15, after: 0.42 }; // the second ring of them comes so long after the first, once it has been trapped
-const NOD = { close: 0.4, ring: 0.32, wears: 0.012, wakes: 7 }; // how sleepy each makes it, how fast that wears off, and seconds before it is out
-const REST = [0.55, 1.1];
+const BELLS = { many: 9, gap: 1.05, speed: 8, tell: 1.05, after: 0.42 }; // the second ring of them comes so long after the first, once it has been trapped
+const NOD = { close: 0.36, ring: 0.22, wears: 0.012, wakes: 6.5 }; // how sleepy each makes it, how fast that wears off, and seconds before it is out
+const REST = [0.35, 0.75];
 const LOW = ['down', 'pinned', 'sneeze', 'reel']; // where a trap has it for good
 const LEAP = 1;
 const DOZE = 2.1; // seconds from its last yawn to the end
@@ -127,6 +127,10 @@ export const lion = {
   },
 };
 
+const [FROM, TO] = [
+  [0.5, 0.5],
+  [0.5, 0.5],
+];
 /** Somebody from the wings each time, so that there is always something about to throw. */
 function company(W, f) {
   const spot = { x: -f.x * 0.6, z: 4, r: 1.2 };
@@ -194,12 +198,7 @@ const MIND = {
     face(f, towards(W, f), 0.9); // it can bend its run a little, and no more
     f.vx = Math.cos(f.face) * v;
     f.vz = Math.sin(f.face) * v;
-    if (
-      p.mode !== 'dash' &&
-      p.mode !== 'hold' &&
-      hyp(p.x - f.x, p.z - f.z) < f.r * 0.8 + p.r &&
-      hurtPlayer(W, f.x, f.z)
-    )
+    if (p.mode !== 'dash' && !between(W, f) && hyp(p.x - f.x, p.z - f.z) < f.r * 0.8 + p.r && hurtPlayer(W, f.x, f.z))
       return become(f, 'skid');
     if (f.modeT >= LUNGE.for) become(f, 'skid');
   },
@@ -374,6 +373,15 @@ const MIND = {
     curtain(W, f);
   },
 };
+
+/** Is there a wire for it to bite before it gets to you? */
+function between(W, f) {
+  FROM[0] = f.x - Math.cos(f.face) * f.r;
+  FROM[1] = f.z - Math.sin(f.face) * f.r;
+  TO[0] = W.player.x;
+  TO[1] = W.player.z;
+  return W.strings.some(s => isTaut(s) && segmentCrossing(FROM, TO, s.a, s.b));
+}
 
 function pounce(W, f) {
   const p = W.player,

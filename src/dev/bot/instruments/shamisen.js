@@ -49,6 +49,14 @@ export const shamisen = {
   ripe: f => BIG.includes(f.kind) || f.mode === 'sleep' || f.kind === 'lantern',
   hands(E, M, G) {
     const { W, p, bitten, rush } = E;
+    // Shut into a corner with nothing left to divide: over to the other side.
+    if (W.percent !== M.percent || !W.territory) [M.percent, M.since] = [W.percent, W.t];
+    else if (W.t - M.since > 9 && p.mode === 'free' && p.cool <= 0) {
+      [G.dash, G.fire] = [true, false];
+      [G.gx, G.gz] = [-p.x, -p.z];
+      M.since += 1.5;
+      return;
+    }
     const near = rush && hyp(rush.x - p.x, rush.z - p.z);
     if (rush && p.mode === 'free' && near < 4.2 && p.cool <= 0 && M.rnd() < 0.1 + 0.25 * M.skill) {
       const a = rush.face,

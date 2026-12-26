@@ -15,10 +15,10 @@ export const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34,
 //   you          units a second it blows you, close to
 //   turn         what a shot keeps of its speed, turned round
 //   sway         how wide it sets a wire swinging
-const PINS = { many: 3, apart: 0.2, speed: 9.5 };
+const PINS = { many: 3, apart: 0.2, speed: 10.5 };
 const STRUT = 3.7;
 const NEAR = 4.4; // closer than this it stabs
-const STAB = { speed: 19, for: 0.34, tell: 0.8 };
+const STAB = { speed: 19, for: 0.34, tell: 0.72 };
 const GASP = 1.7; // seconds open and out of breath, or bent double after a stab
 const REST = [1, 1.8];
 
@@ -59,7 +59,7 @@ export const fan = {
       f.wait -= DT;
       if (f.wait <= 0 && seen && mayStrike(W, 1)) become(f, d < NEAR ? 'poise' : 'aim');
     } else if (f.mode === 'aim') {
-      const wind = TELL * 1.1 * W.rules.tell;
+      const wind = TELL * W.rules.tell;
       go(f, 0, 0, 0.25);
       if (f.modeT < wind - 0.15) face(f, at, 5);
       f.wind = Math.min(1, f.modeT / wind);

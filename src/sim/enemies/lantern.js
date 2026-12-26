@@ -65,7 +65,7 @@ export const lantern = {
       go(f, at + f.turn * 1.5, LOW.speed, 0.05);
       if (f.shed < LOW.embers && f.modeT > 0.35 + f.shed * LOW.every) {
         const a = at + (f.shed - 1.5) * 0.6;
-        dropEmber(W, f, f.x + Math.cos(a) * 0.6, f.z + Math.sin(a) * 0.6, a, 6.5 * W.rules.shot);
+        dropEmber(W, f, f.x + Math.cos(a) * 0.6, f.z + Math.sin(a) * 0.6, a, 7.5 * W.rules.shot);
         f.shed++;
         W.events.push({ type: 'emberDrop', enemy: f.id, x: f.x, z: f.z, dir: a });
       }

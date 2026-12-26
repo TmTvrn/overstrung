@@ -12,9 +12,9 @@ import { leapTo, leaping } from './leap.js';
 
 const WALK = 2.5; // units a second, in hops
 const ROCK = 1.35; // his warning is this many times the usual one
-const ROLL = { speed: 13, eyed: 14.5, for: 1.5 };
+const ROLL = { speed: 14, eyed: 15.5, for: 1.5 };
 const DOWN = { trip: 3.3, wall: 1.35, up: 0.45 }; // seconds he lies there: tripped, or only stopped by a wall; and the last of it he spends coming up
-const REST = [1, 1.7];
+const REST = [0.6, 1.1];
 const LEAP = 0.95;
 const HEARS = ['pluck', 'bite', 'loose', 'fire']; // what sounds a wire
 const CHIPS = { many: 5, apart: 0.36, speed: 7.5 }; // red lacquer off his nose, when he meets a wall with his eyes open

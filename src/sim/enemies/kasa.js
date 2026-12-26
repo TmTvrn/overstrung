@@ -15,12 +15,12 @@ import { ENEMIES } from './registry.js';
 
 const SIZE = [0.95, 1.95]; // shut, and open
 const HOP = { speed: 6.4, beat: 0.5 };
-const WHIRL = { for: 1.45, every: 0.13, turn: 2.6, speed: 6.4 };
-const RIDE = { tell: 0.55, speed: 13, for: 1.9 };
+const WHIRL = { for: 1.45, every: 0.13, turn: 2.6, speed: 7.2 };
+const RIDE = { tell: 0.48, speed: 14, for: 1.8 };
 const OUT = { blade: 2.7, handle: 4.2 }; // seconds inside out: in the open, and in the narrow end
 const HANDLE = -5.5; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
-const REST = [0.7, 1.3];
+const REST = [0.45, 0.9];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
 const SPLASH = { shove: 13, reach: 2.2 };
 

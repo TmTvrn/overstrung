@@ -135,7 +135,7 @@ function wake(W, f) {
 /** Rises up on its point and hums, looking at you; then it comes. */
 function windUp(W, f) {
   const p = W.player,
-    wind = TELL * 1.1 * W.rules.tell;
+    wind = TELL * 0.95 * W.rules.tell;
   f.vx *= 0.86;
   f.vz *= 0.86;
   if (f.modeT < wind - 0.16) f.face = Math.atan2(p.z - f.z, p.x - f.x);

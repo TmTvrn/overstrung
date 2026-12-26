@@ -64,7 +64,7 @@ export const shamisen = {
       groups: [
         ['top', 'top', 'top'],
         ['lantern', 'fan', 'thimble', 'thimble'],
-        ['lantern', 'fan', 'top'],
+        ['lantern', 'fan', 'bobbin'],
       ],
     },
     { name: 'The Lion', groups: [['lion']] },
