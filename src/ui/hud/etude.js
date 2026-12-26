@@ -33,12 +33,16 @@ export class EtudeStrip {
     this.said = 0;
     this.why.cut(0);
     this.strip.hidden = true;
+    this.hint.want = 0;
   }
   /** Every picture. Touches the page only when a number has changed. */
   update(F, dt) {
     const E = F.etude;
     this.why.move(dt);
-    if (!E || F.mode === 'title') return;
+    if (!E) {
+      if (this.id) this.fresh();
+      return;
+    }
     const { piece, n } = E;
     const words = PIECES[E.id];
     if (this.id !== E.id) {

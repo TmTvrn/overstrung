@@ -228,6 +228,7 @@ export class UserInterface {
   }
   title(on) {
     if (!on) this.fresh();
+    this.piece = '';
     this.show(on ? 'title' : 'play');
   }
   show(screen) {
