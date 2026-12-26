@@ -271,6 +271,8 @@ export const TEXT = {
     starve: 'She eats her young to grow back. Keep a wire between them',
     key: 'Its key is loose. Trap it',
     jam: 'Catch its arm on a string you are holding',
+    wardrobe: 'It is coming over. String a wire to trip it',
+    flat: 'Down flat. Trap it before it gets up',
     haul: 'Now walk back, and pull',
     open: 'It is open. Throw everything',
   },

@@ -355,6 +355,31 @@ export const WORLD_EVENTS = {
     a.mixer.dip(0.5, 0.4);
     a.score.stir(0.5);
   },
+  /** Timber. Going over, and not on purpose if it was a wire that did it. */
+  topple(a, { x, z, oops }) {
+    for (let i = 0; i < 5; i++)
+      a.one('creak', {
+        at: a.now + i * 0.06,
+        vol: 0.55 + i * 0.06,
+        rate: (oops ? 1.7 : 1.1) - i * 0.12,
+        x,
+        z,
+        lane: 'tell',
+        rank: 3,
+      });
+    if (oops) a.one('spang', { vol: 0.4, rate: 0.8, x, z, rank: 2 });
+  },
+  slam(a, { x, z, feet }) {
+    const at = a.now;
+    a.one('slab', { vol: feet ? 0.7 : 1, rate: feet ? 0.9 : 0.7, x, z, rank: 3 });
+    a.one('thump', { vol: 0.9, rate: 0.55, x, z, rank: 3 });
+    a.one('gears', { at: at + 0.05, vol: 0.5, rate: 0.8, x, z, rank: 2 });
+    if (feet) return;
+    a.one('crack', { vol: 0.6, rate: 0.8, x, z, rank: 2 });
+    scatter(a, 'pin', 6, { after: 0.15, long: 0.8, vol: 0.3, x, z });
+    a.mixer.dip(0.4, 0.4);
+    a.mixer.clear(700, 0.25, 9, 3);
+  },
   phase(a, { enemy }) {
     const { x = 0, z = 0 } = a.enemies.get(enemy) || {};
     const at = a.now;

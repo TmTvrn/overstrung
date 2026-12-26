@@ -142,6 +142,16 @@ export const STAGE_REACTIONS = {
     camera.shove(0, 4);
     camera.rattle(0.4);
   },
+  /** The case, all of it, flat on the floor. */
+  slam({ lights, camera }, e) {
+    camera.shove(DOWN, e.feet ? 6 : 10);
+    camera.rattle(e.feet ? 0.7 : 1);
+    camera.breath.v -= 1.2;
+    lights.flash(e.x, 1.4, e.z, 5, 0.4, GOLD);
+  },
+  topple({ camera }) {
+    camera.breath.v += 1.1;
+  },
   phase({ camera }) {
     camera.shove(0, 4);
     camera.rattle(0.35);

@@ -162,7 +162,8 @@ export function stepSpaces(W) {
   if (W.territory) return stepFences(W);
   if (W.dirty) recut(W);
   for (const c of W.cells) c.enemies.length = 0;
-  for (const f of W.enemies) if (!f.ghost && !f.dead && !ENEMIES[f.kind].fixed) cellAt(W, f.x, f.z)?.enemies.push(f.id);
+  for (const f of W.enemies)
+    if (!f.ghost && !f.dead && (!ENEMIES[f.kind].fixed || f.flat)) cellAt(W, f.x, f.z)?.enemies.push(f.id);
   for (const c of W.cells) {
     c.ring = Math.max(0, c.ring - DT * 1.4);
     c.rest = Math.max(0, c.rest - DT);

@@ -102,7 +102,7 @@ export class TrapPlan {
       const f = W.enemies[i];
       if (f.ghost || f.dead) continue;
       if (fresh && Math.abs((f.x - x) * Math.cos(aim) + (f.z - z) * Math.sin(aim)) < f.r * 0.6) return false;
-      if (f.kind !== 'metronome') bodies.push(f);
+      if (f.kind !== 'metronome' || f.flat) bodies.push(f);
     }
     this.cells = oldest && !W.territory ? this.without(W.strings, oldest) : W.cells;
     return bodies.length > 0;

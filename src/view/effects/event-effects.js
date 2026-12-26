@@ -261,6 +261,26 @@ export const EVENT_EFFECTS = {
       effects.fan(x, 2.4, z - 0.2, out, 1.1, 3, 6, 0.4);
     }
   },
+  slam(effects, e) {
+    const long = e.feet ? 0 : 6.6,
+      c = Math.cos(e.dir),
+      s = Math.sin(e.dir);
+    effects.splinters(e.x, e.z, e.feet ? 6 : 18, 7, 0, 0);
+    for (let i = 0; i <= 6; i++) {
+      const at = (i / 6 - 0.5) * long,
+        x = e.x + c * at,
+        z = e.z + s * at;
+      // out from under it, to both sides
+      for (const side of [-1, 1]) {
+        effects.gust(x - s * side * 1.6, z + c * side * 1.6, e.dir + (side * Math.PI) / 2, 0.5, 2, 6.5, 0.7, 0.12);
+        if (e.feet) break;
+      }
+      effects.smoke(x, z, 2, 4.2, 0.15, 0.7, 0.12);
+    }
+  },
+  topple(effects, e) {
+    effects.smoke(e.x, e.z, 5, 2, 0.1, 0.5, 0.09);
+  },
   phase(effects, e, W) {
     const f = find(W.enemies, e.enemy);
     if (!f) return;

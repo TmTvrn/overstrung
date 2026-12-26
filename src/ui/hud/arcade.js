@@ -53,7 +53,7 @@ export class Arcade {
     } else if (F.territory) {
       const prize = F.round < F.rounds ? 'Next round' : 'Shield won';
       task = F.percent + '%   ·   ' + prize + (F.floorBonus ? '   ·   +' + F.floorBonus + ' bonus' : '');
-    } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Ring it again';
+    } else if (bell) task = bell.hp === bell.maxHp ? 'Trap the bell' : 'Trap it again';
     write(this.task, task);
     if (F.territory) {
       write(this.load, '');

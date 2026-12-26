@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { TAU, clamp, damp, lerp, smooth } from '../../shared/math.js';
+import { HALF } from '../../sim/enemies/loose.js';
 import { Character } from './character.js';
 
 const SMALLER = 0.92, // than the rest of its scale: at full size its top is off the page
@@ -15,7 +16,7 @@ const SMALLER = 0.92, // than the rest of its scale: at full size its top is off
   WALK = 1.8, // seconds it takes to walk on
   STEPS = 5,
   END = 0.12, // radians short of level that a stroke ends, at either side
-  STROKE = [0, 2.95, 2.55, 2.2], // seconds from tick to tick, by phase
+  STROKE = [0, 2.95, 2.55, 2.2, 0.95], // seconds from tick to tick, by phase
   A_GEAR = 4, // damage: four gears to a phase
   BACK = 0.11; // radians the rules draw the arm back before a stroke
 /* As it dies its feet give, one after another: how far gone it is by then, and how far that leaves it leaning. */
@@ -24,8 +25,12 @@ const GIVES = [
   [0.55, -0.065],
   [0.8, 0.13],
 ];
+const TILT = 0.34, // radians back on its heels before it comes
+  WAG = 0.55; // how much of the arm's swing is seen, standing up in the case
 const TURN = new THREE.Euler(0, 0, 0, 'YXZ'),
   Q = new THREE.Quaternion(),
+  WAGS = new THREE.Quaternion(),
+  ACROSS = new THREE.Vector3(0, 0, 1),
   SPOT = new THREE.Vector3(),
   GLINT = new THREE.Vector3();
 
@@ -40,6 +45,7 @@ export class Metronome extends Character {
     this.crank = this.spring(300, 14); // the key, turned a notch at a time
     this.jolt = this.spring(300, 13);
     this.settling = this.spring(60, 6);
+    this.heels = this.spring(120, 9); // how far it is leaning on them
     this.sink = this.spring(160, 11);
     this.flop = this.spring(190, 9); // the free end of the arm, when it is dropped
     const { rod, bob } = this.part;
@@ -77,6 +83,16 @@ export class Metronome extends Character {
         this.door.v += 5;
         this.crank.v += 16;
         this.jolt.v += 5;
+        break;
+      case 'topple':
+        this.door.v -= 6;
+        this.jolt.v += 5;
+        break;
+      case 'slam':
+        this.jolt.v -= e.feet ? 9 : 5;
+        this.door.v += 12;
+        this.crank.v += 20;
+        if (e.feet) this.lean.v += 1.6;
         break;
       case 'jam':
         this.lean.v += 1.6;
@@ -138,10 +154,54 @@ export class Metronome extends Character {
       Math.abs(sway + tip) * 0.9 + hauled * 0.1 + this.jolt.x * 0.05 - sunk + 0.04,
       AHEAD / size - this.hinge,
     );
+    if (f.phase === 4) this.stagger(f, W);
     this.swingArm(f, W);
     if (coil > 0.05) this.wind(f, W, coil, effects);
     this.works(f, dt, droop);
-    this.shade(effects, f.x, f.z + AHEAD - this.hinge * size, 2.6);
+    this.shade(effects, f.x, f.z + (f.phase === 4 ? 0 : AHEAD - this.hinge * size), 2.6 + (f.down || 0) * 1.3);
+  }
+  /** On its feet: rocked from corner to corner, right back on its heels, and over on its face about the front edge of it. The rules have where
+      its middle is; it stands where its feet are. */
+  stagger(f, W) {
+    const { model, root, size } = this,
+      down = f.down || 0,
+      side = f.side ? 1 : -1,
+      c = Math.cos(f.face),
+      s = Math.sin(f.face);
+    root.position.x -= c * HALF * down;
+    root.position.z -= s * HALF * down;
+    const waddling = f.mode === 'waddle',
+      stepping = waddling ? Math.sin(clamp((f.u - 0.35) / 0.65) * Math.PI) : 0,
+      tipsy = waddling || f.mode === 'lean' ? f.tips / 4 : 0,
+      back = f.mode === 'lean' ? smooth(f.modeT * 1.9) : 0;
+    this.heels.to = back + tipsy * 0.35;
+    const heels = this.heels.x,
+      shake =
+        f.mode === 'tear'
+          ? Math.sin(W.t * 61) * 0.035 * clamp(f.modeT)
+          : f.mode === 'flat'
+            ? Math.sin(W.t * 23) * 0.035 * Math.max(0, Math.sin(W.t * 3.1)) // it struggles, and has a rest from it
+            : Math.sin(W.t * 47) * 0.02 * (tipsy + back * 0.7),
+      over = down * (Math.PI / 2) - heels * TILT * (1 - down);
+    model.rotation.set(
+      over + this.lean.x * 0.4,
+      this.twist.x + side * stepping * 0.16,
+      shake + side * stepping * 0.15 + this.sway.x,
+    );
+    // About its front edge going forward, its back edge going back.
+    const edge = this.hinge * (over > 0 ? 1 : -0.8);
+    model.position.set(
+      0,
+      Math.sin(over) * edge +
+        stepping * 0.32 +
+        Math.abs(model.rotation.z) * 0.9 +
+        this.jolt.x * 0.05 * (1 - down) +
+        0.04,
+      edge - Math.cos(over) * edge,
+    );
+    if (f.mode === 'tear') this.door.to = 0.12 + 0.12 * Math.sin(W.t * 29);
+    else if (waddling) this.door.to = 0.16 + 0.16 * side * stepping;
+    root.scale.setScalar(size);
   }
 
   /** It walks on like a wardrobe, a corner at a time, stops dead, and winds itself up. */
@@ -219,7 +279,8 @@ export class Metronome extends Character {
       .sub(model.position)
       .applyQuaternion(Q);
     rod.position.copy(rod.home).lerp(SPOT, 1 - lift);
-    rod.quaternion.setFromEuler(TURN).premultiply(Q);
+    WAGS.setFromAxisAngle(ACROSS, (Math.PI / 2 - f.arm) * WAG * lift * lift * (f.phase === 4 ? 1 : 0.5));
+    rod.quaternion.setFromEuler(TURN).premultiply(WAGS).premultiply(Q);
     rod.scale.z = lerp(long / ROD, 1, lift);
     bob.set(0, 0, 0, 0, 0, lerp(BOB[0], BOB[1], f.bob) - this.bobAt);
     bob.scale.z = 1 / rod.scale.z;

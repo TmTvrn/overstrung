@@ -106,6 +106,8 @@ const LESSONS = [
   },
   { name: 'hold', due: F => F.enemies.length > 0 && !holding(F), done: holding, state: true },
   { name: 'catch', after: 'draw', due: danger, done: e => e.type === 'catch' },
+  { name: 'flat', soon: true, always: true, due: F => !!boss(F)?.flat, done: e => e.type === 'won' },
+  { name: 'wardrobe', soon: true, due: F => boss(F)?.phase === 4, done: e => e.type === 'slam' && e.oops },
   { name: 'jam', due: F => boss(F)?.mode === 'sweep', done: e => e.type === 'jam' },
   { name: 'dash', after: 'loose', due: F => F.player.safe > 0 || F.wave > 2, done: e => e.type === 'dash' },
   { name: 'parry', after: 'loose', due: F => F.wave > 2 && danger(F), done: e => e.type === 'twang' && e.parry },

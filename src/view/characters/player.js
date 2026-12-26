@@ -37,6 +37,7 @@ function watch(W, w) {
       z = f.z - w.z,
       d = Math.sqrt(x * x + z * z);
     if (f.kind === 'metronome') {
+      if (f.mode === 'lean' || f.mode === 'topple' || f.mode === 'tear') see(x, z, 1);
       if (f.mode !== 'sweep' || f.resting) continue;
       const off = Math.abs(turn(f.arm, Math.atan2(-z, -x)));
       see(Math.cos(f.arm) * 4 + x, Math.sin(f.arm) * 4 + z, 1 - (off * d) / 5);

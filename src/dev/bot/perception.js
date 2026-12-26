@@ -92,7 +92,7 @@ function timeArm(p, boss) {
 
 /** Who is worth throwing at? */
 export function value(f, heavy) {
-  if (f.kind === 'metronome') return f.mode === 'open' ? 30 : -30;
+  if (f.kind === 'metronome') return f.mode === 'open' ? 30 : f.phase === 4 ? 1 : -30;
   if (f.kind === 'scissors')
     return (heavy ? 14 : 5) + (f.mode === 'open' || f.mode === 'stuck' || f.mode === 'reel' ? 6 : -2);
   if (f.kind === 'marble') return heavy ? -5 : 1;

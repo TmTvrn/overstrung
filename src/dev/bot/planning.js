@@ -39,7 +39,7 @@ export function shuts(W, x, z, aim, margin = 0.93) {
   const s = Math.sin(aim);
   let n = 0;
   for (const f of W.enemies) {
-    if (f.ghost || f.kind === 'metronome') continue;
+    if (f.ghost || (f.kind === 'metronome' && !f.flat)) continue;
     const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
     if (!cell) continue;
     const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT);
