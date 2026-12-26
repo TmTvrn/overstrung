@@ -22,6 +22,11 @@ const ENEMY = {
     'high',
     'fly',
     'ring',
+    'lidX',
+    'lidZ',
+    'lidH',
+    'paid',
+    'swung',
   ],
   turns: ['face', 'arm'],
 };

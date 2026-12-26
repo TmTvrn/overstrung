@@ -1,6 +1,7 @@
 // The Snowman: a small one, in three balls, and rather brave. He throws snowballs. Hit him and his head comes off, and he goes after it with his
 // arms out in front of him, because that is where his eyes are. It is a good head: have it in your sling before he gets there, and he has to roll
 // himself another. Without it he can't throw, and he can't see a trap.
+//   The big one, a champion of them, was built by more than one child, and they couldn't agree whose head to use.
 import { sees, wayTo } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
@@ -28,7 +29,13 @@ export const snowman = {
     f.safe = 0;
     f.left = 0;
     f.turn = W.rand() < 0.5 ? -1 : 1;
+    f.spare = 0; // heads under that one
     f.wait = W.rand(0.8, 1.6);
+  },
+  crown(W, f) {
+    f.hp = f.maxHp = 6;
+    f.r = 1.3;
+    f.spare = 2;
   },
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
@@ -89,12 +96,21 @@ export const snowman = {
 
 function off(W, f, dir) {
   const q = shoot(W, f.x, f.z, dir, HEAD.off, { ammo: 'head', lies: true, mine: true, stay: true, r: HEAD.r });
+  W.events.push({ type: 'snowmanhead', enemy: f.id, x: f.x, z: f.z, dir });
+  if (f.spare) {
+    // And there was another under it.
+    f.spare--;
+    f.safe = CALM;
+    f.wind = 0;
+    f.wait = Math.max(f.wait, 0.9);
+    q.stay = false;
+    return void become(f, 'reel');
+  }
   f.head = false;
   f.lost = q.id;
   f.wind = 0;
   f.grown = 0;
   become(f, 'grope');
-  W.events.push({ type: 'snowmanhead', enemy: f.id, x: f.x, z: f.z, dir });
 }
 /** Arms out, and never quite the right way. */
 function without(W, f) {
@@ -137,6 +153,7 @@ function whole(W, f) {
 
 /** A face full of snow. */
 const splat = (W, q, f) => {
+  if (q.dead) return; // caught in a mitten
   if (!f.dead) f.stun = Math.max(f.stun, SOFT);
   W.events.push({ type: 'snowmansplat', x: q.x, z: q.z, big: q.ammo === 'head' });
 };

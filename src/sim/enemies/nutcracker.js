@@ -186,7 +186,7 @@ function breakOut(W, f) {
 const HALVES = 0.62; // radians either side
 AMMO.walnut = {
   hit(W, q, f, dir) {
-    if (q.chip) return;
+    if (q.chip || q.dead) return; // or caught in a mitten
     const v = hyp(q.vx, q.vz) * 0.8;
     for (const side of [-1, 1])
       shoot(W, f.x, f.z, turn(0, dir + side * HALVES), v, {

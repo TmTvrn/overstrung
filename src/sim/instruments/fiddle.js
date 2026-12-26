@@ -1,68 +1,77 @@
-// Three stops at a fiddle in a snowed-in cabin, the last of the tour. Until its own creatures have come in out of the cold, whoever is about from the
-// other nights stands in for them.
+// Three stops at a fiddle in a snowed-in cabin, and the last night of the tour. The waist of it, the hook of its scroll and the stalls of its case
+// do the teaching. What was always sure until now isn't: a soldier bites your wire, a mitten throws back what you throw, and ice takes your feet.
+// But a rattled soldier, a mitten that has missed and a man without his head have all been put there for you.
 import { marbles } from '../marbles.js';
-import { amp } from '../enemies/amp.js';
+import { nutcracker } from '../enemies/nutcracker.js';
+import { mitten } from '../enemies/mitten.js';
+import { icicle } from '../enemies/icicle.js';
+import { snowman } from '../enemies/snowman.js';
+import { globe } from '../enemies/globe.js';
+import { skates } from '../enemies/skates.js';
+import { cuckoo } from '../enemies/cuckoo.js';
+import { bird } from '../enemies/bird.js';
+
+const NECK = { kind: 'nutcracker', x: 10, z: -1 };
+const PAIR = { kind: 'mitten', x: -7, z: -1 };
+const DOME = { kind: 'globe', x: 7.5, z: -1 };
+const SILL = { kind: 'icicle', x: 1, z: 4.5 };
+const BLADES = { kind: 'skates', x: 4, z: 4.5 };
+const LAWN = { kind: 'snowman', x: 3, z: -2.5 };
+const WALL = { kind: 'cuckoo', x: 0, z: -3 };
 
 export const fiddle = {
-  champions: {},
-  enemies: { cuckoo: amp },
+  champions: { major: 'nutcracker', bigsnow: 'snowman' },
+  enemies: { nutcracker, mitten, icicle, snowman, globe, skates, cuckoo, bird },
   waves: [
-    // Bouts
-    { name: 'Snowed In', groups: [['thimble'], ['thimble', 'bobbin'], ['top', 'thimble']] },
+    // Bouts. The soldiers, who are after your wire, and then the mittens, who are after you.
+    { name: 'Snowed In', groups: [[NECK], ['nutcracker', 'thimble'], ['nutcracker', 'nutcracker']] },
+    { name: 'By the Stove', groups: [[PAIR], ['mitten', 'thimble'], ['mitten', 'nutcracker', 'thimble']] },
     {
-      name: 'By the Stove',
+      name: 'The Drum Major',
       groups: [
-        ['cushion', 'thimble'],
-        ['bobbin', 'top'],
-        ['fork', 'thimble', 'bobbin'],
+        ['nutcracker', 'bobbin'],
+        ['mitten', 'nutcracker'],
+        ['major', 'nutcracker'],
       ],
     },
-    {
-      name: 'Kindling',
-      groups: [
-        ['valve', 'thimble'],
-        ['valve', 'bobbin', 'thimble'],
-        ['fork', 'top'],
-      ],
-    },
-    { name: 'Shake Well', groups: [[{ kind: 'puffer', x: 0, z: -1 }]] },
+    { name: 'Shake Well', groups: [[DOME]] },
 
-    // Scroll
-    { name: 'Thin Ice', groups: [['marble'], ['fan', 'thimble'], ['marble', 'fork']] },
-    { name: 'Curling', territory: true, groups: marbles(3, 4, 5) },
+    // Scroll. The draught gets in, and the floor goes from under everybody.
+    { name: 'Thin Ice', groups: [[SILL], ['icicle', 'thimble'], ['icicle', 'nutcracker']] },
+    { name: 'Curling', territory: true, groups: marbles(2, 3, 4) },
     {
-      name: 'Dusk',
+      name: 'Cold Snap',
       groups: [
-        ['lantern', 'thimble'],
-        ['top', 'fork'],
-        ['lantern', 'bobbin', 'thimble'],
+        ['icicle', 'mitten'],
+        ['icicle', 'icicle', 'thimble'],
+        ['nutcracker', 'icicle', 'bobbin'],
       ],
     },
-    { name: 'Figure of Eight', groups: [[{ kind: 'kasa', x: -4, z: -4 }]] },
+    { name: 'Figure of Eight', groups: [[BLADES]] },
 
-    // Case
-    { name: 'First Tracks', groups: [['hermit'], ['hermit', 'thimble'], ['top', 'bobbin', 'thimble']] },
+    // Case. Out in the snow, where somebody has been building. After them everybody, and after everybody the clock.
+    { name: 'First Tracks', groups: [[LAWN], ['snowman', 'thimble'], ['snowman', 'mitten']] },
     {
       name: 'Long Night',
       groups: [
-        ['jack', 'thimble'],
-        ['fan', 'fork'],
-        ['top', 'valve', 'thimble'],
+        ['snowman', 'nutcracker'],
+        ['icicle', 'mitten', 'thimble'],
+        ['bigsnow', 'thimble'],
       ],
     },
     {
       name: 'Northern Lights',
       groups: [
-        ['fuzz', 'thimble'],
-        ['jack', 'valve', 'bobbin'],
-        ['fan', 'top', 'fork', 'thimble'],
+        ['nutcracker', 'nutcracker', 'icicle'],
+        ['snowman', 'mitten'],
+        ['nutcracker', 'snowman', 'icicle', 'thimble'],
       ],
     },
-    { name: 'On the Hour', groups: [[{ kind: 'amp', x: -3, z: -3 }]] },
+    { name: 'On the Hour', groups: [[WALL]] },
   ],
   encore: {
     names: ['Drifts', 'Deep Drifts', 'Whiteout', 'On the Hour'],
-    boss: 'amp',
-    cost: { thimble: 1, marble: 2, top: 2, valve: 2, fan: 3, fork: 3, bobbin: 2 },
+    boss: 'cuckoo',
+    cost: { thimble: 1, marble: 2, icicle: 2, nutcracker: 3, mitten: 3, snowman: 3, bobbin: 2 },
   },
 };
