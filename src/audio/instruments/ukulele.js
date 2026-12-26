@@ -133,6 +133,29 @@ export const ukulele = {
       run(a, 'glass', 5, { after: 0.12, gap: 0.12, vol: 0.07, rate: 2, up: -0.14, ...tell(x, z, 1) });
     },
     /** Pop. And then the sound of somebody not looking back. */
+    /** The water going out, and then the whole width of it coming back. */
+    conchtide(a, { x }) {
+      for (let i = 0; i < 5; i++)
+        a.one('air', {
+          at: a.now + i * 0.22,
+          vol: 0.16 + 0.09 * i,
+          rate: 1.1 - i * 0.12,
+          ...tell(x * (1 - i * 0.2), 0, 3),
+        });
+      for (let i = 0; i < 6; i++)
+        a.one('air', {
+          at: a.now + 1.2 + i * 0.3,
+          vol: 0.6 - i * 0.06,
+          rate: 0.5 + 0.05 * (i % 2),
+          ...tell(x * (1 - i * 0.35), 0, 3),
+        });
+      a.one('thump', { at: a.now + 1.2, vol: 0.6, rate: 0.5, ...tell(x, 0, 3) });
+      a.mixer.clear(600, 0.6, 8, 2);
+    },
+    geckowhole(a, { x, z }) {
+      a.one('thup', { vol: 0.6, rate: 1.6, x, z, rank: 3 });
+      run(a, 'spit', 3, { after: 0.08, gap: 0.06, vol: 0.34, rate: 1.7, up: 0.25, x, z, rank: 2 });
+    },
     geckotail(a, { x, z }) {
       a.one('crack', { vol: 0.7, rate: 1.4, x, z, rank: 3 });
       run(a, 'spit', 5, { after: 0.06, gap: 0.05, vol: 0.4, rate: 1.4, up: 0.25, x, z, rank: 2 });

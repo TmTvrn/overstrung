@@ -130,6 +130,30 @@ export const hollow = {
       for (let i = 0; i < n; i++)
         a.one('pin', { at: a.now + 0.08 + i * 0.07, vol: 0.4, rate: 0.7 + i * 0.1, x, z, lane: 'tell', rank: 2 });
     },
+    diceflip(a, { x, z, n }) {
+      a.one('thup', { vol: 0.6, rate: 1.4, x, z, rank: 3 });
+      a.one('pin', { at: a.now + 0.12, vol: 0.45, rate: n > 3 ? 1.4 : 0.7, x, z, rank: 2 });
+    },
+    /** Boxcars. */
+    dicetwin(a, { x, z }) {
+      for (let i = 0; i < 6; i++)
+        a.one('pin', { at: a.now + i * 0.05, vol: 0.45, rate: 0.7 + i * 0.12, x, z, lane: 'tell', rank: 3 });
+      a.one('air', { at: a.now + 0.1, vol: 0.5, rate: 0.7, x, z, rank: 2 });
+    },
+    wahgulp(a, { x, z }) {
+      a.one('thump', { vol: 0.6, rate: 1.5, x, z, rank: 3 });
+      a.one('thump', { at: a.now + 0.13, vol: 0.7, rate: 0.8, x, z, rank: 3 });
+    },
+    wahspat: (a, { x, z }) => a.one('spit', { vol: 0.8, rate: 0.6, x, z, rank: 3 }),
+    fuzzgulp(a, { x, z }) {
+      a.one('zip', { vol: 0.3, rate: 1.4, hold: 0.09, x, z, rank: 2 });
+      a.one('thump', { at: a.now + 0.12, vol: 0.6, rate: 1.3, x, z, rank: 3 });
+    },
+    /** Pardon. */
+    fuzzburp(a, { x, z }) {
+      a.one('creak', { vol: 0.8, rate: 0.4, x, z, lane: 'tell', rank: 3 });
+      a.one('spit', { vol: 0.8, rate: 0.3, x, z, lane: 'tell', rank: 3 });
+    },
     dicesnag(a, { x, z }) {
       a.one('creak', { vol: 0.6, rate: 0.7, x, z, rank: 2 });
       a.one('whip', { vol: 0.4, rate: 0.7, x, z });

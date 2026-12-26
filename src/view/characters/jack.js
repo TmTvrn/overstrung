@@ -64,7 +64,9 @@ export class Jack extends Character {
       { body, nose, eyes, heel, toe } = this.part;
     this.glow += ((live ? 0.55 + 0.45 * wind : mode === 'aim' ? wind : 0) - this.glow) * Math.min(1, dt * 12);
     this.rig.material.emissiveIntensity = this.glow * 1.7;
-    this.root.position.y = this.up + 0.62 * hopping + 0.14 * Math.abs(stride);
+    const leap = f.mode === 'vault' ? f.leap : 0;
+    this.root.scale.setScalar((this.size * f.r) / 0.85); // Splitter's halves are small
+    this.root.position.y = this.up + 0.62 * hopping + 0.14 * Math.abs(stride) + 3.4 * Math.sin(leap * Math.PI);
     this.model.scale.set(1 - fat * 0.4, 1 + fat * 0.5, 1 - fat * 0.4 + 0.12 * run);
     this.model.rotation.set(
       this.bz * 0.35,

@@ -87,6 +87,14 @@ export const hollow = {
     diceshow({ camera }, e) {
       camera.shove(DOWN, 1 + e.n * 0.25);
     },
+    dicetwin({ lights, camera }, e) {
+      lights.flash(e.x, 2, e.z, 6, 0.6, ARC);
+      camera.breath.v += 0.8;
+      camera.rattle(0.35);
+    },
+    wahgulp({ camera }) {
+      camera.shove(DOWN, 2.4);
+    },
     dicesnag({ camera }) {
       camera.shove(DOWN, 3);
       camera.rattle(0.25);
@@ -163,6 +171,28 @@ export const hollow = {
     diceshow(effects, e) {
       effects.smoke(e.x, e.z, 4, 2.2, 0.1, 0.42, 0.09);
       effects.flecks(e.x, 1.6, e.z, 4 + e.n * 2, 3, 0, Math.PI, CHERRY, 0);
+    },
+    diceflip(effects, e) {
+      effects.flash(e.x, 1.6, e.z, 0.9, 0.7);
+      effects.sparks(e.x, e.z, 8, 5);
+    },
+    dicetwin(effects, e) {
+      for (let i = 0; i < 12; i++) effects.gust(e.x, e.z, (i / 12) * Math.PI * 2, 0.1, 1, 6, 0.6, 0.11);
+      effects.flecks(e.x, 3, e.z, 40, 7, 0, Math.PI, CHERRY, 0);
+    },
+    wahgulp(effects, e) {
+      effects.smoke(e.x, e.z, 7, 2.6, 0.5, 0.5, 0.12);
+      effects.splinters(e.x, e.z, 4, 4);
+    },
+    wahspat(effects, e) {
+      effects.gust(e.x, e.z, e.dir, 0.4, 6, 8, 0.5, 0.12);
+    },
+    fuzzgulp(effects, e) {
+      effects.sparks(e.x, e.z, 5, 3);
+    },
+    fuzzburp(effects, e) {
+      effects.gust(e.x, e.z, e.dir, 0.5, 7, 7, 0.6, 0.12);
+      effects.fan(e.x, 1, e.z, e.dir, 0.5, 6, 8);
     },
     dicesnag(effects, e) {
       effects.flash(e.x, 0.9, e.z, 1, 0.7);

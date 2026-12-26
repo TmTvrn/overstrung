@@ -42,6 +42,7 @@ export class Dice extends Character {
   on(e) {
     if (e.type === 'diceshow') this.squash.v -= 8;
     else if (e.type === 'hello') this.squash.v += 9;
+    else if (e.type === 'diceflip') this.squash.v += 13;
     else if (e.type === 'spit') this.squash.v += 7;
   }
   struck(dir, dmg) {

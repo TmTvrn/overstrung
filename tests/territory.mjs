@@ -156,7 +156,7 @@ console.log('PASS forecasts, pocket bonus, bounded wires and permanent edges');
 // Start at each real encounter. The only way through is one actual claim per round.
 let repairs = 0;
 for (const [wave, groups] of [
-  [10, [2, 3]],
+  [10, [2, 3, 4]],
   [17, [3, 4, 5]],
 ]) {
   for (let seed = 1; seed <= 16; seed++) {

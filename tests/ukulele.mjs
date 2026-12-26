@@ -199,6 +199,35 @@ promise('Slip leaves her tail in the first trap, and is caught by the second', (
   assert(f.dead);
   assert.equal(W.charms.length, 1);
 });
+promise('Slip will have her tail back on if it is left lying about', () => {
+  const W = floor(2);
+  place(W, 9, 0);
+  const f = come(W, 'gecko', 0, 0, { champion: true });
+  ENEMIES.gecko.crown(W, f);
+  hitEnemy(W, f, 2, 0, 'chord');
+  until(W, 'whole', 'geckowhole', 900);
+  assert(f.tail && !W.shots.some(q => q.ammo === 'tail' && !q.dead));
+});
+promise('the tide carries off whoever is in its way, and not behind a wire', () => {
+  for (const wire of [false, true]) {
+    const W = floor(2);
+    const f = come(W, 'conch', 5, -2, { phase: 2, hp: 4, maxHp: 6, wait: 0, tries: 2 });
+    place(W, 2, 2);
+    until(W, 'called', 'conchtide');
+    assert.equal(f.tideWay, 1);
+    W.shots.length = 0;
+    if (wire) stand(W, 0, 2);
+    f.wait = 1e9;
+    until(W, 'come and gone', () => {
+      W.shots.length = 0;
+      f.ring = 0;
+      f.mode = 'pant';
+      f.modeT = 0;
+      return !f.tideWay;
+    });
+    assert(wire ? W.player.x < 2.3 : W.player.x > 3.5, `${wire} ${W.player.x}`);
+  }
+});
 promise('the Landlord loses a shell at a time', () => {
   const W = floor(1);
   const f = come(W, 'hermit', 0, 0, { champion: true });

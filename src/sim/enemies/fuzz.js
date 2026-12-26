@@ -1,11 +1,14 @@
 // The Fuzz: a stomp-box that thinks it is a toad, and is extremely pleased with itself. It squats in the pile with only its eyes out.
 // Come near and it croaks you out of your skin. Then it stamps on its own switch, and a jagged wave runs out over the floor. A wire stops
 // the wave, but the wire has it then: it buzzes, throws back harder than it ever did, and in a few seconds shakes itself apart.
+// It is a toad, though. Throw something small past its nose while it is feeling smug and it can't help itself: down it goes, and it sits there
+// blown up like a balloon until it comes back up, at you.
 // A touch in passing quiets it. The toad jumps from bay to bay. Any bay will do to shut it in.
 import { hurtPlayer } from '../combat.js';
 import { depthInside, keepIn, sees } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
+import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { isTaut, nearestOnString, stringOf } from '../strings/wire.js';
@@ -18,6 +21,7 @@ const CROAK = { near: 3.6, push: 13, every: 5 };
 const SMUG = 1.5; // seconds it admires what it did, up out of the pile and easy to hit
 const LEAP = { far: 7, for: 0.62 };
 const SIT = [1.1, 1.9];
+const GULP = { reach: 2.9, full: 2.1, every: 6, speed: 12 }; // units, seconds blown up, seconds before it fancies another
 
 export const fuzz = {
   r: 1.2,
@@ -34,6 +38,9 @@ export const fuzz = {
     f.fromX = f.toX = f.x;
     f.fromZ = f.toZ = f.z;
     f.quiet = 1.5; // seconds until it can croak at you again
+    f.tongue = 0; // 1 fades to 0
+    f.tongueX = f.tongueZ = 0;
+    f.peckish = 0; // seconds until it would eat again
     f.jumped = true;
     f.wait = W.rand(0.8, 1.6);
     become(f, 'sit');
@@ -58,6 +65,9 @@ export const fuzz = {
       d = hyp(dx, dz),
       at = Math.atan2(dz, dx);
     f.quiet = Math.max(0, f.quiet - DT);
+    f.peckish = Math.max(0, f.peckish - DT);
+    f.tongue = Math.max(0, f.tongue - DT / 0.2);
+    if (f.mode === 'smug' && !f.peckish) gulp(W, f);
     if (f.mode === 'leap') return fly(W, f);
     go(f, 0, 0, 0.15);
     if (f.mode === 'sit') {
@@ -90,6 +100,15 @@ export const fuzz = {
       f.reached = false;
       become(f, 'smug');
       W.events.push({ type: 'fuzzstamp', enemy: f.id, x: f.x, z: f.z });
+    } else if (f.mode === 'full') {
+      f.sink = Math.max(0, f.sink - DT * HIDE);
+      face(f, at, 2);
+      f.wind = Math.max(0, (f.modeT / GULP.full - 0.6) / 0.4);
+      if (f.modeT < GULP.full) return;
+      f.wind = 0;
+      shoot(W, f.x + Math.cos(at) * f.r, f.z + Math.sin(at) * f.r, at, GULP.speed * W.rules.shot, { from: f.id });
+      W.events.push({ type: 'fuzzburp', enemy: f.id, x: f.x, z: f.z, dir: at });
+      become(f, 'reel');
     } else {
       // Smug, or knocked off its perch.
       f.sink = Math.max(0, f.sink - DT * HIDE);
@@ -136,6 +155,24 @@ function reaches(W, f) {
   return soundRun(W.strings, f.ringX, f.ringZ, dx / d, dz / d, d + held) >= d + held;
 }
 
+/** Anything of yours that is small, and thrown, and going by. */
+function gulp(W, f) {
+  for (const q of W.shots) {
+    if (!q.mine || q.held || q.spent || q.dead || q.heavy || q.charged) continue;
+    const dx = f.x - q.x,
+      dz = f.z - q.z;
+    if (hyp(dx, dz) > GULP.reach || q.vx * dx + q.vz * dz <= 0) continue;
+    q.dead = true;
+    f.peckish = GULP.every;
+    f.tongue = 1;
+    f.tongueX = q.x;
+    f.tongueZ = q.z;
+    f.face = Math.atan2(-dz, -dx);
+    become(f, 'full');
+    W.events.push({ type: 'fuzzgulp', enemy: f.id, x: q.x, z: q.z });
+    return;
+  }
+}
 /** No harm in it at all. But you jump. */
 function croak(W, f, nx, nz) {
   const p = W.player;

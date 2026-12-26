@@ -69,6 +69,14 @@ export const ukulele = {
     geckoflung({ camera }, e) {
       camera.shove(e.dir, 2);
     },
+    conchtide({ lights, camera }, e) {
+      lights.flash(e.x * 0.8, 1.6, 0, 7, 1.4, LAGOON);
+      camera.shove(0, -e.way * 3);
+      camera.rattle(0.3);
+    },
+    geckowhole({ lights }, e) {
+      lights.flash(e.x, 1.2, e.z, 3, 0.3, SKY);
+    },
     geckotail({ camera, lights }, e) {
       camera.shove(DOWN, 4);
       camera.rattle(0.35);
@@ -139,6 +147,10 @@ export const ukulele = {
     geckoflung(effects, e) {
       effects.flecks(e.x, 0.8, e.z, 8, 4, e.dir, 1, LEAF, 0);
       effects.gust(e.x, e.z, e.dir, 0.6, 3, 3, 0.35, 0.09);
+    },
+    geckowhole(effects, e) {
+      effects.flash(e.x, 0.9, e.z, 1.1, 0.8, 0.1);
+      effects.flecks(e.x, 0.8, e.z, 14, 4, 0, Math.PI, SLIP, 0);
     },
     geckotail(effects, e) {
       effects.flash(e.x, 0.9, e.z, 1.3, 0.8, 0.1);
