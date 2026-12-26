@@ -175,7 +175,7 @@ function throwLoad(W, s, dir, speed) {
     W.overdrive = false;
     W.events.push({ type: 'overdrive', string: s.id, x: s.bend[0], z: s.bend[1], dir });
   }
-  const volley = { hits: 0 };
+  const volley = { hits: 0, x: s.bend[0], z: s.bend[1] };
   let i = 0;
   for (const q of W.shots) {
     if (q.held !== s.id) continue;
@@ -193,6 +193,7 @@ function throwLoad(W, s, dir, speed) {
     q.vz = Math.sin(a) * v;
     q.age = 0;
     q.bounced = 0;
+    q.banked = false;
     q.volley = volley;
     q.x = s.bend[0] + Math.cos(dir) * back - Math.sin(dir) * place * RANK.gap;
     q.z = s.bend[1] + Math.sin(dir) * back + Math.cos(dir) * place * RANK.gap;

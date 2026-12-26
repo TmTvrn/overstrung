@@ -348,6 +348,12 @@ export const WORLD_EVENTS = {
     a.mixer.dip(0.6, 0.5);
     a.score.stir(0.3);
   },
+  /** Something with style in it: a quick run up, longer the more it was worth. */
+  trick(a, { points, x, z }) {
+    const many = points >= 700 ? 5 : points >= 300 ? 4 : 3;
+    for (let i = 0; i < many; i++)
+      a.note('felt', above(62, i + 1), { at: a.now + 0.12 + i * 0.06, vol: 0.26, lp: 7000, hold: 0.4, x, z, rank: 2 });
+  },
   charmTurns(a, { x, z }) {
     if (a.apart('charmTurns', 0.05)) a.one('biteIron', { vol: 0.4, rate: 1.5, x, z, rank: 2 });
   },

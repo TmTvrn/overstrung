@@ -10,6 +10,7 @@ export const createTally = () => ({
   trapped: 0, // enemies a trap finished
   parries: 0,
   charms: 0,
+  tricks: 0,
   catches: 0,
   loosed: 0, // shots sent back
   hurts: 0,
@@ -25,12 +26,13 @@ export function countEvents(W) {
     else if ((e.type === 'die' && e.by === 'chord') || e.type === 'vault') {
       if (e.type === 'die') T.trapped++;
       T.streak = Math.min(5, T.streak + 1);
-      T.score += 200 * T.streak;
+      T.score += e.points = 200 * T.streak; // `points`: what is written on the floor
       if (!W.overdrive) {
         W.overdrive = true;
         W.events.push({ type: 'charged', x: e.x, z: e.z });
       }
-    } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += 100;
+    } else if (e.type === 'die' && e.by !== 'end' && e.by !== 'territory') T.score += e.points = 100;
+    else if (e.type === 'trick') T.score += e.points;
     else if (e.type === 'claimed') {
       // Pay for overshooting the target and keeping a group in one pocket.
       W.floorBonus = 25 * Math.max(0, e.percent - GOAL) + 250 * Math.max(0, (e.bunched || 1) - 1);

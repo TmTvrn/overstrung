@@ -6,6 +6,7 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
+import { trapTrick } from '../tricks.js';
 import { trapSize } from '../charms.js';
 import { stringOf, closesOff, dropString } from './wire.js';
 import { confineMarble } from '../enemies/marble.js';
@@ -192,6 +193,9 @@ function chord(W, c, dmg, cause) {
   c.ring = 1;
   c.rest = TUNE.again;
   const notes = [];
+  let downed = 0;
+  let x = 0;
+  let z = 0;
   for (const id of c.strings) {
     const s = stringOf(W, id);
     if (!s) continue;
@@ -204,5 +208,10 @@ function chord(W, c, dmg, cause) {
     if (c.enemies.includes(f.id)) {
       f.stun = Math.max(f.stun, RING);
       hitEnemy(W, f, dmg, Math.atan2(f.z, f.x), 'chord');
+      if (!f.dead) continue;
+      downed++;
+      x += f.x;
+      z += f.z;
     }
+  trapTrick(W, downed, x / downed, z / downed);
 }

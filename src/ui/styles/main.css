@@ -104,6 +104,34 @@
   letter-spacing: 0.03em;
 }
 
+/* what a thing was worth */
+/* `at` is a point on the floor, and what is in it is hung from its own middle */
+.ov-worth {
+  position: absolute;
+}
+.ov-worth > div {
+  width: max-content;
+  display: grid;
+  justify-items: center;
+  font:
+    1.9em/1 'Overstrung Display',
+    Georgia,
+    serif;
+  color: #ffe2a0;
+  text-shadow:
+    0 0 0.08em #160a04,
+    0 0 0.08em #160a04,
+    0 0.06em 0.3em rgba(20, 8, 2, 0.9);
+  will-change: transform, opacity;
+}
+.ov-worth > .is-trick {
+  font-size: 2.5em;
+  color: #ffc94f;
+}
+.ov-trick {
+  font-size: 0.62em;
+}
+
 .ov-hint {
   width: max-content;
   max-width: calc(44 * var(--u)); /* the floor brings it nearer: seen, three fifths of the picture */

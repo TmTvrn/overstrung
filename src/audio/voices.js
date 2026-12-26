@@ -166,6 +166,7 @@ export class Voices {
   /** A note on the wire, or on soft hammers ('felt'). No two alike: a few hundredths of a semitone, and a shade of tone. */
   note(kind, midi, options) {
     const from = NEAREST[kind][midi];
+    if (from === undefined) return null; // not a note: better nothing than a night that stops
     const sour = (this.dice() - 0.5) * 0.07;
     options.rate = 2 ** ((midi - from + sour) / 12);
     if (options.lp) options.lp *= 0.88 + this.dice() * 0.24;

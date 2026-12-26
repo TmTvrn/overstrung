@@ -4,6 +4,7 @@ import { hitEnemy, hurtPlayer } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
+import { shotTrick } from './tricks.js';
 import { ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
@@ -32,6 +33,7 @@ export function shoot(W, x, z, dir, speed, o) {
     fierce: false, // parried: it does double whatever its speed
     age: 0,
     bounced: 0,
+    banked: false, // and off a wall since you threw it
     lies: false, // on the floor, for anybody to pick up: it hurts nobody
     volley: null, // what it was thrown with: { hits }
     struck: null, // enemies already struck by a piercing or skipping shot
@@ -246,6 +248,7 @@ function meetEnemy(W, q) {
 }
 function strike(W, q, f, damage, dir) {
   if (hitEnemy(W, f, damage, dir, 'shot') && q.volley) W.tally.best = Math.max(W.tally.best, ++q.volley.hits);
+  if (f.dead) shotTrick(W, q, f);
 }
 
 /** The teeth catch once and kick the wheel towards the nearest other body. It still has to get there. */
@@ -331,6 +334,7 @@ function meetRim(W, q) {
     AMMO[q.ammo].land(W, q, null);
     q.dead = true;
   } else if (q.mine && q.bounced++ < (q.heavy ? 3 : AMMO[q.ammo]?.bounces || 1)) {
+    q.banked = true;
     q.vx = (q.vx - 2 * d * e.nx) * 0.75;
     q.vz = (q.vz - 2 * d * e.nz) * 0.75;
   } else q.dead = true;

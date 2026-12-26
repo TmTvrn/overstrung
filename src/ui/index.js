@@ -4,6 +4,7 @@ import { createElement, Fade } from './dom.js';
 import { EYE } from './hud/perspective.js';
 import { FLOOR } from '../shared/arena.js';
 import { layFloor, layOnFloor, GoldLettering, PlainLettering, WEAR, PAPER } from './hud/lettering.js';
+import { Points } from './hud/points.js';
 import { Arcade } from './hud/arcade.js';
 import { Health } from './hud/health.js';
 import { Hints } from './hud/hints.js';
@@ -55,6 +56,7 @@ export class UserInterface {
     this.end = new GoldLettering(floor, 'ov-end', -2.2, {});
     this.hint = new PlainLettering(floor, 'ov-hint', 5.9);
     this.hint.element.setAttribute('role', 'status');
+    this.points = new Points(floor);
     this.arcade = new Arcade(root);
     this.health = new Health(root);
     this.health.changed = (n, of) => (this.health.element.ariaLabel = fillIn(TEXT.health, { n, of }));
@@ -113,6 +115,7 @@ export class UserInterface {
     this.ended = '';
     this.report = null;
     for (const line of [this.wave, this.end, this.hint]) line.cut(0);
+    this.points.clear();
     this.hints.fresh();
     this.health.reset();
   }
@@ -264,6 +267,7 @@ export class UserInterface {
     this.arcade.update(F);
     for (let i = 0; i < F.heard.length; i++) {
       const e = F.heard[i];
+      if (e.points && F.mode === 'play') this.points.write(e.points, e.x, e.z, e.name);
       if (e.type === 'wave') {
         if (!F.encore && !F.review) this.records.reach(stopAt(e.n));
         layOnFloor(this.wave.element, FLOOR.title);
@@ -293,6 +297,7 @@ export class UserInterface {
     if (playing) this.hints.update(F, dt, !this.named && !this.wave.shown);
     else if (this.hint.want) this.hints.drop();
     this.wave.move(dt);
+    this.points.move(dt);
     this.hint.makeRoom(F.player, F.enemies);
     this.hint.step(dt);
     if (this.over) this.after(dt);

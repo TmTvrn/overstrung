@@ -17,6 +17,7 @@ export const LEAN = 90 - (Math.atan2(cy - ty, cz - tz) * 180) / Math.PI;
 
 /** Depth on the floor (z in the world) to a distance down the leaning plane. */
 export const down = z => (z - tz) * UNIT;
+export const across = x => (x - tx) * UNIT;
 
 /** Where a point is seen by the camera at rest. */
 export const seenAtRest = (x, y, z) => worldToPicture(x, y, z).map(v => (v * TALL) / 2);

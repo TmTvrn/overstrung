@@ -54,6 +54,7 @@ export class Music {
   }
   /** You rang a chord: the bass moves under it, and the hammers say it back an octave up. */
   answer(notes) {
+    if (!notes.length) return;
     this.stir(0.35);
     let root = notes[0];
     while (root > 37) root -= 12;
@@ -61,7 +62,9 @@ export class Music {
     this.home = root;
     this.stay = 2;
     this.replies.length = 0;
-    for (let i = 0; i < 3; i++) this.replies.push(high(notes[i] + 12));
+    // One string across a nook is a whole trap: what it can't say, the scale over it says for it.
+    const n = notes.length;
+    for (let i = 0; i < 3; i++) this.replies.push(high(above(notes[i % n] + 12, 2 * Math.floor(i / n))));
     this.replies.push(high(above(notes[0] + 12, 1)));
   }
   /** A parry gets one note back. */

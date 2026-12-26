@@ -109,6 +109,18 @@ export const TEXT = {
     encored: { 2: 'Piano', 4: 'Mezzo', 7: 'Forte', 999: 'Fortissimo' },
   },
   trapped: 'Trapped',
+  /** Something done with style, and paid for (sim/tricks.js). */
+  tricks: {
+    sender: 'Return to sender',
+    parry: 'Straight back',
+    bank: 'Off the wall',
+    far: 'Long shot',
+    both: 'Two at a stroke',
+    three: 'Three at a stroke',
+    house: 'Bring the house down',
+    pair: 'A pair',
+    crowd: 'Full house',
+  },
   /** What a charm is called, and what it is doing while it does it. */
   charms: {
     fermata: ['Fermata', 'Everyone holds'],
