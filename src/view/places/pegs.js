@@ -48,10 +48,10 @@ export const pegs = {
     camera.shove(0, 3);
     camera.rattle(0.3);
     effects.sparks(e.x, e.z + 1, 16, 8, 0, 0, 2);
-    lights.flash(e.x, 3, e.z, 3, 0.4, COPPER);
+    lights.flash(e.x, 0.7, e.z - Math.sign(e.z) * 3, 3, 0.4, COPPER); // from below its top, whose real slot hasn't turned and would show
   },
   hits({ effects, lights }, e, W) {
-    lights.flash(e.x, 1, e.z, 2.4, 0.3, COPPER);
+    lights.flash(e.x, 0.7, e.z, 2.4, 0.3, COPPER);
     const s = W.strings.find(o => o.id === e.string);
     if (s) effects.shed(s, 34, 3);
   },

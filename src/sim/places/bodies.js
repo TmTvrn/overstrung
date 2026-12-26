@@ -1,5 +1,5 @@
 // What a place can do to whoever is standing in it: carry them, throw them, take them down through the floor, or knock them over.
-import { depthInside, keepIn } from '../../shared/arena.js';
+import { keepIn } from '../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { hitEnemy, hurtPlayer } from '../combat.js';
 import { blocked } from '../enemies/behaviour.js';
@@ -133,16 +133,3 @@ export function sound(W, s, x, z, amp = 1, rings = true) {
   W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp });
   if (rings) ringSpaces(W, s, true);
 }
-
-/** The nearest of whatever is standing on the floor, you left out. */
-export function nearestBody(W, x, z, within = Infinity) {
-  let best = null;
-  for (const f of W.enemies) {
-    if (!stands(f)) continue;
-    const d = hyp(f.x - x, f.z - z) - f.r;
-    if (d < within) [best, within] = [f, d];
-  }
-  return best;
-}
-/** Somewhere a body of this size can stand. */
-export const roomAt = (x, z, r = 1) => depthInside(x, z) >= r;

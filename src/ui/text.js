@@ -1,4 +1,5 @@
 import { ABROAD } from './instruments/index.js';
+import { places } from './hud/places.js';
 
 /** Every word the game says, in one place, ready to be translated. {braces} are filled in when the words are shown:
     {fire}, {dash}, {move}, {pick}, {back} and {pause} become the name of whatever the player has in hand. */
@@ -228,6 +229,7 @@ export const TEXT = {
     house: 'Bring the house down',
     pair: 'A pair',
     crowd: 'Full house',
+    place: 'Home advantage',
   },
   /** What a charm is called, and what it is doing while it does it. */
   charms: {
@@ -241,7 +243,7 @@ export const TEXT = {
   health: '{n} of {of} turns of wire left',
 
   hints: {
-    ...Object.assign({}, ...ABROAD.map(one => one.hints)),
+    ...Object.assign({}, places.hints, ...ABROAD.map(one => one.hints)),
     move: '{move} to move',
     hold: 'Hold {fire} to catch shots on your wire',
     draw: 'Keep hold, and walk back to draw it',

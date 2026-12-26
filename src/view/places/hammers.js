@@ -26,7 +26,7 @@ const shape = () =>
         ],
         28,
       ).scale(0.86, 1, 1.16),
-      col('#a89a83'),
+      col('#958a78'),
     ],
     ...[-0.34, 0, 0.34].map(z => [ball(0.5, 0.05, 0.05, 10).translate(0, 0.075 + z * z * 0.35, z), col('#3c342b')]),
     [
@@ -53,13 +53,13 @@ const shape = () =>
         0.72,
         0.08,
       ).translate(0, 1.85, 0),
-      col('#93683a'),
+      col('#6b4c2b'),
     ],
     [
-      rod(0.15, 0.19, LONG, 12)
+      rod(0.15, 0.19, LONG + 5, 12)
         .rotateZ(-Math.PI / 2)
-        .translate(LONG / 2, 2.62, 0),
-      col('#80582f'),
+        .translate((LONG + 5) / 2, 2.62, 0),
+      col('#5f4326'),
     ],
   ]);
 

@@ -1,6 +1,7 @@
 /** Teaches by situation: each thing is said when it would help, until you have done it once, and then never again. */
 import { TEXT, fillIn } from '../text.js';
 import { ABROAD } from '../instruments/index.js';
+import { places } from './places.js';
 
 const near = (a, b, r) => {
   const dx = a.x - b.x;
@@ -56,6 +57,7 @@ const LESSONS = [
     due: F => F.cells.some(c => c.tuned && c.sprung && c.enemies.length),
     done: e => e.type === 'chord' && e.cause === 'dash' && !e.place,
   },
+  ...places.lessons,
   { name: 'claim', floor: true, always: true, due: F => !F.secured, done: e => e.type === 'claimed' },
   {
     name: 'bunch',
