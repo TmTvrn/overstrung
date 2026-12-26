@@ -4,10 +4,11 @@
 // go with all eight, and sits there. Its own ink in its eyes does as much. Three traps, and each time it is away over the side,
 // and the wiser for it: next it looks over one edge and comes up at another, and lands with a splash.
 import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
-import { hyp, lerp } from '../../../shared/math.js';
+import { hyp } from '../../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
 import { spit, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
+import { flying, takeOff } from '../leap.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
@@ -137,25 +138,17 @@ function peep(W, f) {
   W.events.push({ type: 'octopeep', enemy: f.id, x: f.x, z: f.z });
 }
 function hop(W, f, x, z, mode) {
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = x;
-  f.toZ = z;
-  f.ghost = true;
-  f.vx = f.vz = 0;
+  takeOff(f, x, z);
   become(f, mode);
   W.events.push({ type: 'octohop', enemy: f.id, x: f.x, z: f.z });
 }
 function over(W, f) {
-  f.leap = Math.min(1, f.modeT / HOP);
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
   f.show = 1;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  if (f.mode === 'out') return become(f, 'hide');
-  f.ghost = false;
+  if (!flying(f, HOP)) return;
+  if (f.mode === 'out') {
+    f.ghost = true;
+    return become(f, 'hide');
+  }
   f.about = 0;
   f.again = false;
   keepIn(f);

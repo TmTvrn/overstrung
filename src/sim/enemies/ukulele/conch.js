@@ -15,6 +15,7 @@ import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
 import { TELL, become, face, go } from '../behaviour.js';
 import { leave } from './coconut.js';
+import { leapFor, leaping } from '../leap.js';
 import { cymbal } from '../piano/cymbal.js';
 import { freeShell, runAway } from './hermit.js';
 import { bounceAbout, bowlsOver, catchIt } from '../rolling.js';
@@ -97,7 +98,7 @@ export const conch = {
   step(W, f) {
     if (f.hp <= 0) return;
     if (f.lost) return leapOut(W, f);
-    if (f.mode === 'leap') return leaping(W, f);
+    if (f.mode === 'leap') return landed(W, f);
     if (f.dress === 'bare') return looking(W, f);
     const p = W.player,
       at = Math.atan2(p.z - f.z, p.x - f.x),
@@ -360,27 +361,14 @@ function bareheaded(W, f, dir) {
 /** Up out of the trap on all its legs at once, and down on the far side. */
 function leapOut(W, f) {
   f.lost = false;
-  const spot = { x: (f.x < 0 ? 1 : -1) * FLOOR.half * 0.55, z: W.rand(-2.5, 2.5), r: f.r + 0.4 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = f.wind = 0;
-  f.ghost = true;
+  f.wind = 0;
+  leapFor(f, (f.x < 0 ? 1 : -1) * FLOOR.half * 0.55, W.rand(-2.5, 2.5), f.r + 0.4);
   f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
   become(f, 'leap');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
-function leaping(W, f) {
-  f.leap = Math.min(1, f.modeT / LEAP);
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+function landed(W, f) {
+  if (!leaping(W, f, LEAP)) return;
   f.wait = W.rand(REST[0], REST[1]) * W.rules.rest;
   become(f, 'walk');
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
 }

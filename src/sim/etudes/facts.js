@@ -120,7 +120,7 @@ const NEWS = {
     if (e.parry) n.parries++;
   },
   die(n, e, W) {
-    if (e.by === 'end' || ENEMIES[e.kind].part) return;
+    if (e.by === 'end') return;
     n.downed++;
     if (e.by === 'chord') n.trapped++;
     if (e.by === 'arrow') n.arrowed++;

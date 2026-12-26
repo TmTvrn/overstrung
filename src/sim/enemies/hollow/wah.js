@@ -8,6 +8,7 @@ import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { spread } from '../../shoot.js';
+import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
@@ -215,28 +216,12 @@ function vault(W, f) {
   for (const o of W.enemies) if (o !== f && !o.dead) here++;
   // It does not like to eat alone.
   if (here < 2) spawnEnemy(W, SNACKS[f.hp % SNACKS.length], 0, -2);
-  const spot = { x: ARMS[f.x < 0 ? 1 : 0], z: W.area === 'trapeze' ? ARM_Z : 0, r: f.r + 0.4 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = f.swell = f.pull = f.rock = 0;
-  f.ghost = true;
-  f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
-  become(f, 'vault');
-  W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+  f.swell = f.pull = f.rock = 0;
+  leapTo(W, f, ARMS[f.x < 0 ? 1 : 0], W.area === 'trapeze' ? ARM_Z : 0);
 }
 function fly(W, f) {
-  f.leap = Math.min(1, f.modeT / HOP);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, HOP)) return;
   f.wait = W.rand(REST[0], REST[1]) * 0.6 * W.rules.rest;
   become(f, 'pant');
   f.modeT = PANT - 0.7; // it comes down ready
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
 }

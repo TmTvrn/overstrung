@@ -10,6 +10,7 @@ import { hyp } from '../../../shared/math.js';
 import { segmentCrossing } from '../../geometry.js';
 import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
+import { leapFor, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
@@ -222,11 +223,10 @@ const nerves = (W, f) => (f.back || twin(W, f) ? 1 : 1.5);
 /** Up and away over whatever is round it, and the next it shows is a six. */
 function bereaved(W, f) {
   const p = W.player;
-  const spot = { x: p.x > 0 ? -5 : 5, z: W.rand(-2.5, 2.5), r: f.r + 0.3 };
   f.grief = false;
   f.luck = LUCK.indexOf(6);
   f.stuck = f.stun = 0;
-  launch(W, f, spot);
+  launch(W, f, p.x > 0 ? -5 : 5, W.rand(-2.5, 2.5));
 }
 /** Boxcars. Down comes the other one again, as good as new, or a fifth of it. */
 function fetch(W, f) {
@@ -248,34 +248,20 @@ function pay(W, f) {
 function haul(W, f) {
   f.hauled = false;
   const o = twin(W, f),
-    d = hyp(o.x - f.x, o.z - f.z) || 1,
-    spot = { x: o.x + ((o.x - f.x) / d) * 3.6, z: o.z + ((o.z - f.z) / d) * 3.6, r: f.r + 0.3 };
-  launch(W, f, spot);
+    d = hyp(o.x - f.x, o.z - f.z) || 1;
+  launch(W, f, o.x + ((o.x - f.x) / d) * 3.6, o.z + ((o.z - f.z) / d) * 3.6);
 }
-function launch(W, f, spot) {
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+function launch(W, f, x, z) {
+  leapFor(f, x, z, f.r + 0.3);
   become(f, 'haul');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
 function over(W, f) {
-  f.leap = Math.min(1, f.modeT / HAUL);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, HAUL, 9)) return;
   f.wait = twin(W, f) ? 1.4 : 0.2;
   // The cord went over with it. It takes a new wire to catch it, or a while.
   f.free = OVER;
   // Alone, it is on its feet and rattling before it has stopped bouncing.
   if (!twin(W, f) && !f.back) f.rolls = 0;
   become(f, twin(W, f) || f.back ? 'reel' : 'aim');
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
 }

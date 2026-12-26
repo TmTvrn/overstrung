@@ -21,7 +21,6 @@
 //   cold        ice is nothing to it
 //   big         half a coconut won't hold it for long
 //   tinny       it lands with a tick and not with a thud
-//   part        it came out of somebody else, and is not counted for itself
 //   caught(W, f, s)    a held string has it, and it isn't simply carried like a marble      (optional)
 //   settled(W, f, thrown)   carried like one, it is on the floor again                      (optional)
 export const ENEMIES = {};

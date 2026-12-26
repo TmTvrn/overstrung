@@ -14,6 +14,7 @@ import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { leapFor, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
 const WALK = 1.9;
@@ -313,29 +314,15 @@ function squat(W, f, at) {
   face(f, at, 5);
   f.wind = Math.min(1, f.modeT / wind);
   if (f.modeT < wind) return;
-  const spot = { x: p.x + p.vx * DIVE.lead, z: p.z + p.vz * DIVE.lead, r: f.r + 0.2 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
+  leapFor(f, p.x + p.vx * DIVE.lead, p.z + p.vz * DIVE.lead, f.r + 0.2);
   f.wind = 0;
-  f.vx = f.vz = 0;
-  f.ghost = true;
   become(f, 'dive');
   W.events.push({ type: 'ampdive', enemy: f.id, x: f.x, z: f.z, toX: f.toX, toZ: f.toZ });
 }
 /** Nobody catches it. On a wire of yours it lands on its back, and that is its lid open. */
 function dive(W, f) {
   const p = W.player;
-  f.leap = Math.min(1, f.modeT / (DIVE.for * W.rules.tell));
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 16, heavy: true });
+  if (!leaping(W, f, DIVE.for * W.rules.tell, 16)) return;
   for (const s of W.strings) {
     if (!isTaut(s) || nearestOnString(f.x, f.z, s).d > f.r * 0.75) continue;
     s.amp = 1;
@@ -449,28 +436,14 @@ function beaten(W, f) {
   // The first time it only learns to jump off the stage.
   else if (f.phase === 1 && !f.dives) f.dives = true;
   else f.phase++;
-  const spot = { x: ENDS[f.x < 0 ? 1 : 0], z: -1, r: f.r + 0.3 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+  leapFor(f, ENDS[f.x < 0 ? 1 : 0], -1, f.r + 0.3);
   f.last = '';
   become(f, 'vault');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
   W.events.push({ type: 'phase', enemy: f.id, n: f.phase + (f.again ? 1 : 0) });
 }
 function vault(W, f) {
-  f.leap = Math.min(1, f.modeT / LEAP);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 16, heavy: true });
+  if (!leaping(W, f, LEAP, 16)) return;
   if (f.phase === 2) {
     f.empty = true;
     f.face = Math.atan2(W.player.z - f.z, W.player.x - f.x);

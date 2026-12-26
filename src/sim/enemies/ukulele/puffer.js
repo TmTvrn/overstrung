@@ -3,12 +3,13 @@
 // skin, and a wire is sharp: let it land on a string, or throw something at it while it is full, and it goes off round the room like a
 // let-go balloon and ends up flat. A flat one is easily shut in. Each trap costs it a patch, and it leaves over the waist for the other end.
 // Patched once, it shakes the sand up wherever it lands, and doesn't sit there full any more: it blows a raspberry, and comes at you on it.
-import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
+import { FLOOR, sees, wayTo } from '../../../shared/arena.js';
 import { hurtPlayer, lands } from '../../combat.js';
 import { clamp, hyp, lerp, smooth } from '../../../shared/math.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
+import { leapFor, leaping } from '../leap.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
 const EMPTY = 1.3; // units across the middle, half
@@ -142,31 +143,17 @@ function swell(f, to, rate) {
 
 /** Up, over any wire, and down on where you are going. */
 function jump(W, f) {
-  const p = W.player,
-    spot = { x: p.x + p.vx * LEAD, z: p.z + p.vz * LEAD, r: FULL };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
+  const p = W.player;
+  leapFor(f, p.x + p.vx * LEAD, p.z + p.vz * LEAD, FULL);
   f.air = 1;
   f.r = FULL;
-  f.ghost = true;
   f.jumps++;
   become(f, 'leap');
   W.events.push({ type: 'pufferjump', enemy: f.id, x: f.toX, z: f.toZ, n: f.jumps });
 }
 function fall(W, f) {
-  f.leap = Math.min(1, f.modeT / (AIR * W.rules.tell));
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, AIR * W.rules.tell)) return;
   const p = W.player;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
   const under = hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.5 && p.mode !== 'dash';
   // It is the wire that decides, even one in your hands.
   for (const s of W.strings) {
@@ -246,14 +233,7 @@ function whizz(W, f) {
 /** Out through the top, a patch the worse for it, and over the waist. */
 function leaveOver(W, f) {
   f.lost = false;
-  const spot = { x: (f.x < FLOOR.half * 0.15 ? 1 : -1) * FLOOR.half * 0.62, z: W.rand(-2, 2), r: FULL };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+  leapFor(f, (f.x < FLOOR.half * 0.15 ? 1 : -1) * FLOOR.half * 0.62, W.rand(-2, 2), FULL);
   become(f, 'away');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
