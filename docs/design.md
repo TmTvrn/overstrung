@@ -38,6 +38,12 @@ The **Metronome** has three phases:
 2. **Trap its key.** The arm folds away and the key runs the rim. Shot only knocks it over for a moment. Trap it: you get a turn of wire back, and the front falls open by itself.
 3. **Jam and haul again**, now with a marble, and strokes that come straight back.
 
+### What it pays
+
+A trap should be the best thing you can do, and look it. So the worth of a thing is written on the wood where it was done, never in a corner you would have to look away to: a plain figure for a kill, larger and in deeper gold, with a name, for one with style. It comes up big, settles and slides away from you, and it is gone before the next needs the room.
+
+The brass signs a trap shakes loose are the other half. They have to be walked to, and they lie where the trap was, so the reward for one good thing is a reason to be somewhere awkward.
+
 ## Three questions
 Ask them of any screen before adding to it.
 

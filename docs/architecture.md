@@ -26,6 +26,7 @@ src/
     strings/             wire.js (one string), weapon.js (yours), chords.js (closed spaces)
     ammo.js              what can be caught besides lead, and what each does
     charms.js            the signs a trap shakes loose
+    tricks.js            a kill with style, and what it pays
     instruments/         after the piano: each one's waves, creatures and encore
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
@@ -86,6 +87,7 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
    At 70%, `territory.js` sends one `claimed` event with the round, round count, percentage and largest group size. Award 700 points, 25 per point above 70% and 250 for each extra marble in that group. The last round grants a shield. Between groups `waves.js` clears the wires, cells, claims, percentage and bonus before spawning and restores one health up to the cap. The renderer watches the identity of `W.claimed`, so always replace the array when a cut lands or the floor resets.
 8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
 9. **Charms.** Every fourth creature trapped, or any two in one trap, leaves a brass sign off a page of music on the floor, one at a time, for eleven seconds. Walk over it and it is played. *Fermata*: everybody else holds still. *Forte*: a much bigger space still rings. *Marcato*: the next string you hold is loaded with six. *Da capo*: shots that come near turn round. *Coda*: a turn of wire back, or a shield. They have a chance of their own (`W.luck`), so finding one changes nobody's mind. There are none on a dividing floor, and no fermata with a boss about.
+10. **Tricks.** Off the wall, a long shot, its own shot sent back, two or three at a stroke, two or more in one trap: each pays extra, and only the best that can be said of a kill is said. They change the score and nothing else. Whatever scores is written on the floor where it was won (`ui/hud/points.js`), so an event with `points` on it is all a new way of scoring needs.
 
 ## The tour
 Four instruments, each in its own part of the world and a night of its own: the piano in a workshop (5 stops), a ukulele on a beach, a shamisen in Japan, a hollow body guitar in a van (3 each). `shared/instruments/<name>.js` has a night's stops, their outlines and its bosses; `shared/tour.js` strings them together, and wave numbers run on from one to the next. Beat a boss and the next is open.
@@ -163,7 +165,7 @@ twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,are
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent,round,rounds,bunched} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
-charm{kind,x,z} charmPlayed{kind,x,z} charmTurns{x,z,dir} charmOver{kind,x,z} charmLost{kind,x,z}
+charm{kind,x,z} charmPlayed{kind,x,z} charmTurns{x,z,dir} charmOver{kind,x,z} charmLost{kind,x,z} trick{name,points,x,z}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z} crash{enemy,x,z} (cymbals)
 ```
 
