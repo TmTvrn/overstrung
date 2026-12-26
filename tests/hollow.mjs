@@ -17,6 +17,7 @@ function floor(stop, ...who) {
   W.enemies.length = 0;
   W.script.fresh = false;
   W.script.wait = 1e9;
+  W.place.mode = 'quiet';
   W.place.shown = true;
   W.place.wait = 1e9; // and the floor keeps still
   for (const [kind, x, z] of who) Object.assign(spawnEnemy(W, kind, x, z), { enter: 0, ghost: false });
