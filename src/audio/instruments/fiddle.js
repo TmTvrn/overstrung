@@ -1,14 +1,8 @@
 /** What is heard at a cabin: wood, wool, ice and clockwork. On this night the soft notes are bowed (see `arco` in synthesis/plucked.js), so whoever
     has anything to say in tune says it on a fiddle. The shape of this is in ./index.js. */
 import { above } from '../scale.js';
+import { habit, run } from '../figures.js';
 
-/** `n` of one thing, `gap` seconds apart. */
-function run(a, name, n, { at = 0, gap, quicken = 0, vol, up = 0, rate = 1, climb = 0, ...o }) {
-  for (let i = 0; i < n; i++) {
-    a.one(name, { at: a.now + at, vol: Math.max(0.02, vol + up * i), rate: rate * (1 + climb * i), ...o });
-    at += gap * (1 - quicken) ** i;
-  }
-}
 /** A phrase on the fiddle. */
 const say = (a, notes, { at = 0, gap = 0.12, vol = 0.34, hold = 0.25, ...o }) =>
   notes.forEach(
@@ -68,18 +62,18 @@ export const fiddle = {
     cuckoo(a, x, z) {
       a.one('thump', { vol: 1, rate: 0.5, x, z, rank: 3 });
       strike(a, x, z, 0.4, 0.8, 0.05);
-      run(a, 'lead', 5, { at: 0.12, gap: 0.09, vol: 0.4, up: -0.06, rate: 0.6, x, z }); // chains
+      run(a, 'lead', 5, { after: 0.12, gap: 0.09, vol: 0.4, swell: -0.06, rate: 0.6, x, z }); // chains
     },
   },
   falls: {
     nutcracker(a, x, z) {
       a.one('crack', { vol: 0.6, rate: 1.1, x, z, rank: 3 });
       run(a, 'biteWood', 7, {
-        at: 0.08,
+        after: 0.08,
         gap: 0.09,
         quicken: -0.12,
         vol: 0.4,
-        up: -0.045,
+        swell: -0.045,
         rate: 1.1,
         climb: 0.04,
         x,
@@ -116,8 +110,8 @@ export const fiddle = {
     /** Every wheel in it. */
     cuckoo(a, x, z) {
       a.one('crack', { vol: 0.9, rate: 0.6, x, z, rank: 3 });
-      run(a, 'spang', 6, { gap: 0.09, vol: 0.5, up: -0.06, rate: 0.7, climb: 0.08, x, z, rank: 2 });
-      run(a, 'lead', 12, { at: 0.2, gap: 0.08, vol: 0.4, up: -0.028, rate: 1.1, x, z, rank: 1 });
+      run(a, 'spang', 6, { gap: 0.09, vol: 0.5, swell: -0.06, rate: 0.7, climb: 0.08, x, z, rank: 2 });
+      run(a, 'lead', 12, { after: 0.2, gap: 0.08, vol: 0.4, swell: -0.028, rate: 1.1, x, z, rank: 1 });
     },
     bird: (a, x, z) => a.one('thup', { vol: 0.3, rate: 1.6, x, z }),
   },
@@ -146,7 +140,17 @@ export const fiddle = {
     /** Every tooth in his head, up and down. */
     nutrattle(a, { x, z }) {
       a.one('spang', { vol: 0.5, rate: 1, x, z, rank: 3 });
-      run(a, 'biteWood', 12, { at: 0.05, gap: 0.07, quicken: -0.05, vol: 0.36, up: -0.022, rate: 1.5, x, z, rank: 1 });
+      run(a, 'biteWood', 12, {
+        after: 0.05,
+        gap: 0.07,
+        quicken: -0.05,
+        vol: 0.36,
+        swell: -0.022,
+        rate: 1.5,
+        x,
+        z,
+        rank: 1,
+      });
       a.score.stir(0.25);
     },
     nutsplit(a, { x, z }) {
@@ -239,7 +243,17 @@ export const fiddle = {
     },
     globetip(a, { x, z }) {
       a.one('glass', { vol: 0.8, rate: 0.5, x, z, rank: 3 });
-      run(a, 'glass', 5, { at: 0.24, gap: 0.2, quicken: 0.16, vol: 0.36, up: -0.06, rate: 0.62, hold: 0.2, x, z });
+      run(a, 'glass', 5, {
+        after: 0.24,
+        gap: 0.2,
+        quicken: 0.16,
+        vol: 0.36,
+        swell: -0.06,
+        rate: 0.62,
+        hold: 0.2,
+        x,
+        z,
+      });
       a.score.stir(0.3);
     },
     globeshut(a, { x, z }) {
@@ -293,7 +307,7 @@ export const fiddle = {
     },
     cuckoothrow(a, { x, z, small }) {
       a.one('whip', { vol: 0.6, rate: small ? 1.2 : 0.8, x, z, lane: 'tell', rank: 3 });
-      run(a, 'air', 5, { gap: 0.11, vol: 0.3, up: -0.03, rate: small ? 1.6 : 1.2, x, z, lane: 'tell' });
+      run(a, 'air', 5, { gap: 0.11, vol: 0.3, swell: -0.03, rate: small ? 1.6 : 1.2, x, z, lane: 'tell' });
     },
     cuckoohand(a, { x, z }) {
       a.one('clunk', { vol: 0.45, rate: 1.6, x, z, rank: 2 });
@@ -303,7 +317,7 @@ export const fiddle = {
     cuckoostop(a, { x, z }) {
       a.one('spang', { vol: 0.8, rate: 0.6, x, z, rank: 3 });
       strike(a, x, z, 0.6, 1.3);
-      run(a, 'spang', 5, { at: 0.06, gap: 0.08, vol: 0.4, up: -0.06, rate: 1.1, climb: -0.1, x, z, rank: 2 });
+      run(a, 'spang', 5, { after: 0.06, gap: 0.08, vol: 0.4, swell: -0.06, rate: 1.1, climb: -0.1, x, z, rank: 2 });
       a.score.stir(0.4);
     },
     cuckoostrike(a, { x, z, n, twelve }) {
@@ -314,12 +328,12 @@ export const fiddle = {
     cuckoosnag(a, { x, z }) {
       a.one('strain', { vol: 0.7, rate: 0.8, x, z, rank: 3 });
       a.one('thump', { vol: 0.8, rate: 0.7, x, z, rank: 3 });
-      run(a, 'lead', 5, { gap: 0.05, vol: 0.4, up: -0.05, rate: 0.8, x, z });
+      run(a, 'lead', 5, { gap: 0.05, vol: 0.4, swell: -0.05, rate: 0.8, x, z });
       a.score.stir(0.35);
     },
     cuckooopen(a, { x, z }) {
       run(a, 'biteWood', 2, { gap: 0.05, vol: 0.7, rate: 0.8, x, z, rank: 3 });
-      run(a, 'spang', 4, { at: 0.06, gap: 0.09, vol: 0.4, up: -0.07, rate: 1, climb: 0.1, x, z, rank: 2 });
+      run(a, 'spang', 4, { after: 0.06, gap: 0.09, vol: 0.4, swell: -0.07, rate: 1, climb: 0.1, x, z, rank: 2 });
       cuckoo(a, x, z, 0.28, 0.72, 0.4, 'foley'); // not at its best
     },
     cuckooshut(a, { x, z }) {
@@ -342,7 +356,7 @@ export const fiddle = {
     cuckoofall(a, { x, z }) {
       a.one('knock', { vol: 0.6, rate: 1.5, x, z, rank: 3 });
       cuckoo(a, x, z, 0.36, 0.7, 0.05, 'foley');
-      run(a, 'pin', 6, { at: 0.2, gap: 0.12, vol: 0.2, rate: 1.4, climb: 0.05, x, z });
+      run(a, 'pin', 6, { after: 0.2, gap: 0.12, vol: 0.2, rate: 1.4, climb: 0.05, x, z });
       a.score.stir(0.3);
     },
     cuckoocaught(a, { x, z }) {
@@ -354,11 +368,11 @@ export const fiddle = {
     cuckoomidnight(a, { x, z }) {
       a.mixer.dip(0.8, 1.2);
       creaking(a, x, z, 0.7, 0.5, 'tell');
-      run(a, 'tick', 9, { at: 0.2, gap: 0.12, vol: 0.3, rate: 0.7, climb: 0.03, x, z, lane: 'tell' });
+      run(a, 'tick', 9, { after: 0.2, gap: 0.12, vol: 0.3, rate: 0.7, climb: 0.03, x, z, lane: 'tell' });
     },
     cuckoospent(a, { x, z }) {
       strike(a, x, z, 0.7, 0.62);
-      run(a, 'spang', 9, { gap: 0.07, vol: 0.6, up: -0.05, rate: 0.7, climb: 0.1, x, z, rank: 3 });
+      run(a, 'spang', 9, { gap: 0.07, vol: 0.6, swell: -0.05, rate: 0.7, climb: 0.1, x, z, rank: 3 });
       a.one('crack', { vol: 0.7, rate: 0.7, x, z, rank: 3 });
       a.score.stir(0.6);
     },
@@ -394,10 +408,10 @@ export const fiddle = {
       if (mode === 'aim' && was !== 'aim') {
         a.mixer.clear(1300, 0.4);
         // His lever, a tooth at a time.
-        run(a, 'biteWood', 4, { gap: 0.1, vol: 0.22, up: 0.05, rate: 0.9, climb: 0.1, x, z, lane: 'tell' });
-      } else if (mode === 'chew' && a.apart(-(id * 8 + 1), 0.17))
+        run(a, 'biteWood', 4, { gap: 0.1, vol: 0.22, swell: 0.05, rate: 0.9, climb: 0.1, x, z, lane: 'tell' });
+      } else if (mode === 'chew' && a.apart(habit(id, 1), 0.17))
         a.one('biteWood', { vol: 0.36, rate: 1.1 * a.vary(0.1), x, z, lane: 'tell', rank: 2 });
-      else if (mode === 'reel' && a.apart(-(id * 8 + 2), 0.24))
+      else if (mode === 'reel' && a.apart(habit(id, 2), 0.24))
         a.one('tick', { vol: 0.2, rate: 1.2 * a.vary(), x, z, rank: 0 });
     },
     mitten(a, { mode, x, z }, was) {
@@ -411,18 +425,18 @@ export const fiddle = {
     icicle(a, { mode, x, z, id }, was) {
       if (mode === 'drop' && was !== mode) a.one('air', { vol: 0.4, rate: 2, x, z, lane: 'tell', rank: 3 });
       else if (mode === 'aim' && was !== mode) creaking(a, x, z, 0.4, 1.8, 'tell');
-      else if (mode === 'hang' && a.apart(-(id * 8 + 3), 0.2))
+      else if (mode === 'hang' && a.apart(habit(id, 1), 0.2))
         a.one('glass', { vol: 0.16, rate: 1.9, hold: 0.06, x, z, lane: 'tell' });
-      else if (mode === 'stand' && a.apart(-(id * 8 + 4), 1.7))
+      else if (mode === 'stand' && a.apart(habit(id, 2), 1.7))
         a.one('pin', { vol: 0.07, rate: 1.7 * a.vary(), x, z, rank: 0 }); // drip
     },
     snowman(a, { mode, x, z, id }, was) {
-      if (mode === 'walk' && a.apart(-(id * 8 + 5), 0.62))
+      if (mode === 'walk' && a.apart(habit(id, 1), 0.62))
         a.one('crunch', { vol: 0.13, rate: 0.9 * a.vary(0.12), x, z, rank: 0 });
       if (mode === was) return;
       if (mode === 'aim') {
         a.mixer.clear(1500, 0.4);
-        run(a, 'crunch', 3, { gap: 0.13, vol: 0.26, up: 0.07, rate: 1.1, climb: 0.15, x, z, lane: 'tell' }); // patting it round
+        run(a, 'crunch', 3, { gap: 0.13, vol: 0.26, swell: 0.07, rate: 1.1, climb: 0.15, x, z, lane: 'tell' }); // patting it round
       } else if (mode === 'grope') say(a, [70, 0, 69, 0, 67], { gap: 0.13, vol: 0.18, at: 0.4, x, z });
     },
     /** It has a tune in the bottom of it, which runs whenever it is shaken. */
@@ -464,7 +478,7 @@ export const fiddle = {
           gap: 0.13,
           quicken: 0.05,
           vol: 0.24,
-          up: 0.03,
+          swell: 0.03,
           rate: 1.1,
           climb: 0.05,
           x,
@@ -474,13 +488,13 @@ export const fiddle = {
       } else if (mode === 'strike') {
         a.mixer.clear(700, 0.6);
         creaking(a, x, z, 0.5, 0.7, 'tell');
-        run(a, 'tick', 5, { at: 0.3, gap: 0.15, vol: 0.3, rate: 0.8, x, z, lane: 'tell' });
+        run(a, 'tick', 5, { after: 0.3, gap: 0.15, vol: 0.3, rate: 0.8, x, z, lane: 'tell' });
       } else if (mode === 'vault') a.one('spang', { vol: 0.6, rate: 0.5, x, z, rank: 3 });
     },
     bird(a, { mode, x, z, id }, was) {
-      if (mode === 'fly' && a.apart(-(id * 8 + 6), 0.13))
+      if (mode === 'fly' && a.apart(habit(id, 1), 0.13))
         a.one('thup', { vol: 0.12, rate: 2.1 * a.vary(), x, z, rank: 0 });
-      if (mode === 'dizzy' && was === mode && a.apart(-(id * 8 + 7), 0.5))
+      if (mode === 'dizzy' && was === mode && a.apart(habit(id, 2), 0.5))
         a.one('pin', { vol: 0.16, rate: 1.5 * a.vary(), x, z, rank: 0 });
     },
   },

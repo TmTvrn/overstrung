@@ -1,12 +1,7 @@
 /** What is heard at a beach. The shape of this is in ./index.js. Everything here is the piano's own workshop put to other uses: a crab is
     pins on wood, a balloon is a finger along a winding, a horn is a bowed bass string and a good deal of air. */
-const tell = (x, z, rank = 2) => ({ x, z, lane: 'tell', rank });
+import { run, tell } from '../figures.js';
 
-/** The same recording a few times over: `gap` seconds apart and `up` higher (or lower) each time. */
-function run(a, name, count, { after = 0, gap, up = 0, rate = 1, vol, fade = 1, ...rest }) {
-  for (let i = 0; i < count; i++)
-    a.one(name, { ...rest, at: a.now + after + i * gap, rate: Math.max(0.3, rate + i * up), vol: vol * fade ** i });
-}
 /** Hollow, and no harm done. */
 const tock = (a, o, rate = 1.5) => a.one('biteWood', { ...o, rate });
 /** One breath. */
@@ -132,7 +127,6 @@ export const ukulele = {
       // How long till it is down: a whistle, falling.
       run(a, 'glass', 5, { after: 0.12, gap: 0.12, vol: 0.07, rate: 2, up: -0.14, ...tell(x, z, 1) });
     },
-    /** Pop. And then the sound of somebody not looking back. */
     /** The water going out, and then the whole width of it coming back. */
     conchtide(a, { x }) {
       for (let i = 0; i < 5; i++)
