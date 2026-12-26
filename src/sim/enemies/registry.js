@@ -10,4 +10,5 @@
 //   after(W, f, rim)   once it has moved                    (optional)
 //   alone(f)    is this a moment when nobody else may begin an attack?  (a boss's, optional)
 //   fixed, rolls       it does its own moving; it rolls
+//   settle(W, f, thrown)   out of the air again, if you can catch it whole and throw it (optional; marble.js has the rest)
 export const ENEMIES = {};

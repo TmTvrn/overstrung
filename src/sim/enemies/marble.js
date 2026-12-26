@@ -10,6 +10,7 @@ import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf, isTaut } from '../strings/wire.js';
 import { TELL, become, mayStrike, outOf } from './behaviour.js';
+import { ENEMIES } from './registry.js';
 
 const CALM = 0.8; // seconds after landing, or being let go of, before it can hurt you
 const ROLL = { cruise: 6, charge: 13, rest: [2, 3.2] };
@@ -108,7 +109,7 @@ function windUp(W, f, at) {
   f.wait = W.rand(ROLL.rest[0], ROLL.rest[1]) * W.rules.rest;
 }
 
-function offRim(W, f, rim) {
+export function offRim(W, f, rim) {
   if (f.vx * rim.nx + f.vz * rim.nz >= 0) return;
   W.events.push({ type: 'bump', x: f.x, z: f.z, speed: hyp(f.vx, f.vz), heavy: true });
   bounceMarble(f, rim.nx, rim.nz, GLASS.rim);
@@ -132,8 +133,9 @@ export function confineMarble(W, f, poly) {
 }
 const EDGE = { d: 0.5, x: 0.5, z: 0.5, nx: 0.5, nz: 0.5, i: 0 };
 
-/** A string you hold catches it. One left standing turns it, and pays for it. */
-function offWire(W, f) {
+/** A string you hold catches it. One left standing turns it, and pays for it. True if one turned it. */
+export function offWire(W, f) {
+  let turned = false;
   const ox = f.x - f.vx * DT;
   const oz = f.z - f.vz * DT;
   for (const s of W.strings) {
@@ -141,7 +143,10 @@ function offWire(W, f) {
     const over = crossed(f, s, ox, oz);
     const n = nearestOnString(f.x, f.z, s);
     if (n.d >= WIRE && !over) continue;
-    if (s.mode === 'hold' && !W.territory) return catchMarble(W, f, s);
+    if (s.mode === 'hold' && !W.territory) {
+      catchMarble(W, f, s);
+      return false;
+    }
     const out = outOf(f, n, s, over ? -1 : 1);
     f.x = n.x + out.x * WIRE;
     f.z = n.z + out.z * WIRE;
@@ -153,7 +158,9 @@ function offWire(W, f) {
     if (!s.old && !W.territory) s.wear += v > 9 ? 0.5 : 0.3;
     W.events.push({ type: 'bump', x: f.x, z: f.z, speed: v, heavy: true });
     W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: s.amp });
+    turned = true;
   }
+  return turned;
 }
 function crossed(f, s, ox, oz) {
   for (let i = 0; i < stringSegments(s); i++) {
@@ -202,6 +209,7 @@ export function carryMarble(W, f) {
 /** Spent, or the string went out from under it: it is a marble on the floor again. */
 function settle(W, f) {
   const thrown = f.mode === 'thrown';
+  if (ENEMIES[f.kind].settle) return ENEMIES[f.kind].settle(W, f, thrown); // not everything a string can throw is glass
   const a = Math.atan2(-f.z, -f.x);
   f.ghost = false;
   f.shot = 0;

@@ -55,5 +55,5 @@ export const shamisen = {
     { id: 'plectrum', name: 'Plectrum', outline: plectrum(), landing: [-9, 11, -5, 3] },
     { id: 'path', name: 'Flower Path', outline: flowerPath(), landing: [-10, 11, -5, 4], home: [2, 3] },
   ],
-  sizes: {},
+  sizes: { top: 1, fan: 1, lantern: 1, daruma: 1, kasa: 1, lion: 1 },
 };

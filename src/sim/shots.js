@@ -1,4 +1,5 @@
 // Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
+import { AMMO } from './ammo.js';
 import { hitEnemy, hurtPlayer } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
@@ -35,6 +36,7 @@ export function shoot(W, x, z, dir, speed, o) {
     struck: null, // enemies already struck by a piercing or skipping shot
     past: false, // it went by you while nothing could touch you, and so it always will have
     spent: 0, // seconds since it hit something: harmless, and on its way out
+    lying: false, // on the floor, waiting to be trodden on (ammo.js)
     dead: false,
     ...o,
   };
@@ -51,6 +53,7 @@ export function stepShots(W) {
     q.age += DT;
     if (q.held) settle(W, q);
     else if (q.spent) skitter(q);
+    else if (q.lying) AMMO[q.ammo].lie(W, q);
     else fly(W, q);
   }
 }
@@ -201,6 +204,7 @@ function meetEnemy(W, q) {
   const damage = (q.heavy ? 4 : 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
   strike(W, q, first, damage, dir);
   if (q.ammo === 'bolt') discharge(W, q, first, dir);
+  AMMO[q.ammo]?.hit?.(W, q, first, dir);
   if (q.ammo === 'gear' && !q.struck && !ENEMIES[first.kind].fixed && skip(W, q, first)) return true;
   if (q.heavy || q.charged) plough(q, first);
   else if (q.ammo) q.dead = true;
