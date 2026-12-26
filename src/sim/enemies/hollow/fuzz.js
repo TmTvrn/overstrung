@@ -8,7 +8,7 @@ import { hurtPlayer } from '../../combat.js';
 import { depthInside, keepIn, sees } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';

@@ -4,14 +4,14 @@
 // Whoever is left alone is out to throw a six, and with a six it gets the other one back, once. A die that is showing its number can be
 // knocked over on to the face underneath: a throw turns a six into a one, and a one into a six.
 // A trap round the pair of them only ever costs one. Down to half their dots they stop taking turns, and whoever is left alone rolls twice.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one

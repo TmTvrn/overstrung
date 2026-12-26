@@ -6,10 +6,11 @@
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { lands } from '../../combat.js';
 
 const BEAT = 0.44; // seconds to a step
 const DOUBLE = 0.31; // and at the double

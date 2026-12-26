@@ -5,7 +5,7 @@ import { depthInside } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
 import { become } from '../enemies/behaviour.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { isTaut, nearestOnString } from '../strings/wire.js';
 import { DT } from '../tuning.js';
 import { armedAt, light, sound, stands, strike, strikeYou, toss } from './bodies.js';

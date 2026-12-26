@@ -5,7 +5,7 @@ import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
 import { hitEnemy } from '../../src/sim/combat.js';
 import { fan } from '../../src/sim/enemies/shamisen/fan.js';
 import { top } from '../../src/sim/enemies/shamisen/top.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { createString } from '../../src/sim/strings/wire.js';
 import { depthInside } from '../../src/shared/arena.js';
 import { createBot } from '../../src/dev/bot/index.js';

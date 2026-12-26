@@ -2,13 +2,13 @@
 // clap. If you have gone by then they clap each other, and stand there with their palms stinging: two in one place, and one trap does for both.
 // What you throw at a mitten it catches, and it throws it back; but it has only the one hand.
 //   Left by itself, one slaps about, and looks for another that has been left by itself.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp, turn } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
 export const YARN = 9.5; // units of it
 const WIDE = 4.3; // how far off either side of you they like to be

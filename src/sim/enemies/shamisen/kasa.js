@@ -3,14 +3,14 @@
 // end of a wall and it blows inside out, and an umbrella inside out can only sit and be embarrassed. The narrow end is the place for that: every
 // wall there leads into it. With a tear in it, it takes to the air as well, and rains on you from above; its shadow says where it will come down, and
 // a wire under that is the end of it. Catch its rain and throw it back, and the splash shoves it wherever you want it.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { ENEMIES } from '../registry.js';
 

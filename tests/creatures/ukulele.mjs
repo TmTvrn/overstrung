@@ -6,7 +6,7 @@ import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
 import { ENEMIES } from '../../src/sim/enemies/registry.js';
 import { hitEnemy } from '../../src/sim/combat.js';
 import { createString } from '../../src/sim/strings/wire.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { createBot } from '../../src/dev/bot/index.js';
 
 const FIRST = 20; // encounters before the beach

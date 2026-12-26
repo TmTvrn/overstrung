@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, step } from '../../src/sim/index.js';
 import { CHARMS, LASTS, LIFE, trapSize } from '../../src/sim/charms.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { TUNE } from '../../src/sim/tuning.js';
 
 const still = { mx: 0, mz: 0, aim: -Math.PI / 2, fire: false, dash: false };

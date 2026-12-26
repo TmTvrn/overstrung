@@ -8,7 +8,7 @@ import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { isBoss } from '../shared/tour.js';
 import { mend } from './combat.js';
-import { shoot } from './shots.js';
+import { shoot } from './shoot.js';
 import { stringOf } from './strings/wire.js';
 import { DT, TUNE } from './tuning.js';
 

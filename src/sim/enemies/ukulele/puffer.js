@@ -4,10 +4,10 @@
 // let-go balloon and ends up flat. A flat one is easily shut in. Each trap costs it a patch, and it leaves over the waist for the other end.
 // Patched once, it shakes the sand up wherever it lands, and doesn't sit there full any more: it blows a raspberry, and comes at you on it.
 import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { clamp, hyp, lerp, smooth } from '../../../shared/math.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
@@ -225,7 +225,7 @@ function letGo(W, f, dir) {
   f.curl = W.rand() < 0.5 ? -1 : 1;
   f.vx = Math.cos(dir) * LOOSE.speed[0];
   f.vz = Math.sin(dir) * LOOSE.speed[0];
-  W.hitstop = Math.max(W.hitstop, 0.05);
+  lands(W, 0.05);
   W.events.push({ type: 'pufferpop', enemy: f.id, x: f.x, z: f.z, dir });
 }
 function whizz(W, f) {

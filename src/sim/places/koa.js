@@ -3,7 +3,7 @@
 // never goes home without leaving something on the sand, which is anybody's to throw.
 import { FLOOR, depthInside } from '../../shared/arena.js';
 import { AMMO } from '../ammo.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { DT } from '../tuning.js';
 import { adrift, carry, carryLoose, carryYou, daze, light, stands, strike } from './bodies.js';
 

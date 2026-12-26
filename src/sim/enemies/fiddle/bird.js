@@ -1,13 +1,13 @@
 // Who lives in the Cuckoo. It has never had anything to sit on but a wooden shelf the width of itself, and here you are putting up wire. It sits
 // on whichever of yours is nearest, and calls, and the cold comes when it is called. Ring the wire under it and it falls off, seeing stars.
 // With no wire to sit on it comes for you instead; and one put in its way at the last moment has it down as well.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { TELL, become, face, lands } from '../behaviour.js';
+import { TELL, become, face } from '../behaviour.js';
 import { bereft } from './cuckoo.js';
 import { spawnEnemy } from '../spawn.js';
 

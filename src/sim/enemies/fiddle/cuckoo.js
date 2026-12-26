@@ -7,15 +7,15 @@
 //          Ring the wire that it is sitting on and it falls off. Shut the bird in: the clock is only a house.
 //   four   All of it. And then midnight: twelve strokes, quicker and quicker, with the one safe hour going round, and after the last of them its
 //          springs are out all over the floor. That is the last trap of the tour.
-import { curtain, hurtPlayer, killEnemy, mend } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, mend, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { TAU, clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringEnd, stringSegments } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 

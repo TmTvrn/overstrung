@@ -6,7 +6,7 @@ import { hurtPlayer } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { gift } from '../../charms.js';

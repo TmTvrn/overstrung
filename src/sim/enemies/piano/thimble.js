@@ -1,7 +1,7 @@
 // The Thimble: keeps its distance and spits lead. Shot worth catching.
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { stringOf } from '../../strings/wire.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';

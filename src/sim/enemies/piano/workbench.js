@@ -1,7 +1,7 @@
 // A sideways roll, a lane to stand in, and a bell that needs ringing twice.
 import { hyp, turn } from '../../../shared/math.js';
 import { sees, wayTo } from '../../../shared/arena.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';

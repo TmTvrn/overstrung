@@ -1,12 +1,13 @@
 // The Lid. A steel castor has come off the leg of the piano, and it is still rolling. It rumbles along behind the rim for a moment, and then it is in: it
 // goes where it was going, off walls and off wire, and bowls over whoever is in the way. When it has slowed down it is the best thing to throw in
 // the whole house. Take it on your wire, or dash into it and kick it.
+import { lands } from '../combat.js';
 import { FLOOR, keepIn, toRim } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { createSpot, nearestOnSegment, segmentCrossing } from '../geometry.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { nearestOnString, stringOf } from '../strings/wire.js';
 import { DT, TUNE } from '../tuning.js';
 import { sound, stands, strike, strikeYou } from './bodies.js';
@@ -172,7 +173,7 @@ function meet(W, q) {
     q.volley = { hits: 0, x: q.x, z: q.z };
     q.vx = p.dx * KICK;
     q.vz = p.dz * KICK;
-    W.hitstop = Math.max(W.hitstop, 0.04);
+    lands(W, 0.04);
     W.events.push({
       type: 'placehit',
       place: 'soundboard',

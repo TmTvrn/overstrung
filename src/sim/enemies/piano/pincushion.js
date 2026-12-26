@@ -1,6 +1,6 @@
 // The Pincushion: a stuffed tomato. Lead sticks in it and only shoves it along. Shut it in, and it bursts, and the pins are yours.
 import { hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { leapTo, leaping } from '../leap.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';

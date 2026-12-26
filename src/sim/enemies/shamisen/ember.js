@@ -1,11 +1,10 @@
 // What falls out of a lantern. An ember sits on the floor and glows. Tread on it and it burns you, and any wire it lies against it singes
 // through. But a wire in your hands sweeps it up like anything else, and thrown, it goes off like a firework.
-import { lands } from '../behaviour.js';
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { hyp } from '../../../shared/math.js';
 import { keepIn } from '../../../shared/arena.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { nearestOnString } from '../../strings/wire.js';
 import { DT, TUNE } from '../../tuning.js';
 

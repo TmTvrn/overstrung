@@ -6,13 +6,13 @@
 //   two    Its valves have had enough and run for it. Hunt them down, and there is only an empty box, running. Shut it in.
 //   three  All of it, louder, and whoever is left of the old crowd turns up to help. Shut it in. And once more, because it won't go home.
 // Then it plays one last chord, on your strings, for everybody.
-import { curtain, hurtPlayer, killEnemy } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { spawnEnemy } from '../spawn.js';
 

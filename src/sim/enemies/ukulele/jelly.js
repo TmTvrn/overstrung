@@ -3,12 +3,12 @@
 // and anything you throw through it comes out the other side as lightning. Dash through one and it is spent. With no wire to feed, the jelly
 // lights up and stings the floor all round itself. A wire between you and it stops that; break the jelly, and its wires go dark.
 import { rimAt, sees, wayTo } from '../../../shared/arena.js';
-import { hitEnemy, hurtPlayer } from '../../combat.js';
+import { hitEnemy, hurtPlayer, lands } from '../../combat.js';
 import { hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { isTaut, nearestOnString } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 
 const DRIFT = 3; // units a second, in the middle of a stroke
 const STROKE = 3.4; // radians a second: how often it pulses

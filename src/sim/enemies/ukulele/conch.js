@@ -6,14 +6,14 @@
 //     The next is a worse fit, and gives it hiccups. The one after that comes down over its eyes.
 //   Knock that off, or have the shells away on your own wire, and shut it in while it is looking for another.
 import { FLOOR, keepIn, sees, toRim, wayTo } from '../../../shared/arena.js';
-import { curtain, hitEnemy, killEnemy } from '../../combat.js';
+import { curtain, hitEnemy, killEnemy, lands } from '../../combat.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { isTaut, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, face, go, lands } from '../behaviour.js';
+import { TELL, become, face, go } from '../behaviour.js';
 import { leave } from './coconut.js';
 import { cymbal } from '../piano/cymbal.js';
 import { freeShell, runAway } from './hermit.js';

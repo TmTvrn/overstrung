@@ -5,7 +5,7 @@
 import { sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 

@@ -6,9 +6,10 @@
 import { rimAt, sees, toRim } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { gift } from '../../charms.js';
 import { leave } from './coconut.js';

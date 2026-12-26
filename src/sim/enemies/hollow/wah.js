@@ -3,14 +3,14 @@
 // friends as well as you: string across the way and see who is left on which side. A wire stops the wind, and one in your hands is
 // something to hold on to. A friend that comes too near is swallowed, and comes out again head first, at you.
 // Feed it on the waa and it chokes. Shut in it loses heart, and hops over to the other arm.
-import { hurtPlayer, killEnemy } from '../../combat.js';
+import { hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { isTaut, stringOf } from '../../strings/wire.js';
 
 const WALK = 2;

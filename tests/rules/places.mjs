@@ -4,7 +4,7 @@ import { createWorld, step } from '../../src/sim/index.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
 import { PLACES } from '../../src/sim/places/index.js';
 import { HOLES } from '../../src/sim/places/cutaway.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { createString } from '../../src/sim/strings/wire.js';
 import { TOUR } from '../../src/shared/tour.js';
 

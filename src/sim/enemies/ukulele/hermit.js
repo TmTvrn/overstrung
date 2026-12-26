@@ -7,12 +7,13 @@ import { rimAt, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { gift } from '../../charms.js';
 import { leave } from './coconut.js';
 import { bounceAbout, bowlsOver } from '../rolling.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 
 const DRESSED = { r: 1.05, hp: 2 };
 const BARE = { r: 0.62, hp: 1, run: 5, flee: 3.6, near: 4.5 };
@@ -127,7 +128,7 @@ export const hermit = {
     const dir = Math.atan2(f.vz, f.vx);
     s.loads++;
     s.amp = Math.max(s.amp, 0.5);
-    W.hitstop = Math.max(W.hitstop, 0.04);
+    lands(W, 0.04);
     shoot(W, f.x, f.z, 0, 0, { ammo: 'shell', held: s.id, r: 0.5 });
     W.events.push({ type: 'catch', string: s.id, x: f.x, z: f.z, count: s.loads, ammo: 'shell' });
     if (evict(W, f, dir + Math.PI, true, false)) return;

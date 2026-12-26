@@ -1,6 +1,6 @@
 import { FLOOR } from '../shared/arena.js';
 import { GOAL } from '../shared/tour.js';
-import { killEnemy } from './combat.js';
+import { killEnemy, lands } from './combat.js';
 
 export function emptyShare(cells) {
   let area = 0;
@@ -21,5 +21,5 @@ export function territory(W) {
   W.events.push({ type: 'claimed', percent, round, rounds, bunched, x: W.player.x, z: W.player.z });
   for (const f of W.enemies) if (!f.dead) killEnemy(W, f, Math.atan2(f.z, f.x), 'territory');
   for (const q of W.shots) if (!q.mine && !q.held) q.dead = true;
-  W.hitstop = Math.max(W.hitstop, 0.08);
+  lands(W, 0.08);
 }

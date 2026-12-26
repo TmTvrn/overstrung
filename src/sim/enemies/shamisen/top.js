@@ -1,12 +1,12 @@
 // The Top. It lives on being knocked about: every wire it glances off whips it up faster, and at full spin lead only skips off it. Left
 // alone it runs down, wobbles and goes to sleep on its side. Where there is no room it knocks itself silly. Caught on a wire you are
 // holding and thrown, it goes on spinning where it comes down, and for a while everything it bowls over is on your side of the bill.
-import { killEnemy, hitEnemy } from '../../combat.js';
+import { killEnemy, hitEnemy, lands } from '../../combat.js';
 import { keepIn, sees } from '../../../shared/arena.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, mayStrike } from '../behaviour.js';
 import { offRim, offWire } from '../piano/marble.js';
 
 const CALM = 0.8; // seconds after landing before it can hurt you

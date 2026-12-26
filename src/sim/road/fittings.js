@@ -18,12 +18,12 @@
 //   twinbarrel   a trap loads overdrive twice
 //   plate        everyone trapped leaves a charm
 //   piggy       two in one trap is worth a turn of wire
-import { hitEnemy, mend } from '../combat.js';
+import { hitEnemy, mend, lands } from '../combat.js';
 import { depthInside } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { nearestOnSegment } from '../geometry.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { DT } from '../tuning.js';
 import { makeRoom } from '../strings/weapon.js';
 import { createString, stringOf } from '../strings/wire.js';
@@ -102,7 +102,7 @@ function goOff(W, e) {
   const s = stringOf(W, e.string);
   if (!s || s.old || s.la < 1 || s.lb < 1) return;
   W.events.push({ type: 'fuse', x: e.x, z: e.z, a: s.a, b: s.b });
-  W.hitstop = Math.max(W.hitstop, 0.04);
+  lands(W, 0.04);
   for (const f of W.enemies) {
     if (f.ghost || f.dead) continue;
     const n = nearestOnSegment(f.x, f.z, s.a, s.b);

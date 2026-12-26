@@ -2,12 +2,12 @@
 // down it like a firework. On a standing wire or the rim it bursts, and takes the wire with it; it is only soot and nerves after that, and
 // begins again. Shut in, it goes out with a tink. Caught on a wire in your hands it is the best thing you will ever throw: it goes off
 // where it lands. But it goes off in your hands too, if you admire it for long.
-import { hitEnemy, hurtPlayer } from '../../combat.js';
+import { hitEnemy, hurtPlayer, lands } from '../../combat.js';
 import { rimAt, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT, TUNE } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
@@ -127,7 +127,7 @@ function toShot(W, f, s, dir) {
     W.player.vz += f.vz * 0.25;
     W.events.push({ type: 'catch', string: s.id, x: f.x, z: f.z, count: s.loads, ammo: 'hot' });
   } else W.events.push({ type: 'twang', string: s.id, x: f.x, z: f.z, speed: v, parry: true });
-  W.hitstop = Math.max(W.hitstop, 0.05);
+  lands(W, 0.05);
 }
 
 /** It blows its top, and is only a sooty glass with a headache. */

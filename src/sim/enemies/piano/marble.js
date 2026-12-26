@@ -1,13 +1,13 @@
 // The Marble: rolls, ricochets, charges. A cannonball, if you are holding when it arrives.
 // It is always the same entry in W.enemies. While a string has it, it is a ghost riding a heavy shot (f.shot = shot id, shot.enemy = enemy id),
 // so a view draws the enemy from first to last, and never a shot with `heavy`.
-import { killEnemy, hurtPlayer } from '../../combat.js';
+import { killEnemy, hurtPlayer, lands } from '../../combat.js';
 import { keepIn } from '../../../shared/arena.js';
 import { ENEMIES } from '../registry.js';
 import { nearestOnRing } from '../../../shared/polygon.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf, isTaut } from '../../strings/wire.js';
 import { TELL, become, mayStrike, outOf } from '../behaviour.js';
@@ -184,7 +184,7 @@ export function catchMarble(W, f, s, anyway) {
   s.amp = 0.6;
   p.vx += f.vx * 0.35;
   p.vz += f.vz * 0.35;
-  W.hitstop = Math.max(W.hitstop, 0.05);
+  lands(W, 0.05);
   f.ghost = true;
   f.shot = q.id;
   f.held = s.id;

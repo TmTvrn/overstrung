@@ -1,6 +1,6 @@
 // The Scissors: stalk upright on their points and cut strings. The end of your best one.
 import { wayTo } from '../../../shared/arena.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { hurtPlayer } from '../../combat.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../geometry.js';

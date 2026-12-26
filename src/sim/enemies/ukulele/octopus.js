@@ -6,9 +6,10 @@
 import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { ENEMIES } from '../registry.js';
 

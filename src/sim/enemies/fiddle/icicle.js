@@ -1,14 +1,15 @@
 // The Icicle: came in with the draught from under the eaves. It stands on its point and shivers, and it drips, and the floor under it goes to
 // ice. When it can't bear it any longer it goes back up into the cold, looks for you, and comes down. A wire where it lands snaps it off, and so
 // does anything you throw. Then it is the coldest thing there is to put in a sling: whoever it hits is frozen where they stand.
-import { hurtPlayer, killEnemy } from '../../combat.js';
+import { hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { depthInside, keepIn } from '../../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { lie, shoot } from '../../shots.js';
+import { lie } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, face, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, mayStrike } from '../behaviour.js';
 import { isTaut, nearestOnString } from '../../strings/wire.js';
 
 const STAND = [3.4, 4.6]; // seconds before it has had enough

@@ -14,7 +14,7 @@ import { seededRandom } from '../../src/shared/random.js';
 import { NIGHTS } from '../../src/sim/instruments/index.js';
 import { trapSize } from '../../src/sim/charms.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { createString } from '../../src/sim/strings/wire.js';
 import { wiresOf } from '../../src/sim/strings/weapon.js';
 import { TUNE } from '../../src/sim/tuning.js';

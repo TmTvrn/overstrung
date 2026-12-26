@@ -1,13 +1,12 @@
 // Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
 import { AMMO } from './ammo.js';
-import { hitEnemy, hurtPlayer } from './combat.js';
+import { hitEnemy, hurtPlayer, lands } from './combat.js';
 import { PULL, nearestTo } from './road/fittings.js';
 import { comesBack } from './places/pedals.js';
 import { keepIn } from '../shared/arena.js';
 import { clamp, hyp, turn } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { shotTrick } from './tricks.js';
-import { lands } from './enemies/behaviour.js';
 import { ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
@@ -20,35 +19,6 @@ const WIRE = 0.16; // half as thick as a string is to a shot
 const THROUGH = 0.85; // what a thrown marble keeps of its speed after knocking something flying,
 const OFF = 0.6; // and after meeting the Metronome
 const SPENT = { speed: 0.3, drag: 3, spread: 0.5, life: 0.5 }; // lead that has done its work skitters off and is gone
-
-export function shoot(W, x, z, dir, speed, o) {
-  const q = {
-    id: W.id++,
-    x,
-    z,
-    vx: Math.cos(dir) * speed,
-    vz: Math.sin(dir) * speed,
-    r: 0.27,
-    mine: false,
-    held: 0,
-    heavy: false,
-    pin: false, // out of a pincushion: lead to the rules, steel to the eye
-    fierce: false, // parried: it does double whatever its speed
-    age: 0,
-    bounced: 0,
-    banked: false, // and off a wall since you threw it
-    lies: false, // on the floor, for anybody to pick up: it hurts nobody
-    volley: null, // what it was thrown with: { hits }
-    struck: null, // enemies already struck by a piercing or skipping shot
-    past: false, // it went by you while nothing could touch you, and so it always will have
-    chip: false, // a small piece: however hard it is thrown it does no more than one
-    spent: 0, // seconds since it hit something: harmless, and on its way out
-    dead: false,
-    ...o,
-  };
-  W.shots.push(q);
-  return q;
-}
 
 // The path of one shot through one tick. Everything is met along it, never only at the end of it, so nothing is too fast to hit.
 const FROM = [0.5, 0.5];
@@ -198,7 +168,7 @@ function bat(W, q, s, a, b, n) {
     q.vz *= TUNE.parry;
     q.fierce = true;
     if (W.fittings.pigeon) sendHome(W, q);
-    W.hitstop = Math.max(W.hitstop, 0.03);
+    lands(W, 0.03);
   } else if (!s.old) s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
 }

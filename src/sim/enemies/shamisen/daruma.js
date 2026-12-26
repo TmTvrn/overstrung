@@ -1,13 +1,13 @@
 // Daruma: a great round papier-mache fellow with lead in his seat. Nothing keeps him down. He begins with no eyes, so he goes by ear: he
 // rolls at the last wire that sounded, and any wire you pluck calls him. Each trap paints him an eye, and with one he can see you, and comes twice; with
 // two, three times. Nobody can push him over, but a wire across his path trips him, and he lies there rocking long enough to be shut in.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 
 const WALK = 2.5; // units a second, in hops

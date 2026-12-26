@@ -1,7 +1,7 @@
 // The floor, cut into spaces by your strings. Shut something in a small one, be outside it yourself, and it rings: a trap.
 // It rings once by itself, when it closes. After that only your own hand rings it again: a chord always means harm.
 import { ARENA } from '../../shared/arena.js';
-import { hitEnemy } from '../combat.js';
+import { hitEnemy, lands } from '../combat.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { polygonArea, insidePolygon, nearestOnSegment } from '../geometry.js';
 import { ENEMIES } from '../enemies/registry.js';
@@ -191,7 +191,7 @@ function shut(W, c) {
     }
   const breath = Math.max(W.tally.chords ? 0 : BREATH.first, Math.min(BREATH.most, BREATH.one + BREATH.more * (n - 1)));
   c.due = true;
-  W.hitstop = Math.max(W.hitstop, breath);
+  lands(W, breath);
   W.events.push({ type: 'shut', cell: W.cells.indexOf(c), enemies: c.enemies.slice(), x, z, breath });
 }
 /** Before anybody has moved again: they were all in it when it shut, so it has all of them. */

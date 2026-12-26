@@ -3,12 +3,12 @@
 // the halves go off spinning like tops. Each of those is a bowl, and a bowl on a held string is yours to throw: it claps down over somebody and
 // keeps them there. Shut a whole one in, and it opens neatly, with both halves left for you.
 import { sees, wayTo } from '../../../shared/arena.js';
-import { killEnemy } from '../../combat.js';
+import { killEnemy, lands } from '../../combat.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { AMMO } from '../../ammo.js';
 import { ENEMIES } from '../registry.js';
 import { bounceAbout, bowlsOver } from '../rolling.js';

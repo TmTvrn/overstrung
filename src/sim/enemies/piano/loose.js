@@ -1,13 +1,13 @@
 // The Metronome, last of all: out of time and off its shelf. The case tears itself loose and waddles after you, tick, tock, and when it is
 // near enough it leans, and falls flat on you. A thing that heavy takes a while to get up. Shut it in while it lies there, twice.
 // Your wire is in its way: it trips over whatever is standing, and goes down on the far side of it. Throw enough at it and it goes over backwards.
-import { hitEnemy, hurtPlayer } from '../../combat.js';
+import { hitEnemy, hurtPlayer, lands } from '../../combat.js';
 import { keepIn } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { BEAT, DT } from '../../tuning.js';
-import { become, lands } from '../behaviour.js';
+import { become } from '../behaviour.js';
 
 export const HALF = 3.3; // from its feet to its middle, once it is down
 const TEAR = 1.7; // seconds of tearing

@@ -4,13 +4,13 @@
 //   Under the glass, dash: it goes over on its side, and the Globe has to come and get it. Or let it come down on a wire, and it tips by itself.
 //   While its glass is off it is only a cabin on a plinth, and cold. That is when to shut it in. With it on, a trap costs it a crack and no more.
 //   Half gone, somebody comes out of the scene to help; and near the end it tries twice running.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { isTaut, nearestOnString } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { glide, spill } from './icicle.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';

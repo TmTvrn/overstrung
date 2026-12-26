@@ -6,14 +6,14 @@
 //                And it chases its tail: round and round and over towards you, bells flying off it. A wire in the way of that and it falls over.
 //   one left     It does both, one after another, and one trap no longer sends it off. Shut in, it only nods. Dash through the wire and ring it
 //                again, and again, before it has bitten its way out. That is the lullaby.
-import { curtain, hurtPlayer, killEnemy } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
