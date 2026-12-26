@@ -5,7 +5,7 @@
   "scripts": {
     "test": "npm run replay && npm run rules && npm run loop && npm run wires && npm run page",
     "replay": "node tests/replay.mjs",
-    "rules": "node tests/rules.mjs && node tests/workbench.mjs && node tests/champions.mjs && node tests/bunny.mjs && node tests/moth.mjs && node tests/cymbal.mjs && node tests/mother.mjs && node tests/floors.mjs && node tests/territory.mjs && node tests/slingshot.mjs && node tests/hints.mjs && node tests/arcade.mjs && node tests/charms.mjs && node tests/game.mjs rules guard balance",
+    "rules": "node tests/rules.mjs && node tests/workbench.mjs && node tests/champions.mjs && node tests/bunny.mjs && node tests/moth.mjs && node tests/cymbal.mjs && node tests/mother.mjs && node tests/ukulele.mjs && node tests/floors.mjs && node tests/territory.mjs && node tests/slingshot.mjs && node tests/hints.mjs && node tests/arcade.mjs && node tests/charms.mjs && node tests/game.mjs rules guard balance",
     "loop": "node tests/loop.mjs",
     "wires": "node tests/wires.mjs && node tests/priority-one.mjs && node src/audio/physical/check.mjs && node src/audio/physical/check-study.mjs",
     "page": "node tests/game.mjs page wires && node tests/arcade-page.mjs && node tests/priority-one-page.mjs",

@@ -1,5 +1,6 @@
 import { createElement } from '../dom.js';
 import { TEXT } from '../text.js';
+import { AMMO } from '../instruments/index.js';
 import { GOAL, STOP_LENGTH, TOUR, stopAt } from '../../shared/tour.js';
 
 function write(node, text) {
@@ -50,7 +51,12 @@ export class Arcade {
     }
     const held = F.shots.filter(q => q.held);
     const types = new Set(
-      held.map(q => (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead')),
+      held.map(
+        q =>
+          AMMO[q.called] ||
+          AMMO[q.ammo] ||
+          (q.heavy ? 'Marble' : q.ammo === 'bolt' ? 'Bolt' : q.ammo === 'gear' ? 'Gear' : 'Lead'),
+      ),
     );
     const ammo = held.length ? [...types].join(' + ') + (held.length > 1 ? ' ×' + held.length : '') : '';
     write(this.load, [...on, ammo].filter(Boolean).join('  ·  '));

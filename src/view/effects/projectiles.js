@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { GLEAM, STREAK } from './sprites.js';
+import { AMMO } from '../instruments/index.js';
 import { LEAD } from '../strings/carried.js';
 
 const WARM = new THREE.Color('#c9cdd6').multiply(new THREE.Color('#ffd9b0')),
@@ -63,7 +64,47 @@ export function boltShape() {
   return stamp(shape);
 }
 
-function special(q, x, z, fresh, effects) {
+/** Somebody's shell, half a coconut: each its own shape. Left lying it settles on the floor, and rocks there so that you notice it. */
+function oddment(q, own, x, z, fresh, effects, t) {
+  const still = q.lies ? 1 : 0,
+    facing = q.held
+      ? q.face
+      : q.lies
+        ? q.id * 2.4 + 0.12 * Math.sin(t * 3 + q.id)
+        : Math.atan2(q.vz, q.vx) - (own.spins > 4 ? q.age * own.spins : 0),
+    k = own.size * (1 - 0.4 * fresh) * (q.held ? 0.8 : 1),
+    y = still ? own.lies * (q.ammo === 'bowl' ? own.size * 0.72 : own.size) : HEIGHT;
+  turn.setFromEuler(
+    euler.set(still * 0.16 * Math.sin(t * 2.2 + q.id), -facing, still * 0.12 * Math.cos(t * 1.7 + q.id)),
+  );
+  effects.oddments[q.ammo].put(x, y, z, k, k, k, turn, own.colour, own.metal, own.rough);
+  effects.shade(x, z, 0.62 * k);
+  if (still) effects.air.put(GLEAM, x, y + 0.5, z, 0, 0, 0, GOLD, 0.045 + 0.03 * Math.sin(t * 4), 1, 1);
+}
+/** Clapped under half a coconut, and going nowhere. */
+function capped(W, f, effects) {
+  const own = AMMO.bowl,
+    left = f.capped - W.t,
+    down = Math.min(1, (3 - Math.min(3, left)) * 6),
+    k = f.r * 2.25 * (left < 0.2 ? 1 + (0.2 - left) * 1.5 : 1),
+    jolt = Math.max(0, Math.sin(W.t * 13 + f.id)) ** 3;
+  turn.setFromEuler(euler.set(Math.PI + 0.12 * jolt, W.t * 0.4, 0.14 * Math.sin(W.t * 9)));
+  effects.oddments.bowl.put(
+    f.x,
+    k * 0.32 + 0.16 * jolt + (1 - down) * 2,
+    f.z,
+    k,
+    k * 1.15,
+    k,
+    turn,
+    own.colour,
+    0,
+    0.85,
+  );
+}
+
+function special(q, x, z, fresh, effects, t) {
+  if (AMMO[q.ammo]) return oddment(q, AMMO[q.ammo], x, z, fresh, effects, t);
   const wheel = q.ammo === 'gear';
   const facing = q.held ? q.face : Math.atan2(q.vz, q.vx);
   const angle = wheel ? q.age * (q.held ? 2 : 11) + q.id : facing;
@@ -81,6 +122,7 @@ export function poseProjectiles(W, effects) {
       effects.guard.put(W.player.x, 0.32, W.player.z, 1, 1, 1, turn, BRASS, 0.68, 0.2);
     }
   }
+  for (let i = 0; i < W.enemies.length; i++) if (W.enemies[i].capped > W.t) capped(W, W.enemies[i], effects);
   for (const q of W.shots) {
     // The marble itself is one of the cast, so nothing of a heavy one is drawn here but its streak.
     const speed = Math.sqrt(q.vx * q.vx + q.vz * q.vz),
@@ -89,7 +131,7 @@ export function poseProjectiles(W, effects) {
       lag = q.ammo ? 0 : Math.min(q.age * 0.9, new_ * (q.id % 2 ? 0.16 : 0.03)),
       x = q.x - q.vx * lag,
       z = q.z - q.vz * lag;
-    if (q.ammo) special(q, x, z, new_, effects);
+    if (q.ammo) special(q, x, z, new_, effects, W.t);
     else if (q.pin && !(q.spent > 0)) pin(q, x, z, new_, effects);
     else if (!q.heavy) {
       const own = q.id * 1.7,

@@ -10,6 +10,7 @@ import { CHARM_SHAPES, poseCharms } from './charms.js';
 import { GLEAM, MOTE, SHADE, Sprites, spriteMaterial } from './sprites.js';
 import { Chunks, chunkMaterial } from './chunks.js';
 import { Shocks } from './shock.js';
+import { AMMO } from '../instruments/index.js';
 
 const MOTES = 230,
   GLINT = new THREE.Color(1, 0.86, 0.66),
@@ -45,6 +46,9 @@ export class Effects extends Particles {
     this.charms = {};
     for (const [kind, shape] of CHARM_SHAPES) this.charms[kind] = new Chunks(scene, shape(), solid, { each: 2 });
     this.shocks = new Shocks(scene);
+    this.oddments = {}; // whatever else can be thrown, by its name
+    for (const [name, { shape }] of Object.entries(AMMO))
+      this.oddments[name] = new Chunks(scene, shape(), solid, { each: 16 });
     this.families = [
       this.floor,
       this.air,
@@ -56,6 +60,7 @@ export class Effects extends Particles {
       this.shocks,
       ...Object.values(this.charms),
     ];
+    this.families.push(...Object.values(this.oddments));
     this.figures = new DustFigures(scene, rand, wood);
     this.chalk = new AimGuide();
     this.motes();

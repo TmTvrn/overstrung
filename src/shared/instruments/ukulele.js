@@ -48,5 +48,5 @@ export const ukulele = {
     { id: 'pegs', name: 'Pegs', outline: headstock() },
     { id: 'soundhole', name: 'Soundhole', outline: pool() },
   ],
-  sizes: {},
+  sizes: { gecko: 1, coconut: 1, husk: 1, puffer: 1, hermit: 1, octopus: 1, jelly: 1, conch: 1 },
 };
