@@ -43,7 +43,7 @@ Reach **70%** each round. The next round gives you a clean floor, one more marbl
 
 From the second stop on, losing offers an area retry with fresh health and score. The Stages menu remembers each stop you reach. Full runs keep separate records. Win to unlock Encore on that menu, which keeps remixing the cast.
 
-**The Road** opens when the piano is won. Nine stops drawn from every instrument, a different nine each time, with creatures who have never met before. After each stop three brass parts lie on the floor. Walk over one and it is on your reel until the run ends: wires that go bang when they break, a dash that leaves a wire behind it, sixteen more. One of the four great ones waits at the ninth stop. Beat it and you may go round again, harder, with everything you wear. Today’s road is the same for everybody.
+**The Road** opens when the piano is won. Nine stops drawn from every instrument, a different nine each time, with creatures who have never met before. After each stop three brass parts lie on the floor. Walk over one and it is on your reel until the run ends: wires that go bang when they break, a dash that leaves a wire behind it, sixteen more. One of the five great ones waits at the ninth stop. Beat it and you may go round again, harder, with everything you wear. Today’s road is the same for everybody.
 
 **[Listen to the CC0 audio](audio/README.md)**. Download the game effects, compare the wire models or [play the six-effect pack](docs/priority-one-review.md) in a seeded encounter.
 

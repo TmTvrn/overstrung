@@ -197,7 +197,7 @@ export class UserInterface {
   close() {
     const { report, records } = this;
     const last = !report.etude && report.won && !report.encore && report.instrument === INSTRUMENTS.length - 1;
-    if (last && this.posted && !records.bowed) this.act.bows(() => this.show('results'));
+    if (last && this.posted && !records.met) this.act.bows(() => this.show('results'));
     else this.show('results');
   }
   /** A card for the road, when you are going to another instrument. The game waits under it. */

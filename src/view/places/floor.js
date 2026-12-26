@@ -183,6 +183,8 @@ export const PLACE_FRAGMENT = /* glsl */ `
       vec2 e = min(on, 1. - on)*vec2(1.78, 1.); float edge = min(e.x, e.y) + .18*max(0., .3 - max(e.x, e.y)), a = vnoise(on*vec2(23., 13.)), side = e.x < e.y ? on.y : on.x*1.78, fern = pow(1. - abs(vnoise(vec2(side*42. + a*2.4, edge*17. + a*3.))*2. - 1.), 4.), fine = pow(1. - abs(vnoise(on*vec2(210., 118.) + fern*2.)*2. - 1.), 3.); fern = max(fern, fine*.5);
       float in1 = smoothstep(.10*k, .0, edge + (a - .5)*.07)*k; c = mix(c, vec3(.42, .60, .80)*(.45 + .75*fern), in1*(.30 + .40*fern));
     } else if (place.x == ${KIND.case}.) {
+      float sky = vnoise(vec2(p.x*.16 + p.z*.10 - place.w*.17, place.w*.11)), veil = vnoise(vec2(p.x*.55 - place.w*.32, p.z*.12 + 3.)); // they are up there all night, and the snow shows it
+      c *= mix(vec3(1.), vec3(.55, 1.55, 1.2) + vec3(.5, 0., .5)*veil, smoothstep(.45, .85, sky)*(.35 + .65*veil)*.8);
       c *= mix(vec3(1.), vec3(.36, .42, .60), doing.x); c += doing.y*c*wash(p.x, p.z)*vec3(.5, 2.8, 1.5);
     }
   }`;
