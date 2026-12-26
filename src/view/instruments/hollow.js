@@ -127,6 +127,9 @@ export const hollow = {
       camera.shove(DOWN, 6);
       camera.rattle(0.7);
     },
+    ampdive({ camera }) {
+      camera.shove(-DOWN, 3);
+    },
     ampopen({ camera }) {
       camera.shove(DOWN, 4);
       camera.rattle(0.3);

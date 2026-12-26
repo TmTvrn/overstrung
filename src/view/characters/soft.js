@@ -59,6 +59,24 @@ export function coat(add, dice, many, [rx, ry, rz], long, thick, [shade, mid, pa
     add(fibre(points, thick, out), lit > 0.75 ? pale : lit > 0.15 ? mid : shade);
   }
 }
+/** The same strip of colours with some of them changed, for one of a kind that stands out: { place in the box: sRGB }. Made once for each
+    set of changes, and shared. */
+const REPAINTED = new WeakMap();
+export function repainted(map, changes) {
+  let done = REPAINTED.get(changes);
+  if (done) return done;
+  const data = map.image.data.slice();
+  for (const i in changes) {
+    data[i * 4] = changes[i] >> 16;
+    data[i * 4 + 1] = (changes[i] >> 8) & 255;
+    data[i * 4 + 2] = changes[i] & 255;
+  }
+  done = new T.DataTexture(data, map.image.width, 1);
+  done.colorSpace = map.colorSpace;
+  done.needsUpdate = true;
+  REPAINTED.set(changes, done);
+  return done;
+}
 /** A paint box: `paint` is [sRGB, roughness 0..255, metal 0..255 (none, if left out), glow (an sRGB of its own light, if it has any)][]. Returns `part(parent, name, x, y, z, build)`, which makes one
     named part. `build` is handed `add(geometry, colour, dx, dy, dz)`; a colour is its place in the box. */
 export function paintBox(paint) {

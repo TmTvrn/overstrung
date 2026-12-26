@@ -16,13 +16,13 @@ const BAY = { kind: 'hermit', x: 0, z: -5 }; // between two pegs
 const MIDDLE = { kind: 'jelly', x: -5, z: -2 };
 
 export const ukulele = {
-  champions: {},
+  champions: { landlord: 'hermit', slip: 'gecko' },
   enemies: { gecko, coconut, husk, puffer, hermit, octopus, jelly, conch },
   waves: [
     // Koa. Your wires are somebody's road; then somebody who only stops for walls.
-    { name: 'Lizard on a Wire', groups: [[SMALL_END], ['gecko', 'thimble']] },
-    { name: 'A Hard Nut', groups: [[BIG_END], ['coconut', 'gecko']] },
-    { name: 'Mind the Waist', territory: true, groups: marbles(2, 3) },
+    { name: 'Lizard on a Wire', groups: [[SMALL_END], ['gecko', 'thimble'], ['gecko', 'gecko']] },
+    { name: 'A Hard Nut', groups: [[BIG_END], ['coconut', 'gecko'], ['coconut', 'coconut', 'thimble']] },
+    { name: 'Mind the Waist', territory: true, groups: marbles(2, 3, 4) },
     { name: 'Full of Air', groups: [['puffer']] },
 
     // Pegs. Four little bays, and everybody wants one.
@@ -36,20 +36,18 @@ export const ukulele = {
     },
     {
       name: 'Shell Game',
-      groups: [
-        ['coconut', 'hermit'],
-        ['gecko', 'gecko', 'thimble'],
-      ],
+      groups: [['coconut', 'hermit'], ['gecko', 'gecko', 'thimble'], ['landlord']],
     },
     { name: 'All Hands', groups: [['octopus']] },
 
     // Soundhole. Nowhere to be cornered, so bring your own corners.
-    { name: 'Night Light', groups: [[MIDDLE], ['jelly', 'hermit']] },
+    { name: 'Night Light', groups: [[MIDDLE], ['jelly', 'hermit'], ['jelly', 'gecko', 'thimble']] },
     {
       name: 'Live Wire',
       groups: [
         ['jelly', 'gecko', 'thimble'],
         ['jelly', 'jelly', 'coconut'],
+        ['jelly', 'hermit', 'hermit'],
       ],
     },
     {
@@ -57,6 +55,7 @@ export const ukulele = {
       groups: [
         ['hermit', 'jelly', 'gecko', 'thimble'],
         ['coconut', 'jelly', 'hermit', 'gecko'],
+        ['slip', 'coconut'],
       ],
     },
     { name: 'Old Conch', groups: [['conch']] },

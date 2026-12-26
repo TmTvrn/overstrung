@@ -132,6 +132,12 @@ export const ukulele = {
       // How long till it is down: a whistle, falling.
       run(a, 'glass', 5, { after: 0.12, gap: 0.12, vol: 0.07, rate: 2, up: -0.14, ...tell(x, z, 1) });
     },
+    /** Pop. And then the sound of somebody not looking back. */
+    geckotail(a, { x, z }) {
+      a.one('crack', { vol: 0.7, rate: 1.4, x, z, rank: 3 });
+      run(a, 'spit', 5, { after: 0.06, gap: 0.05, vol: 0.4, rate: 1.4, up: 0.25, x, z, rank: 2 });
+      a.score.stir(0.3);
+    },
     /** Out comes the stopper: the rude noise is the whole point of a balloon. */
     pufferpop(a, { x, z }) {
       a.one('crack', { vol: 0.4, rate: 2, x, z, rank: 3 });

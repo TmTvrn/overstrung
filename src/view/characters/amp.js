@@ -74,7 +74,14 @@ export class Amp extends Character {
     this.air = leap;
     this.lid.to = open ? 1 : fleeing || (hollow && !leap) ? 0.42 + 0.3 * Math.abs(Math.sin(this.age * 7)) * pace : 0;
     this.works.to = open ? 1 : 0;
-    this.squash.to = mode === 'crash' || (mode === 'hollow' && wind) ? -0.24 * wind : 0.1 * wind;
+    this.squash.to =
+      mode === 'crash' || (mode === 'hollow' && wind)
+        ? -0.24 * wind
+        : mode === 'squat'
+          ? -0.4 * wind
+          : mode === 'dazed'
+            ? -0.12
+            : 0.1 * wind;
     this.jaw.to = open ? 0.75 : fleeing ? 0.9 : 0.12 + 0.3 * wind + 0.45 * din * din + 0.6 * last * (1 - spent);
     this.brow.to = open || fleeing ? -1 : bow ? -1.2 : 0.35 + 0.65 * wind;
     this.lean.to = mode === 'aim' ? -0.24 * wind : fleeing ? 0.2 * pace : 0;
@@ -120,6 +127,8 @@ export class Amp extends Character {
       AT.set(f.x, 2, f.z + 0.6);
       effects.gleam(AT, 1.5, 0.16 * last);
     }
+    // Where it is going to come down, darker the nearer it is.
+    if (f.mode === 'dive') effects.shade(f.toX, f.toZ, f.r * (0.5 + 0.9 * clamp(f.leap || 0)));
     this.shade(effects, f.x, f.z, f.r * (1.3 - 0.35 * arc - 0.6 * clamp(this.up / 16)));
   }
   /** Its own lead: out of its side, along the floor, and into you. */

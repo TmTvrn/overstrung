@@ -22,7 +22,7 @@ export const ukulele = {
     pegs: 'Four little bays. Everybody wants one.',
     soundhole: 'No corners. Bring your own.',
   },
-  ammo: { shell: 'Shell', bowl: 'Half coconut', ink: 'Ink', coconut: 'Coconut', conch: 'Old Conch' },
+  ammo: { shell: 'Shell', bowl: 'Half coconut', ink: 'Ink', tail: 'Tail', coconut: 'Coconut', conch: 'Old Conch' },
   hints: {
     gecko: 'It runs along your wires. Pluck the one it is on',
     coconut: 'Let it roll into a wall. Three knocks, and it cracks',
@@ -35,6 +35,8 @@ export const ukulele = {
     live: 'That wire is live. Throw through it, or dash it dead',
     horn: 'Stand behind a wire while it blows. Trap it out of breath',
     conchSpin: 'Catch it on a held string, then throw it at a wall',
+    slip: 'Trap Slip once for the tail, and again for the rest',
+    landlord: 'The Landlord has three shells. Take one at a time',
     hat: 'Knock its hat off. Trap it before it finds another',
   },
   lessons: [
@@ -53,6 +55,8 @@ export const ukulele = {
     },
     { name: 'hat', soon: true, due: conch(3), done: beaten('conch') },
     { name: 'horn', due: conch(1), done: heard('vault') },
+    { name: 'slip', due: any(f => f.kind === 'gecko' && f.champion), done: beaten('gecko') },
+    { name: 'landlord', due: any(f => f.kind === 'hermit' && f.champion), done: beaten('hermit') },
     { name: 'octopus', due: any(is('octopus')), done: heard('vault') },
     { name: 'puffer', due: any(is('puffer')), done: heard('pufferpop') },
     { name: 'shell', soon: true, due: holds('shell'), done: (e, F) => e.type === 'loose' && holds('shell')(F) },

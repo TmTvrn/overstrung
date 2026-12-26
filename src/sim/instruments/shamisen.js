@@ -14,7 +14,7 @@ const HANDLE = { kind: 'fan', x: -10, z: 0 };
 const WALKWAY = { kind: 'lantern', x: -7.5, z: 3.6 };
 
 export const shamisen = {
-  champions: {},
+  champions: { lady: 'fan' },
   enemies: { top, daruma, fan, kasa, lantern, lion },
   waves: [
     // Drum. A top is a marble that wants waking up. The skin itself is there to be shared out, and then somebody falls on it.
@@ -57,6 +57,7 @@ export const shamisen = {
       groups: [
         ['lantern', 'top', 'top'],
         ['fan', 'lantern', 'bobbin'],
+        ['lady', 'thimble'],
       ],
     },
     {

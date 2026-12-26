@@ -220,6 +220,10 @@ export const hollow = {
         a.one('spang', { at: a.now + 0.05 + i * 0.1, vol: 0.4 * 0.8 ** i, rate: 0.9 - i * 0.05, x, z, rank: 2 });
       for (let i = 0; i < 3; i++) a.one('glass', { at: a.now + 0.08 + i * 0.09, vol: 0.3, rate: 1.3 + i * 0.15, x, z });
     },
+    ampdive(a, { x, z }) {
+      a.one('spang', { vol: 0.5, rate: 1.4, x, z, lane: 'tell', rank: 3 });
+      a.one('air', { vol: 0.5, rate: 0.7, x, z, lane: 'tell', rank: 2 });
+    },
     ampvalves(a, { x, z }) {
       for (let i = 0; i < 3; i++) a.one('whip', { at: a.now + i * 0.1, vol: 0.45, rate: 1 + i * 0.2, x, z, rank: 2 });
       a.one('glass', { vol: 0.5, rate: 1.3, x, z });

@@ -21,8 +21,8 @@ export const LEVELS = {
 /** And how much harder the road makes it, by instrument: you have learnt a thing or two since the piano, and so have they. */
 export const ROAD = [
   { tell: 1, rest: 1, shot: 1 },
-  { tell: 0.95, rest: 0.8, shot: 1.06 },
-  { tell: 0.9, rest: 0.75, shot: 1.1 },
+  { tell: 0.87, rest: 0.66, shot: 1.17 },
+  { tell: 0.94, rest: 0.8, shot: 1.06 },
   { tell: 0.86, rest: 0.62, shot: 1.15 },
 ];
 

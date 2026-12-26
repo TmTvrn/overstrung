@@ -21,9 +21,9 @@ const RIDE = { tell: 0.48, speed: 14, for: 1.8 };
 const OUT = { blade: 2.7, handle: 4.2 }; // seconds inside out: in the open, and in the narrow end
 const HANDLE = -4.6; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
-const REST = [0.45, 0.9];
+const REST = [0.9, 1.4];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
-const FLOAT = { up: 0.55, for: 2.9, speed: 4.6, every: 0.3, hang: 0.55, fall: 0.22, drops: 9 }; // seconds; units a second
+const FLOAT = { up: 0.55, for: 2.9, speed: 4, every: 0.5, hang: 0.7, fall: 0.22, drops: 6 }; // seconds; units a second
 const SPLASH = { shove: 13, reach: 2.2 };
 
 export const kasa = {
@@ -96,7 +96,7 @@ export const kasa = {
       go(f, seen ? at + f.turn * (d > 8 ? 0.4 : d < 5.5 ? 2.5 : 1.5) : wayTo(f.x, f.z, p.x, p.z), HOP.speed * up, 0.3);
       f.wait -= DT;
       if (f.wait > 0 || !seen || d < 3 || !mayStrike(W, 1.5)) return;
-      f.rides = f.hp === 3 ? 1 : 2;
+      f.rides = f.hp > 1 ? 1 : 2;
       f.floats = f.hp < kasa.hp && !f.floats;
       f.turn *= -1;
       become(f, 'aim');

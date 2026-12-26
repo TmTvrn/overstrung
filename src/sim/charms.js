@@ -61,6 +61,13 @@ function shaken(W) {
   W.charms.push({ id: W.id++, kind, x: last.x, z: last.z, vx: Math.cos(a) * 5, vz: Math.sin(a) * 5, r: 0.6, age: 0 });
   W.events.push({ type: 'charm', kind, x: last.x, z: last.z });
 }
+/** What a champion leaves behind: wire, or a shield, or if you have all of that, something loud. */
+export function gift(W, x, z) {
+  if (W.mode !== 'play') return;
+  const kind = W.player.hp >= W.player.maxHp && W.shield ? 'forte' : 'coda';
+  W.charms.push({ id: W.id++, kind, x, z, vx: 0, vz: 2, r: 0.6, age: 0 });
+  W.events.push({ type: 'charm', kind, x, z });
+}
 /** Each once before any comes again, in an order of its own, passing over what would be wasted. */
 function choose(W) {
   const p = W.player;

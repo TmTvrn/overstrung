@@ -1,6 +1,7 @@
 // The Fan. Shut, it struts about sidelong and jabs at whoever comes close. Open, it is a gale: what you throw at it turns round in the air
 // and comes home, you are blown along the floor, wires sway, and three hairpins ride in on it. But wind stops at a wire. Behind one it
 // can't blow at you at all, and a wire in your hands is something to hold on to. When it has blown itself out it hangs there gasping.
+// The champion is the Leading Lady. She blows, and is up on her own wind and over your head, and blows again from behind you.
 import { hurtPlayer } from '../combat.js';
 import { keepIn, sees, wayTo } from '../../shared/arena.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
@@ -8,7 +9,9 @@ import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
 import { isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
+import { gift } from '../charms.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { leapTo, leaping } from './leap.js';
 
 export const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34, for: 1.35 };
 //   wide, reach  radians either side of where it faces, and how far
@@ -22,7 +25,10 @@ const STAB = { speed: 19, for: 0.34, tell: 0.72 };
 const GASP = 1.7; // seconds open and out of breath, or bent double after a stab
 const REST = [1, 1.8];
 
+const LADY = { hp: 6, r: 1.2, over: 0.75, past: 6.2, wind: 0.62 }; // seconds over your head, units beyond you she comes down, and how much of a warning the second one is
+
 export const fan = {
+  flies: f => f.mode === 'vault',
   r: 1,
   hp: 3,
   weight: 0.9,
@@ -30,11 +36,31 @@ export const fan = {
     f.open = 0; // 0..1, how far spread
     f.blow = 0; // 0..1, how hard it is blowing
     f.wind = 0; // 0..1, winding up to either
+    f.leap = 0; // 0..1, over your head
+    f.twice = false; // she has blown once already
     f.turn = W.rand() < 0.5 ? -1 : 1;
     f.wait = W.rand(1, 1.6);
   },
+  crown(W, f) {
+    f.hp = LADY.hp;
+    f.r = LADY.r;
+    f.wait = 0.4;
+  },
+  fall(W, f) {
+    if (f.champion) gift(W, f.x, f.z);
+  },
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
+    if (f.champion) {
+      // Shutting her in is an insult, and she leaves by the ceiling. The last time she can't.
+      if (by !== 'chord') return Math.min(dmg, 1);
+      if (f.hp > 2) {
+        f.twice = true;
+        f.blow = 0;
+        leapTo(W, f, f.x > 0 ? f.x - 8 : f.x + 8, -f.z * 0.5);
+      }
+      return 2;
+    }
     if (by === 'chord') return dmg * 2;
     f.vx = Math.cos(dir) * 6;
     f.vz = Math.sin(dir) * 6;
@@ -48,7 +74,10 @@ export const fan = {
       d = hyp(dx, dz),
       at = Math.atan2(dz, dx);
     if (f.mode !== 'blow') f.blow = Math.max(0, f.blow - DT * 5);
-    if (f.mode === 'walk') {
+    if (f.mode === 'vault') {
+      if (leaping(W, f, LADY.over)) become(f, 'aim');
+    } else if (f.mode === 'walk') {
+      f.twice = false;
       f.open = Math.max(0, f.open - DT * 6);
       f.wind = Math.max(0, f.wind - DT * 6);
       face(f, at, 6);
@@ -59,7 +88,7 @@ export const fan = {
       f.wait -= DT;
       if (f.wait <= 0 && seen && mayStrike(W, 1)) become(f, d < NEAR ? 'poise' : 'aim');
     } else if (f.mode === 'aim') {
-      const wind = TELL * W.rules.tell;
+      const wind = TELL * (f.twice ? LADY.wind : 1) * W.rules.tell;
       go(f, 0, 0, 0.25);
       if (f.modeT < wind - 0.15) face(f, at, 5);
       f.wind = Math.min(1, f.modeT / wind);
@@ -79,7 +108,11 @@ export const fan = {
       face(f, at, 0.7);
       go(f, f.face + Math.PI, 0.6, 0.1); // its own wind shoves it
       gale(W, f);
-      if (f.modeT >= GALE.for) become(f, 'gasp');
+      if (f.modeT < GALE.for * (f.champion ? 0.8 : 1)) return;
+      if (!f.champion || f.twice) return become(f, 'gasp');
+      f.twice = true;
+      f.blow = 0;
+      leapTo(W, f, p.x + (dx / (d || 1)) * LADY.past, p.z + (dz / (d || 1)) * LADY.past, 'fanOver');
     } else if (f.mode === 'poise') {
       const wind = TELL * STAB.tell * W.rules.tell;
       go(f, at + Math.PI, 1.6, 0.2);
