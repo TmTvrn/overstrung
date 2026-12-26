@@ -30,10 +30,11 @@ export const STAGE_REACTIONS = {
     if (e.heavy) camera.shove(DOWN, 2.5);
   },
   loose({ lights, camera }, e) {
-    camera.shove(e.dir, 1.2 + e.power * 4.5);
+    // The more was on the wire, the more of the room goes with it.
+    camera.shove(e.dir, 1.2 + e.power * (4.5 + Math.min(4, e.count || 0)));
     camera.back.v += e.power * 1.5;
     camera.rattle(e.power * 0.16);
-    if (e.power > 0.3 && e.count) lights.flash(e.x, 1, e.z, 2.2 * e.power, 0.2, AMBER);
+    if (e.power > 0.3 && e.count) lights.flash(e.x, 1, e.z, (1.7 + 0.5 * Math.min(6, e.count)) * e.power, 0.2, AMBER);
   },
   twang({ lights, camera }, e) {
     lights.flash(e.x, 1, e.z, e.parry ? 3 : 1.3, e.parry ? 0.24 : 0.14, AMBER);

@@ -40,6 +40,30 @@ const HABITS = [
       t.liftL.to = t.liftR.to = 0.25 * hump(u);
     },
   ],
+  [
+    2.4, // plays itself a tune on nothing at all, eyes shut for the good bit
+    (t, u) => {
+      const on = smooth(u * 6) * smooth((1 - u) * 6);
+      t.liftL.to = lerp(t.liftL.to, 0.55, on);
+      t.liftR.to = lerp(t.liftR.to, 0.1 + 0.3 * Math.sin(u * 44), on);
+      t.yawL.to = -0.35 * on;
+      t.yawR.to = 0.5 * on;
+      t.roll.to += 0.13 * Math.sin(u * 15) * on;
+      t.nod.to = 0.16 * Math.sin(u * 30) * on;
+      t.eyes.look = u > 0.3 && u < 0.75 ? 'proud' : 'keen';
+    },
+  ],
+  [
+    1.7, // something in the dust: it is coming, it is coming, and out it goes
+    (t, u) => {
+      const sneeze = clamp((u - 0.62) * 9);
+      t.eyes.look = u < 0.62 ? 'weary' : 'alarmed';
+      t.pitch.to += u < 0.62 ? -0.32 * smooth(u * 2) : 0.4 * (1 - smooth((u - 0.7) * 4));
+      t.squash.to += u < 0.62 ? 0.3 * smooth(u * 1.8) : -0.5 * hump(sneeze);
+      t.hop = 0.2 * hump(sneeze);
+      t.spin = sneeze > 0 && sneeze < 1 ? -20 : 0;
+    },
+  ],
 ];
 
 /** Pleased with itself, in the middle of everything: `k` from a small nod to beside itself, `x`, `z` where it happened. It never turns
