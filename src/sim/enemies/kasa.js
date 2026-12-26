@@ -232,7 +232,7 @@ function rain(W, f) {
   f.flung++;
 }
 /** Every rib the wrong way, with a noise like a sail. */
-function flip(W, f) {
+export function flip(W, f) {
   f.vx = -Math.cos(f.face) * 2.5;
   f.vz = -Math.sin(f.face) * 2.5;
   f.stuck = f.x < HANDLE ? OUT.handle : OUT.blade;

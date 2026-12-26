@@ -11,6 +11,7 @@ const POINTS = {
   pair: 300,
   crowd: 750,
   parry: 100,
+  place: 200,
 };
 const FAR = 13; // units flown, to be a long shot
 
@@ -36,3 +37,5 @@ export function shotTrick(W, q, f) {
 export function trapTrick(W, downed, x, z) {
   if (downed > 1) say(W, downed > 2 ? 'crowd' : 'pair', x, z);
 }
+/** The house has finished somebody for you (places/). */
+export const placeTrick = (W, f) => say(W, 'place', f.x, f.z);

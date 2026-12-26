@@ -184,12 +184,12 @@ function shutIn(W, c) {
   return true;
 }
 
-/** You have dashed through a string: every trap it is a side of rings again. */
-export function ringSpaces(W, s) {
+/** You have dashed through a string: every trap it is a side of rings again. `place`: it wasn't you, it was the house (places/). */
+export function ringSpaces(W, s, place = false) {
   for (const c of W.cells)
-    if (c.tuned && c.enemies.length && c.rest <= 0 && c.strings.includes(s.id)) chord(W, c, AGAIN, 'dash');
+    if (c.tuned && c.enemies.length && c.rest <= 0 && c.strings.includes(s.id)) chord(W, c, AGAIN, 'dash', place);
 }
-function chord(W, c, dmg, cause) {
+function chord(W, c, dmg, cause, place = false) {
   c.ring = 1;
   c.rest = TUNE.again;
   const notes = [];
@@ -203,7 +203,15 @@ function chord(W, c, dmg, cause) {
     notes.push(s.note);
     if (s.old && cause === 'close') s.last ||= LAST;
   }
-  W.events.push({ type: 'chord', cell: W.cells.indexOf(c), notes, enemies: c.enemies.slice(), area: c.area, cause });
+  W.events.push({
+    type: 'chord',
+    cell: W.cells.indexOf(c),
+    notes,
+    enemies: c.enemies.slice(),
+    area: c.area,
+    cause,
+    place,
+  });
   for (const f of W.enemies)
     if (c.enemies.includes(f.id)) {
       f.stun = Math.max(f.stun, RING);

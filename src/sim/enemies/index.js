@@ -21,6 +21,7 @@ import { mother } from './mother.js';
 import { scissors } from './scissors.js';
 import { thimble } from './thimble.js';
 import { bobbin, fork, bell } from './workbench.js';
+import { tossed } from '../places/bodies.js';
 import { wading } from '../road/fittings.js';
 import { NIGHTS } from '../instruments/index.js';
 import { DT } from '../tuning.js';
@@ -52,6 +53,7 @@ export function stepEnemies(W) {
     f.hurt = Math.max(0, f.hurt - DT * 4);
     if (kind.fixed) kind.step(W, f);
     else if (f.enter > 0 && falling(W, f)) continue;
+    else if (f.toss && tossed(W, f)) continue;
     else if (f.shot) carryMarble(W, f);
     else move(W, f, kind);
   }
