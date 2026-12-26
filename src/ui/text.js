@@ -253,7 +253,7 @@ export const TEXT = {
     dash: '{dash} dashes through anything',
     parry: 'String at the last instant, and it bites back harder',
     trap: 'Tap {fire} to close the hatched trap',
-    ring: 'Dash through the glowing wire with {dash} to ring the trap again',
+    ring: '{dash} through the glowing wire to ring the trap again',
     bell: 'Trap the bell, then dash through its wire',
     claim: 'Tap {fire} to divide the floor. Fence off 70% each round',
     bunch: 'Keep marbles together in one pocket for bonus points',
