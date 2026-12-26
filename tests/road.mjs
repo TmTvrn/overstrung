@@ -17,6 +17,8 @@ import { shoot } from '../src/sim/shots.js';
 import { createString } from '../src/sim/strings/wire.js';
 import { wiresOf } from '../src/sim/strings/weapon.js';
 import { TUNE } from '../src/sim/tuning.js';
+import { ROAD_EVENTS } from '../src/audio/reactions/road-events.js';
+import { WORLD_EVENTS } from '../src/audio/reactions/world-events.js';
 import { TEXT } from '../src/ui/text.js';
 
 const still = { mx: 0, mz: 0, aim: -Math.PI / 2, fire: false, dash: false };
@@ -482,5 +484,14 @@ function walk(seed, skill, road = true) {
   for (let i = 0; i < 60 * 240 && W.mode === 'play'; i++) step(W, still);
   assert.equal(W.mode, 'lost', 'it can’t be stood through');
   assert.equal(createWorld({ seed: 4 }).road, null);
+}
+{
+  // The score counts its warmth in whole steps, and every new thing that happens is heard and seen.
+  const heard = [];
+  const deaf = { now: 0, note() {}, one() {}, score: { wave: n => heard.push(n) } };
+  for (let n = 1; n <= 24; n++) WORLD_EVENTS.wave(deaf, { n }, { road: {} });
+  assert(heard.every(Number.isInteger) && heard.at(-1) > heard[0]);
+  for (const type of ['parts', 'fitted', 'partLeft', 'fuse', 'strum', 'stitch', 'dragged', 'bumper', 'spur'])
+    assert(ROAD_EVENTS[type], `${type} is heard`);
 }
 console.log(`ok   the road: ${said.join('; ')}`);

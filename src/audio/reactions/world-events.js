@@ -359,7 +359,7 @@ export const WORLD_EVENTS = {
   },
   wave(a, { n = 1 }, W) {
     if (W.road)
-      n = 1 + (n - 1) / 2; // it goes on for longer than a night, so it warms more slowly
+      n = 1 + Math.floor((n - 1) / 2); // it goes on for longer than a night, so it warms more slowly
     else if (!W.encore) n -= startOf(W.instrument || 0); // each night warms up from cold
     a.score.wave(n - 1);
     const at = a.now;
