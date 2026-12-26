@@ -19,6 +19,7 @@ const PIANO = {
   tempo: [63, 76, 92, 104],
 };
 const TITLE = 0.95; // seconds a beat
+const BOWS = 0.5; // the same, while the company takes its bow: BEAT in game/theatre.js
 const CALM = 7; // seconds for excitement to fall to a third
 const lane = 'score';
 
@@ -87,14 +88,15 @@ export class Music {
     }
     if (boss) return this.keptBy(boss, W, dt);
     const title = W.mode === 'title';
+    const bows = W.bows;
     this.bow(title ? 0.05 : W.enemies.length ? 0.05 + 0.045 * this.heat + 0.09 * this.press : 0.02);
-    const len = title ? TITLE : 60 / this.part.tempo[chief ? 3 : this.heat];
+    const len = bows ? BOWS : title ? TITLE : 60 / this.part.tempo[chief ? 3 : this.heat];
     this.left -= dt;
     if (this.left > 0) return;
     this.beat(
       this.audio.now + Math.max(0, this.left + dt),
       len,
-      title ? -1 : chief ? 3 : W.enemies.length ? this.heat : 0,
+      bows ? 1 : title ? -1 : chief ? 3 : W.enemies.length ? this.heat : 0,
       W,
       chief,
     );
@@ -177,6 +179,11 @@ export class Music {
     }
     const replied = this.reply(t, len);
     if (heat < 0) return this.sing(i, t, 0.2);
+    // The tune in full, and everybody keeping time.
+    if (W.bows) {
+      this.sing(i, t, 0.24);
+      if (at % 2) this.one('knock', t, 0.2);
+    }
     if (boss) return this.march(i, t, len, heat, root);
     if (heat < 1 && !replied) this.sing(i, t, 0.12);
     if (at === 2 && (i >> 2) % 2) this.one('knock', t, 0.26);

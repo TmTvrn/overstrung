@@ -48,6 +48,7 @@ const shutIn = (cells, id) => {
   for (let i = 0; i < cells.length; i++) if (cells[i].tuned && cells[i].enemies.includes(id)) return true;
   return false;
 };
+const BOW = 0.62; // radians, the lowest anybody goes at the end of the night
 const FACING_US = Math.PI / 2;
 
 export class Characters {
@@ -115,6 +116,7 @@ export class Characters {
     this.tuner.on(e);
     const p = e.enemy && this.find(e.enemy);
     if (!p) return;
+    if (e.type === 'hello') return p.greet();
     p.on(e);
     if (e.type === 'hit') {
       p.struck(e.dir, e.dmg);
@@ -152,6 +154,7 @@ export class Characters {
       p.seen = now;
       if (dt > 0 || !p.posed) p.pose(f, W, dt, effects);
       else p.hold(effects);
+      if (f.bow) p.root.rotation.x += BOW * f.bow; // to the house, whichever way it is facing
       p.posed = true;
       p.caught = damp(p.caught, shutIn(W.cells, f.id) ? 1 : 0, 8, dt);
       if (p.caught > 0.01) p.root.position.x += Math.sin(W.t * 74 + f.id) * 0.035 * p.caught;

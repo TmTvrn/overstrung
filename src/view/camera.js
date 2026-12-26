@@ -92,7 +92,8 @@ export class Camera {
       z += (s.a[1] + s.b[1]) * 0.3;
       n += 0.6;
     }
-    for (let i = 0; i < W.enemies.length; i++) {
+    const steady = W.mode === 'title' && !W.bows; // there is lettering to be read
+    for (let i = 0; i < W.enemies.length && !steady; i++) {
       const f = W.enemies[i],
         dx = f.x - p.x,
         dz = f.z - p.z;
@@ -105,8 +106,12 @@ export class Camera {
     const play = W.mode === 'play',
       lead = play ? LEAD * (1 + pull) : 0;
     const zoom =
-      W.mode === 'title' ? 1.15 : boss ? 0.95 + smooth(pull) * 0.04 : 1.045 + smooth(pull) * 0.085 + (play ? 0 : 0.06);
-    const lean = star && !boss ? star.dark * (star.on ?? 1) : 0;
+      W.mode === 'title' && !boss
+        ? 1.15
+        : boss
+          ? 0.95 + smooth(pull) * 0.04
+          : 1.045 + smooth(pull) * 0.085 + (play ? 0 : 0.06);
+    const lean = star && !boss && !W.bows ? star.dark * (star.on ?? 1) : 0;
     this.zoom.step(zoom + CLOSER * lean, dt);
     const room = Math.max(0, OVER - 0.007 - 1 / this.zoom.x),
       ax = this.leadX.step(Math.cos(p.aim) * lead, dt),

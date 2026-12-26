@@ -29,6 +29,7 @@ const COMING = 1.35; // seconds of roll: a breath, and the fall
 const RINGS = 0.5;
 const APART = 0.17;
 const MANY = 12;
+const CARRIES = [1, 1.5, 2.6, 1.2]; // a shamisen's notes are gone before they have crossed the room
 const WORD = 3.4;
 
 export class Show {
@@ -118,7 +119,7 @@ export class Show {
       const at = audio.now + WORD + 0.24 + i * 0.09;
       audio.note('felt', above(root, k), {
         at,
-        vol: 0.2 + 0.03 * i,
+        vol: (0.2 + 0.03 * i) * (CARRIES[W.instrument] || 1),
         lp: 3400,
         hold: 2.4,
         lane: 'last',

@@ -5,6 +5,7 @@
 @import url('title.css');
 @import url('card.css');
 @import url('pages.css');
+@import url('post.css');
 
 @font-face {
   font-family: 'Overstrung Display';
@@ -121,6 +122,24 @@
     0 0.06em 0.3em #160a04;
 }
 
+/* at the feet of whoever is taking a bow */
+.ov-name {
+  position: absolute;
+  font:
+    2.1em / 1 'Overstrung Display',
+    Georgia,
+    serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffe6ab;
+  text-shadow:
+    0 0 0.08em #160a04,
+    0 0 0.12em #160a04,
+    0 0.05em 0.25em #160a04,
+    0 0 0.6em rgba(22, 10, 4, 0.8);
+  transform: translate(-50%, -50%);
+}
+
 .ov-hint {
   width: max-content;
   max-width: calc(44 * var(--u)); /* the floor brings it nearer: seen, three fifths of the picture */
@@ -150,6 +169,13 @@
   background:
     radial-gradient(ellipse 36% 24% at 52% 33%, rgba(8, 4, 2, 0.5), transparent),
     radial-gradient(ellipse 27% 32% at 52% 66%, rgba(8, 4, 2, 0.62), transparent),
+    radial-gradient(ellipse 90% 95% at 42% 50%, transparent 45%, rgba(6, 3, 2, 0.5));
+}
+/* the other floors are paler than the first */
+.ov-night.is-abroad {
+  background:
+    radial-gradient(ellipse 34% 22% at 56% 32%, rgba(8, 4, 2, 0.5), transparent),
+    radial-gradient(ellipse 24% 38% at 51% 62%, rgba(8, 4, 2, 0.95), rgba(8, 4, 2, 0.6) 45%, transparent),
     radial-gradient(ellipse 90% 95% at 42% 50%, transparent 45%, rgba(6, 3, 2, 0.5));
 }
 .ov-dusk {

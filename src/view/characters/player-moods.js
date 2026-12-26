@@ -52,6 +52,14 @@ export function idle(t, W, v, dt) {
     t.eyes.x = Math.sin(W.t * 0.7) * 0.6;
     t.eyes.y = Math.sin(W.t * 0.43) * 0.3 + 0.2;
   }
+  if (W.bows) {
+    // Off to one side while the others have their turn, it only has eyes for them.
+    t.want = W.player.aim;
+    if (W.player.bow === undefined) t.want = 0.35;
+    else if (W.player.bow > 0) bow(t, W.player.bow);
+    else if (v < 0.3) t.want = TO_US;
+    return;
+  }
   if (t.idle < 2 || t.afraid > 0.2) {
     t.habit = null;
     t.wait = title ? 0.8 : 1.2;

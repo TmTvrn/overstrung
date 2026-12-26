@@ -321,6 +321,23 @@ export const WORLD_EVENTS = {
     a.one('scrape', { at: at + 0.3, vol: 0.34, lane: 'score' });
   },
 
+  /** A line of the company goes down together: one chord under all of them. */
+  bows(a, { last }) {
+    const root = above(last ? 37 : 49, 1);
+    [0, 2, 3, 5].forEach((k, i) =>
+      a.note('felt', above(root, k), {
+        at: a.now + i * 0.03,
+        vol: last ? 0.44 : 0.3,
+        lp: 4200,
+        hold: last ? 3 : 1,
+        lane: 'tell',
+        rank: 3,
+        x: i * 3 - 5,
+      }),
+    );
+    a.one('air', { vol: 0.24, rate: 0.7 });
+  },
+
   // ── the evening ───────────────────────────────────────
   /** A small bright thing has come down: two notes that ask a question. */
   charm(a, { x, z }) {

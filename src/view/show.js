@@ -20,6 +20,7 @@ const RINGS = 0.5; // your strings begin to ring by themselves,
 const APART = 0.17; // one after another
 const WORD = 3.4; // when it is written on the floor what you have done (ui)
 const PARTY = 11;
+const WIDE = 4; // units across the pool, from the middle
 const BEAT = 0.42;
 
 const pluck = { type: 'pluck', string: 0, x: 0, z: 0, amp: 0.9 };
@@ -28,7 +29,7 @@ export class Show {
   constructor(stage) {
     this.stage = stage;
     this.entrance = new Entrance();
-    this.light = { x: 0, z: 0, dark: 0, on: 0 }; // what the picture is lit by, whoever asked for it
+    this.light = { x: 0, z: 0, dark: 0, on: 0, wide: WIDE }; // what the picture is lit by, whoever asked for it
     this.reset();
   }
   reset() {
@@ -36,12 +37,16 @@ export class Show {
     this.won = -1;
     this.x = this.z = 0; // where the boss went down
     this.rung = this.beats = 0;
-    Object.assign(this.light, { x: 0, z: 0, dark: 0, on: 0 });
+    Object.assign(this.light, { x: 0, z: 0, dark: 0, on: 0, wide: WIDE });
   }
   on(e) {
     if (e.type === 'die' && isBoss(e.kind)) {
       this.x = e.x;
       this.z = e.z;
+    } else if (e.type === 'bows') {
+      // The company's bow, each line of them, and yours.
+      this.stage.house.cheer(e.last ? 1.5 : 1, this.light.x, this.light.z);
+      if (e.last) this.stage.effects.confetti.fall(0);
     } else if (e.type === 'won') this.won = this.rung = this.beats = 0;
   }
   pose(W, dt) {
@@ -55,6 +60,7 @@ export class Show {
     } else this.end(W, dt);
     // Whoever is on by themselves for an audience says where the light is wanted (game/theatre.js).
     if (W.lime) Object.assign(light, W.lime);
+    this.stage.backdrop.uniforms.wide.value = light.wide;
     this.stage.backdrop.uniforms.star.value.set(light.x, light.z, light.on, light.dark);
   }
   /** Its cue. What it does with it is its own affair. */

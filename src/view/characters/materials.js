@@ -6,18 +6,20 @@ import * as THREE from 'three';
 export const RIM_LIGHT = {
   sky: { value: new THREE.Vector3(0.6, 0.5, -0.6) },
   star: { value: new THREE.Vector4() }, // where the pool of light is, as the camera sees it; and how dark it is outside
+  wide: { value: 4 }, // how far out it reaches
   pool: { value: 0 }, // and whether anybody has switched it on
 };
 /** The house lights are down, but for one. The same light, in the same words, as rendering/backdrop.js throws on the floor. */
-export function lightThem({ x, z, dark, on }, lens) {
+export function lightThem({ x, z, dark, on, wide }, lens) {
   const { star, pool } = RIM_LIGHT;
   AT.set(x, 1, z).applyMatrix4(lens.matrixWorldInverse);
   star.value.set(AT.x, AT.y, AT.z, dark);
   pool.value = on;
+  RIM_LIGHT.wide.value = wide;
 }
 const AT = new THREE.Vector3();
 const HOUSE = /* glsl */ `
-if (star.w > 0.) { vec3 off = vViewPosition + star.xyz; outgoingLight *= mix(1., mix(.4, 1.25, pool*smoothstep(5., 3.6, length(off))), star.w); }`;
+if (star.w > 0.) { vec3 off = vViewPosition + star.xyz; outgoingLight *= mix(1., mix(.4, 1.25, pool*smoothstep(wide + 1., wide - .4, length(off))), star.w); }`;
 
 /* Every part of a character is a bone, and every vertex belongs to exactly one, so the usual four-way blend is skipped.
    `skinIndex` holds (bone, iris x, iris y, is iris), the middle two in thousandths, and only on
@@ -38,7 +40,7 @@ const PAINT = /* glsl */ `
 varying vec4 vPart;
 uniform vec3 sky, irisAt;
 uniform vec4 irisTurn, lids, star;
-uniform float pool;
+uniform float pool, wide;
 uniform vec2 gaze;
 uniform float edge, front, flash, stare;`;
 

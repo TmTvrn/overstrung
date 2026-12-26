@@ -1,14 +1,8 @@
 /** One sitting at the game: which world is running, what the menus may do to it, and one frame from input to picture. */
+import { Bows, Title } from './theatre.js';
 import { createWorld, step, DT } from '../sim/index.js';
+import { firstStop, stopAt } from '../shared/tour.js';
 import { Interpolation } from './interpolation.js';
-
-/** An empty room, for the title. */
-const quiet = () => {
-  const W = createWorld({ seed: 1 });
-  W.mode = 'title';
-  W.enemies = [];
-  return W;
-};
 
 export class Session {
   constructor({ stage, ui, input, rumble, settings }) {
@@ -16,7 +10,7 @@ export class Session {
     this.sound = null;
     this.paused = false;
     this.stale = true; // while paused, draw only when something has changed
-    this.enter(quiet());
+    this.perform(new Title(0));
   }
 
   // ── Worlds ────────────────────────────────────────────────────────────────
@@ -30,12 +24,21 @@ export class Session {
     this.sound?.reset();
     this.sound?.pause(false);
   }
+  /** Nobody is playing: somebody else is on. */
+  perform(act) {
+    this.enter(act.W);
+    this.act = act;
+  }
   /** seed, and wave are for the tools; players only ever choose encore. */
   start({ seed = (Math.random() * 1e9) | 0, wave = 0, encore = false, instrument = 0 } = {}) {
     this.input.release();
     this.last = { wave, encore, instrument };
     this.enter(createWorld({ seed, wave, encore, instrument, level: this.settings.now.level }));
     this.stage.areas.travel(this.W.instrument, this.W.area);
+    // Somewhere else than last time: a card for the road.
+    const here = this.W.instrument || 0;
+    if ((this.been ?? 0) !== here) this.ui.travel(encore ? firstStop(here) : stopAt(wave + 1));
+    this.been = here;
     this.ui.title(false);
     this.ui.show('play');
     this.sound?.ui('start');
@@ -44,9 +47,18 @@ export class Session {
     this.start(this.last);
   }
   quit() {
-    this.enter(quiet());
+    const { at } = this.ui.records;
+    this.perform(new Title(at));
+    this.stage.areas.travel(this.W.instrument, this.W.area);
     this.ui.title(true);
     this.ui.show('title');
+  }
+  /** Everybody back on, one line after another. `then`: what happens once they have gone. */
+  bows(then) {
+    this.input.release();
+    this.perform(new Bows());
+    this.stage.areas.fetch(this.W.area).then(() => this.stage.areas.fetch(this.W.area + '-finale'));
+    this.ui.bow(then);
   }
   pause(on = !this.paused) {
     if (this.W.mode !== 'play' || on === this.paused) return false;
@@ -68,6 +80,11 @@ export class Session {
   /** True if the word was used up and shouldn't also move you. */
   onWord(word) {
     this.wake?.();
+    if (this.ui.away) {
+      this.ui.journey.press();
+      return true;
+    }
+    if (this.ui.screen === 'bows') return this.ui.input(word);
     if (word === 'pause') return this.pause();
     if (word !== 'any') return !!this.ui.input(word);
     return this.W.mode !== 'play' || this.paused;
@@ -77,8 +94,8 @@ export class Session {
   /** `given`: input from a bot, in place of the player's. */
   tick(given) {
     const { W } = this;
-    if (!this.stage.areas.has(W.area)) return; // the lights aren't up yet
-    if (W.mode === 'title') W.t += DT;
+    if (!this.stage.areas.has(W.area) || this.ui.away) return; // the lights aren't up yet, or you aren't there
+    if (W.mode === 'title') this.act.step();
     else {
       step(W, given || this.input.read(W.player));
       if (W.mode !== 'play') W.over += DT;

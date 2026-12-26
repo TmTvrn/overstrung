@@ -26,6 +26,12 @@ export const MENU_EVENTS = {
   card(a) {
     a.one('card', { vol: 0.5, rate: a.vary(), lane });
   },
+  /** A medal is hung up. `k`: how good a one. */
+  medal(a, k) {
+    a.one('thimble', { vol: 0.3, rate: 1.5 + 0.3 * k, hold: 0.2, lane });
+    for (let i = 0; i <= k * 3; i++)
+      a.note('wire', above(69, i * 2), { at: a.now + 0.05 + i * 0.07, vol: 0.24, lp: 5200, hold: 0.5, lane });
+  },
   stamp(a) {
     a.one('stamp', { vol: 1.8, lane });
   },
