@@ -112,6 +112,7 @@ function drop(W, P) {
     letGo(W);
     p.mode = 'free';
     P.rider = BELOW.you;
+    p.safe = Math.max(p.safe, 0.5);
   }
   part(P, 'down');
   P.stays = (took ? BELOW.them : you ? BELOW.you : 0.6) + 0.4;

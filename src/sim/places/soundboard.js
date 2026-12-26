@@ -84,7 +84,7 @@ function taken(W, q) {
   const s = stringOf(W, W.player.string);
   if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return false;
   const n = nearestOnString(q.x, q.z, s);
-  if (n.d >= q.r + 0.35) return false;
+  if (n.d >= q.r + 0.75) return false; // well before it gets to you, standing at it
   q.lies = false;
   q.held = s.id;
   s.loads++;
