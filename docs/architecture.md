@@ -24,13 +24,15 @@ src/
     tuning.js            every number you would change to change how it feels
     player.js  shots.js  combat.js  waves.js  tally.js  geometry.js
     strings/             wire.js (one string), weapon.js (yours), chords.js (closed spaces)
-    ammo.js              what a caught thing that is not lead does where it lands
+    ammo.js              what can be caught besides lead, and what each does
+    charms.js            the signs a trap shakes loose
+    instruments/         after the piano: each one's waves, creatures and encore
     enemies/             one file each, registry.js, and what they share
   game/                one sitting: session, loop, input, interpolation, settings, rumble
   view/                three.js
     stage.js             who goes when
     event-reactions.js   what the lamp and the camera do about each event
-    areas.js             the five places in the piano, and the lights down and up between them
+    areas.js             the places of the tour, and the lights down and up between them
     won-ground.js        the shine and the brass that run out over ground you win
     house.js             the room's applause: light and a hop that run out from a good trap
     camera.js  assets.js
@@ -83,6 +85,14 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 
    At 70%, `territory.js` sends one `claimed` event with the round, round count, percentage and largest group size. Award 700 points, 25 per point above 70% and 250 for each extra marble in that group. The last round grants a shield. Between groups `waves.js` clears the wires, cells, claims, percentage and bonus before spawning and restores one health up to the cap. The renderer watches the identity of `W.claimed`, so always replace the array when a cut lands or the floor resets.
 8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
+9. **Charms.** Every fourth creature trapped, or any two in one trap, leaves a brass sign off a page of music on the floor, one at a time, for eleven seconds. Walk over it and it is played. *Fermata*: everybody else holds still. *Forte*: a much bigger space still rings. *Marcato*: the next string you hold is loaded with six. *Da capo*: shots that come near turn round. *Coda*: a turn of wire back, or a shield. They have a chance of their own (`W.luck`), so finding one changes nobody's mind. There are none on a dividing floor, and no fermata with a boss about.
+
+## The tour
+Four instruments, each in its own part of the world and a night of its own: the piano in a workshop (5 stops), a ukulele on a beach, a shamisen in Japan, a hollow body guitar in a van (3 each). `shared/instruments/<name>.js` has a night's stops, their outlines and its bosses; `shared/tour.js` strings them together, and wave numbers run on from one to the next. Beat a boss and the next is open.
+
+What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, score), `ui/instruments` (words, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/tour.mjs` watches that.
+
+`ROAD` in `sim/tuning.js` is how much harder each is than the piano: shorter warnings, shorter rests, faster lead. The string voices are in `audio/physical/tones.js`: one engine, and four sets of numbers for steel, nylon, silk and a pickup. A bot of .85 should win a night about nine times in ten, and one of .35 between a third and two thirds.
 
 ## Touring the piano
 
@@ -111,7 +121,7 @@ Enemies are **things lost in the piano**, come to life. When beaten they fall ap
 Realism rules: everything is an object you could pick up; nothing is perfectly clean, straight or evenly worn; no outlines, no neon, no floating UI panels. Light has a source. Strings are drawn thicker than life and always catch the lamp, because they must read at a glance.
 
 ## Space
-`src/shared/arena.js` has the five floors (`FLOORS`, one outline for each stop), the string height and the camera. `step` and `createWorld` call `useFloor(W.area)`, and `ARENA`, `EDGES`, `keepIn`, `toRim`, `rimAt`, `sees` and `wayTo` then speak of that floor: read them live, never keep a copy. Walls may jut in. A string runs from its middle to the first wall each way, so it can stop short of the far side, and `cutBeyond` in `pocket.js` cuts a space by the string itself and not by its line. Each nook a wall makes is smaller than a trap (`TUNE.tuned`), so one string shuts it. All five floors have about the same area. Wire does not carry over from one stop to the next. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
+`src/shared/arena.js` has the floors (`FLOORS`, one outline for each stop of the tour), the string height and the camera. `step` and `createWorld` call `useFloor(W.area)`, and `ARENA`, `EDGES`, `keepIn`, `toRim`, `rimAt`, `sees` and `wayTo` then speak of that floor: read them live, never keep a copy. Walls may jut in. A string runs from its middle to the first wall each way, so it can stop short of the far side, and `cutBeyond` in `pocket.js` cuts a space by the string itself and not by its line. Each nook a wall makes is smaller than a trap (`TUNE.tuned`), so one string shuts it. All of them have about the same area. Wire does not carry over from one stop to the next. x right, z toward the camera, y up. Angles: 0 is +x, growing toward +z (clockwise on screen). Models are exported from Blender as glTF: Y up, feet on y = 0, **facing glTF +Z**, so the view sets `rotation.y = Math.PI/2 - face`.
 
 Model at the size in the first two columns. The view then scales each by `SIZE` in `src/shared/arena.js`, because at true size they were too small to read. The rules use the last column.
 
@@ -135,7 +145,8 @@ W.player  { x, z, vx, vz, aim, r, hp, maxHp, safe (seconds of mercy), mode: 'fre
 W.strings [{ id, a:[x,z], b:[x,z], o:[x,z], mode: 'fly'|'hold'|'set'|'gone', la, lb (0..1: how far each end has flown), bend:[x,z] (where it passes through; on the straight line when at rest), pull 0..1, amp (vibration, decays), note (midi), loads: count of caught shots, age, gone (seconds since it let go), cut: [x,z]|null, drawn (open: no side of any space), old (there before you: not one of your three, can't be worn, cut or taken) }]
 W.shots   [{ id, x, z, vx, vz, r, mine: bool, held: string id or 0, heavy: bool, pin: bool, age }]
 W.enemies    [{ id, kind, x, z, vx, vz, r, face, hp, maxHp, mode, modeT (seconds in mode), stun, hurt (1 fades to 0), born, ...per kind }]
-W.area, W.finale, W.startWave, W.shield, W.overdrive
+W.instrument, W.area, W.finale, W.startWave, W.shield, W.overdrive
+W.charms  [{ id, kind, x, z, age }] lying about   W.playing { fermata, forte, dacapo } seconds left of each   W.marcato (lead waiting for your next string)
 W.territory, W.round (one-based during fencing), W.rounds, W.claimed (empty polygons), W.percent, W.secured, W.floorBonus
 W.tally.score, W.tally.streak (trap finishes since last damage, capped at five)
 W.cells   [{ poly:[[x,z]...], area, strings:[ids], enemies:[ids], tuned: bool, ring (1 fades to 0), held (small and occupied, but you are in it too), sprung (it has closed) }]
@@ -152,6 +163,7 @@ twang{string,x,z,speed,parry} pluck{string,x,z,amp} chord{cell,notes,enemies,are
 spit{enemy,x,z,dir} snip{enemy,string,x,z} bump{x,z,speed,heavy} hit{enemy,x,z,dmg,dir,by} die{enemy,kind,x,z,dir,by} hurt{x,z,hp}
 open{enemy,x,z} mend{x,z,hp} wave{n,name} tick{enemy,side,phase} jam{enemy,string} phase{enemy,n} won{} lost{}
 charged{x,z} overdrive{x,z,string,dir} claimed{x,z,percent,round,rounds,bunched} shield{x,z} ricochet{x,z,dir} discharge{x,z,dir,arcs}
+charm{kind,x,z} charmPlayed{kind,x,z} charmTurns{x,z,dir} charmOver{kind,x,z} charmLost{kind,x,z}
 key{enemy,x,z} (it falls out) stick{enemy,x,z,dir} (lead, in a pincushion) puff{enemy,x,z} crash{enemy,x,z} (cymbals)
 ```
 
