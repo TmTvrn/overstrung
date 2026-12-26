@@ -1,9 +1,10 @@
 // The Dust Bunny: lint. Hit it and it comes apart into smaller ones, each as lively as the last. Shut the whole family in and it is swept
 // up at one stroke. Only a whole one will jump at you. Its young just run, and when they are not running they
-// huddle, because lint clings: so chase them together, then draw the line.
+// huddle, because lint clings: so chase them together, then draw the line. Nobody can run for ever, though. After a while they would sooner
+// know who you are, and come and sit in front of you.
 import { rimAt } from '../../shared/arena.js';
 import { hurtPlayer } from '../combat.js';
-import { hyp, turn } from '../../shared/math.js';
+import { clamp, hyp, turn } from '../../shared/math.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
 import { nearestOnSegment } from '../geometry.js';
@@ -22,6 +23,8 @@ const AIR = 0.42; // seconds in one
 const WAKE = 0.35; // seconds nothing can hurt a new one: a shot that goes on through must not meet the same bunny twice
 const NEAR = 5; // units. The young run from you inside this, a whole one jumps at you
 const POUNCE = { far: 5.5, rest: [2.6, 3.6] };
+const BORED = 40; // seconds a family runs before it is more curious than afraid
+const SNIFF = 2.6; // units it comes up to you, and sits
 const WIRE = 2.2; // units from one that it lays its ears back
 
 export const bunny = {
@@ -34,6 +37,8 @@ export const bunny = {
     f.leap = 0; // 0..1, through it
     f.fear = 0; // 0..1
     f.pounce = false;
+    f.out = 0; // seconds the family has been about
+    f.tame = false; // it has stopped running, and comes to look at you
     f.safe = 0;
     f.goal = f.face; // which way the hop goes
     f.wait = W.rand(0.3, 1);
@@ -50,9 +55,12 @@ export const bunny = {
       { rest } = SIZES[f.size];
     f.safe = Math.max(0, f.safe - DT);
     f.next -= DT;
-    f.fear += ((wireNear(W, f) ? 1 : 0) - f.fear) * 0.12;
+    f.out += DT;
+    f.tame = f.out > BORED;
+    f.fear += ((wireNear(W, f) && !f.tame ? 1 : 0) - f.fear) * 0.12;
     if (f.mode === 'sit') {
       go(f, 0, 0, 0.3);
+      if (f.tame && hyp(p.x - f.x, p.z - f.z) < NEAR) face(f, Math.atan2(p.z - f.z, p.x - f.x), 5);
       f.wait -= DT;
       if (f.wait <= 0) gather(W, f);
     } else if (f.mode === 'wind') {
@@ -65,7 +73,8 @@ export const bunny = {
       if (f.modeT < wind) return;
       become(f, 'leap');
       f.wind = 0;
-      const v = (f.pounce ? POUNCE.far : SIZES[f.size].far) / AIR;
+      const far = f.pounce ? POUNCE.far : SIZES[f.size].far;
+      const v = (f.tame && !f.pounce ? clamp(hyp(p.x - f.x, p.z - f.z) - SNIFF, 0.9, far) : far) / AIR;
       f.vx = Math.cos(f.goal) * v;
       f.vz = Math.sin(f.goal) * v;
     } else if (f.mode === 'leap') {
@@ -97,6 +106,7 @@ export const bunny = {
       kid.enter = 0;
       kid.ghost = false;
       kid.safe = WAKE;
+      kid.out = f.out;
       kid.face = kid.goal = a;
       kid.vx = (Math.cos(a) * kid.r * 5) / AIR;
       kid.vz = (Math.sin(a) * kid.r * 5) / AIR;
@@ -114,6 +124,10 @@ function gather(W, f) {
   if (f.pounce) {
     f.next = W.rand(POUNCE.rest[0], POUNCE.rest[1]) * W.rules.rest;
     f.goal = at;
+  } else if (f.tame) {
+    // As near as it dares; and once there, a little way round you, to see the other side.
+    const there = hyp(p.x - f.x, p.z - f.z) < SNIFF + 0.8;
+    f.goal = at + (there ? (W.rand() < 0.5 ? -1.4 : 1.4) : W.rand(-0.3, 0.3));
   } else {
     const kin = near ? null : nearestKin(W, f);
     f.goal = near

@@ -11,7 +11,8 @@ const HIGH = 1.5; // units a large one clears in a hop
      wind   0..1  gathering itself for a hop
      leap   0..1  how far through one; 0 on the floor
      stun   > 0   knocked silly
-     fear   0..1  ears flat, eyes wide: a wire is close */
+     fear   0..1  ears flat, eyes wide: a wire is close
+     tame   it has stopped running, and would like to know who you are */
 export class Bunny extends Character {
   constructor(rig, dice) {
     super('bunny', rig, dice);
@@ -23,7 +24,7 @@ export class Bunny extends Character {
   begin(x, z, face) {
     super.begin(x, z, face);
     this.was = face;
-    this.air = this.down = 0;
+    this.air = this.down = this.tame = 0;
     this.sniff = this.dice() * 6;
     // One that has just come off a bigger one springs out of it.
     this.puff.x = -0.5;
@@ -63,9 +64,10 @@ export class Bunny extends Character {
       this.down = 0.12;
     }
     this.air = leap;
+    this.tame += ((f.tame ? 1 : 0) - this.tame) * Math.min(1, dt * 3);
     this.puff.to = -0.3 * wind + 0.22 * Math.abs(rising) - 0.08 * silly;
     // Ears: back in the air, up when it listens, down flat when it doesn't like what it hears.
-    const back = 0.25 + 0.75 * fear + 0.55 * rising + 0.35 * wind + 0.9 * silly;
+    const back = 0.25 + 0.75 * fear + 0.55 * rising + 0.35 * wind + 0.9 * silly - 0.3 * this.tame * (1 - fear);
     this.left.to = back;
     this.right.to = back;
     this.turn.v += clamp(this.was - f.face, -0.5, 0.5) * 7;
@@ -86,7 +88,10 @@ export class Bunny extends Character {
     this.model.rotation.set(
       -0.42 * rising + this.bz * 0.4,
       0,
-      -this.bx * 0.4 + this.turn.x * 0.3 + silly * 0.12 * Math.sin(W.t * 9),
+      -this.bx * 0.4 +
+        this.turn.x * 0.3 +
+        silly * 0.12 * Math.sin(W.t * 9) +
+        this.tame * (1 - wind) * 0.2 * Math.sin(this.age * 1.1 + f.id), // its head on one side, then the other
     );
     body.set(0, 0, 0.04 * Math.sin(this.age * 2.1));
     left.set(-this.left.x, 0.1, 0.2 + 0.3 * fear + listen + this.turn.x * 0.4);

@@ -19,6 +19,7 @@ const MOST = 7; // and in any case after so many
 const LEAN = 0.85; // seconds, and that is your warning
 const TOPPLE = 0.34; // seconds from upright to flat
 const DOWN = [2.9, 3.9]; // seconds on its face: when it meant to, and when it did not
+const TIRES = { after: 5, by: 0.4, most: 2.8 }; // after so many falls each leaves it lying that much longer: it is an old thing, and heavy
 const RISE = 0.9;
 const WIDTH = 1.75; // of what it comes down on, to either side
 const TIPS = 4; // blows, and it goes over backwards
@@ -35,6 +36,7 @@ export function tearLoose(W, f) {
     u: 0, // of this step
     tips: 0,
     oops: false, // it did not mean to
+    tumbles: 0, // how often it has been down at all
     falls: 0, // how many traps it has been in, lying down
     fromX: f.x,
     fromZ: f.z,
@@ -94,7 +96,8 @@ export const LOOSE = {
     under(W, f);
   },
   flat(W, f) {
-    if (f.modeT > DOWN[f.oops ? 1 : 0] - (f.falls ? 0.4 : 0)) up(f);
+    const weary = Math.min(TIRES.most, Math.max(0, f.tumbles - TIRES.after) * TIRES.by);
+    if (f.modeT > DOWN[f.oops ? 1 : 0] - (f.falls ? 0.4 : 0) + weary) up(f);
   },
   rise(W, f) {
     const u = Math.min(1, f.modeT / RISE);
@@ -135,6 +138,7 @@ function up(f) {
 }
 function fall(W, f, oops) {
   f.oops = oops;
+  f.tumbles++;
   f.feetX = f.x;
   f.feetZ = f.z;
   become(f, 'topple');
