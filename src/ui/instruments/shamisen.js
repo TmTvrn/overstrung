@@ -1,5 +1,8 @@
 /** The words at Japan. The shape of this is in ./index.js. */
-const some = (kind, is) => F => F.enemies.some(f => f.kind === kind && (!is || is(f, F)));
+const some = (kind, is) => F => {
+  for (const f of F.enemies) if (f.kind === kind && (!is || is(f, F))) return true;
+  return false;
+};
 const falls = kind => e => e.type === 'die' && e.kind === kind;
 
 export const shamisen = {

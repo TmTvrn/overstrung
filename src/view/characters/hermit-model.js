@@ -30,8 +30,8 @@ export function shellShape() {
     tall: 0.72,
     turns: 2.6,
     fat: 0.35,
-    colours: [0, 0, 1],
-    bands: 14,
+    colours: [0, 1],
+    bands: 26,
     tilt: LYING,
   });
   pieces.push([

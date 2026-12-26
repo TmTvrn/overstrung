@@ -1,5 +1,6 @@
 /** The Fuzz: a round stomp-box in toad green, with two dials for eyes, a switch on its head, and the widest smile anybody ever stamped. */
 import * as T from 'three';
+import { stained } from '../effects/chunks.js';
 import { ball } from './soft.js';
 import { hoop, litBox, tin, turned } from './lit.js';
 
@@ -90,4 +91,25 @@ export function stompToad() {
     });
   }
   return scene;
+}
+
+/** The rug, where the Fuzz has settled into it: the pile standing up all round, a little of it leaning over its edge. A unit across the middle
+    is one of the floor's. The same every time, so the tufts are placed by the golden angle and not by dice. */
+export function pileShape() {
+  const tufts = [];
+  for (let i = 0; i < 150; i++) {
+    const a = i * 2.39996,
+      k = (i * 0.618) % 1,
+      own = Math.abs(Math.sin(i * 5.13)),
+      tall = (0.66 - 0.42 * k) * (0.7 + 0.5 * own),
+      g = new T.ConeGeometry(0.15 - 0.05 * k, tall, 4, 1, true).translate(0, tall / 2, 0);
+    g.rotateZ(0.5 - 1.25 * k + 0.5 * Math.sin(i * 1.7)); // in over it, or away from it
+    g.rotateX(0.55 * Math.sin(i * 3.7));
+    g.translate(0.98 + 0.42 * k, -0.03, 0).rotateY(a);
+    // Lit as the floor is, or it would be a fence round it and not the floor.
+    const { normal } = g.attributes;
+    for (let j = 0; j < normal.count; j++) normal.setXYZ(j, 0, 1, 0);
+    tufts.push([g, new T.Color(1, 1, 1).multiplyScalar(0.62 + 0.38 * own)]);
+  }
+  return stained(tufts);
 }

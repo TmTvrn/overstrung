@@ -1,10 +1,14 @@
 /** The Fuzz. Two eyes in the rug, and then, much too close, the rest of it. */
+import { Color, Quaternion } from 'three';
 import { TAU, clamp, smooth } from '../../shared/math.js';
 import { Character } from './character.js';
 import { RADIUS } from './fuzz-model.js';
 
 const DEEP = 0.8; // units it settles into the pile
 const HIGH = 3.2;
+const PILE = [new Color('#a23a68'), new Color('#c67d2e')], // the rug, and the flower in the middle of it
+  FLOWER = [4.4, 3.4], // half its width, and its depth
+  FLAT = new Quaternion();
 const REACH = 11.5; // units the wave runs, as the rules have it
 
 /* What it reads past x, z, face, r, id, enter:
@@ -98,6 +102,13 @@ export class Fuzz extends Character {
     const kick = 0.9 * arc;
     legL.set(-kick, 0, 0, 0, 0, -0.6 * arc);
     legR.set(-kick, 0, 0, 0, 0, -0.6 * arc);
+    // The pile gives way when it lands and closes over it as it sinks in.
+    const stands = (0.24 + 0.92 * sink - 0.2 * clamp(-fat * 3)) * clamp(1 - this.root.position.y * 1.6);
+    if (stands > 0.02) {
+      const on = (f.x / FLOWER[0]) ** 2 + (f.z / FLOWER[1]) ** 2 < 1 ? 1 : 0,
+        wide = f.r * (1.02 - 0.1 * sink - 0.15 * fat);
+      effects.oddments.pile.put(f.x, 0, f.z, wide, stands, wide, FLAT, PILE[on], 0, 1);
+    }
     if (f.ring) this.wave(f, W, effects);
     this.shade(effects, f.x, f.z, f.r * (1.25 - 0.35 * arc - 0.6 * clamp(this.up / 16)));
   }

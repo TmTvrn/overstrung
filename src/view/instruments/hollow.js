@@ -8,7 +8,7 @@ import { combo } from '../characters/amp-model.js';
 import { Dice } from '../characters/dice.js';
 import { fuzzyDie } from '../characters/dice-model.js';
 import { Fuzz } from '../characters/fuzz.js';
-import { stompToad } from '../characters/fuzz-model.js';
+import { pileShape, stompToad } from '../characters/fuzz-model.js';
 import { Jack } from '../characters/jack.js';
 import { plug } from '../characters/jack-model.js';
 import { Valve } from '../characters/valve.js';
@@ -72,6 +72,8 @@ export const hollow = {
       tall: 2,
     },
   },
+  // Nobody throws this one. It is what a Fuzz sits in.
+  oddments: { pile: { shape: pileShape, colour: new THREE.Color('#a02c5c'), metal: 0, rough: 1 } },
   lies: { valve: 0.9, jack: 1.4, dice: 3, wah: 3, fuzz: 1.7 },
   stage: {
     valverush({ camera }, e) {

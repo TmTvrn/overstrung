@@ -47,7 +47,7 @@ export const hollow = {
     { name: 'Tailgate Party', territory: true, groups: marbles(2, 3, 4) },
     {
       name: 'Extension Cords',
-      groups: [['jack', 'jack'], ['jack', 'moth', 'valve'], ['jack', 'jack', 'thimble'], ['splitter']],
+      groups: [['jack', 'jack'], ['jack', 'fork', 'valve'], ['jack', 'jack', 'thimble'], ['splitter']],
     },
     { name: 'Waa and Wow', groups: [[MOUTH, 'valve', 'thimble']] },
 

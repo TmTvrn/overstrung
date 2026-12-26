@@ -397,7 +397,8 @@ const MIND = {
     f.jaw = 0.1 + 0.5 * Math.max(0, Math.sin(f.modeT * 2.2));
     go(f, 0, 0, 0.1);
     f.drowse = Math.max(0, f.drowse - NOD.wears * DT);
-    const shut = W.cells.find(c => c.enemies.includes(f.id));
+    let shut = null;
+    for (const c of W.cells) if (!shut && c.enemies.includes(f.id)) shut = c;
     if (f.modeT < NOD.wakes && shut && (shut.tuned || shut.held)) return;
     if (shut?.tuned) {
       let best = null,
@@ -431,7 +432,8 @@ function between(W, f) {
   FROM[1] = f.z - Math.sin(f.face) * f.r;
   TO[0] = W.player.x;
   TO[1] = W.player.z;
-  return W.strings.some(s => isTaut(s) && segmentCrossing(FROM, TO, s.a, s.b));
+  for (const s of W.strings) if (isTaut(s) && segmentCrossing(FROM, TO, s.a, s.b)) return true;
+  return false;
 }
 
 function pounce(W, f) {

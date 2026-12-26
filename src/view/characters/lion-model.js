@@ -29,8 +29,8 @@ const part = paintBox(PAINT);
 
 /** A tuft of the mane. */
 function tuft(add, dice, size, at, many = 90, long = 0.3) {
-  add(ball(...size), MANE2, ...at);
-  coat((g, c) => add(g, c, ...at), dice, many, size, long * 0.85, 0.062, FUR);
+  add(new T.SphereGeometry(1, 12, 8).scale(...size), MANE2, ...at); // nobody sees it, only between the hairs
+  coat((g, c) => add(g, c, ...at), dice, Math.round(many * 0.72), size, long * 0.85, 0.074, FUR);
 }
 /** One hump of cloth, hung over nothing, its hem brushing the floor in folds. */
 function hump(add, i, dice) {
@@ -65,7 +65,7 @@ function hump(add, i, dice) {
         far = r * (1.02 - 0.86 * t);
       return skin(a + (Math.cos(turn) * far) / (wide * 2.4), z + (Math.sin(turn) * far) / 0.72, 0.03);
     });
-    add(cord(curl, 0.037, 5, 40), VINE);
+    add(cord(curl, 0.038, 4, 28), VINE);
     add(ball(0.075), VINE, ...skin(a + (0.13 * way) / wide, z - 0.42, 0.03));
   }
   if (i < HUMPS - 1) return;

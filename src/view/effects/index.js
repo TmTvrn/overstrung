@@ -48,7 +48,7 @@ export class Effects extends Particles {
     this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
     this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 + TEETH * 2 });
     // One turn of a curly cable; view/characters/cable.js threads them.
-    this.coils = new Chunks(scene, new THREE.TorusGeometry(0.15, 0.052, 6, 12).rotateY(Math.PI / 2), solid, {
+    this.coils = new Chunks(scene, new THREE.TorusGeometry(0.15, 0.054, 4, 9).rotateY(Math.PI / 2), solid, {
       each: 420,
     });
     // A broken brass hoop travels with the reel until it takes a hit.
