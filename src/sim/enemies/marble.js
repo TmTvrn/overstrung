@@ -3,6 +3,7 @@
 // so a view draws the enemy from first to last, and never a shot with `heavy`.
 import { killEnemy, hurtPlayer } from '../combat.js';
 import { keepIn } from '../../shared/arena.js';
+import { ENEMIES } from './registry.js';
 import { nearestOnRing } from '../../shared/polygon.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
@@ -133,7 +134,7 @@ export function confineMarble(W, f, poly) {
 const EDGE = { d: 0.5, x: 0.5, z: 0.5, nx: 0.5, nz: 0.5, i: 0 };
 
 /** A string you hold catches it. One left standing turns it, and pays for it. */
-function offWire(W, f) {
+export function offWire(W, f) {
   const ox = f.x - f.vx * DT;
   const oz = f.z - f.vz * DT;
   for (const s of W.strings) {
@@ -165,9 +166,11 @@ function crossed(f, s, ox, oz) {
   return false;
 }
 
-/** A string has it. */
-export function catchMarble(W, f, s) {
+/** A string has it. `anyway`: whoever has a way of its own of being caught has decided on this one. */
+export function catchMarble(W, f, s, anyway) {
   if (W.territory) return;
+  const own = ENEMIES[f.kind].caught;
+  if (own && !anyway) return own(W, f, s);
   const p = W.player;
   const q = shoot(W, f.x, f.z, 0, 0, { r: f.r, heavy: true, held: s.id, enemy: f.id });
   s.loads++;
@@ -212,6 +215,8 @@ function settle(W, f) {
   f.vx = Math.cos(a) * 4;
   f.vz = Math.sin(a) * 4;
   keepIn(f);
+  const own = ENEMIES[f.kind].settled;
+  if (own) return own(W, f, thrown);
   become(f, 'roll');
   if (!thrown || W.territory) return;
   f.hp -= 2;

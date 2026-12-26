@@ -3,7 +3,7 @@ import { hitEnemy, hurtPlayer } from './combat.js';
 import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
-import { ENEMIES } from './enemies/registry.js';
+import { AMMO, ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
 
@@ -31,6 +31,7 @@ export function shoot(W, x, z, dir, speed, o) {
     fierce: false, // parried: it does double whatever its speed
     age: 0,
     bounced: 0,
+    lies: false, // on the floor, for anybody to pick up: it hurts nobody
     volley: null, // what it was thrown with: { hits }
     struck: null, // enemies already struck by a piercing or skipping shot
     past: false, // it went by you while nothing could touch you, and so it always will have
@@ -50,6 +51,7 @@ export function stepShots(W) {
   for (const q of W.shots) {
     q.age += DT;
     if (q.held) settle(W, q);
+    else if (q.lies) lie(W, q);
     else if (q.spent) skitter(q);
     else fly(W, q);
   }
@@ -75,6 +77,27 @@ function skitter(q) {
   q.z += q.vz * DT;
   keepIn(q);
   if (q.spent > SPENT.life) q.dead = true;
+}
+
+const LEFT = { drag: 3.2, life: 24, reach: 0.35 }; // what is left lying slides to a stop, and is there for a while
+/** Somebody's shell, or half of one. Draw a wire across it and it is in your sling. */
+function lie(W, q) {
+  const slow = Math.exp(-LEFT.drag * DT);
+  q.vx *= slow;
+  q.vz *= slow;
+  q.x += q.vx * DT;
+  q.z += q.vz * DT;
+  keepIn(q);
+  if (q.age > LEFT.life && !q.stay) q.dead = true;
+  const s = stringOf(W, W.player.string);
+  if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return;
+  const n = nearestOnString(q.x, q.z, s);
+  if (n.d >= q.r + LEFT.reach) return;
+  q.lies = false;
+  q.held = s.id;
+  s.loads++;
+  s.amp = Math.max(s.amp, 0.22);
+  W.events.push({ type: 'catch', string: s.id, x: q.x, z: q.z, count: s.loads, ammo: q.ammo });
 }
 
 /** Caught: it slides down the wire into the crook and sits there, two abreast. */
@@ -198,11 +221,13 @@ function meetEnemy(W, q) {
   if (!first) return false;
   const hard = q.fierce || hyp(q.vx, q.vz) > HARD;
   const dir = Math.atan2(q.vz, q.vx);
-  const damage = (q.heavy ? 4 : 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
+  const ammo = AMMO[q.ammo];
+  const damage = (q.heavy ? 4 : ammo?.power || 1) * (hard ? 2 : 1) * (q.charged ? 2 : 1);
   strike(W, q, first, damage, dir);
+  ammo?.struck?.(W, q, first);
   if (q.ammo === 'bolt') discharge(W, q, first, dir);
   if (q.ammo === 'gear' && !q.struck && !ENEMIES[first.kind].fixed && skip(W, q, first)) return true;
-  if (q.heavy || q.charged) plough(q, first);
+  if (q.heavy || q.charged || ammo?.rolls) plough(q, first);
   else if (q.ammo) q.dead = true;
   else if (ENEMIES[first.kind].soaks) {
     q.dead = true;
@@ -294,7 +319,7 @@ function meetRim(W, q) {
   if (!e) return;
   const d = q.vx * e.nx + q.vz * e.nz;
   W.events.push({ type: 'bump', x: q.x, z: q.z, speed: hyp(q.vx, q.vz), heavy: q.heavy });
-  if (q.mine && q.bounced++ < (q.heavy ? 3 : 1)) {
+  if (q.mine && q.bounced++ < (q.heavy ? 3 : AMMO[q.ammo]?.bounces || 1)) {
     q.vx = (q.vx - 2 * d * e.nx) * 0.75;
     q.vz = (q.vz - 2 * d * e.nz) * 0.75;
   } else q.dead = true;
