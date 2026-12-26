@@ -1,7 +1,7 @@
 // The Metronome, last of all: out of time and off its shelf. The case tears itself loose and waddles after you, tick, tock, and when it is
 // near enough it leans, and falls flat on you. A thing that heavy takes a while to get up. Shut it in while it lies there, twice.
 // Your wire is in its way: it trips over whatever is standing, and goes down on the far side of it. Throw enough at it and it goes over backwards.
-import { hurtPlayer } from '../combat.js';
+import { hitEnemy, hurtPlayer } from '../combat.js';
 import { keepIn } from '../../shared/arena.js';
 import { clamp, hyp, turn } from '../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../geometry.js';
@@ -20,6 +20,7 @@ const LEAN = 0.85; // seconds, and that is your warning
 const TOPPLE = 0.34; // seconds from upright to flat
 const DOWN = [2.9, 3.9]; // seconds on its face: when it meant to, and when it did not
 const TIRES = { after: 5, by: 0.4, most: 2.8 }; // after so many falls each leaves it lying that much longer: it is an old thing, and heavy
+const WORN = 10; // and every so many, it does itself as much harm as a trap would
 const RISE = 0.9;
 const WIDTH = 1.75; // of what it comes down on, to either side
 const TIPS = 4; // blows, and it goes over backwards
@@ -94,6 +95,7 @@ export const LOOSE = {
     lands(W, 0.07);
     W.events.push({ type: 'slam', enemy: f.id, x: f.x, z: f.z, dir: f.face, oops: f.oops });
     under(W, f);
+    if (f.tumbles % WORN === 0) hitEnemy(W, f, 1, f.face, 'fall');
   },
   flat(W, f) {
     const weary = Math.min(TIRES.most, Math.max(0, f.tumbles - TIRES.after) * TIRES.by);

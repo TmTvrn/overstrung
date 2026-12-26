@@ -82,7 +82,7 @@ export const metronome = {
   /** Shut, nothing hurts it. Open, no blow carries over into the next phase. */
   hit(W, f, dmg, dir, by) {
     if (f.phase === PHASES && f.mode !== 'dying') {
-      if (by !== 'chord') rock(W, f, dmg, dir);
+      if (by !== 'chord' && by !== 'fall') rock(W, f, dmg, dir);
       else if (f.flat) {
         if (shutLying(W, f)) f.beaten = true;
         return SHARE / 2;
