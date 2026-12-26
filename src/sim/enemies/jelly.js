@@ -8,7 +8,7 @@ import { hyp, turn } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { isTaut, nearestOnString } from '../strings/wire.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 
 const DRIFT = 3; // units a second, in the middle of a stroke
 const STROKE = 3.4; // radians a second: how often it pulses
@@ -133,6 +133,7 @@ function crackle(W, s) {
     const { x, z } = p;
     if (p.mode !== 'dash' && !hurtPlayer(W, x + 0.01, z)) return;
     s.live = 0;
+    lands(W, 0.04);
     W.events.push({ type: 'jellyearth', x, z, string: s.id });
     return;
   }

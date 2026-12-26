@@ -7,7 +7,7 @@ import { hyp, lerp } from '../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../strings/wire.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { AMMO } from '../ammo.js';
 import { ENEMIES } from './registry.js';
 
@@ -224,6 +224,7 @@ function pull(W, f) {
   }
   // Shaken, or in your hands: it was leaning on that.
   if (s.mode === 'hold' || s.amp > SHAKEN) {
+    lands(W, 0.06);
     W.events.push({ type: 'octoslip', enemy: f.id, x: f.x, z: f.z });
     f.vx = (f.x - f.gripX) * 1.6;
     f.vz = (f.z - f.gripZ) * 1.6;

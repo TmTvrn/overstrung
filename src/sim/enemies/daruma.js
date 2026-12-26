@@ -7,7 +7,7 @@ import { hyp } from '../../shared/math.js';
 import { shoot } from '../shots.js';
 import { stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { leapTo, leaping } from './leap.js';
 
 const WALK = 2.5; // units a second, in hops
@@ -45,6 +45,7 @@ export const daruma = {
       if (f.mode !== 'down' && f.mode !== 'reel') {
         f.tripped = true;
         become(f, 'down');
+        lands(W, 0.07);
         W.events.push({ type: 'darumaDown', enemy: f.id, x: f.x, z: f.z, tripped: true });
         return 0;
       }
@@ -159,6 +160,7 @@ function over(W, f, back) {
   f.vx = -Math.cos(f.face) * back * 9;
   f.vz = -Math.sin(f.face) * back * 9;
   become(f, 'down');
+  lands(W, 0.07);
   W.events.push({ type: 'darumaDown', enemy: f.id, x: f.x, z: f.z, tripped: f.tripped });
 }
 /** Off his nose and straight at you: something to catch. */

@@ -25,7 +25,7 @@ export const ukulele = {
   ammo: { shell: 'Shell', bowl: 'Half coconut', ink: 'Ink', coconut: 'Coconut', conch: 'Old Conch' },
   hints: {
     gecko: 'It runs along your wires. Pluck the one it is on',
-    coconut: 'Let it roll into a wall. Two knocks, and it cracks',
+    coconut: 'Let it roll into a wall. Three knocks, and it cracks',
     bowl: 'Throw the half coconut. Whoever it lands on stays put',
     puffer: 'Let it land on a wire. Trap it while it is flat',
     hermit: 'Catch the spinning shell on a string you are holding',

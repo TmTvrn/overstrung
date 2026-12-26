@@ -11,7 +11,7 @@ import { clamp, hyp } from '../../shared/math.js';
 import { soundRun } from '../../shared/shelter.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 import { spawnEnemy } from './spawn.js';
 
@@ -252,6 +252,7 @@ function wired(W, f) {
     )
       loud = true;
   if (loud) {
+    lands(W, 0.1);
     W.events.push({ type: 'ampjolt', enemy: f.id, string: s.id, x: f.leadX, z: f.leadZ, toX: f.x, toZ: f.z });
     return spill(W, f, OPEN);
   }

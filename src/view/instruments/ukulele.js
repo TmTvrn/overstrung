@@ -26,6 +26,7 @@ const HUSK = of('#6b3d1e', '#fff6e6'),
 const LAGOON = new Color('#58e6d8'),
   NOON = new Color('#ffd68a'),
   VIOLET = new Color('#9b5bd0');
+const WHITE = new Color(1, 1, 1); // for what brings its own colours
 const DOWN = Math.PI / 2;
 
 export const ukulele = {
@@ -46,8 +47,8 @@ export const ukulele = {
   },
   /** What can be caught here and nowhere else. Drawn as the gears are: `rough` and `metal` as there, `size` and how it `spins`. */
   oddments: {
-    shell: { shape: shellShape, colour: new Color('#f2b98a'), metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
-    bowl: { shape: bowlShape, colour: new Color('#7a4a26'), metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
+    shell: { shape: shellShape, colour: WHITE, metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
+    bowl: { shape: bowlShape, colour: WHITE, metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
     ink: { shape: inkShape, colour: new Color('#4b1a78'), metal: 0.1, rough: 0.12, size: 1, spins: 3, lies: 0.3 },
   },
   breakups: {

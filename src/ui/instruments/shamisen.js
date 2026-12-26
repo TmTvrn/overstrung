@@ -62,7 +62,12 @@ export const shamisen = {
       due: some('top', (f, F) => f.mode === 'wind' && F.enemies.length > 1),
       done: e => e.type === 'topYours',
     },
-    { name: 'ember', soon: true, due: F => F.shots.some(q => q.lies), done: e => e.type === 'emberBurst' },
+    {
+      name: 'ember',
+      soon: true,
+      due: F => F.shots.some(q => q.ammo === 'ember' && q.lies),
+      done: e => e.type === 'emberBurst',
+    },
     { name: 'lantern', due: some('lantern'), done: falls('lantern') },
   ],
 };

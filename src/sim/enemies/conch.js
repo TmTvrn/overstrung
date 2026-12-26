@@ -8,7 +8,7 @@ import { curtain, hitEnemy, killEnemy } from '../combat.js';
 import { hyp, lerp } from '../../shared/math.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go } from './behaviour.js';
+import { TELL, become, face, go, lands } from './behaviour.js';
 import { leave } from './coconut.js';
 import { cymbal } from './cymbal.js';
 import { freeShell, runAway } from './hermit.js';
@@ -185,6 +185,7 @@ export const conch = {
     f.tuck = 1;
     if (thrown) {
       hitEnemy(W, f, 1, Math.atan2(f.z, f.x), 'throw');
+      lands(W, 0.09);
       W.events.push({ type: 'conchcrack', enemy: f.id, x: f.x, z: f.z, left: f.hp });
     }
   },
@@ -241,6 +242,7 @@ function turnPage(W, f) {
   f.tuck = 0;
   f.stun = 1.5;
   become(f, 'reel');
+  lands(W, 0.15);
   W.events.push({ type: 'conchbare', enemy: f.id, x: f.x, z: f.z });
   for (const side of [-1, 1]) washIn(W, side * FLOOR.half * 0.68);
 }

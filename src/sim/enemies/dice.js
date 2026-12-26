@@ -7,7 +7,7 @@ import { hyp } from '../../shared/math.js';
 import { segmentCrossing } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one
@@ -155,6 +155,7 @@ export const dice = {
           become(die, 'snag');
         }
         s.amp = 1;
+        lands(W, 0.06);
         W.events.push({ type: 'dicesnag', string: s.id, x, z });
         return;
       }

@@ -6,7 +6,7 @@ import { keepIn, sees } from '../../shared/arena.js';
 import { hyp, lerp } from '../../shared/math.js';
 import { DT } from '../tuning.js';
 import { ENEMIES } from './registry.js';
-import { TELL, become, mayStrike } from './behaviour.js';
+import { TELL, become, mayStrike, lands } from './behaviour.js';
 import { offRim, offWire } from './marble.js';
 
 const CALM = 0.8; // seconds after landing before it can hurt you
@@ -111,6 +111,7 @@ export const top = {
     const a = Math.atan2(-f.z, -f.x);
     f.vx = Math.cos(a) * YOURS.speed;
     f.vz = Math.sin(a) * YOURS.speed;
+    lands(W, 0.04);
     W.events.push({ type: 'topYours', enemy: f.id, x: f.x, z: f.z });
   },
 };
@@ -152,6 +153,7 @@ function knock(W, f, k) {
   f.knocks = 0;
   f.stun = SILLY.for;
   f.rev = 0.3;
+  lands(W, 0.04);
   W.events.push({ type: 'topDizzy', enemy: f.id, x: f.x, z: f.z });
 }
 

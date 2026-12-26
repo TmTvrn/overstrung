@@ -9,7 +9,7 @@ import { AMMO } from '../ammo.js';
 import { shoot } from '../shots.js';
 import { stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { leapTo, leaping } from './leap.js';
 import { ENEMIES } from './registry.js';
 
@@ -174,6 +174,7 @@ function flip(W, f) {
   f.vz = -Math.sin(f.face) * 2.5;
   f.stuck = f.x < HANDLE ? OUT.handle : OUT.blade;
   become(f, 'flipped');
+  lands(W, 0.06);
   W.events.push({ type: 'kasaFlip', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 function shut(W, f) {

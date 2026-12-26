@@ -12,7 +12,7 @@ import { nearestOnSegment, segmentCrossing } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../strings/wire.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { leapTo, leaping } from './leap.js';
 import { spawnEnemy } from './spawn.js';
 
@@ -265,6 +265,7 @@ const MIND = {
       f.vz = Math.sin(f.face) * -3;
       f.more = 0;
       become(f, 'down');
+      lands(W, 0.09);
       W.events.push({ type: 'lionPop', enemy: f.id, x: f.x, z: f.z });
     } else if (f.chew >= 1) {
       const n = nearestOnString(f.x, f.z, s);
@@ -409,6 +410,7 @@ function snap(W, f) {
     s.amp = 1;
     s.at = n.t;
     become(f, 'bite');
+    lands(W, 0.04);
     W.events.push({ type: 'lionBite', enemy: f.id, string: s.id, x: n.x, z: n.z });
     return;
   }
@@ -458,6 +460,7 @@ function underWire(W, f) {
       f.more = 0;
       f.jaw = 1;
       become(f, 'pinned');
+      lands(W, 0.09);
       W.events.push({ type: 'lionPinned', enemy: f.id, string: s.id, x: c[i * 2], z: c[i * 2 + 1] });
       return;
     }

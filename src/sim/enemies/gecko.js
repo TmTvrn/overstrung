@@ -6,7 +6,7 @@ import { clamp, hyp } from '../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { AMMO } from '../ammo.js';
 import { stringOf } from '../strings/wire.js';
 import { inSmallSpace } from '../strings/chords.js';
@@ -185,6 +185,7 @@ function fling(W, f, s) {
   f.since = f.road = f.wind = 0;
   f.stun = Math.max(f.stun, BACK);
   become(f, 'reel');
+  lands(W, 0.035);
   W.events.push({ type: 'geckoflung', enemy: f.id, x: f.x, z: f.z, dir });
 }
 

@@ -9,7 +9,7 @@ import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { nearestOnSegment } from '../geometry.js';
 import { shoot } from '../shots.js';
 import { DT, TUNE } from '../tuning.js';
-import { TELL, become, face, go, mayStrike } from './behaviour.js';
+import { TELL, become, face, go, mayStrike, lands } from './behaviour.js';
 import { createString, dropString, stringOf } from '../strings/wire.js';
 
 const HOP = { speed: 5.2, beat: 0.42 };
@@ -152,6 +152,7 @@ function run(W, f) {
   if (dashedThrough(W, f, f.x, f.z)) return pulled(W, f, true);
   f.stop = f.leans || hyp(f.vx, f.vz) < 1 ? f.stop + DT : 0;
   if (f.stop > TRIP) {
+    lands(W, 0.06);
     W.events.push({ type: 'jacktrip', enemy: f.id, x: f.x, z: f.z });
     f.vx = -Math.cos(dir) * 5;
     f.vz = -Math.sin(dir) * 5;
@@ -217,6 +218,7 @@ function pulled(W, f, roots = false) {
     const d = hyp(f.ax - f.x, f.az - f.z) || 1;
     f.vx = ((f.ax - f.x) / d) * 15;
     f.vz = ((f.az - f.z) / d) * 15;
+    lands(W, 0.06);
     W.events.push({ type: 'jackyank', enemy: f.id, x: f.x, z: f.z });
   }
   unplug(W, f);

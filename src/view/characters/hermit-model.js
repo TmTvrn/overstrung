@@ -1,6 +1,7 @@
 /** The Hermit: a coral crab with one good claw, in a shell it is very proud of. The shell is a part of its own, because it doesn't always have it. */
 import * as T from 'three';
 import { INK, ball, horn, part, whorl } from './beach-kit.js';
+import { stained } from '../effects/chunks.js';
 
 export const RADIUS = 1.05;
 export const LEGS = 6;
@@ -19,10 +20,12 @@ export function shellInto(add, k = 1) {
     tilt: LYING,
   });
 }
-/** One lying about, or in the sling. All of a piece, and one colour each: the stripes are left to the light. */
+/** One lying about, or in the sling: striped like the one on its back, with the same pink door. */
 export function shellShape() {
-  const pieces = [];
-  whorl((g, c) => pieces.push([g, c]), {
+  const cream = new T.Color('#ffe2b8'),
+    stripe = new T.Color('#d8632c'),
+    pieces = [];
+  whorl((g, c) => pieces.push([g, c ? stripe : cream]), {
     wide: 0.24,
     tall: 0.72,
     turns: 2.6,
@@ -31,31 +34,11 @@ export function shellShape() {
     bands: 14,
     tilt: LYING,
   });
-  let n = 0;
-  for (const [g] of pieces) n += g.attributes.position.count;
-  const at = new Float32Array(n * 3),
-    normal = new Float32Array(n * 3),
-    index = [];
-  let v = 0;
-  for (const [g, band] of pieces) {
-    const { position: p, normal: m } = g.attributes;
-    for (const i of g.index.array) index.push(v + i);
-    for (let i = 0; i < p.count; i++, v++) {
-      // Every third turn stands proud, so that there are ridges to see it spin by.
-      const out = band ? 0.035 : 0;
-      at[v * 3] = p.getX(i) + m.getX(i) * out;
-      at[v * 3 + 1] = p.getY(i) + m.getY(i) * out;
-      at[v * 3 + 2] = p.getZ(i) + m.getZ(i) * out;
-      normal[v * 3] = m.getX(i);
-      normal[v * 3 + 1] = m.getY(i);
-      normal[v * 3 + 2] = m.getZ(i);
-    }
-  }
-  const whole = new T.BufferGeometry();
-  whole.setAttribute('position', new T.BufferAttribute(at, 3));
-  whole.setAttribute('normal', new T.BufferAttribute(normal, 3));
-  whole.setIndex(index);
-  return whole;
+  pieces.push([
+    new T.TorusGeometry(0.27, 0.075, 8, 18).scale(1.05, 0.9, 1).translate(0.06, -0.06, 0.3),
+    new T.Color('#ff8fa3'),
+  ]);
+  return stained(pieces);
 }
 
 /** A claw, open to the front. `k`: how big. */
