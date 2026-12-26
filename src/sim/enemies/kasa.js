@@ -18,7 +18,7 @@ const HOP = { speed: 6.4, beat: 0.5 };
 const WHIRL = { for: 1.45, every: 0.13, turn: 2.6, speed: 7.2 };
 const RIDE = { tell: 0.48, speed: 14, for: 1.8 };
 const OUT = { blade: 2.7, handle: 4.2 }; // seconds inside out: in the open, and in the narrow end
-const HANDLE = -5.5; // left of this is the narrow end
+const HANDLE = -4.6; // left of this is the narrow end
 const HEAD_ON = 0.72; // how squarely it must meet a wall to be stopped by it
 const REST = [0.45, 0.9];
 const LEAP = 1.5; // it comes down slowly, as umbrellas do
@@ -39,6 +39,7 @@ export const kasa = {
     f.flung = 0; // drops thrown in this whirl
     f.start = 0; // where its curls began
     f.rides = 0; // still to come
+    f.stuck = OUT.blade; // seconds it will be inside out
     f.lost = false;
     f.turn = 1;
     f.wait = 1.6;
@@ -131,7 +132,7 @@ export const kasa = {
       // Inside out.
       go(f, 0, 0, 0.035);
       f.wind = 0;
-      if (f.modeT < (narrow(f) ? OUT.handle : OUT.blade)) return;
+      if (f.modeT < f.stuck) return;
       shut(W, f);
     }
   },
@@ -156,8 +157,6 @@ export const kasa = {
   },
 };
 
-const narrow = f => f.x < HANDLE;
-
 function rain(W, f) {
   const arms = f.hp === 1 ? 3 : 2;
   for (let i = 0; i < arms; i++) {
@@ -173,6 +172,7 @@ function rain(W, f) {
 function flip(W, f) {
   f.vx = -Math.cos(f.face) * 2.5;
   f.vz = -Math.sin(f.face) * 2.5;
+  f.stuck = f.x < HANDLE ? OUT.handle : OUT.blade;
   become(f, 'flipped');
   W.events.push({ type: 'kasaFlip', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }

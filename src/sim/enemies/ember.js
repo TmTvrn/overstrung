@@ -9,6 +9,7 @@ import { nearestOnString } from '../strings/wire.js';
 import { DT, TUNE } from '../tuning.js';
 
 export const GLOW = 6.5; // seconds one lasts
+export const ROLL = 1.9; // how soon it rolls to a stop: thrown so many times faster than the distance, it gets there
 const SINGE = 0.42; // of a wire's life, a second
 const NEAR = 0.45; // from a wire, to be against it
 const PICK = 0.75; // and to be swept up by one you hold
@@ -22,7 +23,7 @@ export function dropEmber(W, f, x, z, dir, speed) {
 AMMO.ember = {
   lie(W, q) {
     const p = W.player;
-    const slow = Math.exp(-3.2 * DT);
+    const slow = Math.exp(-ROLL * DT);
     q.vx *= slow;
     q.vz *= slow;
     q.x += q.vx * DT;

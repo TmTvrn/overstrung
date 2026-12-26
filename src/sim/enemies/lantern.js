@@ -5,10 +5,11 @@ import { sees } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { DT } from '../tuning.js';
 import { TELL, become, face, go, mayStrike } from './behaviour.js';
-import { dropEmber } from './ember.js';
+import { ROLL, dropEmber } from './ember.js';
 
 const FLOAT = 3.3; // units a second
 const LOW = { for: 2.9, speed: 1.7, embers: 4, every: 0.5 }; // near the floor
+const TOSS = [-0.7, 0.7, -0.25, 0]; // which way from you each goes: the last is for you
 const RISE = 0.7;
 const NEAR = [3, 7.5]; // it comes down this far from you
 const REST = [0.9, 1.8];
@@ -64,8 +65,15 @@ export const lantern = {
       face(f, at, 2);
       go(f, at + f.turn * 1.5, LOW.speed, 0.05);
       if (f.shed < LOW.embers && f.modeT > 0.35 + f.shed * LOW.every) {
-        const a = at + (f.shed - 1.5) * 0.6;
-        dropEmber(W, f, f.x + Math.cos(a) * 0.6, f.z + Math.sin(a) * 0.6, a, 7.5 * W.rules.shot);
+        const a = at + TOSS[f.shed];
+        dropEmber(
+          W,
+          f,
+          f.x + Math.cos(a) * 0.6,
+          f.z + Math.sin(a) * 0.6,
+          a,
+          Math.max(3.5, Math.min(d, 8) * ROLL) * W.rules.shot ** 0.5,
+        );
         f.shed++;
         W.events.push({ type: 'emberDrop', enemy: f.id, x: f.x, z: f.z, dir: a });
       }

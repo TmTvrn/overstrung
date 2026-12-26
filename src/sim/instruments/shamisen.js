@@ -63,7 +63,7 @@ export const shamisen = {
       name: 'Dress Rehearsal',
       groups: [
         ['top', 'top', 'top'],
-        ['lantern', 'fan', 'thimble', 'thimble'],
+        ['lantern', 'fan', 'thimble'],
         ['lantern', 'fan', 'bobbin'],
       ],
     },
