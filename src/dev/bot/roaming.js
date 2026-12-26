@@ -7,7 +7,7 @@ import { nearestOnString, stringOf } from '../../sim/strings/wire.js';
 import { dash, push } from './moves.js';
 import { value } from './perception.js';
 import { soundRun } from '../../shared/shelter.js';
-import { clear, findBox, shuts } from './planning.js';
+import { clear, findBox, shutsNow } from './planning.js';
 
 /** Writes what it wants into G (gx, gz, look, fire, dash). */
 export function decideRoaming(E, M, G) {
@@ -207,7 +207,7 @@ function boxing(E, M, G, fire) {
     }
     G.look = b.aim;
     const free = !W.strings.some(s => s.mode === 'set' && nearestOnString(p.x, p.z, s).d < TUNE.grab);
-    if (!M.fire && M.rest <= 0 && p.stagger <= 0 && free && shuts(W, p.x, p.z, M.aim) && clear(W, p.x, p.z, M.aim)) {
+    if (!M.fire && M.rest <= 0 && p.stagger <= 0 && free && shutsNow(W, M.aim) && clear(W, p.x, p.z, M.aim)) {
       fire = true;
       M.plan = 'corner';
       M.box = null;

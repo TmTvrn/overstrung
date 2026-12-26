@@ -71,9 +71,9 @@ function crossed(poly, x, z, c, s) {
 }
 
 /** What is left of `poly` beyond a string laid through (x,z), rim to rim, on the side (c,s) points to. (x,z) is somewhere on the floor. Writes
-    pocket.poly and pocket.area, and pocket.cut: whether the string gets here at all. If it doesn't, all of `poly` is left. */
-export function cutBeyond(poly, x, z, c, s, pocket) {
-  const whole = polygonArea(poly);
+    pocket.poly and pocket.area, and pocket.cut: whether the string gets here at all. If it doesn't, all of `poly` is left.
+    `whole`: its area, if you have it. */
+export function cutBeyond(poly, x, z, c, s, pocket, whole = polygonArea(poly)) {
   pocket.cut = crossed(poly, x, z, c, s);
   if (pocket.cut) {
     const from = IN.up ? IN : OUT;
