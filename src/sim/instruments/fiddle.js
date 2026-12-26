@@ -29,7 +29,7 @@ export const fiddle = {
 
     // Scroll
     { name: 'Thin Ice', groups: [['marble'], ['fan', 'thimble'], ['marble', 'fork']] },
-    { name: 'Curling', territory: true, groups: marbles(3, 4, 5) },
+    { name: 'Curling', territory: true, groups: marbles(2, 3, 4) },
     {
       name: 'Dusk',
       groups: [

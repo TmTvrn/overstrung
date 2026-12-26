@@ -1,6 +1,6 @@
 // On the dividing floor a tap leaves a wall. Look for a cut that gives up
 // the least occupied ground, allowing time to walk over and turn to face it.
-import { depthInside, toRim } from '../../shared/arena.js';
+import { FLOOR, depthInside, toRim } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { TUNE } from '../../sim/tuning.js';
@@ -9,15 +9,23 @@ import { clear } from './planning.js';
 
 const pocket = createPocket();
 
+/** Round the scroll, what lies in line with a wire is not always what it goes through. */
+function through(poly, x, z, dx, dz, ahead, behind) {
+  for (let d = 0.4 - behind; d < ahead; d += 0.8) if (insidePolygon(x + dx * d, z + dz * d, poly)) return true;
+  return false;
+}
 // Count fresh wood only. If all the good edges are blocked, split a
 // crowd in two: the next cut can trim both occupied spaces at once.
 function gain(cells, x, z, angle) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const flight = Math.max(toRim(x, z, -s, c), toRim(x, z, s, -c)) / TUNE.fence;
+  const ahead = toRim(x, z, -s, c);
+  const behind = toRim(x, z, s, -c);
+  const flight = Math.max(ahead, behind) / TUNE.fence;
   let area = 0;
   let split = false;
   for (const cell of cells) {
+    if (FLOOR.hook && !through(cell.poly, x, z, -s, c, ahead, behind)) continue;
     let left = false;
     let right = false;
     for (const f of cell.balls) {
