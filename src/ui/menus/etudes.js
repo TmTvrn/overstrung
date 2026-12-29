@@ -145,7 +145,6 @@ export class EtudeDone {
   }
   build(paper) {
     const { ui, id, stars, before, fresh, came } = this;
-    const { records } = ui;
     const words = PIECES[id];
     createElement('h2', 'ov-head', paper, words.name);
     const row = createElement('div', 'ov-given', paper);

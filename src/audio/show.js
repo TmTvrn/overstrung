@@ -50,7 +50,6 @@ export class Show {
     audio.mixer.dip(0.6, 1.2);
   }
   sting({ kind, x, z }) {
-    const { audio } = this;
     const { from, steps, gap } = STINGS[kind];
     const root = above(from - 1, 1);
     // The last of them is a chord, and it is let ring.

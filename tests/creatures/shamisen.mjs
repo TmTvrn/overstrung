@@ -54,7 +54,7 @@ const UP = 0; // the way you face to string a wire up and down the page
   assert.equal(f.hp, 2);
 }
 {
-  const { W, f } = floor(DRUM, 'top', 0, 0, { rev: 0.4 }, [10, 4]);
+  const { W } = floor(DRUM, 'top', 0, 0, { rev: 0.4 }, [10, 4]);
   const seen = count(W, 60 * 6);
   assert(seen.topNap >= 1, 'left alone it goes to sleep');
 }
@@ -85,7 +85,7 @@ const UP = 0; // the way you face to string a wire up and down the page
   assert(count(W, 90).vault === 1);
 }
 {
-  const { W, f } = floor(DRUM, 'daruma', -5, 0, { mode: 'aim', modeT: 0, face: 0 }, [7, 0]);
+  const { W } = floor(DRUM, 'daruma', -5, 0, { mode: 'aim', modeT: 0, face: 0 }, [7, 0]);
   lay(W, 0, 0, UP);
   let trip = null;
   run(W, 240, e => (trip = e.type === 'darumaDown' ? e : trip));
@@ -167,7 +167,7 @@ for (const [x, wire, long] of [
 
 // The Lion. It bites the wire in its way, and loses the tug of war to whoever holds on.
 {
-  const { W, f } = floor(PATH + 3, 'lion', -4, 3, { mode: 'lunge', modeT: 0, face: 0 }, [8, 3]);
+  const { W } = floor(PATH + 3, 'lion', -4, 3, { mode: 'lunge', modeT: 0, face: 0 }, [8, 3]);
   lay(W, 1, 3, UP);
   const seen = count(W, 30);
   assert.equal(seen.lionBite, 1);

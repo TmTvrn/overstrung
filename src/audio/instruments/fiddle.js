@@ -460,7 +460,7 @@ export const fiddle = {
     },
     /** It ticks. It would be worse if it didn't. */
     cuckoo(a, f, was) {
-      const { mode, wind, x, z } = f;
+      const { mode, x, z } = f;
       if (mode !== 'farewell' && mode !== 'spent' && mode !== 'midnight' && a.apart('cuckootick', 0.5)) {
         a.tock = !a.tock;
         a.one(a.tock ? 'tick' : 'tock', { vol: 0.2, rate: 0.8, x, z, rank: 1 });
