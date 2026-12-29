@@ -1,11 +1,10 @@
 """Things more than one place abroad is dressed with. Built like room.py: game units, Blender axes (x, -z, y)."""
-import math, random
-import room_tools
+import modelling
 import room as B
 from room_tools import *
 from shapely.geometry import Point, Polygon, box
 
-def fine(): return room_tools.LOD == 1
+def fine(): return modelling.LOD == 1
 
 def raw(name, verts, faces, mat, parent=None):
     """Many small pieces as one mesh: far quicker than one object each."""
@@ -69,8 +68,3 @@ def tufts(name, poly, count, tall, mat, seed=1, wide=0.05, lean=0.5, floor=0.0, 
         n += 1; a = rnd.uniform(0, math.tau); g = noise.noise(Vector((x * 0.5, y * 0.5, seed))) * 3; dx, dy = math.cos(g) * lean * tall + rnd.uniform(-0.3, 0.3) * tall, math.sin(g) * lean * tall + rnd.uniform(-0.3, 0.3) * tall; h = tall * rnd.uniform(0.6, 1.1); wx, wy = math.cos(a) * wide, math.sin(a) * wide; k = len(V)
         V += [(x - wx, y - wy, floor), (x + wx, y + wy, floor), (x + dx * 0.4 - wx * 0.9, y + dy * 0.4 - wy * 0.9, floor + h * 0.7), (x + dx * 0.4 + wx * 0.9, y + dy * 0.4 + wy * 0.9, floor + h * 0.7), (x + dx, y + dy, floor + h)]; F += [(k, k + 1, k + 3, k + 2), (k + 2, k + 3, k + 4)]
     return raw(name, V, F, mat)
-
-def strings(pts, r, mat, seg=12):
-    for a, b in pts: tube('string', [a, b], r, seg, mat)
-def scallop(x): return abs(math.sin(x))
-def mingle(m, name='hue', a=(1, 1, 1), b=(1, 1, 1)): return m.mix(m.add('ShaderNodeNewGeometry').outputs['Random Per Island'], a, b)

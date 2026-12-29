@@ -1,13 +1,12 @@
 """The place: inside an old concert grand. Built in game units, Blender axes (x, -z, y). Imported by photograph_room.py."""
-import os, sys, re, math, random
+import json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import room_tools
+import modelling
 from room_tools import *
 from shapely.geometry import Polygon, Point, LineString, box
 from shapely import affinity
 
-HERE = os.path.dirname(os.path.abspath(__file__)); FONTS = os.path.join(HERE, '..', '..', 'assets')
-import json, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
 ARENA_JS = os.path.join(HERE, '..', 'src', 'shared', 'arena.js'); src = open(ARENA_JS).read()
 nums = lambda s: [float(x) for x in re.findall(r'-?\d+\.?\d*', s)]
 _all = json.loads(subprocess.run(['node', '--input-type=module', '-e', 'const a = await import(process.argv[1]); console.log(JSON.stringify({ floors: Object.fromEntries(Object.entries(a.FLOORS).map(([k, f]) => [k, f.outline])), sharps: a.SHARPS, key: a.KEY }))', 'file://' + os.path.abspath(ARENA_JS)], capture_output=True, text=True, check=True).stdout)
@@ -24,7 +23,7 @@ def outline(area='soundboard'):
     i = ARENA.index((12, 1.4)); j = ARENA.index((2.2, -7)); mid = [(p.x, p.y) for p in catmull([(x, z, 0) for x, z in ARENA[i:j + 1]], 10 * (1 / LODF()))]
     pts = [*ARENA[:i], *mid, *ARENA[j + 1:]]
     return Polygon([(x, -z) for x, z in pts])
-def LODF(): return room_tools.LOD
+def LODF(): return modelling.LOD
 OUT = None
 
 def walk(ring, step):
@@ -37,7 +36,7 @@ def walk(ring, step):
 
 def sweep(name, prof, mat, step=0.12, wob=0.0, seed=0):
     """Run a (distance outside the outline, height) section round the arena."""
-    W = walk(OUT.buffer(0.25, quad_segs=6).buffer(-0.25, quad_segs=6).exterior.coords, step / room_tools.LOD); bm = bmesh.new(); rows = []
+    W = walk(OUT.buffer(0.25, quad_segs=6).buffer(-0.25, quad_segs=6).exterior.coords, step / modelling.LOD); bm = bmesh.new(); rows = []
     for k, (d, h) in enumerate(prof):
         row = []
         for p, n in W:
@@ -50,16 +49,16 @@ def sweep(name, prof, mat, step=0.12, wob=0.0, seed=0):
 
 def slab(name, poly, lo, hi, mat, bevel=0.06, res=3):
     """A flat casting with any holes, edges eased."""
-    c = bpy.data.curves.new(name, 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = (hi - lo) / 2 - bevel; c.bevel_depth = bevel; c.bevel_resolution = 1 if room_tools.LOD < 1 else res; c.offset = -bevel
+    c = bpy.data.curves.new(name, 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = (hi - lo) / 2 - bevel; c.bevel_depth = bevel; c.bevel_resolution = 1 if modelling.LOD < 1 else res; c.offset = -bevel
     for p in ([poly] if poly.geom_type == 'Polygon' else poly.geoms):
-        if room_tools.LOD < 1: p = p.simplify(0.05)
+        if modelling.LOD < 1: p = p.simplify(0.05)
         for r in (p.exterior, *p.interiors):
             s = c.splines.new('POLY'); q = list(r.coords)[:-1]; s.points.add(len(q) - 1); s.use_cyclic_u = True
             for a, (x, y) in zip(s.points, q): a.co = (x, y, 0, 1)
     o = link(bpy.data.objects.new(name, c)); o.location.z = (lo + hi) / 2; c.materials.append(mat); return o
 
 def text(s, size, at, turn, mat, depth=0.05, font=None, tilt=None, align='CENTER'):
-    if room_tools.LOD < 1: return
+    if modelling.LOD < 1: return
     c = bpy.data.curves.new('text', 'FONT'); c.body = s; c.size = size; c.extrude = depth; c.bevel_depth = min(0.02, depth * 0.4); c.bevel_resolution = 1; c.align_x = align
     if font: c.font = font
     o = link(bpy.data.objects.new('text', c)); o.location = at; o.rotation_euler[2] = turn; c.materials.append(mat); return o
@@ -142,7 +141,7 @@ def pencil():
 
 def nap(mat, rnd):
     """The strip of crimson felt under the iron lip: sagging, fuzzy, and eaten right through in three places."""
-    W = walk(OUT.buffer(0.25, quad_segs=6).buffer(-0.25, quad_segs=6).exterior.coords, 0.05 / room_tools.LOD ** 2); bm = bmesh.new(); eaten = [(-6.4, 7.0, 0.75), (9.35, 3.95, 0.6), (-12.0, -2.6, 0.55), (4.6, -7.0, 0.45)]
+    W = walk(OUT.buffer(0.25, quad_segs=6).buffer(-0.25, quad_segs=6).exterior.coords, 0.05 / modelling.LOD ** 2); bm = bmesh.new(); eaten = [(-6.4, 7.0, 0.75), (9.35, 3.95, 0.6), (-12.0, -2.6, 0.55), (4.6, -7.0, 0.45)]
     prof = [(0.0, -0.03), (-0.01, 0.10), (0.02, 0.22), (0.09, 0.31), (0.20, 0.35), (0.32, 0.34), (0.46, 0.28), (0.52, 0.0)]; rows = []
     def keep(p, k):
         g = 1.0
@@ -157,7 +156,7 @@ def nap(mat, rnd):
     for a, b in zip(rows, rows[1:]):
         for i in range(len(W)): j = (i + 1) % len(W); bm.faces.new((a[i], a[j], b[j], b[i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); from_bm('felt', bm, mat)
-    if room_tools.LOD < 1: return
+    if modelling.LOD < 1: return
     # Loose fibres standing off it, so the edge is soft against the light.
     c = bpy.data.curves.new('fibres', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = 0.0048; c.bevel_resolution = 0
     for _ in range(30000):
@@ -178,23 +177,23 @@ def wire(name, a, b, r, mat, seg=14):
     a, b = Vector(a), Vector(b); L = (b - a).length; o = tube(name, [(0, 0, 0), (L, 0, 0)], r, seg, mat); o.location = a; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (b - a).to_track_quat('X', 'Z'); return o
 
 def coil(at, r, turns, wr, mat, tail=None, seed=0):
-    n = int(turns * (18 if room_tools.LOD == 1 else 7)); rnd = random.Random(seed); ph = rnd.uniform(0, 6)
+    n = int(turns * (18 if modelling.LOD == 1 else 7)); rnd = random.Random(seed); ph = rnd.uniform(0, 6)
     P = [(at[0] + math.cos(ph + math.tau * turns * i / n) * r, at[1] + math.sin(ph + math.tau * turns * i / n) * r, at[2] + i / n * turns * wr * 2.15) for i in range(n + 1)]
     if tail: a = ph + math.tau * turns; d = Vector((-math.sin(a), math.cos(a))); P += [(P[-1][0] + d.x * tail * k + math.cos(a) * -0.10 * k * k * tail, P[-1][1] + d.y * tail * k + math.sin(a) * -0.10 * k * k * tail, P[-1][2] + 0.25 * tail * k * k) for k in (0.3, 0.6, 1.0)]
-    return tube('coil', P, wr, 8 if room_tools.LOD == 1 else 3, mat)
+    return tube('coil', P, wr, 8 if modelling.LOD == 1 else 3, mat)
 
 def pin(at, h, r, mat, turn=0.0, lean=(0, 0)):
     """A tuning pin: round shank, squared and tapered head."""
     e = empty('pin', at); e.rotation_euler = (lean[0], lean[1], turn); lathe('shank', [(0, -0.2), (r, -0.2), (r, h * 0.66), (r * 0.94, h * 0.70), (0, h * 0.70)], 20, mat, e)
     bm = bmesh.new(); bmesh.ops.create_cone(bm, segments=4, radius1=r * 1.18, radius2=r * 0.92, depth=h * 0.36, cap_ends=True)
-    if room_tools.LOD == 1: bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.025, segments=2, affect='EDGES')
+    if modelling.LOD == 1: bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.025, segments=2, affect='EDGES')
     o = from_bm('head', bm, mat, e); o.location.z = h * 0.86; o.rotation_euler[2] = math.pi / 4
-    for p in o.data.polygons: p.use_smooth = room_tools.LOD == 1
+    for p in o.data.polygons: p.use_smooth = modelling.LOD == 1
     return e
 
 def build(lod=1.0):
     global OUT
-    room_tools.LOD = lod; OUT = outline(); rnd = random.Random(7); hi = lod == 1
+    modelling.LOD = lod; OUT = outline(); rnd = random.Random(7); hi = lod == 1
     CA = metal('castletters', (0.86, 0.55, 0.19), 0.24, 0.3)
     SP, AU, FE, LA, WO, PA, PE = spruce(), gilt(), felt(), lacquer(), wound(), paper(), pencil()
     ST = metal('steel', (0.46, 0.45, 0.44), 0.26, 0.15, 0.18); BL = metal('blued', (0.075, 0.095, 0.155), 0.22, 0.12, 0.10); BR = metal('brass', (0.74, 0.47, 0.17), 0.22, 0.12); MA = wood('maple', (0.20, 0.095, 0.036), (0.42, 0.23, 0.098), 0.8, 0.5); WN = wood('walnut', (0.035, 0.014, 0.008), (0.14, 0.055, 0.026), 0.9, 0.22)

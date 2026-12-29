@@ -77,9 +77,9 @@ def drum():
     # A branch of it over the far corner, and a stone lantern lit early.
     BK = wood('bark', (0.030, 0.018, 0.012), (0.085, 0.055, 0.036), 2, 0.9, 0); q = random.Random(5)
     for a in range(5):
-        P = [(-23, 14 - a * 0.7, 4.8), (-19.5 + a * 0.8, 12.2 - a * 0.5, 4.6 + 0.2 * a), (-16.0 + a * 1.4, 11.0 - a * 0.2, 4.2), (-13.2 + a * 1.5, 11.2 - a * 0.3, 3.6)]; tube('branch', catmull(P, 6), [0.24 - 0.2 * k / 18 for k in range(19)] if room_tools.LOD == 1 else 0.12, 8, BK)
+        P = [(-23, 14 - a * 0.7, 4.8), (-19.5 + a * 0.8, 12.2 - a * 0.5, 4.6 + 0.2 * a), (-16.0 + a * 1.4, 11.0 - a * 0.2, 4.2), (-13.2 + a * 1.5, 11.2 - a * 0.3, 3.6)]; tube('branch', catmull(P, 6), [0.24 - 0.2 * k / 18 for k in range(19)] if modelling.LOD == 1 else 0.12, 8, BK)
         for k in range(15 if fine() else 5): t = q.uniform(0.25, 1) * 3; i = min(2, int(t)); p = Vector(P[i]).lerp(Vector(P[i + 1]), t - i); maple(p + Vector((q.uniform(-0.9, 0.9), q.uniform(-0.8, 0.6), q.uniform(-0.3, 0.2))), q.uniform(0.6, 0.95), LE[q.randrange(4)], q.uniform(0, 6), (q.uniform(-0.6, 0.6), q.uniform(-0.6, 0.6)))
-    L = empty('lantern', (16.4, 11.3, -1.8)); lathe('foot', [(0.0, 0), (1.3, 0), (1.3, 0.4), (0.7, 0.9), (0.6, 2.0), (1.1, 2.4), (1.2, 2.7), (0, 2.7)], 8 if room_tools.LOD < 1 else 48, ST, L); block('house', (1.7, 1.7, 1.3), (0, 0, 3.35), 0.1, ST, L); block('glow', (1.0, 1.76, 0.8), (0, 0, 3.35), 0.05, paperlight('glow', (1.0, 0.55, 0.18), 9), L); lathe('hat', [(0, 5.3), (0.25, 5.2), (0.3, 4.9), (0.9, 4.5), (2.0, 4.15), (2.1, 3.95), (0, 3.95)], 48, ST, L)
+    L = empty('lantern', (16.4, 11.3, -1.8)); lathe('foot', [(0.0, 0), (1.3, 0), (1.3, 0.4), (0.7, 0.9), (0.6, 2.0), (1.1, 2.4), (1.2, 2.7), (0, 2.7)], 8 if modelling.LOD < 1 else 48, ST, L); block('house', (1.7, 1.7, 1.3), (0, 0, 3.35), 0.1, ST, L); block('glow', (1.0, 1.76, 0.8), (0, 0, 3.35), 0.05, paperlight('glow', (1.0, 0.55, 0.18), 9), L); lathe('hat', [(0, 5.3), (0.25, 5.2), (0.3, 4.9), (0.9, 4.5), (2.0, 4.15), (2.1, 3.95), (0, 3.95)], 48, ST, L)
 
 # --- Plectrum: on the mats ----------------------------------------------------------------------
 def ivory(name='horn', warm=1.0):

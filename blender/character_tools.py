@@ -1,151 +1,19 @@
-"""Modelling helpers and materials for the cast. Blender side: Z up, everybody faces -Y (glTF +Z), 1 unit is about a centimetre.
-Geometry helpers and the Nodes class come from the owner's Bomberman kitchen (kitchen/blender/kit.py)."""
+"""What the cast is made of. Everybody faces -Y (glTF +Z), and 1 unit is about a centimetre. The shapes and the shader sugar are in
+modelling.py."""
+import modelling
+from mathutils import Matrix
+from modelling import *
 
-import bpy, bmesh, math, random
-from mathutils import Vector, Matrix, noise
-
-#: 1 for stills. The baked, real-time cast uses fewer facets and lets the normal map do the rest.
-LOD = 1.0
-def facets(n, least=8): return max(least, int(round(n * LOD / 2)) * 2)
-
-def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    s = bpy.context.scene
-    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'
-    s.view_settings.view_transform = 'AgX'
-    return s
-
-def link(o, parent=None):
-    bpy.context.scene.collection.objects.link(o)
-    if parent: o.parent = parent
-    return o
-
-def empty(name, at=(0, 0, 0), parent=None):
-    o = bpy.data.objects.new(name, None); o.location = at
-    return link(o, parent)
-
-def smooth(o, angle=50):
-    for p in o.data.polygons: p.use_smooth = True
-    o.data.set_sharp_from_angle(angle=math.radians(angle))
+def sharpened(o, angle=50):
+    """Hard edges stay hard, and every point remembers where it was in its own part, before joining: the paint goes by that."""
+    me = o.data; co = [0.0] * (3 * len(me.vertices)); me.vertices.foreach_get('co', co); me.attributes.new('loc', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', co)
+    smooth(o); me.set_sharp_from_angle(angle=math.radians(angle))
     m = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); m.keep_sharp = True
     return o
+modelling.finish = sharpened
 
-def from_bm(name, bm, mat=None, parent=None, sharp=None):
-    me = bpy.data.meshes.new(name); bm.normal_update(); bm.to_mesh(me); bm.free()
-    co = [0.0] * (3 * len(me.vertices)); me.vertices.foreach_get('co', co); me.attributes.new('loc', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', co)
-    o = link(bpy.data.objects.new(name, me), parent)
-    if mat: me.materials.append(mat)
-    return smooth(o)
-
-def catmull(pts, n):
-    """Round off a polyline: n points per span."""
-    out = []; P = [Vector(p) for p in pts]; n = max(2, round(n * LOD))
-    for i in range(len(P) - 1):
-        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
-        for k in range(n):
-            t = k / n
-            out.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return out + [P[-1]]
-
-def lathe(name, profile, seg=96, mat=None, parent=None, dent=0.0, seed=0, close=False):
-    """Spin (radius, height) points round Z. `dent` knocks it about a bit, as a life in a kitchen would."""
-    bm = bmesh.new(); rings = []; seg = facets(seg, 12)
-    for r, z in profile:
-        if r < 1e-5: rings.append([bm.verts.new((0, 0, z))]); continue
-        ring = []
-        for i in range(seg):
-            a = math.tau * i / seg; v = Vector((math.cos(a) * r, math.sin(a) * r, z))
-            if dent:
-                q = noise.noise(v * 2.6 + Vector((seed, 0, 0))) + 0.5 * noise.noise(v * 6 + Vector((0, seed, 0)))
-                v.x += math.cos(a) * q * dent; v.y += math.sin(a) * q * dent
-            ring.append(bm.verts.new(v))
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        if len(a) == 1 and len(b) == 1: continue
-        for i in range(seg):
-            j = (i + 1) % seg
-            if len(a) == 1: bm.faces.new((a[0], b[j], b[i]))
-            elif len(b) == 1: bm.faces.new((a[i], a[j], b[0]))
-            else: bm.faces.new((a[i], a[j], b[j], b[i]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return from_bm(name, bm, mat, parent)
-
-def tube(name, pts, radii, seg=24, mat=None, parent=None, caps=True):
-    """A pipe of changing width along a path."""
-    P = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []; up = Vector((1, 0, 0)); seg = facets(seg, 6)
-    for i, p in enumerate(P):
-        d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-        if abs(d.dot(up)) > 0.95: up = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, 1, 0))
-        n = (up - d * up.dot(d)).normalized(); b = d.cross(n); up = n
-        r = radii[i] if hasattr(radii, '__len__') else radii
-        rings.append([bm.verts.new(p + n * math.cos(math.tau * k / seg) * r + b * math.sin(math.tau * k / seg) * r) for k in range(seg)])
-    for a, b in zip(rings, rings[1:]):
-        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
-    if caps: bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return from_bm(name, bm, mat, parent)
-
-def ball(name, r, at=(0, 0, 0), scale=(1, 1, 1), mat=None, parent=None, sub=4):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=max(1, sub), radius=r)
-    for v in bm.verts: v.co = Vector((v.co.x * scale[0], v.co.y * scale[1], v.co.z * scale[2]))
-    o = from_bm(name, bm, mat, parent); o.location = at
-    return o
-
-def block(name, size, at=(0, 0, 0), bevel=0.01, mat=None, parent=None, seg=3, wobble=0.0, seed=0):
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
-    rnd = random.Random(seed)
-    for v in bm.verts: v.co = Vector((v.co.x * size[0] + rnd.uniform(-1, 1) * wobble, v.co.y * size[1] + rnd.uniform(-1, 1) * wobble, v.co.z * size[2] + rnd.uniform(-1, 1) * wobble))
-    if bevel: bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=seg, profile=0.6, affect='EDGES')
-    o = from_bm(name, bm, mat, parent); o.location = at
-    return o
-
-# --- Materials ----------------------------------------------------------------------------------
-
-class Nodes:
-    """Just enough sugar to write a shader on one screen."""
-    def __init__(self, name):
-        self.mat = bpy.data.materials.new(name); self.mat.use_nodes = True
-        self.t = self.mat.node_tree; self.t.nodes.clear()
-        self.out = self.t.nodes.new('ShaderNodeOutputMaterial'); self.b = self.t.nodes.new('ShaderNodeBsdfPrincipled')
-        self.t.links.new(self.b.outputs[0], self.out.inputs[0])
-        self.obj = self.add('ShaderNodeAttribute', attribute_name='loc').outputs['Vector']  # where the point was in its own part, before joining
-    def add(self, kind, **kw):
-        n = self.t.nodes.new(kind)
-        for k, v in kw.items(): setattr(n, k, v)
-        return n
-    def put(self, socket, v):
-        if isinstance(v, bpy.types.NodeSocket): self.t.links.new(v, socket)
-        elif isinstance(v, (tuple, list)) and len(v) == 3 and socket.type == 'RGBA': socket.default_value = (*v, 1)
-        elif socket.type == 'RGBA': socket.default_value = (v, v, v, 1)
-        else: socket.default_value = v
-    def set(self, **kw):
-        for k, v in kw.items(): self.put(self.b.inputs[k.replace('_', ' ')], v)
-        return self
-    def map(self, scale=(1, 1, 1), rot=(0, 0, 0), at=(0, 0, 0), src=None):
-        n = self.add('ShaderNodeMapping'); self.put(n.inputs['Vector'], src or self.obj)
-        n.inputs['Scale'].default_value = scale; n.inputs['Rotation'].default_value = rot; n.inputs['Location'].default_value = at
-        return n.outputs[0]
-    def noise(self, scale=5, detail=6, rough=0.55, dist=0.0, vec=None):
-        n = self.add('ShaderNodeTexNoise'); self.put(n.inputs['Vector'], vec or self.obj)
-        n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail; n.inputs['Roughness'].default_value = rough; n.inputs['Distortion'].default_value = dist
-        return n.outputs[0]
-    def cells(self, scale=5, vec=None, feature='F1', out='Distance', rand=1.0):
-        n = self.add('ShaderNodeTexVoronoi', feature=feature); self.put(n.inputs['Vector'], vec or self.obj); n.inputs['Scale'].default_value = scale; n.inputs['Randomness'].default_value = rand
-        return n.outputs[out]
-    def ramp(self, v, lo, hi, a=0.0, b=1.0):
-        n = self.add('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP'); self.put(n.inputs[0], v)
-        for i, x in enumerate((lo, hi, a, b)): self.put(n.inputs[i + 1], x)
-        return n.outputs[0]
-    def math(self, op, a, b=0.0):
-        n = self.add('ShaderNodeMath', operation=op, use_clamp=False); self.put(n.inputs[0], a); self.put(n.inputs[1], b)
-        return n.outputs[0]
-    def mix(self, f, a, b):
-        n = self.add('ShaderNodeMix', data_type='RGBA'); self.put(n.inputs[0], f); self.put(n.inputs[6], a); self.put(n.inputs[7], b)
-        return n.outputs[2]
-    def bump(self, h, strength=0.3, dist=0.01, prev=None):
-        n = self.add('ShaderNodeBump'); n.inputs['Strength'].default_value = strength; n.inputs['Distance'].default_value = dist; self.put(n.inputs['Height'], h)
-        if prev: self.put(n.inputs['Normal'], prev)
-        return n.outputs[0]
+class Nodes(Nodes):
+    def where(self): return self.add('ShaderNodeAttribute', attribute_name='loc').outputs['Vector']
     def edge(self, dist=0.05):
         """1 on outer edges, 0 on flats. Looks inward for the far side, so it doesn't care how fine the mesh is."""
         n = self.add('ShaderNodeAmbientOcclusion', samples=8, inside=True, only_local=True); n.inputs['Distance'].default_value = dist
@@ -153,17 +21,12 @@ class Nodes:
     def worn(self, dist=0.05, scale=6, amount=0.5):
         """Edges, but broken up the way hands and knocks break them up."""
         return self.ramp(self.math('ADD', self.edge(dist), self.math('MULTIPLY', self.noise(scale, 5, 0.65), 1.2)), 1.45 - amount, 1.65 - amount)
-    def crease(self, dist=0.08):
-        n = self.add('ShaderNodeAmbientOcclusion', samples=8); n.inputs['Distance'].default_value = dist
-        return n.outputs['AO']
     def xyz(self, vec=None):
         s = self.add('ShaderNodeSeparateXYZ'); self.put(s.inputs[0], vec or self.obj); return s.outputs
     def image(self, path, vec, data=True):
         n = self.add('ShaderNodeTexImage', extension='CLIP'); n.image = bpy.data.images.load(path, check_existing=True)
         if data: n.image.colorspace_settings.name = 'Non-Color'
         self.put(n.inputs[0], vec); return n.outputs[0]
-    def height(self):
-        s = self.add('ShaderNodeSeparateXYZ'); self.put(s.inputs[0], self.obj); return s.outputs[2]
 
 def tint(c, k): return tuple(min(1, x * k) for x in c)
 
@@ -181,7 +44,7 @@ def metal(name, color, rough=0.3, dirt=(0.05, 0.03, 0.02), grime=0.85, wear=0.5,
     if brush: n = m.bump(m.noise(5, 3, 0.7, 0, m.map(brush)), 0.2, 0.01, n)
     m.set(Base_Color=base, Metallic=m.math('SUBTRACT', 1.0, m.math('MULTIPLY', dirty, 0.75)), Roughness=m.mix(dirty, m.mix(worn, r, rough * 0.7), 0.8), Normal=n)
     return m
-BRASS, COPPER, STEEL, BLUED, SILVER = (0.83, 0.55, 0.20), (0.93, 0.42, 0.20), (0.60, 0.59, 0.57), (0.13, 0.17, 0.27), (0.84, 0.81, 0.75)
+BRASS, COPPER, STEEL, SILVER = (0.83, 0.55, 0.20), (0.93, 0.42, 0.20), (0.60, 0.59, 0.57), (0.84, 0.81, 0.75)
 
 def brass(name='brass', **k): return metal(name, BRASS, **{'rough': 0.27, **k}).mat
 def steel(name='steel', **k): return metal(name, STEEL, **{'rough': 0.32, 'dirt': (0.035, 0.022, 0.015), **k}).mat
@@ -257,8 +120,6 @@ def plate(name, pts, t, bevel=0.02, mat=None, parent=None, seg=2, inner=None):
     if bevel: bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=seg, profile=0.6, affect='EDGES', clamp_overlap=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return from_bm(name, bm, mat, parent)
-
-def circle(r, n, at=(0, 0), turn=0.0): return [(at[0] + math.cos(math.tau * i / n + turn) * r, at[1] + math.sin(math.tau * i / n + turn) * r) for i in range(n)]
 
 def gear(name, r, teeth, t, mat, parent, hub=0.2, spokes=5, rim=0.72, bevel=0.012, tooth=0.14):
     """Lies in local x, y with its axle along z, centred on z = 0."""

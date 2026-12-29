@@ -1,5 +1,5 @@
 """The cast: a restorer's tool, and the things lost in the piano. Every function builds one file's worth of parts.
-Empties are the moving parts; bake.py turns each into one mesh whose origin is the pivot."""
+Empties are the moving parts; bake_characters.py turns each into one mesh whose origin is the pivot."""
 import os, sys
 if os.environ.get('CAST_PY'): sys.path.append(os.environ['CAST_PY'])
 from character_tools import *
@@ -11,7 +11,6 @@ def put(o, M):
     return o
 def at(x, y, z): return Matrix.Translation((x, y, z))
 def rot(a, axis): return Matrix.Rotation(math.radians(a), 4, axis)
-def round_off(pts, n=5): return [(max(0, p.x), p.y) for p in catmull([(r, z, 0) for r, z in pts], n)]
 
 # --- The player ------------------------------------------------------------------------------------
 
