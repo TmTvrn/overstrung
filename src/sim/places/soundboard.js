@@ -1,15 +1,17 @@
 // The Lid. A steel castor has come off the leg of the piano, and it is still rolling. It rumbles along behind the rim for a moment, and then it is in: it
 // goes where it was going, off walls and off wire, and bowls over whoever is in the way. When it has slowed down it is the best thing to throw in
 // the whole house. Take it on your wire, or dash into it and kick it.
+import { lands } from '../combat.js';
 import { FLOOR, keepIn, toRim } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { AMMO } from '../ammo.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { createSpot, nearestOnSegment, segmentCrossing } from '../geometry.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { nearestOnString, stringOf } from '../strings/wire.js';
 import { DT, TUNE } from '../tuning.js';
 import { sound, stands, strike, strikeYou } from './bodies.js';
+import { take } from '../shots.js';
 
 const SIZE = 0.62;
 const ROLL = { speed: 9.5, drag: 0.16, rim: 0.86, wire: 0.92 }; // units a second as it comes in; what is lost a second, and what is kept off a wall
@@ -96,11 +98,7 @@ function taken(W, q) {
   if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return false;
   const n = nearestOnString(q.x, q.z, s);
   if (n.d >= q.r + 0.75) return false; // well before it gets to you, standing at it
-  q.lies = false;
-  q.held = s.id;
-  s.loads++;
-  s.amp = Math.max(s.amp, 0.5);
-  W.events.push({ type: 'catch', string: s.id, x: q.x, z: q.z, count: s.loads, ammo: q.ammo });
+  take(W, s, q, q.x, q.z, 0.5);
   return true;
 }
 function offWire(W, q) {
@@ -172,7 +170,7 @@ function meet(W, q) {
     q.volley = { hits: 0, x: q.x, z: q.z };
     q.vx = p.dx * KICK;
     q.vz = p.dz * KICK;
-    W.hitstop = Math.max(W.hitstop, 0.04);
+    lands(W, 0.04);
     W.events.push({
       type: 'placehit',
       place: 'soundboard',

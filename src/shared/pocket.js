@@ -33,12 +33,13 @@ function copy(to, from) {
 }
 function crossed(poly, x, z, c, s) {
   let n = 0;
+  let there = (poly[0][0] - x) * c + (poly[0][1] - z) * s;
   for (let i = 0; i < poly.length; i++) {
-    const v = poly[i];
     const w = poly[i + 1 === poly.length ? 0 : i + 1];
-    const here = (v[0] - x) * c + (v[1] - z) * s;
-    const there = (w[0] - x) * c + (w[1] - z) * s;
+    const here = there;
+    there = (w[0] - x) * c + (w[1] - z) * s;
     if (here > 0 === there > 0) continue;
+    const v = poly[i];
     const t = here / (here - there);
     const o = (CROSSINGS[n++] ||= { i: 0, u: 0.5, x: 0.5, z: 0.5, up: true });
     o.i = i;
@@ -70,9 +71,9 @@ function crossed(poly, x, z, c, s) {
 }
 
 /** What is left of `poly` beyond a string laid through (x,z), rim to rim, on the side (c,s) points to. (x,z) is somewhere on the floor. Writes
-    pocket.poly and pocket.area, and pocket.cut: whether the string gets here at all. If it doesn't, all of `poly` is left. */
-export function cutBeyond(poly, x, z, c, s, pocket) {
-  const whole = polygonArea(poly);
+    pocket.poly and pocket.area, and pocket.cut: whether the string gets here at all. If it doesn't, all of `poly` is left.
+    `whole`: its area, if you have it. */
+export function cutBeyond(poly, x, z, c, s, pocket, whole = polygonArea(poly)) {
   pocket.cut = crossed(poly, x, z, c, s);
   if (pocket.cut) {
     const from = IN.up ? IN : OUT;

@@ -56,6 +56,7 @@ function floor({ outline, iron = [1, 0], title = 4.9, print = false, home = HOME
     landing,
     posts: convex ? [] : posts(outline, edges),
     hook,
+    room: null, // how clear of the walls each square of it is, as far as anybody has asked
     ways: null, // how far it is from any post to any other, once somebody has had to ask
   };
 }
@@ -216,10 +217,26 @@ export function keepOver(b) {
   b.z = Math.max(back + b.r, Math.min(near - b.r, b.z));
 }
 
+/** At least so far from any wall. An outline of eighty corners is a lot to go round for everybody, every tick, and most are nowhere near it: so
+    each square unit of floor is measured the first time anybody stands on it. */
+const WIDE = 32;
+function roomAt(x, z) {
+  const room = (FLOOR.room ||= new Float32Array(WIDE * WIDE).fill(NaN));
+  const i = Math.floor(x + WIDE / 2);
+  const k = Math.floor(z + WIDE / 2);
+  if (i < 0 || k < 0 || i >= WIDE || k >= WIDE) return -1;
+  const at = i * WIDE + k;
+  if (Number.isNaN(room[at]))
+    room[at] = nearestOnRing(i - WIDE / 2 + 0.5, k - WIDE / 2 + 0.5, ARENA, RIM).d - HALF_ACROSS;
+  return room[at];
+}
+const HALF_ACROSS = 0.71; // of a square: from its middle to a corner
+
 /** Among walls that jut in, only the nearest is the one you are touching. Out of that, and into the next, a few times at most. */
 function keepInAlcoves(b) {
   const { r } = b;
   let { x, z } = b;
+  if (roomAt(x, z) > r) return null;
   let hit = null;
   for (let n = 0; n < 4; n++) {
     const e = nearestOnRing(x, z, ARENA, RIM);

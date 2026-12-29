@@ -4,14 +4,13 @@
 // It is a toad, though. Throw something small past its nose while it is feeling smug and it can't help itself: down it goes, and it sits there
 // blown up like a balloon until it comes back up, at you.
 // A touch in passing quiets it. The toad jumps from bay to bay. Any bay will do to shut it in.
-import { hurtPlayer } from '../../combat.js';
 import { depthInside, keepIn, sees } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
-import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { ringOn, sendRing } from '../sound.js';
 
 const WAVE = { speed: 11, reach: 11.5 };
 const STAMP = 1.2; // the warning is this many times the usual one
@@ -94,10 +93,7 @@ export const fuzz = {
       f.wind = Math.min(1, f.modeT / wind);
       if (f.modeT < wind) return;
       f.wind = 0;
-      f.ring = f.r;
-      f.ringX = f.x;
-      f.ringZ = f.z;
-      f.reached = false;
+      sendRing(f);
       become(f, 'smug');
       W.events.push({ type: 'fuzzstamp', enemy: f.id, x: f.x, z: f.z });
     } else if (f.mode === 'full') {
@@ -106,7 +102,7 @@ export const fuzz = {
       f.wind = Math.max(0, (f.modeT / GULP.full - 0.6) / 0.4);
       if (f.modeT < GULP.full) return;
       f.wind = 0;
-      shoot(W, f.x + Math.cos(at) * f.r, f.z + Math.sin(at) * f.r, at, GULP.speed * W.rules.shot, { from: f.id });
+      spit(W, f, at, GULP.speed);
       W.events.push({ type: 'fuzzburp', enemy: f.id, x: f.x, z: f.z, dir: at });
       become(f, 'reel');
     } else {
@@ -121,38 +117,19 @@ export const fuzz = {
   },
   /** The wave goes on by itself, whatever has become of the toad since. */
   after(W, f) {
-    if (!f.ring) return;
-    const was = f.ring,
-      p = W.player;
-    f.ring += WAVE.speed * W.rules.shot * DT;
-    for (const s of W.strings) {
-      if (!isTaut(s) || s.old) continue;
-      const n = nearestOnString(f.ringX, f.ringZ, s);
-      if (n.d <= was || n.d > f.ring) continue;
-      // Only if nothing nearer has had it.
-      const gap = Math.max(0, n.d - 0.1);
-      if (soundRun(W.strings, f.ringX, f.ringZ, (n.x - f.ringX) / n.d, (n.z - f.ringZ) / n.d, gap) < gap) continue;
-      s.buzz ||= BUZZ; // another wave is no reprieve
-      s.amp = Math.max(s.amp, 0.7);
-      s.at = n.t;
-      W.events.push({ type: 'fuzzbuzz', string: s.id, x: n.x, z: n.z });
-    }
-    if (!f.reached && hyp(p.x - f.ringX, p.z - f.ringZ) <= f.ring) {
-      f.reached = true;
-      if (p.mode !== 'dash' && reaches(W, f)) hurtPlayer(W, f.ringX, f.ringZ);
-    }
-    if (f.ring >= WAVE.reach) f.ring = 0;
+    ringOn(W, f, WAVE.speed, WAVE.reach, buzz);
   },
 };
 
-/** Does it get to you? A wire you have hold of lies against you, and counts from either side. */
-function reaches(W, f) {
-  const p = W.player,
-    dx = p.x - f.ringX,
-    dz = p.z - f.ringZ,
-    d = hyp(dx, dz) || 1,
-    held = p.mode === 'hold' && isTaut(stringOf(W, p.string)) ? 0.4 : 0;
-  return soundRun(W.strings, f.ringX, f.ringZ, dx / d, dz / d, d + held) >= d + held;
+/** Into the wire it goes, if nothing nearer has had it. */
+function buzz(W, f, s, n) {
+  if (s.old) return;
+  const gap = Math.max(0, n.d - 0.1);
+  if (soundRun(W.strings, f.ringX, f.ringZ, (n.x - f.ringX) / n.d, (n.z - f.ringZ) / n.d, gap) < gap) return;
+  s.buzz ||= BUZZ; // another wave is no reprieve
+  s.amp = Math.max(s.amp, 0.7);
+  s.at = n.t;
+  W.events.push({ type: 'fuzzbuzz', string: s.id, x: n.x, z: n.z });
 }
 
 /** Anything of yours that is small, and thrown, and going by. */

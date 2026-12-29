@@ -3,13 +3,14 @@
 // skin, and a wire is sharp: let it land on a string, or throw something at it while it is full, and it goes off round the room like a
 // let-go balloon and ends up flat. A flat one is easily shut in. Each trap costs it a patch, and it leaves over the waist for the other end.
 // Patched once, it shakes the sand up wherever it lands, and doesn't sit there full any more: it blows a raspberry, and comes at you on it.
-import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
-import { hurtPlayer } from '../../combat.js';
+import { FLOOR, sees, wayTo } from '../../../shared/arena.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { clamp, hyp, lerp, smooth } from '../../../shared/math.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shots.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { leapFor, leaping } from '../leap.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 const EMPTY = 1.3; // units across the middle, half
 const FULL = 2.05;
@@ -142,31 +143,17 @@ function swell(f, to, rate) {
 
 /** Up, over any wire, and down on where you are going. */
 function jump(W, f) {
-  const p = W.player,
-    spot = { x: p.x + p.vx * LEAD, z: p.z + p.vz * LEAD, r: FULL };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
+  const p = W.player;
+  leapFor(f, p.x + p.vx * LEAD, p.z + p.vz * LEAD, FULL);
   f.air = 1;
   f.r = FULL;
-  f.ghost = true;
   f.jumps++;
   become(f, 'leap');
   W.events.push({ type: 'pufferjump', enemy: f.id, x: f.toX, z: f.toZ, n: f.jumps });
 }
 function fall(W, f) {
-  f.leap = Math.min(1, f.modeT / (AIR * W.rules.tell));
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, AIR * W.rules.tell)) return;
   const p = W.player;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
   const under = hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.5 && p.mode !== 'dash';
   // It is the wire that decides, even one in your hands.
   for (const s of W.strings) {
@@ -186,10 +173,7 @@ function fall(W, f) {
   become(f, more ? 'squat' : 'tight');
   if (!n) return;
   const at = Math.atan2(p.z - f.z, p.x - f.x);
-  for (let i = 0; i < n; i++) {
-    const a = at + (i - (n - 1) / 2) * 0.42;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 7 * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, at, n, 0.42, 7);
   W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: at });
 }
 
@@ -206,8 +190,7 @@ function blurt(W, f) {
     v = JET.speed * W.rules.shot ** 0.5 * (1 - 0.45 * k);
   f.air = lerp(1, 0.4, k);
   f.r = lerp(FULL, EMPTY, k);
-  f.vx = Math.cos(f.face) * v;
-  f.vz = Math.sin(f.face) * v;
+  send(f, f.face, v);
   if (!f.did && p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.7) f.did = hurtPlayer(W, f.x, f.z);
   if (k < 1) return;
   f.did = false;
@@ -223,9 +206,8 @@ function letGo(W, f, dir) {
   f.did = false;
   f.ghost = true; // too quick to be shut in, or hit, until it has run out
   f.curl = W.rand() < 0.5 ? -1 : 1;
-  f.vx = Math.cos(dir) * LOOSE.speed[0];
-  f.vz = Math.sin(dir) * LOOSE.speed[0];
-  W.hitstop = Math.max(W.hitstop, 0.05);
+  send(f, dir, LOOSE.speed[0]);
+  lands(W, 0.05);
   W.events.push({ type: 'pufferpop', enemy: f.id, x: f.x, z: f.z, dir });
 }
 function whizz(W, f) {
@@ -234,8 +216,7 @@ function whizz(W, f) {
     a = Math.atan2(f.vz, f.vx) + f.curl * LOOSE.curl * Math.sin(k * 9) * DT;
   f.air = Math.max(0, 1 - k);
   f.r = lerp(FULL, FLAT, Math.min(1, k * 2.5));
-  f.vx = Math.cos(a) * v;
-  f.vz = Math.sin(a) * v;
+  send(f, a, v);
   f.face = a + Math.PI; // the wind comes out of its mouth
   f.spin += DT * 20 * (1 - k);
   if (k < 1) return;
@@ -249,14 +230,7 @@ function whizz(W, f) {
 /** Out through the top, a patch the worse for it, and over the waist. */
 function leaveOver(W, f) {
   f.lost = false;
-  const spot = { x: (f.x < FLOOR.half * 0.15 ? 1 : -1) * FLOOR.half * 0.62, z: W.rand(-2, 2), r: FULL };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+  leapFor(f, (f.x < FLOOR.half * 0.15 ? 1 : -1) * FLOOR.half * 0.62, W.rand(-2, 2), FULL);
   become(f, 'away');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }

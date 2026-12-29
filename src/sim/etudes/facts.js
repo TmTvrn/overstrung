@@ -1,7 +1,6 @@
 // What an étude is judged by: plain numbers, counted from what each tick says. A piece asks for so much of one and not too much of another
-// by name, and what each of them is called on the page is in ui/etudes-text.js.
+// by name, and what each of them is called on the page is in ui/words/etudes.js.
 import { hyp } from '../../shared/math.js';
-import { ENEMIES } from '../enemies/registry.js';
 import { DT } from '../tuning.js';
 import { stringOf } from '../strings/wire.js';
 
@@ -120,7 +119,7 @@ const NEWS = {
     if (e.parry) n.parries++;
   },
   die(n, e, W) {
-    if (e.by === 'end' || ENEMIES[e.kind].part) return;
+    if (e.by === 'end') return;
     n.downed++;
     if (e.by === 'chord') n.trapped++;
     if (e.by === 'arrow') n.arrowed++;

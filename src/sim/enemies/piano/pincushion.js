@@ -1,9 +1,9 @@
 // The Pincushion: a stuffed tomato. Lead sticks in it and only shoves it along. Shut it in, and it bursts, and the pins are yours.
 import { hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { leapTo, leaping } from '../leap.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 const PUFF = { count: 8, speed: 6.2, rest: [2.5, 3.5], over: 0.5 };
 const BURST = { count: 10, speed: 20 };
@@ -31,8 +31,7 @@ export const cushion = {
     if (by === 'chord') return dmg;
     if (f.mode !== 'reel') {
       const v = by === 'shot' && dmg < 4 ? SHOVE.shot : SHOVE.else;
-      f.vx = Math.cos(dir) * v;
-      f.vz = Math.sin(dir) * v;
+      send(f, dir, v);
     }
     become(f, 'reel');
     f.squash = 0;

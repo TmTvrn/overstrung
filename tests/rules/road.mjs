@@ -2,19 +2,20 @@
    and no more, that each part does what its tag says, and that it goes round again. */
 import { Stopwatch } from '../../src/ui/medals.js';
 import assert from 'node:assert/strict';
+import { share } from '../kit/share.mjs';
 import { createWorld, nextLap, step } from '../../src/sim/index.js';
 import { createBot } from '../../src/dev/bot/index.js';
 import { ACTS, COST, HEADLINERS, getsOn } from '../../src/sim/road/casting.js';
 import { STOPS, drawRoad } from '../../src/sim/road/index.js';
 import { FITTINGS, threeOf } from '../../src/sim/road/fittings.js';
-import { FITTING_KINDS, platesOf } from '../../src/shared/fittings.js';
+import { FITTING_KINDS, platesOf } from '../../src/shared/fitting-drawings.js';
 import { depthInside, useFloor } from '../../src/shared/arena.js';
 import { INSTRUMENTS, TOUR } from '../../src/shared/tour.js';
 import { seededRandom } from '../../src/shared/random.js';
 import { NIGHTS } from '../../src/sim/instruments/index.js';
-import { trapSize } from '../../src/sim/charms.js';
+import { trapSize } from '../../src/sim/strings/spaces.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { createString } from '../../src/sim/strings/wire.js';
 import { wiresOf } from '../../src/sim/strings/weapon.js';
 import { TUNE } from '../../src/sim/tuning.js';
@@ -84,39 +85,18 @@ const note = words => said.push(words);
 }
 
 // ── anybody, anywhere ───────────────────────────────────────────────────────
-/** A floor with one encounter on it, and a player who can't be beaten. How long it takes. */
-function meet(id, group, most = 400) {
-  const W = createWorld({ seed: 11, road: true });
-  const stop = TOUR.find(s => s.id === id);
-  W.road.stops[0] = { ...stop, wave: 0, n: 1 };
-  W.road.bill = [
-    { name: 'test', groups: [group], stop: 0 },
-    { name: 'test', groups: [['thimble']], stop: 0 },
-  ];
-  useFloor(id);
-  W.area = id;
-  const bot = createBot({ skill: 0.95, seed: 3 });
-  for (let i = 0; i < most * 60; i++) {
-    W.player.hp = W.player.maxHp;
-    step(W, bot(W));
-    for (const f of W.enemies) assert(Number.isFinite(f.x + f.z + f.vx + f.vz), `${f.kind} on ${id}`);
-    if (W.wave > 1) return i / 60;
-  }
-  throw new Error(`${group} on ${id} is never over: ${W.enemies.map(f => `${f.kind} ${f.mode}`)}`);
-}
 {
-  let slowest = [0];
   const groups = Object.keys(COST).map(kind => [kind]);
   for (const { groups: list, only } of HEADLINERS.flat()) if (!only) groups.push(...list);
-  for (const { id } of TOUR)
-    for (const group of groups) {
-      const took = meet(id, group);
-      if (took > slowest[0]) slowest = [took, group.join('+'), id];
-    }
-  for (const { groups: list, only } of HEADLINERS.flat()) if (only) meet(only, list[0]);
+  const meetings = TOUR.flatMap(({ id }) => groups.map(group => ({ id, group })));
+  const everywhere = meetings.length;
+  for (const { groups: list, only } of HEADLINERS.flat()) if (only) meetings.push({ id: only, group: list[0] });
   for (const [i, [, a, b]] of ACTS.entries())
-    for (let k = 0; k < 3; k++) meet(TOUR[(i * 3 + k * 5) % TOUR.length].id, [a, b]);
-  note(`everybody beaten on every floor; slowest ${slowest[1]} on ${slowest[2]}, ${slowest[0].toFixed()} s`);
+    for (let k = 0; k < 3; k++) meetings.push({ id: TOUR[(i * 3 + k * 5) % TOUR.length].id, group: [a, b] });
+  const took = (await share(new URL('../kit/jobs/meeting.mjs', import.meta.url), meetings)).slice(0, everywhere);
+  const long = Math.max(...took);
+  const { id, group } = meetings[took.indexOf(long)];
+  note(`everybody beaten on every floor; slowest ${group.join('+')} on ${id}, ${long.toFixed()} s`);
 }
 
 // ── three on the floor ──────────────────────────────────────────────────────

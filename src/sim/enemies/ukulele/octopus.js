@@ -4,11 +4,13 @@
 // go with all eight, and sits there. Its own ink in its eyes does as much. Three traps, and each time it is away over the side,
 // and the wiser for it: next it looks over one edge and comes up at another, and lands with a splash.
 import { FLOOR, keepIn, sees, wayTo } from '../../../shared/arena.js';
-import { hyp, lerp } from '../../../shared/math.js';
+import { hyp } from '../../../shared/math.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
-import { shoot } from '../../shots.js';
+import { spit, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { flying, takeOff } from '../leap.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { ENEMIES } from '../registry.js';
 
@@ -136,25 +138,17 @@ function peep(W, f) {
   W.events.push({ type: 'octopeep', enemy: f.id, x: f.x, z: f.z });
 }
 function hop(W, f, x, z, mode) {
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = x;
-  f.toZ = z;
-  f.ghost = true;
-  f.vx = f.vz = 0;
+  takeOff(f, x, z);
   become(f, mode);
   W.events.push({ type: 'octohop', enemy: f.id, x: f.x, z: f.z });
 }
 function over(W, f) {
-  f.leap = Math.min(1, f.modeT / HOP);
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
   f.show = 1;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  if (f.mode === 'out') return become(f, 'hide');
-  f.ghost = false;
+  if (!flying(f, HOP)) return;
+  if (f.mode === 'out') {
+    f.ghost = true;
+    return become(f, 'hide');
+  }
   f.about = 0;
   f.again = false;
   keepIn(f);
@@ -167,10 +161,7 @@ function splash(W, f) {
   const turn = W.rand(0, 1);
   for (let i = 0; i < SPLASH.drops; i++) {
     const a = ((i + turn) / SPLASH.drops) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPLASH.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'ink',
-    });
+    spit(W, f, a, SPLASH.speed, { ammo: 'ink' });
   }
   W.events.push({ type: 'inksplat', x: f.x, z: f.z });
 }
@@ -195,13 +186,7 @@ function goHome(W, f, trapped) {
 
 function squirt(W, f) {
   const shots = INK.shots + (octopus.hp - f.hp); // it has started to take this personally
-  for (let i = 0; i < shots; i++) {
-    const a = f.face + (i - (shots - 1) / 2) * INK.open;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, INK.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'ink',
-    });
-  }
+  spread(W, f, f.face, shots, INK.open, INK.speed, { ammo: 'ink' });
   W.events.push({ type: 'octoink', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 

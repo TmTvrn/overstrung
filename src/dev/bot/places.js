@@ -2,6 +2,7 @@
 // have some good of it. It sees a warning as late as it sees anything, and now and then not at all.
 import { EDGES } from '../../shared/arena.js';
 import { hyp, turn } from '../../shared/math.js';
+import { dash, push } from './moves.js';
 import { nearestOnString } from '../../sim/strings/wire.js';
 import { createSpot } from '../../sim/geometry.js';
 import { dropAt } from '../../sim/places/case.js';
@@ -119,19 +120,12 @@ export function mindTheFloor(E, M, G) {
   G.gx += WAY.x;
   G.gz += WAY.z;
   if (WAY.soon < 0.28 && WAY.soon > -0.1 && p.cool <= 0 && p.mode === 'free' && M.rnd() < 0.06 + 0.2 * M.skill) {
-    G.dash = M.snap = true;
-    G.gx = WAY.x;
-    G.gz = WAY.z;
+    dash(G, M, WAY.x, WAY.z);
   }
 }
 
 function enjoy({ W, p, mark }, M, G, P) {
-  const toward = (x, z, k) => {
-    const d = hyp(x - p.x, z - p.z) || 1;
-    G.gx += ((x - p.x) / d) * k;
-    G.gz += ((z - p.z) / d) * k;
-  };
-  if (P.id === 'concert' && hyp(P.x - p.x, P.z - p.z) > 1.5) toward(P.x, P.z, 0.9);
+  if (P.id === 'concert' && hyp(P.x - p.x, P.z - p.z) > 1.5) push(G, P.x - p.x, P.z - p.z, 0.9);
   if (P.id !== 'soundboard' || !mark) return;
   for (const q of W.shots) {
     if (q.ammo !== 'castor' || !q.lies || hyp(q.vx, q.vz) > 4) continue;
@@ -145,11 +139,8 @@ function enjoy({ W, p, mark }, M, G, P) {
       p.cool <= 0 &&
       M.rnd() < 0.2 * M.skill
     ) {
-      G.dash = M.snap = true;
-      G.gx = q.x - p.x;
-      G.gz = q.z - p.z;
-      return;
+      return dash(G, M, q.x - p.x, q.z - p.z);
     }
-    toward(q.x - Math.cos(at) * 1.8, q.z - Math.sin(at) * 1.8, 1.6);
+    push(G, q.x - Math.cos(at) * 1.8 - p.x, q.z - Math.sin(at) * 1.8 - p.z, 1.6);
   }
 }

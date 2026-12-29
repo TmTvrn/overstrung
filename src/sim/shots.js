@@ -1,13 +1,12 @@
 // Lead, gears, lightning bolts and marbles. Theirs until a string turns it round, and then yours.
 import { AMMO } from './ammo.js';
-import { hitEnemy, hurtPlayer } from './combat.js';
+import { hitEnemy, hurtPlayer, lands } from './combat.js';
 import { PULL, nearestTo } from './road/fittings.js';
 import { comesBack } from './places/pedals.js';
 import { keepIn } from '../shared/arena.js';
 import { clamp, hyp, turn } from '../shared/math.js';
 import { segmentCrossing, nearestOnSegment, createSpot } from './geometry.js';
 import { shotTrick } from './tricks.js';
-import { lands } from './enemies/behaviour.js';
 import { ENEMIES } from './enemies/registry.js';
 import { DT, SHOT_PLUCK, TUNE } from './tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf } from './strings/wire.js';
@@ -20,35 +19,6 @@ const WIRE = 0.16; // half as thick as a string is to a shot
 const THROUGH = 0.85; // what a thrown marble keeps of its speed after knocking something flying,
 const OFF = 0.6; // and after meeting the Metronome
 const SPENT = { speed: 0.3, drag: 3, spread: 0.5, life: 0.5 }; // lead that has done its work skitters off and is gone
-
-export function shoot(W, x, z, dir, speed, o) {
-  const q = {
-    id: W.id++,
-    x,
-    z,
-    vx: Math.cos(dir) * speed,
-    vz: Math.sin(dir) * speed,
-    r: 0.27,
-    mine: false,
-    held: 0,
-    heavy: false,
-    pin: false, // out of a pincushion: lead to the rules, steel to the eye
-    fierce: false, // parried: it does double whatever its speed
-    age: 0,
-    bounced: 0,
-    banked: false, // and off a wall since you threw it
-    lies: false, // on the floor, for anybody to pick up: it hurts nobody
-    volley: null, // what it was thrown with: { hits }
-    struck: null, // enemies already struck by a piercing or skipping shot
-    past: false, // it went by you while nothing could touch you, and so it always will have
-    chip: false, // a small piece: however hard it is thrown it does no more than one
-    spent: 0, // seconds since it hit something: harmless, and on its way out
-    dead: false,
-    ...o,
-  };
-  W.shots.push(q);
-  return q;
-}
 
 // The path of one shot through one tick. Everything is met along it, never only at the end of it, so nothing is too fast to hit.
 const FROM = [0.5, 0.5];
@@ -93,36 +63,40 @@ function fly(W, q, k) {
   meetRim(W, q);
   if (q.age > LIFE) q.dead = true;
 }
-function skitter(q) {
-  q.spent += DT;
-  const slow = Math.exp(-SPENT.drag * DT);
+/** Along the floor, and slower. */
+export function slide(q, drag) {
+  const slow = Math.exp(-drag * DT);
   q.vx *= slow;
   q.vz *= slow;
   q.x += q.vx * DT;
   q.z += q.vz * DT;
   keepIn(q);
+}
+function skitter(q) {
+  q.spent += DT;
+  slide(q, SPENT.drag);
   if (q.spent > SPENT.life) q.dead = true;
 }
 
 const LEFT = { drag: 3.2, life: 24, reach: 0.35 }; // what is left lying slides to a stop, and is there for a while
 /** Somebody's shell, or half of one. Draw a wire across it and it is in your sling. */
 export function lie(W, q) {
-  const slow = Math.exp(-LEFT.drag * DT);
-  q.vx *= slow;
-  q.vz *= slow;
-  q.x += q.vx * DT;
-  q.z += q.vz * DT;
-  keepIn(q);
+  slide(q, LEFT.drag);
   if (q.age > LEFT.life && !q.stay) q.dead = true;
   const s = stringOf(W, W.player.string);
   if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return;
   const n = nearestOnString(q.x, q.z, s);
   if (n.d >= q.r + LEFT.reach) return;
+  take(W, s, q, q.x, q.z);
+}
+
+/** Into the sling with it, from (x, z) on the wire. */
+export function take(W, s, q, x, z, amp = 0.22) {
   q.lies = false;
   q.held = s.id;
   s.loads++;
-  s.amp = Math.max(s.amp, 0.22);
-  W.events.push({ type: 'catch', string: s.id, x: q.x, z: q.z, count: s.loads, ammo: q.ammo });
+  s.amp = Math.max(s.amp, amp);
+  W.events.push({ type: 'catch', string: s.id, x, z, count: s.loads, ammo: q.ammo });
 }
 
 /** Caught: it slides down the wire into the crook and sits there, two abreast. */
@@ -167,12 +141,8 @@ function meetWire(W, q) {
     }
   }
   if (!first) return false;
-  if (first.mode === 'hold' && first.loads < TUNE.hold) {
-    q.held = first.id;
-    first.loads++;
-    first.amp = Math.max(first.amp, 0.22);
-    W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads, ammo: q.ammo });
-  } else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
+  if (first.mode === 'hold' && first.loads < TUNE.hold) take(W, first, q, AT.x, AT.z);
+  else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
   return true;
 }
 function bat(W, q, s, a, b, n) {
@@ -198,7 +168,7 @@ function bat(W, q, s, a, b, n) {
     q.vz *= TUNE.parry;
     q.fierce = true;
     if (W.fittings.pigeon) sendHome(W, q);
-    W.hitstop = Math.max(W.hitstop, 0.03);
+    lands(W, 0.03);
   } else if (!s.old) s.wear += TUNE.wear;
   W.events.push({ type: 'twang', string: s.id, x, z, speed, parry });
 }

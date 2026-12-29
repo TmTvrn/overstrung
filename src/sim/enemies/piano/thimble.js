@@ -1,10 +1,10 @@
 // The Thimble: keeps its distance and spits lead. Shot worth catching.
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { stringOf } from '../../strings/wire.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -29,6 +29,7 @@ export const thimble = {
   r: 0.95,
   hp: 4,
   weight: 1,
+  tinny: true,
   init(W, f) {
     f.tilt = 0;
     f.wait = W.rand(0.5, 1.2);
@@ -37,6 +38,9 @@ export const thimble = {
     f.left = 0;
     f.nest = 0; // how many more there are inside it
     f.dazed = 0; // seconds of going round in circles, before it knows you are there
+  },
+  shaken(f) {
+    f.tilt = 0;
   },
   /** The first of the three. */
   crown(W, f) {
@@ -47,8 +51,7 @@ export const thimble = {
     if (f.ghost) return 0;
     if (f.mode === 'duck' && by !== 'chord') {
       // There is nothing to hit but cup. It rings, and goes for a slide.
-      f.vx = Math.cos(dir) * 7;
-      f.vz = Math.sin(dir) * 7;
+      send(f, dir, 7);
       W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
       return 0;
     }
@@ -56,8 +59,7 @@ export const thimble = {
     else if (by === 'shot' && dmg < 4) dmg = 1;
     if (dmg < f.hp) {
       if (f.mode !== 'reel') {
-        f.vx = Math.cos(dir) * 9;
-        f.vz = Math.sin(dir) * 9;
+        send(f, dir, 9);
       }
       become(f, 'reel');
       f.tilt = 0;

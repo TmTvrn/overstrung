@@ -3,7 +3,7 @@ import { keepIn } from '../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../shared/math.js';
 import { hitEnemy, hurtPlayer } from '../combat.js';
 import { blocked } from '../enemies/behaviour.js';
-import { ENEMIES } from '../enemies/registry.js';
+import { ENEMIES, isLight } from '../enemies/registry.js';
 import { insidePolygon } from '../geometry.js';
 import { ringSpaces } from '../strings/chords.js';
 import { nearestOnString, stringOf } from '../strings/wire.js';
@@ -13,11 +13,10 @@ import { DT } from '../tuning.js';
 
 /** On its feet, on this floor, now. */
 export const stands = f => !f.dead && !f.ghost && !(f.enter > 0) && !f.shot && !ENEMIES[f.kind].fixed;
-/** Small enough to be thrown about. The rest have their own ways of being moved, and wire of their own to trip over. */
-const ROOTED = ['dice', 'kasa', 'jack'];
+/** Will the floor throw it? The rest have their own ways of being moved, and wire of their own to trip over. */
 export const light = f => {
   const kind = ENEMIES[f.kind];
-  return kind.weight <= 2 && !kind.steady && !kind.flies?.(f) && !ROOTED.includes(f.kind);
+  return isLight(f) && !kind.steady && !kind.tied && !kind.flies?.(f);
 };
 /** Lying about, or in the air: not in anybody's sling, and not spent. */
 export const adrift = q => !q.held && !q.spent && !q.dead;

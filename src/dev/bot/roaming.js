@@ -4,9 +4,10 @@ import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../sim/geometry.js';
 import { DT, TUNE } from '../../sim/tuning.js';
 import { nearestOnString, stringOf } from '../../sim/strings/wire.js';
+import { dash, push } from './moves.js';
 import { value } from './perception.js';
 import { soundRun } from '../../shared/shelter.js';
-import { clear, findBox, shuts } from './planning.js';
+import { clear, findBox, shutsNow } from './planning.js';
 
 /** Writes what it wants into G (gx, gz, look, fire, dash). */
 export function decideRoaming(E, M, G) {
@@ -36,11 +37,6 @@ export function decideRoaming(E, M, G) {
   if (fire) M.why = M.plan || 'catch';
 }
 
-function push(G, x, z, k) {
-  const L = hyp(x, z) || 1;
-  G.gx += (x / L) * k;
-  G.gz += (z / L) * k;
-}
 const byDistance = p => (a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z);
 
 function feet(E, M, G) {
@@ -83,7 +79,7 @@ function feet(E, M, G) {
   }
   for (const c of E.W.charms) if (!hot.length) push(G, c.x - p.x, c.z - p.z, 2.6);
   if (E.W.road?.parts.length) shop(E, M, G);
-  E.ways?.feet?.(E, M, G, push);
+  E.ways.feet(E, M, G);
   if (roller && roller.t < 0.9) push(G, -roller.mx || -roller.q.vz, -roller.mz || roller.q.vx, 2.4);
 }
 
@@ -200,16 +196,7 @@ function boxing(E, M, G, fire) {
       M.mood ||
       W.strings.some(s => s.old && !s.last) ||
       !can('catch') ||
-      enemies.some(
-        f =>
-          E.ways?.ripe?.(f) ||
-          f.kind === 'bell' ||
-          f.kind === 'mother' ||
-          f.kind === 'cushion' ||
-          f.kind === 'key' ||
-          f.flat ||
-          (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)),
-      );
+      enemies.some(f => E.ways.ripe(f) || f.flat || (f.kind !== 'metronome' && (f.hp < f.maxHp || f.stun > 0)));
     M.box = ripe && !charge && !(hot[0]?.t < 0.7) ? findBox(W, M.aim) : null;
   }
   if (M.box && !fire && !(M.tap && hot.length)) {
@@ -220,7 +207,7 @@ function boxing(E, M, G, fire) {
     }
     G.look = b.aim;
     const free = !W.strings.some(s => s.mode === 'set' && nearestOnString(p.x, p.z, s).d < TUNE.grab);
-    if (!M.fire && M.rest <= 0 && p.stagger <= 0 && free && shuts(W, p.x, p.z, M.aim) && clear(W, p.x, p.z, M.aim)) {
+    if (!M.fire && M.rest <= 0 && p.stagger <= 0 && free && shutsNow(W, M.aim) && clear(W, p.x, p.z, M.aim)) {
       fire = true;
       M.plan = 'corner';
       M.box = null;
@@ -235,17 +222,12 @@ function boxing(E, M, G, fire) {
     if (!s || s.mode !== 'set') continue;
     const n = nearestOnString(p.x, p.z, s);
     if (n.d >= 3 || n.d <= 0.2 || n.t <= 0.05 || n.t >= 0.95 || rnd() >= 0.06) continue;
-    dash(M, G, n.x - p.x, n.z - p.z);
+    dash(G, M, n.x - p.x, n.z - p.z);
     break;
   }
   return fire;
 }
 
-function dash(M, G, x = G.gx, z = G.gz) {
-  G.dash = M.snap = true;
-  G.gx = x;
-  G.gz = z;
-}
 /** Feet, when hands are no answer. */
 function dodge({ W, p, boss, arm, hot, roller, blade, mum }, M, G, fire) {
   const { rnd } = M;
@@ -254,16 +236,16 @@ function dodge({ W, p, boss, arm, hot, roller, blade, mum }, M, G, fire) {
     if (arm < 0.13 && (boss.beat * 7) % 10 >= M.lapse * 9) {
       const a = Math.atan2(p.z - boss.z, p.x - boss.x);
       const k = -Math.sign(boss.armV || 1);
-      dash(M, G, -Math.sin(a) * k, Math.cos(a) * k);
+      dash(G, M, -Math.sin(a) * k, Math.cos(a) * k);
     } else if (!fire && close && rnd() < lerp(0.08, 0.4, M.skill)) {
       const { vx, vz } = (hot[0] || roller).q;
       const side = Math.sign(-vz * G.gx + vx * G.gz) || 1;
-      dash(M, G, -vz * side, vx * side);
+      dash(G, M, -vz * side, vx * side);
     } else if (!fire && mum?.mode === 'breathe' && hyp(mum.x - p.x, mum.z - p.z) < 6 && inDraught(W, p, mum))
-      dash(M, G, p.x - mum.x, p.z - mum.z);
+      dash(G, M, p.x - mum.x, p.z - mum.z);
   }
   if (blade && blade.mode === 'open' && hyp(blade.x - p.x, blade.z - p.z) < 3.6) {
     push(G, p.x - blade.x, p.z - blade.z, 4);
-    if (blade.modeT > 0.75 && p.cool <= 0 && rnd() < 0.3) dash(M, G);
+    if (blade.modeT > 0.75 && p.cool <= 0 && rnd() < 0.3) dash(G, M);
   }
 }

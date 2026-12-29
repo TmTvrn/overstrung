@@ -1,5 +1,6 @@
 import { hyp, turn } from '../../shared/math.js';
 import { rimAt } from '../../shared/arena.js';
+import { ENEMIES } from '../../sim/enemies/registry.js';
 import { TUNE } from '../../sim/tuning.js';
 
 const WAYS = 16;
@@ -12,7 +13,7 @@ const COMES = ['wind', 'aim', 'clack', 'lean', 'poise']; // about to come at the
 export function evade(h, x, z, { dash = true, room = 0.5 } = {}) {
   const p = h.me;
   const { W } = h;
-  const bodies = W.enemies.filter(f => !f.dead && !f.ghost && f.kind !== 'metronome');
+  const bodies = W.enemies.filter(f => !f.dead && !f.ghost && !ENEMIES[f.kind].fixed);
   // Up in the air, and coming down there.
   const landing = W.enemies.filter(f => f.mode === 'pounce' || f.mode === 'leap');
   const shots = W.shots.filter(q => !q.mine && !q.held && !q.lies && !q.spent && !q.past);

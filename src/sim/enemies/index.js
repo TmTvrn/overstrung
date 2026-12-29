@@ -1,47 +1,16 @@
-// Things lost in the piano. Each is one idea about string:
-//   thimble  - shot worth catching           marble    - a cannonball, if you are holding when it arrives
-//   cushion  - nothing but a trap will do    scissors  - the end of your best string
-//   metronome - all of it, on the beat       key      - its key, which has to be caught
-//   bunny    - two of it for every shot, and none for a trap    moth - eats the string you leave standing
-//   cymbal   - a crash that any string will stop
-//   mother   - eats her young to grow back, unless a string stands between them
+// Everybody on the floor, one tick at a time. Who they are is in instruments/, a night each.
 import { keepIn, keepOver } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { ENEMIES } from './registry.js';
 import { become, blocked, squeezed } from './behaviour.js';
 import { separateEnemies } from './collisions.js';
-import { marble, marbleMeetsString, runDownPlayer, carryMarble } from './piano/marble.js';
-import { key } from './piano/key.js';
-import { metronome } from './piano/metronome.js';
-import { cushion } from './piano/pincushion.js';
-import { bunny } from './piano/bunny.js';
-import { moth } from './piano/moth.js';
-import { cymbal } from './piano/cymbal.js';
-import { mother } from './piano/mother.js';
-import { scissors } from './piano/scissors.js';
-import { thimble } from './piano/thimble.js';
-import { bobbin, fork, bell } from './piano/workbench.js';
+import { meetsYourWire, runDownPlayer, ride } from './rolling.js';
 import { tossed } from '../places/bodies.js';
 import { wading } from '../road/fittings.js';
 import { NIGHTS } from '../instruments/index.js';
 import { DT } from '../tuning.js';
 
-Object.assign(ENEMIES, {
-  thimble,
-  marble,
-  cushion,
-  scissors,
-  metronome,
-  key,
-  bobbin,
-  fork,
-  bell,
-  bunny,
-  moth,
-  cymbal,
-  mother,
-  ...Object.assign({}, ...NIGHTS.map(night => night.enemies)),
-});
+Object.assign(ENEMIES, ...NIGHTS.map(night => night.enemies));
 
 export function stepEnemies(W) {
   const n = W.enemies.length; // whoever joins during this tick begins on the next
@@ -54,7 +23,7 @@ export function stepEnemies(W) {
     if (kind.fixed) kind.step(W, f);
     else if (f.enter > 0 && falling(W, f)) continue;
     else if (f.toss && tossed(W, f)) continue;
-    else if (f.shot) carryMarble(W, f);
+    else if (f.shot) ride(W, f);
     else move(W, f, kind);
   }
   if (W.playing.fermata) return;
@@ -70,7 +39,7 @@ function falling(W, f) {
   f.enter = 0;
   f.ghost = false;
   f.modeT = 0;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: f.kind !== 'thimble' });
+  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: !ENEMIES[f.kind].tinny });
   return false;
 }
 
@@ -94,7 +63,7 @@ function shaken(f, kind) {
   if (f.mode === 'reel') return;
   if (kind.rolls) become(f, 'roll');
   else if (f.mode !== 'stuck' && f.mode !== 'snip') become(f, 'reel');
-  if (f.kind === 'thimble') f.tilt = 0;
+  kind.shaken?.(f);
 }
 
 /** A rolling marble hurts; anything else only shoulders you aside. */
@@ -104,7 +73,7 @@ function jostle(W, f, kind) {
   const dz = p.z - f.z;
   const d = hyp(dx, dz) || 1;
   const gap = f.r + p.r * 0.7;
-  if (kind.rolls && d < gap + 0.1 && marbleMeetsString(W, f, dx, dz)) return;
+  if (kind.rolls && d < gap + 0.1 && meetsYourWire(W, f, dx, dz)) return;
   if (d >= gap || (kind.rolls && runDownPlayer(W, f, dx / d, dz / d))) return;
   p.x += (dx / d) * (gap - d);
   p.z += (dz / d) * (gap - d);

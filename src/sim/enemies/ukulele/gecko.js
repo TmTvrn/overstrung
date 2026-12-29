@@ -6,15 +6,16 @@
 import { rimAt, sees, toRim } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
+import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { gift } from '../../charms.js';
 import { leave } from './coconut.js';
 import { leapTo, leaping } from '../leap.js';
 import { stringOf } from '../../strings/wire.js';
-import { inSmallSpace } from '../../strings/chords.js';
+import { inSmallSpace } from '../../strings/spaces.js';
 
 const RUN = 5; // units a second along a road,
 const CROSS = 3.6; // and over the open floor to the nearest one
@@ -209,8 +210,7 @@ function fling(W, f, s) {
     f.vx = nx * Math.min(FLING, toRim(n.x, n.z, nx, nz) * 2);
     f.vz = nz * Math.min(FLING, toRim(n.x, n.z, nx, nz) * 2);
   } else {
-    f.vx = Math.cos(dir) * 5;
-    f.vz = Math.sin(dir) * 5;
+    send(f, dir, 5);
   }
   f.last = f.road;
   f.since = f.road = f.wind = 0;
@@ -279,10 +279,7 @@ function lick(W, f) {
 function spit(W, f) {
   become(f, 'spit');
   const many = 1 + f.belly;
-  for (let i = 0; i < many; i++) {
-    const a = f.face + (i - (many - 1) / 2) * SPREAD;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 8.2 * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, f.face, many, SPREAD, 8.2);
   f.belly = 0;
   f.wind = clamp(f.wind);
   W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: f.face });

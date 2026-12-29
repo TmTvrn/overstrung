@@ -8,7 +8,7 @@ import { keepIn } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
 import { isBoss } from '../shared/tour.js';
 import { mend } from './combat.js';
-import { shoot } from './shots.js';
+import { shoot } from './shoot.js';
 import { stringOf } from './strings/wire.js';
 import { DT, TUNE } from './tuning.js';
 
@@ -22,9 +22,6 @@ const LEANS = 3; // and nearer than this it comes to meet you
 const LEAD = 6; // to a marcato
 const TURNS = 2.7; // how near a shot has to come before a da capo sends it back
 const BACK = 21; // and how fast
-
-/** The largest space that rings. */
-export const trapSize = W => TUNE.tuned * (W.playing.forte > 0 ? 1.7 : 1) * (W.fittings.longscale ? 1.6 : 1);
 
 export function stepCharms(W) {
   const { playing } = W;

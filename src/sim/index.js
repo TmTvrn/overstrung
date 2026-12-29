@@ -2,5 +2,5 @@
 export { createWorld, step } from './world.js';
 export { nextLap } from './road/index.js';
 export { floorStarts } from './waves.js';
-export { shoot } from './shots.js';
+export { shoot } from './shoot.js';
 export { DT, TUNE } from './tuning.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, step } from '../../src/sim/index.js';
 import { hitEnemy } from '../../src/sim/combat.js';
 import { AMMO } from '../../src/sim/ammo.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { ENEMIES } from '../../src/sim/enemies/registry.js';
 import { freeze } from '../../src/sim/enemies/fiddle/icicle.js';
 import { figureAt } from '../../src/sim/enemies/fiddle/skates.js';

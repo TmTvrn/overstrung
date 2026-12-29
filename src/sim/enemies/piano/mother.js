@@ -3,12 +3,12 @@
 // a layer, leaves two young in the trap and goes over the wire to the far end of the floor. Something thrown down her throat makes her choke.
 import { hurtPlayer, killEnemy } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
-import { soundRun } from '../../../shared/shelter.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
-import { isTaut, stringOf } from '../../strings/wire.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
+import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
+import { holdsOn, openAir } from '../sound.js';
 
 const LAYERS = [1.25, 1.6, 1.95]; // how big she is with one left, two, all three
 const WALK = 1.8; // units a second
@@ -114,7 +114,7 @@ function breathe(W, f) {
   const p = W.player,
     d = hyp(p.x - f.x, p.z - f.z) || 1;
   // A dash goes through it, and a wire in your hands is something to hold on to.
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string))) && open(W, f, p, d)) {
+  if (p.mode !== 'dash' && !holdsOn(W) && openAir(W, f, p, d)) {
     const k = PULL.you * strength(f, d) * DT;
     p.x -= ((p.x - f.x) / d) * k;
     p.z -= ((p.z - f.z) / d) * k;
@@ -124,7 +124,7 @@ function breathe(W, f) {
   for (const o of W.enemies) {
     if (o.kind !== 'bunny' || o.ghost || o.dead) continue;
     const far = hyp(o.x - f.x, o.z - f.z) || 1;
-    if (!open(W, f, o, far)) continue;
+    if (!openAir(W, f, o, far)) continue;
     if (far < f.r + o.r + 0.2) {
       if (f.hp >= f.maxHp || f.helpings === 0) continue;
       eat(W, f, o);
@@ -134,10 +134,6 @@ function breathe(W, f) {
     o.x -= ((o.x - f.x) / far) * k;
     o.z -= ((o.z - f.z) / far) * k;
   }
-}
-/** Is there nothing between them but air? */
-function open(W, f, o, d) {
-  return soundRun(W.strings, f.x, f.z, (o.x - f.x) / d, (o.z - f.z) / d, d) >= d;
 }
 function eat(W, f, o) {
   o.dead = true;
@@ -158,8 +154,7 @@ function drop(W, f, dir) {
   kid.ghost = false;
   kid.safe = 0.35;
   kid.face = kid.goal = a;
-  kid.vx = Math.cos(a) * 7;
-  kid.vz = Math.sin(a) * 7;
+  send(kid, a, 7);
   become(kid, 'leap');
   keepIn(kid);
 }
@@ -169,29 +164,12 @@ function vault(W, f) {
   f.lost = false;
   f.r = LAYERS[f.hp - 1];
   for (const side of [-1, 1]) if (litter(W) < LITTER) drop(W, f, f.face + side * 1.4);
-  const x = ENDS[f.x < 0 ? 1 : 0],
-    spot = { x, z: W.rand(-2, 2), r: f.r + 0.4 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = f.swell = f.draw = 0;
-  f.ghost = true;
-  f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
-  become(f, 'vault');
-  W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+  f.swell = f.draw = 0;
+  leapTo(W, f, ENDS[f.x < 0 ? 1 : 0], W.rand(-2, 2));
 }
 function fly(W, f) {
-  f.leap = Math.min(1, f.modeT / LEAP);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, LEAP)) return;
   f.wait = W.rand(REST[0], REST[1]) * 0.6 * W.rules.rest;
   become(f, 'pant');
   f.modeT = PANT - 0.5; // she comes down ready
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
 }

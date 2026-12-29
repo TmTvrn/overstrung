@@ -1,10 +1,10 @@
 // What the bot works out about the floor before it does anything: what is coming, and where a string would be worth laying.
 import { onFloor, toRim } from '../../shared/arena.js';
-import { hyp, lerp, turn } from '../../shared/math.js';
+import { hyp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
-import { trapSize } from '../../sim/charms.js';
-import { TUNE } from '../../sim/tuning.js';
+import { ENEMIES } from '../../sim/enemies/registry.js';
+import { cellAt, trapSize } from '../../sim/strings/spaces.js';
 
 /** Where will this pass me, and when? Null if it won't come near. */
 export function coming(p, q, pad = 0.5) {
@@ -33,25 +33,39 @@ export function clear(W, x, z, aim) {
 
 const CUT = createPocket();
 
-/** How many this cut would shut in a space small enough to ring. Zero if it is no good. */
-export function shuts(W, x, z, aim, margin = 0.93) {
+/** Everybody who could be shut in, space by space, and where they will be by the time a string has landed. */
+function whoIsWhere(W) {
+  const spaces = new Map();
+  for (const f of W.enemies) {
+    if (f.ghost || (ENEMIES[f.kind].fixed && !f.flat)) continue;
+    const cell = cellAt(W, f.x, f.z);
+    if (!cell) continue;
+    if (!spaces.has(cell)) spaces.set(cell, []);
+    spaces.get(cell).push({ x: f.x + f.vx * 0.2, z: f.z + f.vz * 0.2, worth: f.kind === 'marble' ? 0.7 : 1 });
+  }
+  return spaces;
+}
+/** How many of them this cut would shut in a space small enough to ring. Zero if it is no good. */
+function shuts(spaces, x, z, aim, most) {
   const c = Math.cos(aim);
   const s = Math.sin(aim);
   let n = 0;
-  for (const f of W.enemies) {
-    if (f.ghost || (f.kind === 'metronome' && !f.flat)) continue;
-    const cell = W.cells.find(cell => insidePolygon(f.x, f.z, cell.poly));
-    if (!cell) continue;
-    const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT);
-    if (cut && area < trapSize(W) * margin && insidePolygon(f.x + f.vx * 0.2, f.z + f.vz * 0.2, poly))
-      n += f.kind === 'marble' ? 0.7 : 1;
+  for (const [cell, bodies] of spaces) {
+    const { poly, area, cut } = cutBeyond(cell.poly, x, z, c, s, CUT, cell.area);
+    if (!cut || area >= most) continue;
+    for (const f of bodies) if (insidePolygon(f.x, f.z, poly)) n += f.worth;
   }
   return n;
 }
 
+/** ...from where you stand. */
+export const shutsNow = (W, aim) => shuts(whoIsWhere(W), W.player.x, W.player.z, aim, trapSize(W) * 0.93);
+
 /** Look about for somewhere close to stand and close one off. */
 export function findBox(W, facing) {
   const p = W.player;
+  const spaces = whoIsWhere(W);
+  const most = trapSize(W) * 0.85;
   let best = null;
   for (let i = 0; i < 17; i++) {
     const R = i === 0 ? 0 : i < 9 ? 1.6 : 3.4;
@@ -61,7 +75,7 @@ export function findBox(W, facing) {
     if (!onFloor(x, z)) continue;
     for (let k = 0; k < 20; k++) {
       const aim = (k * Math.PI) / 10;
-      const n = shuts(W, x, z, aim, 0.85);
+      const n = shuts(spaces, x, z, aim, most);
       if (!n || !clear(W, x, z, aim)) continue;
       const score = n * 3 - R * 0.6 - Math.abs(turn(facing, aim)) * 0.5;
       if (!best || score > best.score) best = { x, z, aim, score };

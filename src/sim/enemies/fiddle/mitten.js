@@ -2,13 +2,13 @@
 // clap. If you have gone by then they clap each other, and stand there with their palms stinging: two in one place, and one trap does for both.
 // What you throw at a mitten it catches, and it throws it back; but it has only the one hand.
 //   Left by itself, one slaps about, and looks for another that has been left by itself.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp, turn } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 export const YARN = 9.5; // units of it
 const WIDE = 4.3; // how far off either side of you they like to be
@@ -52,8 +52,7 @@ export const mitten = {
       }
     }
     f.full = '';
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     if (f.mode !== 'stung') become(f, 'reel');
     return dmg;
   },
@@ -86,8 +85,7 @@ export const mitten = {
     } else if (f.mode === 'aim') aim(W, f, o, at);
     else if (f.mode === 'clap') rush(W, f, o);
     else if (f.mode === 'slap') {
-      f.vx = Math.cos(f.face) * SLAP.speed;
-      f.vz = Math.sin(f.face) * SLAP.speed;
+      send(f, f.face, SLAP.speed);
       if (p.mode !== 'dash' && !f.met && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.9) f.met = hurtPlayer(W, f.x, f.z);
       if (f.modeT < SLAP.for && !f.leans) return;
       become(f, 'reel');
@@ -208,11 +206,7 @@ function inPalm(W, f) {
 function giveBack(W, f, at) {
   f.catchT -= DT;
   if (f.catchT > 0) return;
-  shoot(W, f.x + Math.cos(at) * f.r, f.z + Math.sin(at) * f.r, at, THROW.speed * W.rules.shot, {
-    from: f.id,
-    ammo: f.full === 'lead' ? undefined : f.full,
-    r: f.full === 'head' ? 0.5 : 0.3,
-  });
+  spit(W, f, at, THROW.speed, { ammo: f.full === 'lead' ? undefined : f.full, r: f.full === 'head' ? 0.5 : 0.3 });
   f.full = '';
   W.events.push({ type: 'mittentoss', enemy: f.id, x: f.x, z: f.z, dir: at });
 }

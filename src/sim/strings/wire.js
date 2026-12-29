@@ -1,4 +1,4 @@
-// A string as a thing: where it lies, what it is tuned to, and how it comes down. What you do with one is in strings.js.
+// A string as a thing: where it lies, what it is tuned to, and how it comes down. What you do with one is in weapon.js.
 import { FLOOR, toRim } from '../../shared/arena.js';
 import { clamp, lerp } from '../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../geometry.js';
@@ -20,7 +20,7 @@ const TIPS = [
   [0.5, 0.5],
   [0.5, 0.5],
 ];
-/** ...and the corners they run between, 0 to legs(s). Tips in flight are scratch: use them before you ask about another string. */
+/** ...and the corners they run between, 0 to stringSegments(s). Tips in flight are scratch: use them before you ask about another string. */
 export function stringEnd(s, i) {
   if (s.mode === 'fly') {
     const end = i ? s.b : s.a;
@@ -61,8 +61,8 @@ export function createString(W, x, z, aim) {
     note: noteFor(L),
     loads: 0,
     wear: 0,
-    buzz: 0, // seconds it has left to rattle: it throws harder, and then it parts (enemies/fuzz.js)
-    howl: 0, // 0..1, how near it is to feeding back (enemies/amp.js)
+    buzz: 0, // seconds it has left to rattle: it throws harder, and then it parts (enemies/hollow/fuzz.js)
+    howl: 0, // 0..1, how near it is to feeding back (enemies/hollow/amp.js)
     age: 0,
     gone: 0,
     cut: null,
@@ -82,7 +82,7 @@ export function nearestOnString(x, z, s, out = BEST) {
 
 const LOWEST = 38; // midi: the D a string the width of the floor sounds
 /** Half the length, an octave up, always in the scale of the instrument: nothing you do is a wrong note. */
-export function noteFor(L) {
+function noteFor(L) {
   const want = LOWEST + 12 * Math.log2(24 / clamp(L, 2, 24));
   let best = LOWEST;
   for (let octave = 0; octave < 5; octave++)

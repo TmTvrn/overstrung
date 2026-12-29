@@ -6,19 +6,19 @@
 //     The next is a worse fit, and gives it hiccups. The one after that comes down over its eyes.
 //   Knock that off, or have the shells away on your own wire, and shut it in while it is looking for another.
 import { FLOOR, keepIn, sees, toRim, wayTo } from '../../../shared/arena.js';
-import { curtain, hitEnemy, killEnemy } from '../../combat.js';
+import { curtain, hitEnemy, killEnemy, lands } from '../../combat.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
-import { isTaut, stringOf } from '../../strings/wire.js';
+import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, face, go, lands } from '../behaviour.js';
+import { TELL, become, face, go, send } from '../behaviour.js';
 import { leave } from './coconut.js';
+import { leapFor, leaping } from '../leap.js';
 import { cymbal } from '../piano/cymbal.js';
 import { freeShell, runAway } from './hermit.js';
-import { catchMarble } from '../piano/marble.js';
-import { bounceAbout, bowlsOver } from '../rolling.js';
+import { bounceAbout, bowlsOver, catchIt } from '../rolling.js';
+import { holdsOn, sendRing } from '../sound.js';
 
 const DRESSED = 1.9;
 const SPUN = 1.55;
@@ -98,7 +98,7 @@ export const conch = {
   step(W, f) {
     if (f.hp <= 0) return;
     if (f.lost) return leapOut(W, f);
-    if (f.mode === 'leap') return leaping(W, f);
+    if (f.mode === 'leap') return landed(W, f);
     if (f.dress === 'bare') return looking(W, f);
     const p = W.player,
       at = Math.atan2(p.z - f.z, p.x - f.x),
@@ -193,7 +193,7 @@ export const conch = {
   /** Heavy as a marble, and in the sling like one. */
   caught(W, f, s) {
     if (f.mode !== 'spin') return;
-    catchMarble(W, f, s, true);
+    catchIt(W, f, s, true);
   },
   settled(W, f, thrown) {
     f.vx = f.vz = 0;
@@ -216,10 +216,7 @@ function blow(W, f) {
   become(f, 'blow');
   f.toots++;
   f.wind = 0;
-  f.ring = f.r;
-  f.ringX = f.x;
-  f.ringZ = f.z;
-  f.reached = false;
+  sendRing(f);
   W.events.push({ type: 'conchblow', enemy: f.id, x: f.x, z: f.z, small: f.dress === 'hat' });
 }
 function blown(W, f, hat) {
@@ -232,10 +229,7 @@ function blown(W, f, hat) {
   if (f.toots < many) return;
   if (!hat) {
     const at = Math.atan2(W.player.z - f.z, W.player.x - f.x);
-    for (let i = 0; i < HORN.pearls; i++) {
-      const a = at + (i - (HORN.pearls - 1) / 2) * 0.3;
-      shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, 7.6 * W.rules.shot, { from: f.id });
-    }
+    spread(W, f, at, HORN.pearls, 0.3, 7.6);
     W.events.push({ type: 'spit', enemy: f.id, kind: f.kind, ammo: 'lead', x: f.x, z: f.z, dir: at });
   }
   rest(f, H.pant);
@@ -255,7 +249,7 @@ function tide(W, f) {
   if (f.tide < 0) return;
   if (was < 0) rollIn(W, f, way);
   const front = way * (f.tide - FLOOR.half);
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string)))) carry(W, p, front, way);
+  if (p.mode !== 'dash' && !holdsOn(W)) carry(W, p, front, way);
   for (const o of W.enemies) if (o !== f && !o.ghost && !o.dead && !ENEMIES[o.kind].flies?.(o)) carry(W, o, front, way);
   for (const q of W.shots) if (q.lies) carry(W, q, front, way);
   if (f.tide > FLOOR.half * 2 + TIDE.deep) f.tideWay = 0;
@@ -354,8 +348,7 @@ function bareheaded(W, f, dir) {
   f.ring = 0;
   f.stun = Math.max(f.stun, 1.3);
   f.wash = SHELLS.wash;
-  f.vx = Math.cos(dir) * 5;
-  f.vz = Math.sin(dir) * 5;
+  send(f, dir, 5);
   become(f, 'reel');
   leave(W, f.x, f.z, dir, 24, 'shell', { stay: true });
   W.events.push({ type: 'hermitout', enemy: f.id, x: f.x, z: f.z, dir });
@@ -364,27 +357,14 @@ function bareheaded(W, f, dir) {
 /** Up out of the trap on all its legs at once, and down on the far side. */
 function leapOut(W, f) {
   f.lost = false;
-  const spot = { x: (f.x < 0 ? 1 : -1) * FLOOR.half * 0.55, z: W.rand(-2.5, 2.5), r: f.r + 0.4 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = f.wind = 0;
-  f.ghost = true;
+  f.wind = 0;
+  leapFor(f, (f.x < 0 ? 1 : -1) * FLOOR.half * 0.55, W.rand(-2.5, 2.5), f.r + 0.4);
   f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
   become(f, 'leap');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
-function leaping(W, f) {
-  f.leap = Math.min(1, f.modeT / LEAP);
-  f.x = lerp(f.fromX, f.toX, f.leap);
-  f.z = lerp(f.fromZ, f.toZ, f.leap);
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+function landed(W, f) {
+  if (!leaping(W, f, LEAP)) return;
   f.wait = W.rand(REST[0], REST[1]) * W.rules.rest;
   become(f, 'walk');
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
 }

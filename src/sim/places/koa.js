@@ -3,7 +3,7 @@
 // never goes home without leaving something on the sand, which is anybody's to throw.
 import { FLOOR, depthInside } from '../../shared/arena.js';
 import { AMMO } from '../ammo.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { DT } from '../tuning.js';
 import { adrift, carry, carryLoose, carryYou, daze, light, stands, strike } from './bodies.js';
 
@@ -70,7 +70,7 @@ export const koa = {
   },
 };
 /** How far up the wood it is, so many seconds in. */
-export function frontAt(P, t) {
+function frontAt(P, t) {
   const { from } = SHEET;
   if (t < SHEET.in) return from + (P.far - from) * (1 - (1 - t / SHEET.in) ** 2.2);
   const k = Math.max(0, (t - SHEET.in - SHEET.hang) / SHEET.out);

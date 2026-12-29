@@ -4,14 +4,15 @@
 // Whoever is left alone is out to throw a six, and with a six it gets the other one back, once. A die that is showing its number can be
 // knocked over on to the face underneath: a throw turns a six into a one, and a one into a six.
 // A trap round the pair of them only ever costs one. Down to half their dots they stop taking turns, and whoever is left alone rolls twice.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
+import { leapFor, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one
@@ -36,6 +37,7 @@ export const dice = {
   r: 1.15,
   hp: 5,
   weight: 1.5,
+  rooted: true,
   trapOnly: true,
   flies: f => f.mode === 'haul',
   init(W, f) {
@@ -85,8 +87,7 @@ export const dice = {
     }
     if (f.mode !== 'snag') become(f, 'reel');
     f.wind = 0;
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     W.events.push({ type: 'dicethud', x: f.x, z: f.z });
     return 0;
   },
@@ -129,8 +130,7 @@ export const dice = {
       W.events.push({ type: 'diceroll', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'roll') {
       const v = ROLL.speed * W.rules.shot * Math.min(1, 2.4 * (1.08 - f.modeT / ROLL.for));
-      f.vx = Math.cos(f.face) * v;
-      f.vz = Math.sin(f.face) * v;
+      send(f, f.face, v);
       f.spin += (v * DT) / f.r;
       if (!f.did && p.mode !== 'dash' && hyp(dx, dz) < f.r + p.r * 0.9) f.did = hurtPlayer(W, f.x, f.z);
       if (f.modeT < ROLL.for) return;
@@ -221,11 +221,10 @@ const nerves = (W, f) => (f.back || twin(W, f) ? 1 : 1.5);
 /** Up and away over whatever is round it, and the next it shows is a six. */
 function bereaved(W, f) {
   const p = W.player;
-  const spot = { x: p.x > 0 ? -5 : 5, z: W.rand(-2.5, 2.5), r: f.r + 0.3 };
   f.grief = false;
   f.luck = LUCK.indexOf(6);
   f.stuck = f.stun = 0;
-  launch(W, f, spot);
+  launch(W, f, p.x > 0 ? -5 : 5, W.rand(-2.5, 2.5));
 }
 /** Boxcars. Down comes the other one again, as good as new, or a fifth of it. */
 function fetch(W, f) {
@@ -239,12 +238,7 @@ function fetch(W, f) {
 }
 /** That many, abreast. A one is a single hard one, straight at you. */
 function pay(W, f) {
-  const n = f.pips,
-    v = (n === 1 ? PAY.one : PAY.speed) * W.rules.shot;
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * PAY.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, v, { from: f.id });
-  }
+  spread(W, f, f.face, f.pips, PAY.gap, f.pips === 1 ? PAY.one : PAY.speed);
   W.events.push({ type: 'spit', enemy: f.id, kind: 'dice', ammo: 'lead', x: f.x, z: f.z, dir: f.face });
 }
 
@@ -252,34 +246,20 @@ function pay(W, f) {
 function haul(W, f) {
   f.hauled = false;
   const o = twin(W, f),
-    d = hyp(o.x - f.x, o.z - f.z) || 1,
-    spot = { x: o.x + ((o.x - f.x) / d) * 3.6, z: o.z + ((o.z - f.z) / d) * 3.6, r: f.r + 0.3 };
-  launch(W, f, spot);
+    d = hyp(o.x - f.x, o.z - f.z) || 1;
+  launch(W, f, o.x + ((o.x - f.x) / d) * 3.6, o.z + ((o.z - f.z) / d) * 3.6);
 }
-function launch(W, f, spot) {
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+function launch(W, f, x, z) {
+  leapFor(f, x, z, f.r + 0.3);
   become(f, 'haul');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
 }
 function over(W, f) {
-  f.leap = Math.min(1, f.modeT / HAUL);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, HAUL, 9)) return;
   f.wait = twin(W, f) ? 1.4 : 0.2;
   // The cord went over with it. It takes a new wire to catch it, or a while.
   f.free = OVER;
   // Alone, it is on its feet and rattling before it has stopped bouncing.
   if (!twin(W, f) && !f.back) f.rolls = 0;
   become(f, twin(W, f) || f.back ? 'reel' : 'aim');
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
 }

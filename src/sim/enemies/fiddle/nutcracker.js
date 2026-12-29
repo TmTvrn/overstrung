@@ -6,10 +6,11 @@
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
+import { lands } from '../../combat.js';
 
 const BEAT = 0.44; // seconds to a step
 const DOUBLE = 0.31; // and at the double
@@ -23,7 +24,7 @@ const KNOCKED = 0.9;
 const EIGHTH = Math.PI / 4;
 
 /** Which step the whole company is on, and how far through it: all of them go by the same clock. */
-export function drill(W) {
+function drill(W) {
   let beat = BEAT;
   for (const f of W.enemies) if (f.kind === 'nutcracker' && f.champion && !f.dead) beat = DOUBLE;
   STEP.beat = beat;
@@ -61,8 +62,7 @@ export const nutcracker = {
       f.out = true;
       return 2;
     }
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     if (f.mode !== 'reel') f.dizzy = KNOCKED;
     f.jaw = 0;
     become(f, 'reel');
@@ -102,14 +102,7 @@ export const nutcracker = {
       f.jaw = clamp(f.modeT / (wind * 0.6));
       if (f.modeT < wind) return;
       const many = f.champion ? 3 : 1;
-      for (let i = 0; i < many; i++) {
-        const a = f.face + (i - (many - 1) / 2) * NUT.spread;
-        shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, NUT.speed * W.rules.shot, {
-          from: f.id,
-          ammo: 'walnut',
-          r: 0.33,
-        });
-      }
+      spread(W, f, f.face, many, NUT.spread, NUT.speed, { ammo: 'walnut', r: 0.33 });
       W.events.push({ type: 'spit', enemy: f.id, x: f.x, z: f.z, dir: f.face });
       f.wait = W.rand(NUT.rest[0], NUT.rest[1]) * W.rules.rest;
       become(f, 'walk');

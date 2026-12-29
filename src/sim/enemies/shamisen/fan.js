@@ -6,14 +6,15 @@ import { hurtPlayer } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
-import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { spread } from '../../shoot.js';
+import { isTaut, nearestOnString } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { gift } from '../../charms.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
+import { holdsOn } from '../sound.js';
 
-export const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34, for: 1.35 };
+const GALE = { wide: 0.56, reach: 11.5, you: 7.5, turn: 0.95, sway: 0.34, for: 1.35 };
 //   wide, reach  radians either side of where it faces, and how far
 //   you          units a second it blows you, close to
 //   turn         what a shot keeps of its speed, turned round
@@ -63,8 +64,7 @@ export const fan = {
       return 2;
     }
     if (by === 'chord') return dmg * 2;
-    f.vx = Math.cos(dir) * 6;
-    f.vz = Math.sin(dir) * 6;
+    send(f, dir, 6);
     if (f.mode === 'poise' || f.mode === 'aim') become(f, 'gasp');
     return dmg;
   },
@@ -97,11 +97,7 @@ export const fan = {
       if (f.modeT < wind) return;
       become(f, 'blow');
       W.events.push({ type: 'fanBlow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
-      for (let i = 0; i < PINS.many; i++) {
-        const a = f.face + (i - (PINS.many - 1) / 2) * PINS.apart;
-        const [x, z] = [f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r];
-        shoot(W, x, z, a, PINS.speed * W.rules.shot, { from: f.id, pin: true });
-      }
+      spread(W, f, f.face, PINS.many, PINS.apart, PINS.speed, { pin: true });
     } else if (f.mode === 'blow') {
       f.wind = 0;
       f.open = 1;
@@ -121,8 +117,7 @@ export const fan = {
       f.wind = Math.min(1, f.modeT / wind);
       if (f.modeT < wind) return;
       become(f, 'stab');
-      f.vx = Math.cos(f.face) * STAB.speed;
-      f.vz = Math.sin(f.face) * STAB.speed;
+      send(f, f.face, STAB.speed);
       W.events.push({ type: 'fanStab', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'stab') {
       f.wind = 1;
@@ -153,7 +148,7 @@ function gale(W, f) {
   const p = W.player,
     c = Math.cos(f.face),
     n = Math.sin(f.face);
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string)))) {
+  if (p.mode !== 'dash' && !holdsOn(W)) {
     const k = inGale(W, f, p.x, p.z) * GALE.you * DT;
     p.x += c * k;
     p.z += n * k;
@@ -174,8 +169,7 @@ function gale(W, f) {
       continue;
     const v = Math.max(9, hyp(q.vx, q.vz) * GALE.turn * 0.7),
       a = Math.atan2(-q.vz, -q.vx);
-    q.vx = Math.cos(a) * v;
-    q.vz = Math.sin(a) * v;
+    send(q, a, v);
     q.mine = q.fierce = q.past = false;
     q.struck = null;
     q.age = 0.4;

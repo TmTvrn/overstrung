@@ -3,14 +3,9 @@ import { clamp, hyp } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
 import { createSpot } from '../../../sim/geometry.js';
+import { dash, noticed, push } from '../moves.js';
 
 const SPOT = createSpot();
-const noticed = (W, M, f) => Math.floor(f.born * 7 + W.t / 3) % 10 >= M.lapse * 10;
-const dash = (G, M, x, z) => {
-  G.dash = M.snap = true;
-  G.gx = x;
-  G.gz = z;
-};
 
 export const hollow = {
   perceive(E, W, M) {
@@ -25,7 +20,7 @@ export const hollow = {
     }
     if (E.spitter?.kind === 'fuzz' || E.spitter?.kind === 'valve') E.spitter = undefined; // nothing in that to catch
   },
-  feet(E, M, G, push) {
+  feet(E, M, G) {
     const { W, p, amp } = E;
     // Current: round it, or, with a dash to spare, straight through it.
     for (const s of W.strings) {
@@ -35,7 +30,7 @@ export const hollow = {
       if (n.d < 3 && n.t > 0.05 && n.t < 0.95 && p.cool <= 0 && M.can('move') && M.rnd() < 0.03 + 0.05 * M.skill)
         return dash(G, M, n.x - p.x, n.z - p.z);
     }
-    for (const f of E.enemies) if (f.kind === 'jack' && f.mode === 'run') laid(f, p, G, push);
+    for (const f of E.enemies) if (f.kind === 'jack' && f.mode === 'run') laid(f, p, G);
     for (const f of E.toads) {
       const dx = p.x - f.ringX,
         dz = p.z - f.ringZ,
@@ -50,7 +45,7 @@ export const hollow = {
       if (f.kind === 'fuzz' && d < 5) push(G, p.x - f.x, p.z - f.z, (5 - d) * 1.6);
       if (f.kind === 'valve' && f.heat > 0.6 && d < 5) push(G, p.x - f.x, p.z - f.z, (5 - d) * 1.2);
     }
-    if (amp) feedback(E, M, G, push);
+    if (amp) feedback(E, M, G);
   },
   worth(f) {
     if (f.kind === 'amp') return f.mode === 'open' || f.mode === 'flee' || f.mode === 'hollow' ? 1 : 7;
@@ -63,7 +58,7 @@ export const hollow = {
   ripe: f => f.kind === 'dice' || f.kind === 'wah' || f.kind === 'fuzz' || (f.kind === 'amp' && f.mode !== 'hollow'),
 };
 /** Out of the way of something running with a cable behind it. */
-function laid(f, p, G, push) {
+function laid(f, p, G) {
   const dx = f.bx - f.ax,
     dz = f.bz - f.az,
     L = hyp(dx, dz) || 1,
@@ -71,7 +66,7 @@ function laid(f, p, G, push) {
   if (Math.abs(off) < 2) push(G, (-dz / L) * (off < 0 ? -1 : 1), (dx / L) * (off < 0 ? -1 : 1), 4);
 }
 /** Hush what howls, and send back what it plugs in. */
-function feedback({ W, p, amp }, M, G, push) {
+function feedback({ W, p, amp }, M, G) {
   const wired = amp.mode === 'wired' && amp.modeT > M.react * 2 && stringOf(W, amp.lead);
   if (wired && wired.mode === 'set') {
     const n = nearestOnString(p.x, p.z, wired, SPOT);

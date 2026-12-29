@@ -6,15 +6,16 @@
 //   two    Its valves have had enough and run for it. Hunt them down, and there is only an empty box, running. Shut it in.
 //   three  All of it, louder, and whoever is left of the old crowd turns up to help. Shut it in. And once more, because it won't go home.
 // Then it plays one last chord, on your strings, for everybody.
-import { curtain, hurtPlayer, killEnemy } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
+import { leapFor, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
+import { ringOn, sendRing } from '../sound.js';
 
 const WALK = 1.9;
 const HOWL = { one: 0.05, more: 0.042, lead: 0.24, loud: 1.6, warn: 0.6 }; // of a whole howl, a second: for one string, for each other, for the one its lead is in, and in the last phase
@@ -105,7 +106,7 @@ export const amp = {
     MODES[f.mode](W, f, at);
   },
   after(W, f) {
-    crashOn(W, f);
+    ringOn(W, f, RING.speed, f.far, jangle);
   },
 };
 const MODES = { walk, aim, reach, wired, crash, open, hollow, flee, vault, bow, squat, dive, dazed };
@@ -217,19 +218,14 @@ function aim(W, f, at) {
   if (f.modeT > wind + (riff - 1) * again + 0.4) rest(W, f);
 }
 function strum(W, f, n) {
-  const v = BLAST.speed * W.rules.shot;
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * BLAST.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, v, { from: f.id });
-  }
+  spread(W, f, f.face, n, BLAST.gap, BLAST.speed);
   W.events.push({ type: 'ampstrum', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 
-const setDown = s => !!s && (s.mode === 'set' || s.mode === 'hold');
 /** Its lead goes looking for a string of yours... */
 function reach(W, f) {
   const s = stringOf(W, f.lead);
-  if (!setDown(s)) return rest(W, f, 0.6);
+  if (!isTaut(s)) return rest(W, f, 0.6);
   const n = nearestOnString(f.x, f.z, s),
     wind = TELL * LEAD.wind * W.rules.tell;
   go(f, 0, 0, 0.2);
@@ -274,39 +270,17 @@ function crash(W, f, at) {
   face(f, at, 3);
   f.wind = Math.min(1, f.modeT / wind);
   if (f.modeT < wind) return;
-  sendRing(W, f);
+  kickSpring(W, f);
   rest(W, f);
 }
-function sendRing(W, f, far = RING.reach) {
+function kickSpring(W, f, far = RING.reach) {
   f.far = far;
-  f.ring = f.r;
-  f.ringX = f.x;
-  f.ringZ = f.z;
-  f.reached = false;
+  sendRing(f);
   W.events.push({ type: 'crash', enemy: f.id, x: f.x, z: f.z });
 }
-function crashOn(W, f) {
-  if (!f.ring) return;
-  const was = f.ring,
-    p = W.player;
-  f.ring += RING.speed * W.rules.shot * DT;
-  for (const s of W.strings) {
-    if (!isTaut(s)) continue;
-    const n = nearestOnString(f.ringX, f.ringZ, s);
-    if (n.d <= was || n.d > f.ring) continue;
-    s.amp = Math.max(s.amp, 0.6);
-    W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: 0.5 });
-  }
-  const d = hyp(p.x - f.ringX, p.z - f.ringZ) || 1;
-  if (!f.reached && d <= f.ring) {
-    f.reached = true;
-    const held = p.mode === 'hold' && isTaut(stringOf(W, p.string)) ? 0.4 : 0,
-      ux = (p.x - f.ringX) / d,
-      uz = (p.z - f.ringZ) / d;
-    if (p.mode !== 'dash' && soundRun(W.strings, f.ringX, f.ringZ, ux, uz, d + held) >= d + held)
-      hurtPlayer(W, f.ringX, f.ringZ);
-  }
-  if (f.ring >= f.far) f.ring = 0;
+function jangle(W, f, s, n) {
+  s.amp = Math.max(s.amp, 0.6);
+  W.events.push({ type: 'pluck', string: s.id, x: n.x, z: n.z, amp: 0.5 });
 }
 
 /** It has seen this done. Down on its feet, and up, and off the edge of the stage: at you. */
@@ -317,29 +291,15 @@ function squat(W, f, at) {
   face(f, at, 5);
   f.wind = Math.min(1, f.modeT / wind);
   if (f.modeT < wind) return;
-  const spot = { x: p.x + p.vx * DIVE.lead, z: p.z + p.vz * DIVE.lead, r: f.r + 0.2 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
+  leapFor(f, p.x + p.vx * DIVE.lead, p.z + p.vz * DIVE.lead, f.r + 0.2);
   f.wind = 0;
-  f.vx = f.vz = 0;
-  f.ghost = true;
   become(f, 'dive');
   W.events.push({ type: 'ampdive', enemy: f.id, x: f.x, z: f.z, toX: f.toX, toZ: f.toZ });
 }
 /** Nobody catches it. On a wire of yours it lands on its back, and that is its lid open. */
 function dive(W, f) {
   const p = W.player;
-  f.leap = Math.min(1, f.modeT / (DIVE.for * W.rules.tell));
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 16, heavy: true });
+  if (!leaping(W, f, DIVE.for * W.rules.tell, 16)) return;
   for (const s of W.strings) {
     if (!isTaut(s) || nearestOnString(f.x, f.z, s).d > f.r * 0.75) continue;
     s.amp = 1;
@@ -347,7 +307,7 @@ function dive(W, f) {
     return spill(W, f, OPEN);
   }
   if (p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < DIVE.under) hurtPlayer(W, f.x, f.z);
-  sendRing(W, f, DIVE.ring);
+  kickSpring(W, f, DIVE.ring);
   become(f, 'dazed');
 }
 function dazed(W, f) {
@@ -408,7 +368,7 @@ function hollow(W, f, at) {
   go(f, at + 1.5 * f.turn, f.wind ? 0 : WALK * 0.7, 0.1);
   face(f, at, 2.5);
   if (f.wait > 0) return;
-  sendRing(W, f);
+  kickSpring(W, f);
   f.wind = 0;
   f.turn *= -1;
   f.wait = wind + W.rand(2.4, 3.4) * W.rules.rest;
@@ -453,28 +413,14 @@ function beaten(W, f) {
   // The first time it only learns to jump off the stage.
   else if (f.phase === 1 && !f.dives) f.dives = true;
   else f.phase++;
-  const spot = { x: ENDS[f.x < 0 ? 1 : 0], z: -1, r: f.r + 0.3 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = 0;
-  f.ghost = true;
+  leapFor(f, ENDS[f.x < 0 ? 1 : 0], -1, f.r + 0.3);
   f.last = '';
   become(f, 'vault');
   W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
   W.events.push({ type: 'phase', enemy: f.id, n: f.phase + (f.again ? 1 : 0) });
 }
 function vault(W, f) {
-  f.leap = Math.min(1, f.modeT / LEAP);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 16, heavy: true });
+  if (!leaping(W, f, LEAP, 16)) return;
   if (f.phase === 2) {
     f.empty = true;
     f.face = Math.atan2(W.player.z - f.z, W.player.x - f.x);

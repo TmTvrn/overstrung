@@ -2,10 +2,10 @@
 // holding, you have it by the arm: haul it out of time and the front drops open.
 // The second time, its key falls out and runs. It folds its arm away and waits; shut the key in, and it runs down with the front open.
 // The fourth time there is nothing left to keep time with, and it comes after you itself: loose.js.
-import { killEnemy, hurtPlayer, mend } from '../../combat.js';
+import { killEnemy, hurtPlayer, mend, lands } from '../../combat.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { segmentCrossing, nearestOnSegment } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { BEAT, DT } from '../../tuning.js';
 import { stringEnd, stringSegments, dropString, stringOf, isTaut } from '../../strings/wire.js';
 import { become, kindOf } from '../behaviour.js';
@@ -35,6 +35,9 @@ export const metronome = {
   hp: SHARE * PHASES,
   weight: Infinity,
   fixed: true,
+  shut: f => f.mode !== 'open',
+  /** All but the moment its rod has come to rest. */
+  alone: f => f.mode !== 'open' && !(f.mode === 'sweep' && f.resting && f.rest < 0.2),
   init(W, f) {
     const phase = W.encore ? 2 : 1; // you have met; it does not start from the beginning
     Object.assign(f, {
@@ -227,7 +230,7 @@ function jam(W, f, s, x, z) {
   become(f, 'jammed');
   f.snag = s.id;
   f.haul = 0;
-  W.hitstop = Math.max(W.hitstop, 0.08);
+  lands(W, 0.08);
   W.events.push({ type: 'jam', enemy: f.id, string: s.id, x, z });
 }
 function jammed(W, f) {

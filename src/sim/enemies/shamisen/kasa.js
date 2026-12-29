@@ -3,14 +3,14 @@
 // end of a wall and it blows inside out, and an umbrella inside out can only sit and be embarrassed. The narrow end is the place for that: every
 // wall there leads into it. With a tear in it, it takes to the air as well, and rains on you from above; its shadow says where it will come down, and
 // a wire under that is the end of it. Catch its rain and throw it back, and the splash shoves it wherever you want it.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
-import { shoot } from '../../shots.js';
+import { shoot, spit } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { ENEMIES } from '../registry.js';
 
@@ -30,6 +30,7 @@ export const kasa = {
   r: SIZE[0],
   hp: 3,
   weight: 1.6,
+  rooted: true,
   trapOnly: true,
   flies: f => f.mode === 'hop' || f.mode === 'vault' || f.high > 0,
   init(W, f) {
@@ -131,8 +132,7 @@ export const kasa = {
       W.events.push({ type: 'kasaRide', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'ride') {
       const v = RIDE.speed * W.rules.shot ** 0.5;
-      f.vx = Math.cos(f.face) * v;
-      f.vz = Math.sin(f.face) * v;
+      send(f, f.face, v);
       if (p.mode !== 'dash' && d < f.r + p.r * 0.6 && hurtPlayer(W, f.x, f.z)) return shut(W, f);
       if (f.modeT >= RIDE.for) shut(W, f);
     } else {
@@ -212,10 +212,7 @@ function drift(W, f, at, d) {
   if (p.mode !== 'dash' && d < f.r + p.r * 0.4) hurtPlayer(W, f.x, f.z);
   for (let i = 0; i < FLOAT.drops; i++) {
     const a = f.start + (i / FLOAT.drops) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, WHIRL.speed * 0.8 * W.rules.shot, {
-      from: f.id,
-      ammo: 'drop',
-    });
+    spit(W, f, a, WHIRL.speed * 0.8, { ammo: 'drop' });
   }
   shut(W, f);
 }
@@ -224,10 +221,7 @@ function rain(W, f) {
   const arms = f.hp === 1 ? 3 : 2;
   for (let i = 0; i < arms; i++) {
     const a = f.start + f.flung * WHIRL.every * WHIRL.turn + (i / arms) * Math.PI * 2;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, WHIRL.speed * W.rules.shot, {
-      from: f.id,
-      ammo: 'drop',
-    });
+    spit(W, f, a, WHIRL.speed, { ammo: 'drop' });
   }
   f.flung++;
 }
@@ -253,8 +247,7 @@ AMMO.drop = {
       if (f.dead || f.ghost || ENEMIES[f.kind].fixed) continue;
       if (f !== first && hyp(f.x - q.x, f.z - q.z) > SPLASH.reach + f.r) continue;
       const k = SPLASH.shove / Math.max(1, ENEMIES[f.kind].weight ** 0.5);
-      f.vx = Math.cos(dir) * k;
-      f.vz = Math.sin(dir) * k;
+      send(f, dir, k);
     }
     W.events.push({ type: 'dropSplash', x: q.x, z: q.z, dir });
   },

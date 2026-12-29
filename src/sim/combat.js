@@ -3,6 +3,11 @@ import { hyp } from '../shared/math.js';
 import { ENEMIES } from './enemies/registry.js';
 import { dropString, stringOf } from './strings/wire.js';
 
+/** Everything stands still for a moment, because that landed. Seconds. */
+export function lands(W, s) {
+  W.hitstop = Math.max(W.hitstop, s);
+}
+
 /** Something at (x,z) hits you. False if it could not. */
 export function hurtPlayer(W, x, z) {
   const p = W.player;
@@ -47,7 +52,7 @@ export function hitEnemy(W, f, dmg, dir, by) {
   f.hurt = 1;
   W.events.push({ type: 'hit', enemy: f.id, x: f.x, z: f.z, dmg, dir, by });
   if (f.hp <= 0 && !f.keep) {
-    W.hitstop = Math.max(W.hitstop, 0.05);
+    lands(W, 0.05);
     killEnemy(W, f, dir, by);
   }
   return true;

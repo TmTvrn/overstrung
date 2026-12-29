@@ -1,13 +1,14 @@
 // Your weapon: fire a string, hold it, draw it, let it loose.
-import { hitEnemy } from '../combat.js';
+import { hitEnemy, lands } from '../combat.js';
+import { ENEMIES } from '../enemies/registry.js';
 import { clamp, hyp, lerp, turn } from '../../shared/math.js';
 import { insidePolygon, nearestOnSegment } from '../geometry.js';
 import { DT, TUNE } from '../tuning.js';
-import { shoot } from '../shots.js';
+import { shoot } from '../shoot.js';
 import { createString, stringEnd, dropString } from './wire.js';
 
 /** How a throw leaves: so many abreast, so far apart, each this much further round than the next (radians). */
-export const RANK = { most: 4, gap: 0.62, open: 0.02 };
+const RANK = { most: 4, gap: 0.62, open: 0.02 };
 const SLACK = 0.3; // drawn further than this, a string no longer closes anything off
 const FULL = 0.8; // and further than this, catgut has all it can take
 const LEAST = 0.25; // nearer the straight line than this it is not drawn at all
@@ -156,7 +157,7 @@ export function releaseString(W, s) {
   p.draw = 0;
   if (s.drawn) W.dirty = true; // straight again, it closes off whatever is beside it
   s.drawn = false;
-  if (count && pull > 0.5) W.hitstop = Math.max(W.hitstop, 0.03 + 0.01 * Math.min(count, 5));
+  if (count && pull > 0.5) lands(W, 0.03 + 0.01 * Math.min(count, 5));
   if (snaps) dropString(W, s, s.bend[0], s.bend[1]);
 }
 /** A throw that would only just miss is turned until it only just hits. One that would hit, or miss by more, is left alone. */
@@ -164,7 +165,7 @@ function steady(W, x, z, dir, speed) {
   let least = W.rules.assist;
   let nudge = 0;
   for (const f of W.enemies) {
-    if (f.ghost || (f.kind === 'metronome' && f.mode !== 'open')) continue;
+    if (f.ghost || ENEMIES[f.kind].shut?.(f)) continue;
     const d = hyp(f.x - x, f.z - z) || 1;
     const t = d / speed;
     const off = turn(dir, Math.atan2(f.z + f.vz * t - z, f.x + f.vx * t - x));

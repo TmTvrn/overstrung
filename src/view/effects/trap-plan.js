@@ -5,7 +5,7 @@ import { insidePolygon } from '../../shared/polygon.js';
 import { stringMeant } from '../../shared/reach.js';
 import { wiresOf } from '../../sim/strings/weapon.js';
 import { TUNE } from '../../sim/tuning.js';
-import { trapSize } from '../../sim/charms.js';
+import { trapSize } from '../../sim/strings/spaces.js';
 
 const DRAWN = 0.3, // how far a string must be drawn for letting it go to count as closing
   ON = 1e-3,

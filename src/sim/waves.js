@@ -8,7 +8,7 @@ import { atCrossroads, crossroads, harden, readBill, rests } from './road/index.
 import { spawnEnemy } from './enemies/spawn.js';
 import { FLOOR, depthInside, keepIn, useFloor } from '../shared/arena.js';
 import { hyp } from '../shared/math.js';
-import { findSpaces, inSmallSpace } from './strings/chords.js';
+import { findSpaces, inSmallSpace } from './strings/spaces.js';
 import { dropOld, standOld } from './strings/old.js';
 import { stepArrivals } from './etudes/index.js';
 import { DT } from './tuning.js';

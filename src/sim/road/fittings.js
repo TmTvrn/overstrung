@@ -18,13 +18,12 @@
 //   twinbarrel   a trap loads overdrive twice
 //   plate        everyone trapped leaves a charm
 //   piggy       two in one trap is worth a turn of wire
-import { hitEnemy, mend } from '../combat.js';
+import { hitEnemy, mend, lands } from '../combat.js';
 import { depthInside } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
-import { ENEMIES } from '../enemies/registry.js';
+import { ENEMIES, isLight } from '../enemies/registry.js';
 import { nearestOnSegment } from '../geometry.js';
-import { shoot } from '../shots.js';
-import { DT } from '../tuning.js';
+import { shoot } from '../shoot.js';
 import { makeRoom } from '../strings/weapon.js';
 import { createString, stringOf } from '../strings/wire.js';
 
@@ -74,9 +73,6 @@ const weight = kind => (FITTINGS[kind].rare ? RARE : 1);
 const BANG = { reach: 1.9, dmg: 2, kick: 9 };
 const STRUM = { shots: 3, open: 0.16, speed: 25, wear: 0.2 };
 const DRAG = { reach: 5.5, speed: 15, stun: 1.1 };
-/** The great ones have their own ways of being moved. */
-const GREAT = ['dice', 'kasa'];
-const light = f => ENEMIES[f.kind].weight <= 2 && !GREAT.includes(f.kind);
 const STITCH = 2; // a dash shorter than this has nothing to sew
 export const PULL = { reach: 6.5, turn: 5.5 }; // units, and radians a second: a lodestone
 
@@ -102,7 +98,7 @@ function goOff(W, e) {
   const s = stringOf(W, e.string);
   if (!s || s.old || s.la < 1 || s.lb < 1) return;
   W.events.push({ type: 'fuse', x: e.x, z: e.z, a: s.a, b: s.b });
-  W.hitstop = Math.max(W.hitstop, 0.04);
+  lands(W, 0.04);
   for (const f of W.enemies) {
     if (f.ghost || f.dead) continue;
     const n = nearestOnSegment(f.x, f.z, s.a, s.b);
@@ -130,7 +126,7 @@ function drag(W, e) {
   }
   let many = 0;
   for (const f of W.enemies) {
-    if (f.ghost || f.dead || !light(f) || e.enemies.includes(f.id)) continue;
+    if (f.ghost || f.dead || !isLight(f) || e.enemies.includes(f.id)) continue;
     const d = hyp(x - f.x, z - f.z) || 1;
     if (d > DRAG.reach + f.r) continue;
     const dir = Math.atan2(z - f.z, x - f.x);
@@ -214,7 +210,7 @@ export function wading(W, f) {
 const KICK = { speed: 13, stun: 0.4, rest: 0.8, wear: 0.2 };
 /** Something leans on a wire with a spring in it. (nx, nz): away from the wire. */
 export function kick(W, f, s, nx, nz) {
-  if (!W.fittings.bumper || W.territory || s.old || !light(f) || W.t < (f.kicked || 0)) return;
+  if (!W.fittings.bumper || W.territory || s.old || !isLight(f) || W.t < (f.kicked || 0)) return;
   f.kicked = W.t + KICK.rest;
   f.vx = nx * KICK.speed;
   f.vz = nz * KICK.speed;

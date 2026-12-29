@@ -1,12 +1,13 @@
 // The whole state of a game, and one tick of it. The shape of W is in docs/architecture.md.
-import { territory } from './territory.js';
+import { stepTerritory } from './territory.js';
 import { STOP_LENGTH, TOUR, instrumentAt } from '../shared/tour.js';
 import { seededRandom } from '../shared/random.js';
 import { FLOOR, keepIn, useFloor } from '../shared/arena.js';
 import { stepEnemies } from './enemies/index.js';
 import { createPlayer, bufferInput, stepPlayer } from './player.js';
 import { stepShots } from './shots.js';
-import { findSpaces, letGo, stepSpaces } from './strings/chords.js';
+import { letGo, stepSpaces } from './strings/chords.js';
+import { findSpaces } from './strings/spaces.js';
 import { lendHand } from './strings/old.js';
 import { stepStrings } from './strings/weapon.js';
 import { CHARMS, stepCharms } from './charms.js';
@@ -127,8 +128,8 @@ export function step(W, input) {
   keepIn(p); // a big body may have shoved you
   stepShots(W);
   if (!W.etude) lendHand(W); // there it is all about finding the way yourself
-  stepSpaces(W);
-  territory(W);
+  if (W.territory) stepTerritory(W);
+  else stepSpaces(W);
   stepFittings(W);
   if (W.etude) judge(W);
   else stepCharms(W);

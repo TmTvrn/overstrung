@@ -1,9 +1,10 @@
 /* The charms: when one falls out of a trap, that you can reach it, and that each does what it says and then stops. */
 import assert from 'node:assert/strict';
 import { createWorld, step } from '../../src/sim/index.js';
-import { CHARMS, LASTS, LIFE, trapSize } from '../../src/sim/charms.js';
+import { CHARMS, LASTS, LIFE } from '../../src/sim/charms.js';
+import { trapSize } from '../../src/sim/strings/spaces.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
-import { shoot } from '../../src/sim/shots.js';
+import { shoot } from '../../src/sim/shoot.js';
 import { TUNE } from '../../src/sim/tuning.js';
 
 const still = { mx: 0, mz: 0, aim: -Math.PI / 2, fire: false, dash: false };

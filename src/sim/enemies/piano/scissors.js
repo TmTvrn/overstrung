@@ -1,12 +1,12 @@
 // The Scissors: stalk upright on their points and cut strings. The end of your best one.
 import { wayTo } from '../../../shared/arena.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { hurtPlayer } from '../../combat.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, createSpot } from '../../geometry.js';
 import { DT } from '../../tuning.js';
 import { dropString, nearestOnString, stringOf, isTaut } from '../../strings/wire.js';
-import { become, face, go, mayStrike } from '../behaviour.js';
+import { become, face, go, mayStrike, send } from '../behaviour.js';
 
 const SNIP = { open: 0.95, lock: 0.3, shut: 0.14, end: 0.3, stuck: 1.15, reel: 1.2, reach: 1.9, bite: 1.1 };
 const WALK = { speed: 3.3, turn: 1.9 };
@@ -35,8 +35,7 @@ export const scissors = {
     if (f.mode !== 'reel' && (f.stung += dmg) >= 2) {
       become(f, 'reel');
       f.stung = 0;
-      f.vx = Math.cos(dir) * 7;
-      f.vz = Math.sin(dir) * 7;
+      send(f, dir, 7);
     }
     return dmg * 1.5;
   },
@@ -149,8 +148,7 @@ function open(W, f) {
   if (f.modeT < wind) return;
   become(f, 'snip');
   f.bit = false;
-  f.vx = Math.cos(f.face) * 15;
-  f.vz = Math.sin(f.face) * 15;
+  send(f, f.face, 15);
 }
 
 const ROOT = [0.5, 0.5];

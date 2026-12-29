@@ -1,13 +1,13 @@
 // Daruma: a great round papier-mache fellow with lead in his seat. Nothing keeps him down. He begins with no eyes, so he goes by ear: he
 // rolls at the last wire that sounded, and any wire you pluck calls him. Each trap paints him an eye, and with one he can see you, and comes twice; with
 // two, three times. Nobody can push him over, but a wire across his path trips him, and he lies there rocking long enough to be shut in.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { spread } from '../../shoot.js';
 import { stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 
 const WALK = 2.5; // units a second, in hops
@@ -148,8 +148,7 @@ function listen(W, f) {
 function roll(W, f) {
   const p = W.player,
     v = (f.hp < f.maxHp ? ROLL.eyed : ROLL.speed) * W.rules.shot ** 0.5;
-  f.vx = Math.cos(f.face) * v;
-  f.vz = Math.sin(f.face) * v;
+  send(f, f.face, v);
   f.tumble += (v * DT) / f.r;
   if (p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.7 + 0.1 && hurtPlayer(W, f.x, f.z))
     return over(W, f, 0.2);
@@ -168,8 +167,5 @@ function chips(W, f) {
   const p = W.player,
     at = Math.atan2(p.z - f.z, p.x - f.x);
   if (!sees(f.x, f.z, p.x, p.z)) return;
-  for (let i = 0; i < CHIPS.many; i++) {
-    const a = at + (i - (CHIPS.many - 1) / 2) * CHIPS.apart;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, CHIPS.speed * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, at, CHIPS.many, CHIPS.apart, CHIPS.speed);
 }

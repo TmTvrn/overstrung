@@ -4,9 +4,9 @@
 import { hurtPlayer } from '../../combat.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
-import { inSmallSpace } from '../../strings/chords.js';
+import { inSmallSpace } from '../../strings/spaces.js';
 
 const FLY = { speed: 4.6, first: [1.2, 2], rest: [1.6, 2.6], land: 0.4 };
 const CHEW = { for: 2.8, bite: 0.4 }; // seconds to get through one, and between mouthfuls
@@ -52,8 +52,7 @@ export const moth = {
       if (f.modeT < wind - DIVE.lock) face(f, at, 12);
       if (f.modeT < wind) return;
       become(f, 'dive');
-      f.vx = Math.cos(f.face) * DIVE.speed;
-      f.vz = Math.sin(f.face) * DIVE.speed;
+      send(f, f.face, DIVE.speed);
     } else if (f.mode === 'dive') {
       f.fly = clamp(1 - f.modeT / DIVE.for);
       f.wind = f.fly;

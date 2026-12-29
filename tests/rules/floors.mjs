@@ -8,7 +8,7 @@ import { seededRandom } from '../../src/shared/random.js';
 import { soundRun } from '../../src/shared/shelter.js';
 import { createWorld, step, TUNE } from '../../src/sim/index.js';
 import { spawnEnemy } from '../../src/sim/enemies/spawn.js';
-import { findSpaces } from '../../src/sim/strings/chords.js';
+import { findSpaces } from '../../src/sim/strings/spaces.js';
 import { createString } from '../../src/sim/strings/wire.js';
 import { TOUR } from '../../src/shared/tour.js';
 

@@ -1,13 +1,13 @@
 // Who lives in the Cuckoo. It has never had anything to sit on but a wooden shelf the width of itself, and here you are putting up wire. It sits
 // on whichever of yours is nearest, and calls, and the cold comes when it is called. Ring the wire under it and it falls off, seeing stars.
 // With no wire to sit on it comes for you instead; and one put in its way at the last moment has it down as well.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { keepIn } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { TELL, become, face, lands } from '../behaviour.js';
+import { TELL, become, face, send } from '../behaviour.js';
 import { bereft } from './cuckoo.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -47,8 +47,7 @@ export const bird = {
     if (f.ghost || f.mode === 'free' || f.mode === 'home') return 0;
     if (by !== 'chord') {
       if (f.mode !== 'dizzy') tumble(W, f, 0.75);
-      f.vx = Math.cos(dir) * 5;
-      f.vz = Math.sin(dir) * 5;
+      send(f, dir, 5);
       return 0;
     }
     // Home, in a hurry.
@@ -188,8 +187,7 @@ const MIND = {
     const p = W.player,
       v = SWOOP.speed * W.rules.shot ** 0.5;
     f.high = Math.max(0.2, f.high - DT * 3);
-    f.vx = Math.cos(f.face) * v;
-    f.vz = Math.sin(f.face) * v;
+    send(f, f.face, v);
     for (const s of W.strings) if (isTaut(s) && nearestOnString(f.x, f.z, s).d < 0.5) return tumble(W, f);
     if (p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r * 0.7 + p.r * 0.8) hurtPlayer(W, f.x, f.z);
     f.fall -= v * DT;

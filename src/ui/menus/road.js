@@ -1,5 +1,5 @@
 /** The road, before you set out: what it is, how far you have been, and every part you have ever picked up on it. */
-import { FITTING_KINDS } from '../../shared/fittings.js';
+import { FITTING_KINDS } from '../../shared/fitting-drawings.js';
 import { roadRecord } from '../records.js';
 import { createElement } from '../dom.js';
 import { Action, Choice } from './menu-items.js';

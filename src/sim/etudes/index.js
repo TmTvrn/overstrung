@@ -14,7 +14,7 @@ import { useFloor } from '../../shared/arena.js';
 import { createPlayer } from '../player.js';
 import { leave } from '../enemies/ukulele/coconut.js';
 import { spawnEnemy } from '../enemies/spawn.js';
-import { findSpaces } from '../strings/chords.js';
+import { findSpaces } from '../strings/spaces.js';
 import { DT, LEVELS } from '../tuning.js';
 import { count, createFacts } from './facts.js';
 import { piano } from './piano.js';

@@ -6,14 +6,14 @@
 //                And it chases its tail: round and round and over towards you, bells flying off it. A wire in the way of that and it falls over.
 //   one left     It does both, one after another, and one trap no longer sends it off. Shut in, it only nods. Dash through the wire and ring it
 //                again, and again, before it has bitten its way out. That is the lullaby.
-import { curtain, hurtPlayer, killEnemy } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot, spit } from '../../shoot.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -203,8 +203,7 @@ const MIND = {
     const p = W.player,
       v = LUNGE.speed * W.rules.shot ** 0.5;
     face(f, towards(W, f), 0.9); // it can bend its run a little, and no more
-    f.vx = Math.cos(f.face) * v;
-    f.vz = Math.sin(f.face) * v;
+    send(f, f.face, v);
     if (p.mode !== 'dash' && !between(W, f) && hyp(p.x - f.x, p.z - f.z) < f.r * 0.8 + p.r && hurtPlayer(W, f.x, f.z))
       return become(f, 'skid');
     if (f.modeT >= LUNGE.for) become(f, 'skid');
@@ -268,8 +267,7 @@ const MIND = {
       }
     }
     if (f.haul >= 1) {
-      f.vx = Math.cos(f.face) * -3;
-      f.vz = Math.sin(f.face) * -3;
+      send(f, f.face, -3);
       f.more = 0;
       f.lie = DOWN.hauled;
       become(f, 'down');
@@ -378,10 +376,7 @@ const MIND = {
       const open = f.face + W.rand(-0.5, 0.5); // the way out is near you, but not quite where you stand
       for (let i = 0; i < BELLS.many; i++) {
         const a = open + BELLS.gap / 2 + (i / (BELLS.many - 1)) * (Math.PI * 2 - BELLS.gap);
-        shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, BELLS.speed * W.rules.shot, {
-          from: f.id,
-          ammo: 'jingle',
-        });
+        spit(W, f, a, BELLS.speed, { ammo: 'jingle' });
       }
       W.events.push({ type: 'lionShake', enemy: f.id, x: f.x, z: f.z });
     }

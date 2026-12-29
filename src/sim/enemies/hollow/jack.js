@@ -3,16 +3,16 @@
 // But a wire is a wire. A live one shuts off floor as well as any of yours does, and holds in whoever is behind it, the Jack too.
 // One of your own strings across its path trips it up. Dash through its cable and it is pulled out by the roots.
 import { gift } from '../../charms.js';
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { ARENA, rimAt, sees, wayTo } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { createPocket, cutBeyond } from '../../../shared/pocket.js';
 import { nearestOnSegment } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot } from '../../shoot.js';
 import { DT, TUNE } from '../../tuning.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { createString, dropString, stringOf } from '../../strings/wire.js';
 
 const HOP = { speed: 5.2, beat: 0.42 };
@@ -36,6 +36,7 @@ export const jack = {
   r: 0.85,
   hp: 3,
   weight: 0.7,
+  tied: true,
   flies: f => f.mode === 'live' || f.mode === 'vault',
   init(W, f) {
     f.wind = 0; // 0..1, about to run, or to spit
@@ -58,8 +59,7 @@ export const jack = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
     if (by === 'chord') return f.champion ? dmg : dmg * 2;
-    f.vx = Math.cos(dir) * 7;
-    f.vz = Math.sin(dir) * 7;
+    send(f, dir, 7);
     pulled(W, f);
     return dmg;
   },

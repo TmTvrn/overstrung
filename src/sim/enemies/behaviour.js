@@ -17,14 +17,14 @@ export function go(f, a, v, k = 0.1) {
   f.vx = lerp(f.vx, Math.cos(a) * v, k);
   f.vz = lerp(f.vz, Math.sin(a) * v, k);
 }
+/** Off that way, at once. */
+export function send(f, a, v) {
+  f.vx = Math.cos(a) * v;
+  f.vz = Math.sin(a) * v;
+}
 export function become(f, mode) {
   f.mode = mode;
   f.modeT = 0;
-}
-
-/** Everything stands still for a moment, because that landed. Seconds. */
-export function lands(W, s) {
-  W.hitstop = Math.max(W.hitstop, s);
 }
 
 export function kindOf(W, kind) {
@@ -36,8 +36,6 @@ export function kindOf(W, kind) {
 export function mayStrike(W, gap = 0.7) {
   if (W.t < W.strikeAt) return false;
   for (const f of W.enemies) if (ENEMIES[f.kind].alone?.(f)) return false;
-  const boss = kindOf(W, 'metronome');
-  if (boss && boss.mode !== 'open' && !(boss.mode === 'sweep' && boss.resting && boss.rest < 0.2)) return false;
   W.strikeAt = W.t + gap;
   return true;
 }

@@ -18,19 +18,23 @@ src/
     math.js  motion.js  random.js  projection.js  default-keys.js
     polygon.js  pocket.js  what a string would shut in, before it is fired
     reach.js             which string a press would take hold of
+    fitting-drawings.js  the brass parts of the road, for the stage and for print
   sim/                 the rules: plain data, no graphics, no chance but its own
     index.js             what the rest of the game may use
     world.js             one tick, in order
     tuning.js            every number you would change to change how it feels
-    player.js  shots.js  combat.js  waves.js  tally.js  geometry.js
-    strings/             wire.js (one string), weapon.js (yours), chords.js (closed spaces)
+    player.js  combat.js  waves.js  tally.js  geometry.js
+    shoot.js  shots.js   a shot comes to be; and what becomes of it in the air
+    territory.js         the dividing floor
+    strings/             wire.js (one string), weapon.js (yours), spaces.js (the floor, cut up by them), chords.js (closed ones ring), old.js
     ammo.js              what can be caught besides lead, and what each does
     charms.js            the signs a trap shakes loose
     tricks.js            a kill with style, and what it pays
-    instruments/         after the piano: each one's waves, creatures and encore
+    instruments/         each night's waves, creatures and encore
     etudes/              little pieces: a page of each instrument's eight, what is counted (facts.js), and who says it is over (index.js)
     places/              what the floor of each stop does: one file each, index.js for when, bodies.js for being thrown about
-    enemies/             one file each, registry.js, and what they share
+    enemies/             one file each by night; registry.js, which says what a creature may have to say for itself; and what they share:
+                         behaviour.js (facing, going, taking turns), leap.js (over the wire), rolling.js, sound.js (rings and breath)
   game/                one sitting: session, loop, input, interpolation, settings, rumble
     composer/            plays the études: a script to each, and hands that only send what a player's could
     theatre.js           what goes on when nobody plays: the title's two creatures, and the curtain call. It makes a `W` of its own; no rules run
@@ -62,13 +66,13 @@ assets/                what players download, made by blender/
 tests/  tools/  vendor/
 ```
 
-**What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`.
+**What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. The picture of a creature or a floor may also read the size and the shape of that same one from its file in `sim`, so that the two can't disagree. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`. And no file needs itself in a roundabout way. `tests/rules/leaning.mjs` watches all of that, and has the few exceptions.
 
 **Where to go to...**
 | | |
 |---|---|
 | change how it feels | `sim/tuning.js` |
-| add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
+| add an enemy | a file in `sim/enemies/`, and its name in its night's file in `sim/instruments/`, among the `enemies` and in a wave; a file in `view/characters/` and a line in `ROLES` |
 | add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/words/index.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/rules/show.mjs` says what is missing |
 | add a stop | besides its set: a card in `ui/words/postcards.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
 | change what a floor does | its file in `sim/places/` and in `view/places/`; its sounds in `audio/instruments/places.js`, its hint in `ui/instruments/places.js`, and how the bot copes in `dev/bot/places.js`. `node tests/rules/places.mjs` |
@@ -96,9 +100,9 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
    Between shutting and ringing it **holds its breath** (`BREATH` in `chords.js`): under a tenth of a second for one, nearly half a second for a crowd, all of it `W.hitstop`. `shut` is said at the start of that and `chord` at the end, and everything that answers a trap (camera, lights, crowd, heartbeat, the Tuner's face) reads how many are in it from the two.
 6. **Dash** passes through everything, plucking strings on the way. Dash while drawing a string and *you* are the arrow.
 
-7. **Territory.** Waves 10 and 17 use three groups of marbles each. Each group gets a fresh floor. A growing wire can break on contact. Once both ends land, `stepFences` in `strings/chords.js` divides occupied polygons only. A cut must add a whole percentage point or separate two occupied pockets. Keep at most five seated wires visible, retaining those between occupied pockets. Marble confinement uses the polygon edges, so retiring an older wire cannot surrender land. Combat still uses its usual three player wires. In territory mode `TrapPlan` works from the stored cells and withholds a forecast if a marble is likely to cross the growing wire.
+7. **Territory.** Waves 10 and 17 use three groups of marbles each. Each group gets a fresh floor. A growing wire can break on contact. Once both ends land, `sim/territory.js` divides occupied polygons only. A cut must add a whole percentage point or separate two occupied pockets. Keep at most five seated wires visible, retaining those between occupied pockets. Marble confinement uses the polygon edges, so retiring an older wire cannot surrender land. Combat still uses its usual three player wires. In territory mode `TrapPlan` works from the stored cells and withholds a forecast if a marble is likely to cross the growing wire.
 
-   At 70%, `territory.js` sends one `claimed` event with the round, round count, percentage and largest group size. Award 700 points, 25 per point above 70% and 250 for each extra marble in that group. The last round grants a shield. Between groups `waves.js` clears the wires, cells, claims, percentage and bonus before spawning and restores one health up to the cap. The renderer watches the identity of `W.claimed`, so always replace the array when a cut lands or the floor resets.
+   At 70% it sends one `claimed` event with the round, round count, percentage and largest group size. Award 700 points, 25 per point above 70% and 250 for each extra marble in that group. The last round grants a shield. Between groups `waves.js` clears the wires, cells, claims, percentage and bonus before spawning and restores one health up to the cap. The renderer watches the identity of `W.claimed`, so always replace the array when a cut lands or the floor resets.
 8. **Overdrive.** A trap finish banks one charge. The next loaded release spends it for the whole volley. A gear skips once to a second body within 7 units. A lightning bolt hits neighbors within 3.4 units. Track struck ids so piercing and area effects cannot double count.
 9. **Charms.** Every fourth creature trapped, or any two in one trap, leaves a brass sign off a page of music on the floor, one at a time, for eleven seconds. Walk over it and it is played. *Fermata*: everybody else holds still. *Forte*: a much bigger space still rings. *Marcato*: the next string you hold is loaded with six. *Da capo*: shots that come near turn round. *Coda*: a turn of wire back, or a shield. They have a chance of their own (`W.luck`), so finding one changes nobody's mind. There are none on a dividing floor, and no fermata with a boss about.
 10. **Tricks.** Off the wall, a long shot, its own shot sent back, two or three at a stroke, two or more in one trap: each pays extra, and only the best that can be said of a kill is said. They change the score and nothing else. Whatever scores is written on the floor where it was won (`ui/hud/points.js`), so an event with `points` on it is all a new way of scoring needs.
@@ -126,7 +130,7 @@ Each entry in `src/shared/tour.js` spans four waves. `W.wave` counts announced e
 ## The road
 The other way to play, open once the piano is won. `createWorld({ road: true })` draws nine stops from every instrument, with their own chance (`drawRoad` in `src/sim/road/index.js`), and keeps them in `W.road`: `stops`, the `bill` of encounters, which `stop` you are at, the `order` you picked your parts up in, and the `parts` lying there to choose from. On the tour `W.road` is null and `W.fittings` is empty, and nothing in `sim/road/` runs.
 
-`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fittings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/rules/road.mjs`, which won't pass without all of them.
+`casting.js` has what each creature costs, the double acts an encounter is written round, who may not share a floor, and who waits at the third and sixth stops. `fittings.js` has the brass parts. Most of one is a line there and a guard where the rules already did the thing it changes (`W.fittings.kind`); what an event sets off happens in `stepFittings`. How each looks is one drawing in `src/shared/fitting-drawings.js`, which the stage cuts from brass and the card prints. To add a part: a line in `FITTINGS`, a drawing, a name and a line in `TEXT.road.parts`, and its own trial in `tests/rules/road.mjs`, which won't pass without all of them.
 
 After a win `nextLap(W)` is what to pass as `road` for another lap. Today's road is an ordinary one whose seed is the date; the rules never look at a clock.
 

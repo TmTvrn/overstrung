@@ -1,7 +1,7 @@
-/** The brass parts of the road (shared/fittings.js), cut from sheet: three of them standing on the floor to be chosen between, and all those
+/** The brass parts of the road (shared/fitting-drawings.js), cut from sheet: three of them standing on the floor to be chosen between, and all those
     you have chosen, small, hung round your reel. */
 import * as THREE from 'three';
-import { platesOf } from '../../shared/fittings.js';
+import { platesOf } from '../../shared/fitting-drawings.js';
 import { onFloor } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
 import { COPPER } from './colours.js';

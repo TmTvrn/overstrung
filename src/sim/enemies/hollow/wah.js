@@ -3,15 +3,15 @@
 // friends as well as you: string across the way and see who is left on which side. A wire stops the wind, and one in your hands is
 // something to hold on to. A friend that comes too near is swallowed, and comes out again head first, at you.
 // Feed it on the waa and it chokes. Shut in it loses heart, and hops over to the other arm.
-import { hurtPlayer, killEnemy } from '../../combat.js';
+import { hurtPlayer, killEnemy, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
-import { soundRun } from '../../../shared/shelter.js';
-import { shoot } from '../../shots.js';
+import { spread } from '../../shoot.js';
+import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike, lands } from '../behaviour.js';
-import { isTaut, stringOf } from '../../strings/wire.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
+import { holdsOn, openAir } from '../sound.js';
 
 const WALK = 2;
 const LEAN = 1.45; // the warning is this many times the usual one
@@ -136,8 +136,6 @@ function calm(f, k) {
   f.swell = Math.max(0, f.swell - DT * k);
   f.rock -= clamp(f.rock, -DT * k, DT * k);
 }
-/** Is there nothing between them but air? */
-const open = (W, f, o, d) => soundRun(W.strings, f.x, f.z, (o.x - f.x) / d, (o.z - f.z) / d, d) >= d;
 const BITE = 0.25; // this near, it has you
 
 /** The tide, either way. True if it has got you. */
@@ -146,7 +144,7 @@ function blow(W, f) {
     into = f.pull > 0,
     { reach } = TIDE;
   const d = hyp(p.x - f.x, p.z - f.z) || 1;
-  if (p.mode !== 'dash' && !(p.mode === 'hold' && isTaut(stringOf(W, p.string))) && open(W, f, p, d)) {
+  if (p.mode !== 'dash' && !holdsOn(W) && openAir(W, f, p, d)) {
     const k = (into ? TIDE.in : TIDE.out) * f.pull * clamp(1.15 - d / reach) * DT;
     p.x -= ((p.x - f.x) / d) * k;
     p.z -= ((p.z - f.z) / d) * k;
@@ -166,7 +164,7 @@ function blow(W, f) {
       W.events.push({ type: 'wahgulp', enemy: f.id, x: o.x, z: o.z });
       continue;
     }
-    if ((into && far < f.r + o.r + 0.5) || !open(W, f, o, far)) continue;
+    if ((into && far < f.r + o.r + 0.5) || !openAir(W, f, o, far)) continue;
     const k = TIDE.them * f.pull * clamp(1.2 - far / reach) * DT;
     o.x -= ((o.x - f.x) / far) * k;
     o.z -= ((o.z - f.z) / far) * k;
@@ -175,7 +173,7 @@ function blow(W, f) {
   for (const q of W.shots) {
     if (q.held || q.spent || q.dead) continue;
     const far = hyp(q.x - f.x, q.z - f.z) || 1;
-    if (far > reach || !open(W, f, q, far)) continue;
+    if (far > reach || !openAir(W, f, q, far)) continue;
     const k = TIDE.shot * f.pull * clamp(1.2 - far / reach) * DT;
     q.vx -= ((q.x - f.x) / far) * k;
     q.vz -= ((q.z - f.z) / far) * k;
@@ -191,10 +189,7 @@ function spew(W, f) {
   const n = Math.min(SPEW.most, SPEW.least + f.maxHp - f.hp + f.fed);
   f.fed = 0;
   spitOut(W, f, f.face);
-  for (let i = 0; i < n; i++) {
-    const a = f.face + (i - (n - 1) / 2) * SPEW.gap;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, SPEW.speed * W.rules.shot, { from: f.id });
-  }
+  spread(W, f, f.face, n, SPEW.gap, SPEW.speed);
   W.events.push({ type: 'wahwow', enemy: f.id, x: f.x, z: f.z, dir: f.face });
 }
 
@@ -206,8 +201,7 @@ function spitOut(W, f, dir) {
   o.enter = 0;
   o.ghost = false;
   o.stun = SPAT.daze;
-  o.vx = Math.cos(dir) * SPAT.speed;
-  o.vz = Math.sin(dir) * SPAT.speed;
+  send(o, dir, SPAT.speed);
   W.events.push({ type: 'wahspat', enemy: o.id, x: o.x, z: o.z, dir });
 }
 /** Over the wire, to the other arm. */
@@ -218,28 +212,12 @@ function vault(W, f) {
   for (const o of W.enemies) if (o !== f && !o.dead) here++;
   // It does not like to eat alone.
   if (here < 2) spawnEnemy(W, SNACKS[f.hp % SNACKS.length], 0, -2);
-  const spot = { x: ARMS[f.x < 0 ? 1 : 0], z: W.area === 'trapeze' ? ARM_Z : 0, r: f.r + 0.4 };
-  keepIn(spot);
-  f.fromX = f.x;
-  f.fromZ = f.z;
-  f.toX = spot.x;
-  f.toZ = spot.z;
-  f.vx = f.vz = f.swell = f.pull = f.rock = 0;
-  f.ghost = true;
-  f.face = Math.atan2(f.toZ - f.z, f.toX - f.x);
-  become(f, 'vault');
-  W.events.push({ type: 'vault', enemy: f.id, x: f.x, z: f.z, hp: f.hp });
+  f.swell = f.pull = f.rock = 0;
+  leapTo(W, f, ARMS[f.x < 0 ? 1 : 0], W.area === 'trapeze' ? ARM_Z : 0);
 }
 function fly(W, f) {
-  f.leap = Math.min(1, f.modeT / HOP);
-  f.x = f.fromX + (f.toX - f.fromX) * f.leap;
-  f.z = f.fromZ + (f.toZ - f.fromZ) * f.leap;
-  f.vx = f.vz = 0;
-  if (f.leap < 1) return;
-  f.leap = 0;
-  f.ghost = false;
+  if (!leaping(W, f, HOP)) return;
   f.wait = W.rand(REST[0], REST[1]) * 0.6 * W.rules.rest;
   become(f, 'pant');
   f.modeT = PANT - 0.7; // it comes down ready
-  W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 14, heavy: true });
 }

@@ -3,7 +3,7 @@
 import { depthInside, nearestEdge } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { become, go, kindOf } from '../behaviour.js';
+import { become, go, kindOf, send } from '../behaviour.js';
 
 const RUN = { speed: 7.5, for: 2.1, tire: 0.86, least: 0.6 }; // each run is that much shorter than the last
 const REST = { for: 0.9, more: 1.18, most: 2.4 }; // and each rest that much longer
@@ -29,8 +29,7 @@ export const key = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
     if (by === 'chord') return dmg;
-    f.vx = Math.cos(dir) * 6;
-    f.vz = Math.sin(dir) * 6;
+    send(f, dir, 6);
     become(f, 'reel');
     W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 10, heavy: false });
     return 0;

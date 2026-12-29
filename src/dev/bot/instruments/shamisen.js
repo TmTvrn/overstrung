@@ -4,6 +4,7 @@ import { onFloor } from '../../../shared/arena.js';
 import { inGale } from '../../../sim/enemies/shamisen/fan.js';
 import { TUNE } from '../../../sim/tuning.js';
 import { nearestOnString, stringOf } from '../../../sim/strings/wire.js';
+import { dash, push } from '../moves.js';
 import { clear, coming } from '../planning.js';
 
 const BIG = ['daruma', 'kasa', 'lion'];
@@ -31,7 +32,7 @@ export const shamisen = {
         E.spitter = f.kind === 'lion' && f.hp === 2 ? E.spitter : f;
     }
   },
-  feet(E, M, G, push) {
+  feet(E, M, G) {
     const { p, rush, gust, coals, W } = E;
     if (rush) {
       // off its line, whichever side I am on
@@ -61,9 +62,7 @@ export const shamisen = {
     if (rush && p.mode === 'free' && near < 4.2 && p.cool <= 0 && M.rnd() < 0.1 + 0.25 * M.skill) {
       const a = rush.face,
         side = (p.x - rush.x) * -Math.sin(a) + (p.z - rush.z) * Math.cos(a) > 0 ? 1 : -1;
-      G.dash = M.snap = true;
-      G.gx = -Math.sin(a) * side;
-      G.gz = Math.cos(a) * side;
+      dash(G, M, -Math.sin(a) * side, Math.cos(a) * side);
       if (!onFloor(p.x + G.gx * 2, p.z + G.gz * 2)) [G.gx, G.gz] = [-G.gx, -G.gz];
       G.fire = false;
       return;

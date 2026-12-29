@@ -4,12 +4,12 @@
 //   Blunt, they catch, and go over with their feet in the air: that is when to shut them in. A wire laid across at the last instant, or one in
 //   your hands, does it at once.
 //   Twice, and their laces come undone. Then they are a left one and a right one, and each has a figure of its own in mind.
-import { hurtPlayer } from '../../combat.js';
+import { hurtPlayer, lands } from '../../combat.js';
 import { depthInside, keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { DT, TUNE } from '../../tuning.js';
-import { dropString, isTaut, nearestOnString } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { dropString, nearestOnString } from '../../strings/wire.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { spill } from './icicle.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';

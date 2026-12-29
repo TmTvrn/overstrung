@@ -7,15 +7,15 @@
 //          Ring the wire that it is sitting on and it falls off. Shut the bird in: the clock is only a house.
 //   four   All of it. And then midnight: twelve strokes, quicker and quicker, with the one safe hour going round, and after the last of them its
 //          springs are out all over the floor. That is the last trap of the tour.
-import { curtain, hurtPlayer, killEnemy, mend } from '../../combat.js';
+import { curtain, hurtPlayer, killEnemy, mend, lands } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { TAU, clamp, hyp, turn } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
-import { shoot } from '../../shots.js';
+import { shoot, spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringEnd, stringSegments } from '../../strings/wire.js';
-import { TELL, become, face, go, lands, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -33,9 +33,9 @@ const LEAP = 1;
 const ENDS = [-7.5, 5.5];
 const GUEST = 9; // seconds between two of its friends
 const GUESTS = ['icicle', 'mitten', 'nutcracker', 'snowman'];
-export const TWELVE = { n: 12, first: 1, last: 0.6, speed: 6.8, hours: 15, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
+const TWELVE = { n: 12, first: 1, last: 0.6, speed: 6.8, hours: 15, short: 6 }; // midnight: seconds from stroke to stroke; and how many it has in it a second time
 const SPENT = 7; // seconds with its springs out
-export const FAREWELL = 6.6; // seconds of its last hour
+const FAREWELL = 6.6; // seconds of its last hour
 
 export const cuckoo = {
   r: 1.9,
@@ -266,7 +266,7 @@ function hours(W, f, many, speed) {
   for (let i = 0; i < many; i++) {
     const a = f.arm + (i / many) * TAU;
     if (Math.abs(turn(f.arm, a)) < STRIKE.gap) continue;
-    shoot(W, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r, a, speed * W.rules.shot, { from: f.id });
+    spit(W, f, a, speed);
   }
 }
 function strike(W, f, at) {
