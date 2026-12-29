@@ -1,7 +1,7 @@
-import { SCISSORS_START } from '../../src/shared/tour.js';
 // Exercise the optional effects without needing a recording or a network connection.
 import assert from 'node:assert/strict';
-import { createSoundCard } from './sound-card.mjs';
+import { createSoundCard } from '../kit/sound-card.mjs';
+import { SCISSORS_START } from '../../src/shared/tour.js';
 import { AudioEngine } from '../../src/audio/index.js';
 import { previewTake } from '../../src/dev/review-takes.js';
 import { prepareTake, targetFor, rate } from '../../src/dev/prepare-take.js';
@@ -39,7 +39,7 @@ assert.ok(samples.length < reference.length);
 assert.ok(Math.abs(actual - target) < 0.2);
 assert.ok(samples.every(v => Math.abs(v) <= 0.98002 && Number.isInteger(v * 32768)));
 assert.throws(() => prepareTake(new Float32Array(rate), 'snip'), /Silent/);
-console.log('PASS P1 preview and pack trim, transient limiting, loudness and PCM precision');
+console.log('PASS preview and pack trim, transient limiting, loudness and PCM precision');
 
 function pack(entries, samples = []) {
   const json = new TextEncoder().encode(JSON.stringify(entries));
@@ -91,10 +91,10 @@ const bank = decodePack(
 );
 const probe = new AudioEngine(card);
 probe.voices.play = buffer => buffer;
-probe.installPriorityOne(subset);
+probe.installTakes(subset);
 assert.equal(probe.one('snip'), snip);
 assert.equal(probe.one('crack'), probe.bank.get('crack'));
-probe.installPriorityOne(bank);
+probe.installTakes(bank);
 let sample = 1;
 for (const name of names) {
   assert.equal(bank[name].length, limits[name]);
@@ -103,7 +103,7 @@ for (const name of names) {
 }
 probe.reset();
 for (const name of names) assert.equal(probe.one(name), bank[name][0]);
-probe.installPriorityOne(null);
+probe.installTakes(null);
 for (const name of names) assert.equal(probe.one(name), probe.bank.get(name));
 console.log('PASS partial fallback, independent rotation, reset and removal');
 
@@ -112,9 +112,9 @@ console.log('PASS partial fallback, independent rotation, reset and removal');
 const absent = new AudioEngine(card);
 const installed = new AudioEngine(card);
 const cleared = new AudioEngine(card);
-installed.installPriorityOne(bank);
-cleared.installPriorityOne(bank);
-cleared.installPriorityOne(null);
+installed.installTakes(bank);
+cleared.installTakes(bank);
+cleared.installTakes(null);
 const counts = Object.fromEntries(names.map(name => [name, 0]));
 const original = new Map(names.map(name => [absent.bank.get(name), name]));
 const players = [absent, installed, cleared];

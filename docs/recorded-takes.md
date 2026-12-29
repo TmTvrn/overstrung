@@ -1,4 +1,4 @@
-# Listen to the six priority 1 effects
+# Listen to the six recorded takes
 
 [Download the CC0 audio](../audio/README.md) or try the pack in the game. From the repository root, run the local server.
 
@@ -6,7 +6,7 @@
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open [Sound check](http://127.0.0.1:8080/?reviewP1) and choose **Load CC0 effects**. Press **Play pack** to hear the six exports in context. To compare a single effect with its computed reference, select a row and a letter, then press **Replay**. These controls are only present in review mode.
+Open [Sound check](http://127.0.0.1:8080/?takes) and choose **Load CC0 effects**. Press **Play pack** to hear the six exports in context. To compare a single effect with its computed reference, select a row and a letter, then press **Replay**. These controls are only present in review mode.
 
 ## Round-one takes
 

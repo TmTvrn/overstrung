@@ -8,7 +8,8 @@ import { createElement } from '../dom.js';
 import { TEXT, fillIn } from '../words/index.js';
 import { printReel } from './reel-print.js';
 import { printStars } from '../star.js';
-import { Action, Choice, Tabs } from './menu-items.js';
+import { Action, Choice } from './menu-items.js';
+import { along, instrumentTabs, turnPage } from './turning.js';
 
 const PAGE = 4; // pieces
 
@@ -35,13 +36,7 @@ export class Etudes {
     const box = createElement('div', 'ov-rows', paper);
     const rows = [];
     if (open.length > 1) {
-      const names = Object.fromEntries(open.map(({ id, name }) => [id, name]));
-      const pages = new Tabs(box, names, id => {
-        const to = INSTRUMENTS.findIndex(i => i.id === id);
-        ui.turnTo(new Etudes(ui, to));
-      });
-      pages.show(INSTRUMENTS[instrument].id);
-      rows.push(pages);
+      rows.push(instrumentTabs(box, open, instrument, to => ui.turnTo(new Etudes(ui, to))));
     }
     const spread = createElement('div', 'ov-spread', box);
     this.lines = BOOKS[instrument].map((piece, i) => {
@@ -132,13 +127,12 @@ export class Etudes {
   }
   turnPage(way) {
     const { ui, open } = this;
-    const to = (this.instrument + way + open.length) % open.length;
-    ui.turnTo(new Etudes(ui, to));
-    ui.hear('move', open.length > 1 ? to / (open.length - 1) : 0);
+    const to = along(this.instrument, way, open.length);
+    turnPage(ui, new Etudes(ui, to), to, open.length);
   }
   key(code) {
     const id = this.ui.menu?.row.piece;
-    if (code !== 'KeyH' || !id || !this.ui.mayHear(id)) return false;
+    if (code !== 'KeyH' || !id || !this.ui.recital.mayHear(id)) return false;
     this.ui.act.hear(id);
     return true;
   }

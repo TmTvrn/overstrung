@@ -1,12 +1,7 @@
 /** What the floors sound like. Each has a warning you would know with your eyes shut, as long as the warning is, and then the thing itself.
     The shape of this is `events` in ./index.js. A floor speaks in four events; each is passed on to whose it is, by `place`. */
-const tell = (x, z, rank = 2) => ({ x, z, lane: 'tell', rank });
+import { run, tell } from '../figures.js';
 
-/** The same recording a few times over: `gap` seconds apart and `up` higher (or lower) each time. */
-function run(a, name, count, { after = 0, gap, up = 0, rate = 1, vol, fade = 1, ...rest }) {
-  for (let i = 0; i < count; i++)
-    a.one(name, { ...rest, at: a.now + after + i * gap, rate: Math.max(0.3, rate + i * up), vol: vol * fade ** i });
-}
 /** As many as fit in the warning, a little louder each time. */
 function mount(a, name, { x, z, long = 1 }, { gap, vol, up = 0, rate = 1, ...rest }) {
   const count = Math.max(1, Math.floor((long * 0.94) / gap));

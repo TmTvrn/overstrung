@@ -1,27 +1,15 @@
 /** The score: the same piano, played by nobody. Low felted notes, knocks on the case, a bowed bass string, a coin dragged along a winding,
     and one small tune. It counts its own beats through the waves; once the Metronome is on the floor, its tick is the only clock there
-    is. The more there is going on the more of it plays, and when you ring a chord it answers with the same notes. */
+    is. The more there is going on the more of it plays, and when you ring a chord it answers with the same notes. What there is to play is in
+    `score` of each of ./instruments: see there. */
 import { BEAT } from '../sim/tuning.js';
 import { clamp } from '../shared/math.js';
 import { above, LOWEST } from './scale.js';
 import { SCORES } from './instruments/index.js';
 import { isBoss } from '../shared/tour.js';
 
-/** What is played where. `roots`: the bass, a bar each, from 26 up. `run`: the muted figure that joins as things get worse, eight notes.
-    `tune`: a note a beat over eight bars, 0 for a rest; the title plays the piano's slowly, all through, and a fight remembers bits of it.
-    `reel`, where there is one: the tune for when things are bad, two notes a beat. `drone`: the open strings that go with either.
-    `tempo`: beats a minute, for easy, busy and hard, and for a boss that keeps no time of its own. Everything belongs to its scale. */
-const PIANO = {
-  roots: [26, 26, 34, 34, 31, 31, 33, 33], // D, B flat, G, A: all of them sit under D minor pentatonic
-  run: [38, 45, 50, 45, 53, 45, 50, 48],
-  tune: [
-    62, 0, 65, 0, 69, 0, 67, 0, 65, 0, 62, 60, 62, 0, 0, 0, 74, 0, 69, 0, 72, 0, 69, 67, 65, 0, 67, 65, 62, 0, 0, 0,
-  ],
-  tempo: [63, 76, 92, 104],
-};
 const TITLE = 0.95; // seconds a beat
 const BOWS = 0.5; // the same, while the company takes its bow: BEAT in game/theatre.js
-const CARRIES = [1, 1, 2.6, 1, 1]; // by instrument: a shamisen on its own in a big room has to be asked to speak up
 const CALM = 7; // seconds for excitement to fall to a third
 const lane = 'score';
 
@@ -29,7 +17,7 @@ export class Music {
   constructor(audio, drone) {
     this.audio = audio;
     this.drone = drone;
-    this.part = PIANO;
+    this.part = SCORES[0];
     this.reset();
   }
   reset() {
@@ -83,7 +71,7 @@ export class Music {
       return;
     }
     this.press *= Math.exp(-dt / CALM);
-    this.part = SCORES[W.instrument] || PIANO;
+    this.part = SCORES[W.instrument || 0];
     let boss = null;
     let chief = false;
     // Taking their bow they are nobody's trouble, and the tune is everyone's.
@@ -187,7 +175,7 @@ export class Music {
     if (heat < 0) return this.sing(i, t, 0.2);
     // The tune in full, and everybody keeping time.
     if (W.bows) {
-      const up = CARRIES[W.instrument];
+      const up = this.part.carry.bows;
       if (this.part.reel) this.dance(i, t, len, 0.24 * up);
       else this.sing(i, t, 0.24 * up);
       if (up > 1) this.felt(this.part.run[i % 8] + 12, t + len * 0.5, 0.12 * up, 1700);

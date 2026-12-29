@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** The long ones, longest first. They are begun first, so that none of them is left running on its own at the end. */
+const LONG = ['balance', 'road', 'replay', 'string-physics', 'abroad', 'ukulele'].reverse();
 const GROUPS = ['replay', 'rules', 'creatures', 'sound', 'page'];
 const all = GROUPS.flatMap(group =>
   fs
@@ -15,11 +17,12 @@ const all = GROUPS.flatMap(group =>
     .filter(file => file.endsWith('.mjs'))
     .map(file => ({ group, name: `${group}/${file.slice(0, -4)}`, file: path.join(HERE, group, file) })),
 );
+const place = t => LONG.indexOf(t.name.split('/')[1]);
+all.sort((a, b) => place(b) - place(a));
 const asked = process.argv.slice(2);
-const wanted = all.filter(
-  t => !asked.length || asked.some(a => a === t.group || a === t.name || a === t.name.split('/')[1]),
-);
-const strangers = asked.filter(a => !all.some(t => a === t.group || a === t.name || a === t.name.split('/')[1]));
+const means = (word, t) => word === t.group || word === t.name || word === t.name.split('/')[1];
+const wanted = all.filter(t => !asked.length || asked.some(word => means(word, t)));
+const strangers = asked.filter(word => !all.some(t => means(word, t)));
 if (strangers.length || !wanted.length) {
   console.error(
     `No test called ${strangers.join(', ')}. There are ${GROUPS.join(', ')}, and: ${all.map(t => t.name).join(' ')}`,

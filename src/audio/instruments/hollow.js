@@ -1,15 +1,11 @@
 /** What is heard at a van. The shape of this is in ./index.js. Glass, springs, and something humming that ought to be earthed. */
+import { habit, run, settle, tell } from '../figures.js';
+
 const D = 26; // the lowest string there is: everything the Amp says is a power chord on it, or above it
 
-/** Bouncing to rest, quicker and quieter. */
-function settle(a, name, n, after, gap, vol, rate, x, z) {
-  let at = a.now + after;
-  for (let i = 0; i < n; i++) {
-    a.one(name, { at, vol: vol * 0.78 ** i, rate: rate * a.vary(), x: x + i * 0.2, z, rank: 0 });
-    at += gap;
-    gap *= 0.78;
-  }
-}
+/** Small parts, coming to rest. */
+const rattle = (a, name, n, after, gap, vol, rate, x, z) =>
+  settle(a, name, n, { after, gap, vol, rate, loose: 0.06, x, z });
 /** Root, fifth, octave: the whole of the Amp's harmony. */
 function power(a, root, vol, x, z, spread = 0.012, lane) {
   [0, 7, 12, 19].forEach((up, i) =>
@@ -19,7 +15,6 @@ function power(a, root, vol, x, z, spread = 0.012, lane) {
 /** A mains hum and what rides on it, as long as `long`. */
 const buzz = (a, vol, rate, x, z, lane) => a.one('zip', { vol, rate, hold: 0.12, x, z, lane, rank: 1 });
 
-// Keys below nothing, for a.apart(): strings are remembered by their numbers in the same book.
 export const hollow = {
   lands: {
     valve(a, x, z) {
@@ -47,8 +42,7 @@ export const hollow = {
       a.one('thump', { vol: 0.9, rate: 0.5, x, z, rank: 3 });
       a.one('clunk', { vol: 0.6, rate: 0.7, x, z });
       // Its reverb tank takes the knock.
-      for (let i = 0; i < 5; i++)
-        a.one('spang', { at: a.now + 0.05 + i * 0.09, vol: 0.3 * 0.75 ** i, rate: 0.5 + i * 0.04, x, z });
+      run(a, 'spang', 5, { after: 0.05, gap: 0.09, vol: 0.3, fade: 0.75, rate: 0.5, up: 0.04, x, z });
       power(a, D, 0.2, x, z);
     },
   },
@@ -56,36 +50,35 @@ export const hollow = {
     valve(a, x, z) {
       a.one('glass', { vol: 0.7, rate: 1.15, x, z, rank: 2 });
       a.one('crack', { at: a.now + 0.02, vol: 0.4, rate: 1.4, x, z });
-      settle(a, 'glass', 6, 0.09, 0.1, 0.3, 1.8, x, z);
+      rattle(a, 'glass', 6, 0.09, 0.1, 0.3, 1.8, x, z);
     },
     dice(a, x, z) {
       a.one('thump', { vol: 0.6, rate: 0.8, x, z, rank: 2 });
       a.one('air', { vol: 0.5, rate: 0.9, x, z });
-      settle(a, 'thup', 5, 0.22, 0.16, 0.36, 1.1, x, z);
-      settle(a, 'pin', 6, 0.3, 0.13, 0.28, 0.8, x, z);
+      rattle(a, 'thup', 5, 0.22, 0.16, 0.36, 1.1, x, z);
+      rattle(a, 'pin', 6, 0.3, 0.13, 0.28, 0.8, x, z);
     },
     jack(a, x, z) {
       a.one('clunk', { vol: 0.5, rate: 1.4, x, z, rank: 2 });
       a.one('zip', { vol: 0.4, rate: 0.5, hold: 0.3, x, z });
-      settle(a, 'pin', 5, 0.2, 0.14, 0.3, 0.7, x, z);
+      rattle(a, 'pin', 5, 0.2, 0.14, 0.3, 0.7, x, z);
     },
     wah(a, x, z) {
       a.one('clunk', { vol: 0.8, rate: 0.7, x, z, rank: 3 });
       a.one('air', { vol: 0.7, rate: 0.5, x, z, rank: 3 });
       a.one('spang', { at: a.now + 0.1, vol: 0.5, rate: 0.7, x, z, rank: 2 });
-      settle(a, 'pin', 8, 0.35, 0.16, 0.36, 0.7, x, z);
+      rattle(a, 'pin', 8, 0.35, 0.16, 0.36, 0.7, x, z);
     },
     fuzz(a, x, z) {
       a.one('thup', { vol: 0.7, rate: 0.5, x, z, rank: 2 });
       a.one('spit', { at: a.now + 0.06, vol: 0.5, rate: 0.45, x, z });
-      settle(a, 'clunk', 4, 0.24, 0.15, 0.26, 1.5, x, z);
+      rattle(a, 'clunk', 4, 0.24, 0.15, 0.26, 1.5, x, z);
     },
     /** The last chord, let go. Then the hum, going down as the lights do, and one switch. */
     amp(a, x, z) {
       a.one('slab', { vol: 0.8, rate: 0.6, x, z, rank: 3 });
-      for (let i = 0; i < 9; i++)
-        a.one('spang', { at: a.now + 0.1 + i * 0.16, vol: 0.4 * 0.8 ** i, rate: 0.75 - i * 0.05, x, z, rank: 2 });
-      settle(a, 'glass', 9, 0.3, 0.2, 0.36, 1.5, x, z);
+      run(a, 'spang', 9, { after: 0.1, gap: 0.16, vol: 0.4, fade: 0.8, rate: 0.75, up: -0.05, x, z, rank: 2 });
+      rattle(a, 'glass', 9, 0.3, 0.2, 0.36, 1.5, x, z);
       a.one('clunk', { at: a.now + 2.4, vol: 0.5, rate: 1.7, x, z, rank: 3 });
     },
   },
@@ -116,19 +109,17 @@ export const hollow = {
       a.one('crack', { vol: 0.8 * big, rate: 0.8 / big, x, z, rank: 3 });
       a.one('glass', { vol: 0.7, rate: 0.9, x, z, rank: 3 });
       a.one('thump', { vol: 0.8 * big, rate: 0.55, x, z, rank: 3 });
-      settle(a, 'glass', 6, 0.12, 0.09, 0.3, 1.9, x, z);
+      rattle(a, 'glass', 6, 0.12, 0.09, 0.3, 1.9, x, z);
       a.score.stir(0.25);
     },
     dicethud: (a, { x, z }) => a.one('thup', { vol: 0.4, rate: 0.7, x, z }),
     diceroll(a, { x, z }) {
-      for (let i = 0; i < 4; i++)
-        a.one('thup', { at: a.now + i * 0.15, vol: 0.34, rate: 0.8 + i * 0.12, x, z, lane: 'tell' });
+      run(a, 'thup', 4, { gap: 0.15, vol: 0.34, rate: 0.8, up: 0.12, x, z, lane: 'tell' });
     },
     /** So many spots, so many notes. You can count what is coming. */
     diceshow(a, { x, z, n }) {
       a.one('thump', { vol: 0.4, rate: 1.1, x, z });
-      for (let i = 0; i < n; i++)
-        a.one('pin', { at: a.now + 0.08 + i * 0.07, vol: 0.4, rate: 0.7 + i * 0.1, x, z, lane: 'tell', rank: 2 });
+      run(a, 'pin', n, { after: 0.08, gap: 0.07, vol: 0.4, rate: 0.7, up: 0.1, ...tell(x, z) });
     },
     diceflip(a, { x, z, n }) {
       a.one('thup', { vol: 0.6, rate: 1.4, x, z, rank: 3 });
@@ -136,8 +127,7 @@ export const hollow = {
     },
     /** Boxcars. */
     dicetwin(a, { x, z }) {
-      for (let i = 0; i < 6; i++)
-        a.one('pin', { at: a.now + i * 0.05, vol: 0.45, rate: 0.7 + i * 0.12, x, z, lane: 'tell', rank: 3 });
+      run(a, 'pin', 6, { gap: 0.05, vol: 0.45, rate: 0.7, up: 0.12, ...tell(x, z, 3) });
       a.one('air', { at: a.now + 0.1, vol: 0.5, rate: 0.7, x, z, rank: 2 });
     },
     wahgulp(a, { x, z }) {
@@ -167,7 +157,7 @@ export const hollow = {
     jacktrip(a, { x, z }) {
       a.one('slap', { vol: 0.6, x, z, rank: 2 });
       a.one('clunk', { at: a.now + 0.09, vol: 0.45, rate: 1.3, x, z });
-      settle(a, 'pin', 4, 0.2, 0.12, 0.3, 0.8, x, z);
+      rattle(a, 'pin', 4, 0.2, 0.12, 0.3, 0.8, x, z);
     },
     jacklive(a, { x, z }) {
       a.one('clunk', { vol: 0.7, rate: 1.2, x, z, rank: 3 });
@@ -187,14 +177,12 @@ export const hollow = {
     /** Waa: up it goes... */
     wahwaa(a, { x, z }) {
       a.mixer.clear(900, 0.7);
-      for (let i = 0; i < 6; i++)
-        a.one('air', { at: a.now + i * 0.13, vol: 0.2 + i * 0.05, rate: 0.5 + i * 0.13, x, z, lane: 'tell' });
+      run(a, 'air', 6, { gap: 0.13, vol: 0.2, swell: 0.05, rate: 0.5, up: 0.13, x, z, lane: 'tell' });
       a.one('creak', { vol: 0.4, rate: 0.6, x, z, lane: 'tell' });
     },
     /** ...and wow, down again, with something in it. */
     wahwow(a, { x, z }) {
-      for (let i = 0; i < 4; i++)
-        a.one('air', { at: a.now + i * 0.07, vol: 0.6 - i * 0.09, rate: 1.3 - i * 0.25, x, z, rank: 3 });
+      run(a, 'air', 4, { gap: 0.07, vol: 0.6, swell: -0.09, rate: 1.3, up: -0.25, x, z, rank: 3 });
       a.one('clunk', { vol: 0.6, rate: 0.8, x, z, rank: 2 });
       a.one('spit', { vol: 0.5, rate: 0.5, x, z, rank: 2 });
     },
@@ -240,25 +228,23 @@ export const hollow = {
     },
     ampopen(a, { x, z }) {
       a.one('clunk', { vol: 0.8, rate: 0.7, x, z, rank: 3 });
-      for (let i = 0; i < 6; i++)
-        a.one('spang', { at: a.now + 0.05 + i * 0.1, vol: 0.4 * 0.8 ** i, rate: 0.9 - i * 0.05, x, z, rank: 2 });
-      for (let i = 0; i < 3; i++) a.one('glass', { at: a.now + 0.08 + i * 0.09, vol: 0.3, rate: 1.3 + i * 0.15, x, z });
+      run(a, 'spang', 6, { after: 0.05, gap: 0.1, vol: 0.4, fade: 0.8, rate: 0.9, up: -0.05, x, z, rank: 2 });
+      run(a, 'glass', 3, { after: 0.08, gap: 0.09, vol: 0.3, rate: 1.3, up: 0.15, x, z });
     },
     ampdive(a, { x, z }) {
       a.one('spang', { vol: 0.5, rate: 1.4, x, z, lane: 'tell', rank: 3 });
       a.one('air', { vol: 0.5, rate: 0.7, x, z, lane: 'tell', rank: 2 });
     },
     ampvalves(a, { x, z }) {
-      for (let i = 0; i < 3; i++) a.one('whip', { at: a.now + i * 0.1, vol: 0.45, rate: 1 + i * 0.2, x, z, rank: 2 });
+      run(a, 'whip', 3, { gap: 0.1, vol: 0.45, up: 0.2, x, z, rank: 2 });
       a.one('glass', { vol: 0.5, rate: 1.3, x, z });
     },
     /** Its sound goes out from under it. */
     ampflee(a, { x, z }) {
-      for (let i = 0; i < 5; i++)
-        buzz({ one: (n, o) => a.one(n, { ...o, at: a.now + i * 0.11 }) }, 0.4 - i * 0.06, 0.5 - i * 0.07, x, z);
+      run(a, 'zip', 5, { gap: 0.11, vol: 0.4, swell: -0.06, rate: 0.5, up: -0.07, hold: 0.12, x, z, rank: 1 });
       a.one('air', { vol: 0.5, rate: 0.6, x, z });
     },
-    ampbow: a => a.mixer.dip?.(0.5, 1),
+    ampbow: a => a.mixer.dip(0.5, 1),
     /** D minor, one string after another, and then D with nothing minor about it at all: every octave there is. */
     ampnote(a, { x, z, n, last }) {
       if (!last) return void power(a, [26, 31, 29, 36][(n - 1) % 4], 0.5, x, z, 0.02);
@@ -285,7 +271,7 @@ export const hollow = {
             z,
             lane: 'tell',
           });
-      } else if (mode === 'walk' && heat > 0.55 && a.apart(-(f.id * 8 + 1), 0.95 - 0.55 * heat))
+      } else if (mode === 'walk' && heat > 0.55 && a.apart(habit(f.id, 1), 0.95 - 0.55 * heat))
         a.one('glass', { vol: 0.05 + 0.1 * (heat - 0.5), rate: 1.6 + heat, hold: 0.06, x, z, rank: 0 });
     },
     dice(a, { mode, x, z }, was) {
@@ -297,11 +283,11 @@ export const hollow = {
     jack(a, f, was) {
       const { mode, wind, x, z } = f;
       if (mode === 'aim' && was !== 'aim') a.one('spang', { vol: 0.3, rate: 1.3, hold: 0.3, x, z, lane: 'tell' });
-      if (mode !== 'live' || !a.apart(-(f.id * 8 + 2), 0.34 - 0.2 * wind)) return;
+      if (mode !== 'live' || !a.apart(habit(f.id, 1), 0.34 - 0.2 * wind)) return;
       buzz(a, 0.12 + 0.3 * wind, 0.4 + 0.9 * wind, x, z, wind > 0.2 ? 'tell' : undefined);
     },
     wah(a, { mode, x, z, id }, was) {
-      if (mode === 'pant' && a.apart(-(id * 8 + 3), 0.26)) a.one('air', { vol: 0.2, rate: 1.4, x, z, rank: 1 });
+      if (mode === 'pant' && a.apart(habit(id, 1), 0.26)) a.one('air', { vol: 0.2, rate: 1.4, x, z, rank: 1 });
       if (mode === 'vault' && was !== mode) a.one('spang', { vol: 0.5, rate: 0.5, x, z, rank: 2 });
     },
     /** One foot up, and a hum that climbs. */
@@ -310,9 +296,9 @@ export const hollow = {
         a.mixer.clear(700, 0.6);
         a.one('creak', { vol: 0.5, rate: 0.5, x, z, lane: 'tell' });
       }
-      if (mode === 'aim' && a.apart(-(id * 8 + 4), 0.13)) buzz(a, 0.16 + 0.26 * wind, 0.34 + 0.3 * wind, x, z, 'tell');
+      if (mode === 'aim' && a.apart(habit(id, 1), 0.13)) buzz(a, 0.16 + 0.26 * wind, 0.34 + 0.3 * wind, x, z, 'tell');
       else if (mode === 'smug' && was !== mode) a.one('spit', { at: a.now + 0.3, vol: 0.34, rate: 0.55, x, z });
-      else if (mode === 'sit' && a.apart(-(id * 8 + 5), 3.1))
+      else if (mode === 'sit' && a.apart(habit(id, 2), 3.1))
         a.one('creak', { vol: 0.12, rate: 0.5 * a.vary(), x, z, rank: 0 });
     },
     amp(a, f, was) {
@@ -335,6 +321,11 @@ export const hollow = {
       if (mode === 'flee' && a.apart('ampflee', 0.33)) a.one('clunk', { vol: 0.2, rate: 1.4 * a.vary(), x, z });
     },
   },
+  stings: {
+    dice: { from: 50, steps: [0, 3], gap: 0.17 }, // one each
+    wah: { from: 50, steps: [0, 4, 0], gap: 0.16 },
+    amp: { from: 38, steps: [0, 3, 5], gap: 0 }, // to see whether it is on
+  },
   /** A slow blues at two in the morning: the bass comes round to a flat fifth before every return, and the tune bends the flat fifth on the way by. */
   score: {
     roots: [26, 26, 31, 31, 29, 29, 36, 32],
@@ -344,5 +335,7 @@ export const hollow = {
       0,
     ],
     tempo: [66, 80, 98, 112],
+    roll: { with: ['shear', 'pin'], rate: 1.5, vol: 0.1, gap: 0.12, quicken: 0.05, hold: 0.07 }, // brushes on a ride
+    carry: { note: 1, bows: 1, last: 1.2 },
   },
 };

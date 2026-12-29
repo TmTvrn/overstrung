@@ -5,6 +5,7 @@ import { instrumentAt } from '../src/shared/tour.js';
 import { TOUR_TICKS } from './tour-limit.mjs';
 import fs from 'node:fs';
 import { openGame } from './browser.mjs';
+if (!/\.wav$/.test(process.argv[2] || '')) throw Error('Where to? The first word is the file: out.wav');
 const A = process.argv.slice(2),
   text = (k, d) => (A.includes(`--${k}`) ? A[A.indexOf(`--${k}`) + 1] : d),
   num = (k, d) => Number(text(k, d)),

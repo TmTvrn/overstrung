@@ -6,7 +6,7 @@ const [wav = 'audio/computed/crack-1-1.wav', pack = 'audio/computed.osp'] = proc
 assert(wav && pack, 'Supply one named WAV and one pack');
 const g = await openGame();
 try {
-  const p = await g.open('?test&reviewP1&quality=low', { width: 900, height: 550 });
+  const p = await g.open('?test&takes&quality=low', { width: 900, height: 550 });
   p.setDefaultTimeout(8000);
   const el = id => p.locator('aside #' + id);
   await el('examples').click();

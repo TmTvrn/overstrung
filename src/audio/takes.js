@@ -1,5 +1,32 @@
-/** Optional one-shots only. Each row may have fewer takes than requested. */
+/** Recorded takes: a few one-shots that somebody may have recorded, tried out in place of the made ones (docs/recorded-takes.md).
+    How many of each the game has room for; fewer will do. */
 export const TAKE_LIMITS = Object.freeze({ crack: 2, gears: 2, slab: 1, clunk: 1, snip: 3, blades: 2 });
+
+/** What an engine has been given to play instead of its own, and which take is next. The made sounds are shared and stay as they are. */
+export class Takes {
+  constructor() {
+    this.takes = {};
+    this.reset();
+  }
+  install(bank) {
+    this.takes = {};
+    for (const [name, limit] of Object.entries(TAKE_LIMITS)) {
+      const takes = bank?.[name];
+      if (Array.isArray(takes) && takes.length && takes.length <= limit) this.takes[name] = takes;
+    }
+    this.reset();
+  }
+  reset() {
+    this.next = {};
+  }
+  get(name) {
+    const takes = this.takes[name];
+    if (!takes) return;
+    const i = this.next[name] ?? 0;
+    this.next[name] = (i + 1) % takes.length;
+    return takes[i];
+  }
+}
 
 /** OSP1: UTF-8 directory followed by raw mono PCM, all numbers little endian.
  * Validate the entire directory before allocating any audio buffers. */

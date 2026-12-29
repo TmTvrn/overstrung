@@ -1,12 +1,7 @@
 /** What is heard at a beach. The shape of this is in ./index.js. Everything here is the piano's own workshop put to other uses: a crab is
     pins on wood, a balloon is a finger along a winding, a horn is a bowed bass string and a good deal of air. */
-const tell = (x, z, rank = 2) => ({ x, z, lane: 'tell', rank });
+import { run, tell } from '../figures.js';
 
-/** The same recording a few times over: `gap` seconds apart and `up` higher (or lower) each time. */
-function run(a, name, count, { after = 0, gap, up = 0, rate = 1, vol, fade = 1, ...rest }) {
-  for (let i = 0; i < count; i++)
-    a.one(name, { ...rest, at: a.now + after + i * gap, rate: Math.max(0.3, rate + i * up), vol: vol * fade ** i });
-}
 /** Hollow, and no harm done. */
 const tock = (a, o, rate = 1.5) => a.one('biteWood', { ...o, rate });
 /** One breath. */
@@ -132,7 +127,6 @@ export const ukulele = {
       // How long till it is down: a whistle, falling.
       run(a, 'glass', 5, { after: 0.12, gap: 0.12, vol: 0.07, rate: 2, up: -0.14, ...tell(x, z, 1) });
     },
-    /** Pop. And then the sound of somebody not looking back. */
     /** The water going out, and then the whole width of it coming back. */
     conchtide(a, { x }) {
       for (let i = 0; i < 5; i++)
@@ -346,6 +340,11 @@ export const ukulele = {
         a.one('pin', { vol: 0.13, rate: a.vary(0.12) * (f.dress === 'shell' ? 0.8 : 1.4), x: f.x, z: f.z, rank: 0 });
     },
   },
+  stings: {
+    puffer: { from: 57, steps: [0, 2, 4, 7], gap: 0.07 },
+    octopus: { from: 50, steps: [0, 1, 2, 3, 4, 5, 6, 7], gap: 0.04 }, // one for each
+    conch: { from: 43, steps: [0, 3, 2, 5], gap: 0.12 },
+  },
   /** Slack tuning and no hurry: D, B minor, G, A, and nothing in the tune that isn't on the black notes a semitone away. */
   score: {
     roots: [26, 26, 35, 35, 31, 31, 33, 26],
@@ -354,5 +353,7 @@ export const ukulele = {
       69, 0, 66, 69, 71, 0, 69, 0, 66, 0, 64, 62, 64, 0, 0, 0, 62, 0, 64, 66, 69, 0, 71, 74, 71, 0, 69, 66, 62, 0, 0, 0,
     ],
     tempo: [72, 84, 98, 112],
+    roll: { with: ['biteWood', 'step'], rate: 0.8, vol: 0.2, gap: 0.15, quicken: 0.08 }, // knuckles on koa
+    carry: { note: 2.2, bows: 1, last: 1.5 },
   },
 };

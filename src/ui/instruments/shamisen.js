@@ -1,9 +1,5 @@
 /** The words at Japan. The shape of this is in ./index.js. */
-const some = (kind, is) => F => {
-  for (const f of F.enemies) if (f.kind === kind && (!is || is(f, F))) return true;
-  return false;
-};
-const falls = kind => e => e.type === 'die' && e.kind === kind;
+import { at, beaten, champion, heard, some } from './lessons.js';
 
 export const shamisen = {
   place: 'Japan, by lantern light',
@@ -38,48 +34,48 @@ export const shamisen = {
       soon: true,
       always: true,
       due: some('lion', f => f.mode === 'nod' && f.modeT > 0.4),
-      done: falls('lion'),
+      done: beaten('lion'),
     },
-    { name: 'lionTug', soon: true, due: some('lion', f => f.mode === 'bite'), done: e => e.type === 'lionPop' },
-    { name: 'lionDown', soon: true, due: some('lion', f => f.mode === 'down'), done: e => e.type === 'lionWiser' },
+    { name: 'lionTug', soon: true, due: at('lion', 'bite'), done: heard('lionPop') },
+    { name: 'lionDown', soon: true, due: at('lion', 'down'), done: heard('lionWiser') },
     {
       name: 'lionPinned',
       soon: true,
-      due: some('lion', f => f.mode === 'pinned'),
+      due: at('lion', 'pinned'),
       done: e => e.type === 'lionWiser' && e.hp === 1,
     },
     {
       name: 'lionChase',
       soon: true,
-      due: some('lion', f => f.mode === 'spy' || f.mode === 'chase'),
-      done: e => e.type === 'lionPop',
+      due: at('lion', 'spy', 'chase'),
+      done: heard('lionPop'),
     },
-    { name: 'lionTail', due: some('lion', f => f.hp === 2), done: e => e.type === 'lionPinned' },
-    { name: 'lion', due: some('lion', f => f.hp === 3), done: e => e.type === 'lionBite' },
-    { name: 'daruma', due: some('daruma'), done: e => e.type === 'vault' },
+    { name: 'lionTail', due: some('lion', f => f.hp === 2), done: heard('lionPinned') },
+    { name: 'lion', due: some('lion', f => f.hp === 3), done: heard('lionBite') },
+    { name: 'daruma', due: some('daruma'), done: heard('vault') },
     {
       name: 'kasaRain',
       soon: true,
       due: some('kasa', (f, F) => f.mode === 'whirl' && F.player.mode === 'hold'),
-      done: e => e.type === 'dropSplash',
+      done: heard('dropSplash'),
     },
-    { name: 'kasa', due: some('kasa'), done: e => e.type === 'vault' },
-    { name: 'lady', due: some('fan', f => f.champion), done: falls('fan') },
-    { name: 'fan', due: some('fan', f => f.mode === 'aim' || f.mode === 'blow'), done: falls('fan') },
-    { name: 'fanBack', soon: true, after: 'fan', due: some('fan', f => f.mode === 'gasp'), done: falls('fan') },
-    { name: 'top', soon: true, due: some('top', f => f.mode === 'sleep' && f.modeT > 0.2), done: falls('top') },
+    { name: 'kasa', due: some('kasa'), done: heard('vault') },
+    { name: 'lady', due: champion('fan'), done: beaten('fan') },
+    { name: 'fan', due: at('fan', 'aim', 'blow'), done: beaten('fan') },
+    { name: 'fanBack', soon: true, after: 'fan', due: at('fan', 'gasp'), done: beaten('fan') },
+    { name: 'top', soon: true, due: some('top', f => f.mode === 'sleep' && f.modeT > 0.2), done: beaten('top') },
     {
       name: 'topThrow',
       after: 'top',
       due: some('top', (f, F) => f.mode === 'wind' && F.enemies.length > 1),
-      done: e => e.type === 'topYours',
+      done: heard('topYours'),
     },
     {
       name: 'ember',
       soon: true,
       due: F => F.shots.some(q => q.ammo === 'ember' && q.lies),
-      done: e => e.type === 'emberBurst',
+      done: heard('emberBurst'),
     },
-    { name: 'lantern', due: some('lantern'), done: falls('lantern') },
+    { name: 'lantern', due: some('lantern'), done: beaten('lantern') },
   ],
 };

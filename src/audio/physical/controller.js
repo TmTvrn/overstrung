@@ -9,7 +9,7 @@ import { commands, connectStrings } from './port.js';
 
 export const LEVEL = 1.5; // brings a hard throw to where the mix was balanced for one
 export const GRIT = 0.18; // how much of it goes through the overtones for small speakers
-export const SUNG = 1.25; // a sung note against a recording of the same
+const SUNG = 1.25; // a sung note against a recording of the same
 const NEVER = -9;
 
 /** 'classic' is the engine it replaces. 'first' is the study it grew out of, only for listening tests, and only from the address bar. */

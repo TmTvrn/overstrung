@@ -1,6 +1,7 @@
 /** Every setting, on four pages of one card. A change is made as you make it: you see it behind the card, or hear it. */
 import { createElement } from '../dom.js';
 import { Action, Choice, Slider, Tabs, KeyBinding } from './menu-items.js';
+import { along, turnPage } from './turning.js';
 import { DEFAULT_KEYS } from '../../shared/default-keys.js';
 import { TEXT, fillIn } from '../words/index.js';
 import { keyName } from '../words/input-names.js';
@@ -12,7 +13,7 @@ const sizes = Object.keys(words.text)
   .sort((a, b) => a - b)
   .map(v => [v, words.text[v]]);
 /** Give `what` this key. If another action had it, that one takes the key given up: nothing is ever left without one. */
-export function rebind(keys, what, code) {
+function rebind(keys, what, code) {
   const next = Object.fromEntries(Object.entries(keys).map(([k, codes]) => [k, codes.slice()]));
   const old = next[what][0];
   if (old === code) return { next, traded: null };
@@ -121,15 +122,11 @@ export class Options {
     ];
     return { box: this.box, rows: this.rows, foot };
   }
-  /** From anywhere on the page. If you were among the lines you land on the first of the new ones, not on the names of the pages. */
+  /** From anywhere on the page. */
   turnPage(way) {
-    const { ui } = this;
     const all = Object.keys(words.pages);
-    const to = (all.indexOf(this.page) + way + all.length) % all.length;
-    const among = ui.menu.at > 0;
-    ui.turnTo(new Options(ui, all[to]));
-    if (among) ui.menu.focus(ui.menu.rows[1], true);
-    ui.hear('move', to / (all.length - 1));
+    const to = along(all.indexOf(this.page), way, all.length);
+    turnPage(this.ui, new Options(this.ui, all[to]), to, all.length);
   }
   /** Settings changed, here or elsewhere. */
   refresh() {

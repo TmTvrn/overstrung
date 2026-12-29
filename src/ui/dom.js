@@ -8,7 +8,7 @@ export function createElement(tag, className, parent, text) {
   parent?.append(e);
   return e;
 }
-export const SVG = 'http://www.w3.org/2000/svg';
+const SVG = 'http://www.w3.org/2000/svg';
 export function createSvg(tag, attributes, parent) {
   const e = document.createElementNS(SVG, tag);
   for (const name in attributes) e.setAttribute(name, attributes[name]);

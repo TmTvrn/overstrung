@@ -1,7 +1,6 @@
-import { ABROAD } from '../instruments/index.js';
-import { places } from '../instruments/places.js';
+import { HINTS, PLACES, STAGES } from '../instruments/index.js';
 
-/** Every word the game says, in one place, ready to be translated. {braces} are filled in when the words are shown:
+/** Every word the game says, ready to be translated. An instrument's own are in ../instruments, and the études' in ./etudes.js. {braces} are filled in when the words are shown:
     {fire}, {dash}, {move}, {pick}, {back} and {pause} become the name of whatever the player has in hand. */
 export const TEXT = {
   name: 'Overstrung',
@@ -19,13 +18,8 @@ export const TEXT = {
   },
   stages: {
     head: 'The tour',
-    places: ['A workshop, at night', ...ABROAD.map(one => one.place)],
-    ...Object.assign({}, ...ABROAD.map(one => one.stages)),
-    soundboard: 'Catch a marble on a held wire. Trap the Silver Captain.',
-    hammers: 'Drive them into a bay and string it shut. Mind the Moths.',
-    keys: 'Pen them in between the black keys. Win a shield.',
-    pedals: 'Everything has to pass the pinch. Starve the Dust Mother.',
-    concert: 'Shelter from the crash. Then face the Metronome.',
+    places: PLACES,
+    ...STAGES,
     encore: 'How many waves can you last?',
   },
   cards: {
@@ -146,6 +140,23 @@ export const TEXT = {
     score: 'Score',
     time: 'Time',
     trapped: 'Trapped',
+    /** Along the top of the picture, and what is written on the floor in between. */
+    strip: {
+      encore: 'Encore',
+      shield: 'Shield',
+      streak: 'Trap',
+      floor: 'Floor',
+      nextRound: 'Next round',
+      shieldWon: 'Shield won',
+      bonus: 'bonus',
+      bell: 'Trap the bell',
+      bellAgain: 'Trap it again',
+      overdrive: 'Overdrive',
+      lead: 'Lead',
+      marble: 'Marble',
+    },
+    roundWon: 'Round won',
+    floorWon: 'Floor won',
     trap: 'Best trap',
     parries: 'Parries',
     best: 'Best throw',
@@ -156,6 +167,7 @@ export const TEXT = {
     farthest: 'Best wave',
     fresh: 'New best',
     again: 'Start again',
+    retry: 'Retry',
     encore: 'Encore',
     next: 'On to the',
     lap: 'Round again, harder',
@@ -229,6 +241,23 @@ export const TEXT = {
     cuckoo: ['The Cuckoo', 'You know what time it is'],
   },
   trapped: 'Trapped',
+  /** Along the top of the picture, and what is written on the floor in between. */
+  strip: {
+    encore: 'Encore',
+    shield: 'Shield',
+    streak: 'Trap',
+    floor: 'Floor',
+    nextRound: 'Next round',
+    shieldWon: 'Shield won',
+    bonus: 'bonus',
+    bell: 'Trap the bell',
+    bellAgain: 'Trap it again',
+    overdrive: 'Overdrive',
+    lead: 'Lead',
+    marble: 'Marble',
+  },
+  roundWon: 'Round won',
+  floorWon: 'Floor won',
   /** Something done with style, and paid for (sim/tricks.js). */
   tricks: {
     sender: 'Return to sender',
@@ -255,7 +284,7 @@ export const TEXT = {
   health: '{n} of {of} turns of wire left',
 
   hints: {
-    ...Object.assign({}, places.hints, ...ABROAD.map(one => one.hints)),
+    ...HINTS,
     move: '{move} to move',
     hold: 'Hold {fire}. Wire flies from both your sides',
     catch: 'Keep hold, and your wire catches what they throw',
@@ -264,29 +293,12 @@ export const TEXT = {
     parry: 'String at the last instant, and it bites back harder',
     trap: 'Tap {fire} to close the hatched trap',
     ring: '{dash} through the glowing wire to ring the trap again',
-    bell: 'Trap the bell, then dash through its wire',
     claim: 'Tap {fire} to divide the floor. Fence off 70% each round',
     bunch: 'Keep marbles together in one pocket for bonus points',
-    captain: 'Catch the sweep. Trap the Captain when it tumbles',
-    conductor: 'Dodge the third bolt',
     charm: 'A trap shook a charm loose. Walk over it',
     part: 'Walk over one of the three to fit it to your reel',
     charged: 'Overdrive! Your next throw goes through everyone',
-    gear: 'Catch a gear. Throw it to skip between two targets',
-    bolt: 'Catch a bolt. Throw it into a crowd to hit them all',
     out: 'Small enough. Step out, and it is trapped',
-    pins: 'Lead only sticks in it. Trap it',
-    moth: 'It is eating your wire. Pluck the wire to shake it off',
-    bunny: 'A shot makes two of it. Trap the whole family',
-    crash: 'Put a wire between you and the crash',
-    mother: 'Hold a wire while she breathes in. Trap her',
-    starve: 'She eats her young to grow back. Keep a wire between them',
-    key: 'Its key is loose. Trap it',
-    jam: 'Catch its arm on a string you are holding',
-    wardrobe: 'It is coming over. String a wire to trip it',
-    flat: 'Down flat. Trap it before it gets up',
-    haul: 'Now walk back, and pull',
-    open: 'It is open. Throw everything',
   },
 
   hands: {

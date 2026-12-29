@@ -48,6 +48,13 @@ export class GoldLettering extends Fade {
     this.wide = 0;
     this.glint = 0;
   }
+  /** A big word is not faded in. It comes down on the floor from a little above it. */
+  slap() {
+    if (!this.want || this.down === this.shown) return;
+    this.down = this.shown;
+    const from = motion.calm ? 0 : 0.5 * (1 - this.shown) ** 2;
+    this.gold.style.transform = from ? `scale(${(1 + from).toFixed(3)})` : '';
+  }
   move(dt) {
     this.step(dt);
     if (!this.shown) {

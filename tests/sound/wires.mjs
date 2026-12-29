@@ -1,18 +1,15 @@
-import { BOSS_START } from '../../src/shared/tour.js';
 /* Who speaks for the wires, without a browser: node tests/sound/wires.mjs
    The engine it can always fall back to must not know anything has changed, and there must be one of them speaking, whatever happens. */
-import { createSoundCard } from './sound-card.mjs';
+import { createSoundCard } from '../kit/sound-card.mjs';
+import { report } from '../kit/report.mjs';
+import { BOSS_START } from '../../src/shared/tour.js';
 import { createWorld, step } from '../../src/sim/index.js';
 import { createBot } from '../../src/dev/bot/index.js';
 import { AudioEngine } from '../../src/audio/index.js';
 import { Frame } from '../../src/audio/physical/frame.js';
 import { Rehearsal } from '../../src/audio/physical/rehearsal.js';
 
-let failed = 0;
-const ok = (name, pass, note = '') => {
-  if (!pass) failed++;
-  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${note ? `  (${note})` : ''}`);
-};
+const { ok, end } = report();
 const soon = () => new Promise(done => setTimeout(done));
 
 // ── a browser's worklet, on paper ───────────────────────────────────────────
@@ -305,5 +302,4 @@ for (const [name, broken] of [
   );
 }
 
-console.log(failed ? `${failed} FAILED` : 'PASS');
-process.exit(failed ? 1 : 0);
+end();

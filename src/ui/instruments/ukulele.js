@@ -1,19 +1,7 @@
 /** The words at a beach. The shape of this is in ./index.js. */
-const any = test => F => {
-  for (let i = 0; i < F.enemies.length; i++) if (test(F.enemies[i], F)) return true;
-  return false;
-};
-const is =
-  (kind, ...modes) =>
-  f =>
-    f.kind === kind && (!modes.length || modes.includes(f.mode));
-const holds = ammo => F => {
-  for (let i = 0; i < F.shots.length; i++) if (F.shots[i].ammo === ammo && F.shots[i].held) return true;
-  return false;
-};
-const heard = type => e => e.type === type;
-const beaten = kind => e => e.type === 'die' && e.kind === kind;
-const conch = (phase, test = () => true) => any(f => f.kind === 'conch' && f.phase === phase && test(f));
+import { at, beaten, champion, heard, holds, some } from './lessons.js';
+
+const conch = (phase, test = () => true) => some('conch', f => f.phase === phase && test(f));
 
 export const ukulele = {
   place: 'A beach, with the tide out',
@@ -41,7 +29,7 @@ export const ukulele = {
     hat: 'Knock its hat off. Trap it before it finds another',
   },
   lessons: [
-    { name: 'tug', soon: true, due: any(is('octopus', 'grab')), done: heard('octoslip') },
+    { name: 'tug', soon: true, due: at('octopus', 'grab'), done: heard('octoslip') },
     {
       name: 'live',
       soon: true,
@@ -57,14 +45,14 @@ export const ukulele = {
     { name: 'tide', soon: true, due: conch(2, f => f.tideWay !== 0), done: heard('conchspin') },
     { name: 'hat', soon: true, due: conch(3), done: beaten('conch') },
     { name: 'horn', due: conch(1), done: heard('vault') },
-    { name: 'slip', due: any(f => f.kind === 'gecko' && f.champion), done: beaten('gecko') },
-    { name: 'landlord', due: any(f => f.kind === 'hermit' && f.champion), done: beaten('hermit') },
-    { name: 'octopus', due: any(is('octopus')), done: heard('vault') },
-    { name: 'puffer', due: any(is('puffer')), done: heard('pufferpop') },
+    { name: 'slip', due: champion('gecko'), done: beaten('gecko') },
+    { name: 'landlord', due: champion('hermit'), done: beaten('hermit') },
+    { name: 'octopus', due: some('octopus'), done: heard('vault') },
+    { name: 'puffer', due: some('puffer'), done: heard('pufferpop') },
     { name: 'shell', soon: true, due: holds('shell'), done: (e, F) => e.type === 'loose' && holds('shell')(F) },
     { name: 'bowl', soon: true, due: holds('bowl'), done: heard('bowlcap') },
-    { name: 'hermit', due: any(is('hermit')), done: heard('hermitout') },
-    { name: 'coconut', due: any(is('coconut')), done: heard('cococrack') },
-    { name: 'gecko', due: any((f, F) => f.kind === 'gecko' && f.road > 0 && F.t > 2), done: heard('geckoflung') },
+    { name: 'hermit', due: some('hermit'), done: heard('hermitout') },
+    { name: 'coconut', due: some('coconut'), done: heard('cococrack') },
+    { name: 'gecko', due: some('gecko', (f, F) => f.road > 0 && F.t > 2), done: heard('geckoflung') },
   ],
 };

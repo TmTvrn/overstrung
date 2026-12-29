@@ -18,8 +18,6 @@
   --space-150: calc(1.5 * var(--u));
   --space-200: calc(2 * var(--u));
   --space-300: calc(3 * var(--u));
-  /* between the parts of a page */
-  --space-400: calc(4 * var(--u));
 
   /* letters: each grows by the whole of --text, the player's choice, except the heading, which is large enough already */
   --size-small: calc(1.35 * var(--text, 1) * var(--u));
@@ -28,10 +26,18 @@
   --size-list: calc(2.15 * (0.5 + 0.5 * var(--text, 1)) * var(--u));
   --size-head: calc(2.9 * var(--u));
 
+  --display: 'Overstrung Display', Georgia, serif;
+  --plain: 'Overstrung Text', 'Gill Sans', sans-serif;
+
+  /* the keyline round anything laid on the wood */
+  --keyline: #160a04;
   /* ink on the card, by how much it matters */
   --ink: #140803;
   --ink-line: rgba(42, 22, 9, 0.88);
   --ink-quiet: rgba(42, 22, 9, 0.82);
   --ink-spent: rgba(42, 22, 9, 0.38);
+  --ink-print: #2a1609; /* and what is engraved */
   --ink-red: #6c190d; /* for good news and for "press a key"; the words say it too */
+  /* old card, and the foxing on it: --paper is drawn in ../hud/lettering.js */
+  --stock: #dcc597;
 }

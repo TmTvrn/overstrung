@@ -2,7 +2,8 @@
     itself is new each time, because Web Audio allows no other way. When a lane is full, the least important voice, and of those the one
     that has rung out furthest, is faded over a few milliseconds, never cut. */
 import { clamp } from '../shared/math.js';
-import { NEAREST, PriorityOne } from './samples.js';
+import { NEAREST } from './samples.js';
+import { Takes } from './takes.js';
 
 /** Voices at once, and strips kept spare so that some can fade while others begin. The wire has many, because its rings are let go
     slowly. A strip costs nothing while it is silent. */
@@ -10,7 +11,7 @@ const LANES = { tell: 12, wire: 24, foley: 26, score: 24, last: 4, ui: 4 };
 const SPARE = { tell: 6, wire: 24, foley: 10, score: 8, last: 4, ui: 4 };
 const FADE = 0.008;
 const YIELD = 0.022; // slower, for one that only makes room: it is not the one you were meant to notice
-const FADED = 7; // time constants until a fade can't be heard
+export const FADED = 7; // time constants until a fade can't be heard
 export const WIDE = 0.68; // hard left and hard right are for headphones demos
 const NEAR = 7; // z of the front rim, where your ears are
 const DEEP = 14; // and how far it is to the back
@@ -71,8 +72,7 @@ export class Voices {
       );
     }
     this.lastTake = {};
-    this.priorityOne = new PriorityOne();
-    this.stolen = 0;
+    this.takes = new Takes();
   }
   /** A free strip in the lane, making room if it has to. Null if everything sounding matters more. */
   strip(name, rank) {
@@ -99,7 +99,6 @@ export class Voices {
     if (busy >= LANES[name] && free) {
       if (victim) this.fade(victim, now, YIELD);
       else free = null;
-      this.stolen++;
     }
     return free;
   }
@@ -157,8 +156,8 @@ export class Voices {
     return { strip, turn: ++strip.turn };
   }
   one(name, options) {
-    // These six were single buffers. Keep their variations off the shared dice.
-    let sound = this.priorityOne.get(name) ?? this.bank.get(name);
+    // Recorded takes go round in turn: the dice are for the sounds that were always there.
+    let sound = this.takes.get(name) ?? this.bank.get(name);
     if (Array.isArray(sound)) {
       // never the same take twice running
       let i = (this.dice() * sound.length) | 0;
@@ -199,12 +198,5 @@ export class Voices {
       if (name === 'ui' || name === but) continue;
       for (const strip of this.lanes[name]) this.fade(strip, now, 0.03);
     }
-  }
-  /** How many are sounding now, for the measuring tools. */
-  get busy() {
-    const now = this.ctx.currentTime;
-    let n = 0;
-    for (const name in this.lanes) for (const s of this.lanes[name]) if (s.end > now) n++;
-    return n;
   }
 }

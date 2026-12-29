@@ -15,7 +15,7 @@ export class Pause {
     createElement('h2', 'ov-head', paper, words.head);
     createElement('p', 'ov-under', paper, words.under);
     const box = createElement('div', 'ov-rows ov-narrow', paper);
-    if (ui.piece) return this.etude(box);
+    if (ui.recital.piece) return this.etude(box);
     const rows = [
       new Action(box, words.resume, () => ui.act.resume()),
       new Action(box, words.how, () => ui.show('how')),
@@ -36,7 +36,8 @@ export class Pause {
       new Action(box, words.resume, () => ui.act.resume()),
       new Action(box, words.restart, () => ui.act.restart()),
     ];
-    if (ui.mayHear(ui.piece)) rows.push(new Action(box, ETUDES.hear, () => ui.act.hear(ui.piece)));
+    if (ui.recital.mayHear(ui.recital.piece))
+      rows.push(new Action(box, ETUDES.hear, () => ui.act.hear(ui.recital.piece)));
     rows.push(new Action(box, words.options, () => ui.show('options')));
     rows.push(new Action(box, ETUDES.book, () => ui.act.book(), 'is-apart'));
     return { box, rows, foot: [['back', TEXT.foot.resume]] };

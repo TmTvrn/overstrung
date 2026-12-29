@@ -15,8 +15,8 @@ game state ─ port.js ─ what happened, once a tick ─> processor.js (audio t
 | change how a wire behaves | [wire.js](wire.js), whose `REFINED` is the game's; `GRAND` is study II, kept as it was |
 | change how a wire rings and dies away | [modes.js](modes.js) |
 | change the notes that are nobody's wire: a trap's chord, a parry, a tuning pin | [../reactions/string-events.js](../reactions/string-events.js) for which, [song.js](song.js) for how they sound |
-| see what was asked for and what became of it | [INTEGRATION.md](INTEGRATION.md) |
-| see what has been checked, and what only a person can | [VERIFICATION.md](VERIFICATION.md) |
+| make the wires those of another instrument | [tones.js](tones.js) |
+| see the physics, what has been measured, and what only a person can say | [docs/strings](../../../docs/strings/README.md) |
 
 **Choosing by hand.** Options, Sound, *Wire*: Live or Classic. For a listening test, the address bar takes `?strings=live`, `classic` or `first`. What the address bar says is not saved.
 
@@ -35,7 +35,7 @@ game state ─ port.js ─ what happened, once a tick ─> processor.js (audio t
 
 ## Where it came from
 
-A study, in three rounds, on the branch `sound/physical-strings`, where every file of it still is. The third laid a recording of a real upright piano under the model. [The listening studies and upright excerpt](../../../audio/README.md) are public under CC0. The upright was good to measure against, but the game stays light, and there won't be a recording to be had of everything we string. An instrument here is a set of numbers (`REFINED` in [wire.js](wire.js), the pitches, the plate in [board.js](board.js)), and the next one should be too.
+A study, in three rounds, kept whole in the history (commit `d292805`). The third laid a recording of a real upright piano under the model. [The listening studies and upright excerpt](../../../audio/README.md) are public under CC0. The upright was good to measure against, but the game stays light, and there won't be a recording to be had of everything we string. An instrument here is a set of numbers ([tones.js](tones.js)), and the next one should be too.
 
-- [lab/](lab/): the old engine and this one, one gesture at a time, level matched. `python3 -m http.server`, then `/src/audio/physical/lab/`. The game's `?strings=first` is the second round, kept to compare with.
-- [HANDOFF.md](HANDOFF.md): the physics, and what was simplified. [midimancy/](midimancy/README.md): techniques from another synthesizer. The game uses none of that code.
+- [The lab](../../../tools/strings-lab/index.html): the old engine and this one, one gesture at a time, level matched. `npx http-server .`, then `/tools/strings-lab/index.html`. The game's `?strings=first` is the second round, kept to compare with.
+- [docs/strings](../../../docs/strings/README.md): the physics, what was simplified, and techniques from another synthesizer. The game uses none of that code.
