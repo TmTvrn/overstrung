@@ -1,6 +1,6 @@
 # MIDImancy · What to use and what to leave off
 
-> The game uses none of this code. Its sampler has been taken out: the game plays no recordings. The dip for the wire was measured and isn't needed ([INTEGRATION.md](../integration.md)).
+> The game uses none of this code. Its sampler has been taken out: the game plays no recordings. The dip for the wire was measured and isn't needed ([why](../README.md#what-was-decided-on-the-way)).
 
 These are engineering extracts from [TmTvrn/MIDImancy at d9002ff](https://github.com/TmTvrn/MIDImancy/tree/d9002ff5b77bfad73f45a9e68fa1961350de5c6b), used with the owner's explicit CC0 permission for the MIDImancy code. This note records provenance for maintainers. No workstation installation, songs, scores, banks or third-party recordings from that repo are needed.
 

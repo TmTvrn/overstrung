@@ -42,24 +42,41 @@ src/
     show.js              the light on whoever makes an entrance, and the party when a night is won
     house.js             the room's applause: light and a hop that run out from a good trap
     camera.js  assets.js
-    rendering/           backdrop, lights, reflections, postprocessing, quality, prewarm
-    characters/          one file each (cushion.js, key.js, ...), and the rig, eye, trail and debris they share. soft.js makes fur and felt for the ones built in code
+    rendering/           backdrop and its shader, lights, reflections, postprocessing, quality, prewarm
+    build/               what is built in code is built with these: shapes, paint, fur
+    colours.js           colours that more than one thing is
+    characters/          one file each by night, the Tuner in player/, and the rig, eye, trail and debris they share
+    instruments/         what each night adds to be seen: looks, roles, how each comes apart
     places/              what the floors do, to look at: floor.js bends and wets the photograph, the rest are what stands on it
     strings/             wire on the graphics chip, and how caught things sit on it and leave
     effects/             sparks, dust, chips; event-effects.js says what each event throws
       trap-plan.js         the trap you could close this instant: aim-guide.js chalks it, dust-figures.js lights it
     physics/             loose things that fall, roll and settle
-  audio/               index.js is the engine
-    show.js              the band in the pit: a roll and a sting for an entrance, a flourish for a night won
-    synthesis/           every sound made from numbers, in a worker
-    reactions/           what each event sounds like
+  audio/               index.js is the engine: what it hears, it hands to the others
+    mixer.js             the desk: lanes, the room, the lid that comes down on pause, what steps aside for a warning
+    voices.js            every one-shot: which take, on which strip, and who gives way when there are too many
+    figures.js           one thing said several times over: a run, a scatter, a creature's habit
+    sustained.js         what goes on for as long as it is so: a wire being drawn, a ball rolling, feet
+    music.js  show.js    the score, and the band in the pit: a roll and a sting for an entrance, a flourish for a night won
+    instruments/         what each night adds to be heard: landings, falls, habits, stings, its score
+    reactions/           what every event that belongs to no one night sounds like
+    samples.js  synthesis/  every sound made from numbers, in a worker
     physical/            the wires, worked out on the audio thread; controller.js says when, README.md the rest
-  ui/                  index.js; menus/, hud/, styles/, fonts/, and text.js for every word
+    takes.js             recorded sounds, tried out in place of made ones (docs/recorded-takes.md)
+  ui/                  index.js: which screen it is, and what order things are done in
+    hud/                 over and on the floor while you play: announcements, billing, points, hints, health, the strip along the top
+    menus/               the title and the card, a file to a page. turning.js for those with pages, foot.js for what is under them all
+    recital.js  report.js  an étude from this side of the glass; what there is to say of a run once it is over
     records.js  medals.js  what is kept, and what a medal is given for
-    post/                postcards: the paper, the robot's hand (strokes, letter by letter), what it writes, and the card that covers a journey
+    instruments/         what each night adds to be read: its places, its hints, and when each is due (made of lessons.js)
+    words/               every other word, and figures.js for how a time is written
+    post/                postcards: the paper, the robot's hand (strokes, letter by letter), and the card that covers a journey
+    styles/              a file to a thing; scale.css has every size, face and ink that is used twice
   dev/                 the bot that plays, and the harness the tools drive
 assets/                what players download, made by blender/
-tests/  tools/  vendor/
+tests/                 run.mjs runs them: replay, rules, creatures, sound, page. kit/ is what they share
+tools/                 films, measurements, and strings-lab/ to compare two wires by ear
+vendor/                three.js
 ```
 
 **What may lean on what.** `shared` leans on nothing. `sim` leans on `shared`. `view`, `audio` and `ui` lean on `shared`, and on `sim/tuning.js` for a number; never on each other. `game` and `main.js` join them. Nothing but `main.js` and the tools touches `dev`.
@@ -69,20 +86,19 @@ tests/  tools/  vendor/
 |---|---|
 | change how it feels | `sim/tuning.js` |
 | add an enemy | a file in `sim/enemies/` and a line in its `index.js`; a file in `view/characters/` and a line in `ROLES`; its name in `sim/waves.js` |
-| add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its sting in `audio/show.js`, its billing in `ui/words/index.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/rules/show.mjs` says what is missing |
+| add a boss | as an enemy, and its entrance: `STARS` in `shared/entrance.js`, its `stings` in its night's file in `audio/instruments/`, its billing under `stars` in `ui/words/index.js`, a `hello` in its character. And a place in the curtain call: `shared/cast.js`. `tests/rules/show.mjs` says what is missing |
 | add a stop | besides its set: a card in `ui/words/postcards.js`, a time to beat in `ui/medals.js`, two to play behind the title in `shared/cast.js` |
 | change what a floor does | its file in `sim/places/` and in `view/places/`; its sounds in `audio/instruments/places.js`, its hint in `ui/instruments/places.js`, and how the bot copes in `dev/bot/places.js`. `node tests/rules/places.mjs` |
-| add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`. Whoever has no entry ignores it |
-| add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, a line in `LOOK` in `view/areas.js`, and its id in `shared/tour.js` |
-| change a word | `ui/words/index.js` |
+| add an event | push it in the rules, then give it an entry in any of `view/event-reactions.js`, `view/effects/event-effects.js`, `audio/reactions/`, `game/rumble.js`; or, if only one night's creatures cause it, in that night's files in `view/instruments/` and `audio/instruments/`. Whoever has no entry ignores it |
+| add or change a set | [`blender/README.md`](../blender/README.md#why-the-room-looks-real) first: the room is a path-traced photograph, and that decides what a set can do. Another place in the piano: a `LIGHT` and a builder in `blender/areas.py`, its `looks` in `view/instruments/piano.js`, and its id in `shared/tour.js` |
+| change a word | `ui/words/index.js`; an instrument's own places and hints are in `ui/instruments/`, the études' words in `ui/words/etudes.js` |
+| teach something new | a hint and a lesson: in `ui/instruments/` if it is one night's, in `ui/hud/hints.js` if it is everybody's |
 | lay out anything you read or press | [`docs/design.md`](design.md) first, then `ui/styles/scale.css` |
 | move something for show | read `motion.calm` in `ui/calm.js`: some players have asked for less |
 | add a setting | `game/settings.js`, then a line in `ui/menus/options.js` |
 | change what a quality level buys | `view/rendering/quality.js` |
 
 Reaction tables all read the same way: `event(what it works on, e, W)`.
-
-The key has no model of its own: `ROLES` builds it from the key in the Metronome's case.
 
 ## The game
 You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
@@ -106,7 +122,7 @@ You are trapped inside a grand piano, thumb-high. Your weapon is stringing it.
 ## The tour
 Five instruments, each in its own part of the world and a night of its own: the piano in a workshop (5 stops), a ukulele on a beach, a shamisen in Japan, a hollow body guitar in a van, a fiddle in a snowed-in cabin (3 each). `shared/instruments/<name>.js` has a night's stops, their outlines and its bosses; `shared/tour.js` strings them together, and wave numbers run on from one to the next. Beat a boss and the next is open.
 
-What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, score), `ui/instruments` (words, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/rules/tour.mjs` watches that.
+What a night adds is in one file of its own name on every side, and an `index.js` beside it says what goes in: `sim/instruments` (waves, creatures, encore), `view/instruments` (roles, scraps, lights), `audio/instruments` (landings, falls, habits, score), `ui/instruments` (places, hints, lessons), `dev/bot/instruments`. They are gathered into one set of tables, so any creature can turn up anywhere, and no two nights may use one name. `tests/rules/tour.mjs` watches that.
 
 `ROAD` in `sim/tuning.js` is how much harder each is than the piano: shorter warnings, shorter rests, faster lead. The string voices are in `audio/physical/tones.js`: one engine, and four sets of numbers for steel, nylon, silk and a pickup. A bot of .85 should win a night about nine times in ten, and one of .35 between a third and two thirds.
 
