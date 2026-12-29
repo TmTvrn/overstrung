@@ -6,49 +6,17 @@ import { RigTemplate, Rig } from './rig.js';
 import { Debris } from './debris.js';
 import { onLens, readIris } from './eye.js';
 import { Player } from './player/index.js';
-import { Bobbin, Fork, Bell } from './piano/workbench.js';
-import { spool, tuningFork, handbell } from './piano/workbench-model.js';
-import { Thimble } from './piano/thimble.js';
-import { Marble, onFront } from './piano/marble.js';
-import { Scissors } from './piano/scissors.js';
-import { Cushion } from './piano/pincushion.js';
-import { Bunny } from './piano/bunny.js';
-import { Moth } from './piano/moth.js';
-import { moth } from './piano/moth-model.js';
-import { dustBunny } from './piano/bunny-model.js';
-import { Cymbal } from './piano/cymbal.js';
-import { cymbals } from './piano/cymbal-model.js';
-import { Mother } from './piano/mother.js';
-import { dustMother } from './piano/mother-model.js';
-import { Key } from './piano/key.js';
-import { Metronome } from './piano/metronome.js';
 import { RIM_LIGHT } from './materials.js';
 import { heightOf } from '../../sim/places/bodies.js';
-import * as abroad from '../instruments/index.js';
-
-export const MODELS = ['tuner', 'thimble', 'marble', 'scissors', 'cushion', 'metronome', 'bits'];
+import * as nights from '../instruments/index.js';
 
 /** Of the Tuner: the frame, the rim of the lens, and the two cheeks of the reel, but not the wire between them. */
 const CHEEK = 0.3;
 const isBrass = (x, part) => part === 'body' || part === 'lens' || (part === 'reel' && Math.abs(x) > CHEEK);
 
-/* `ready`: how many to have made before the curtain, enough that none is ever made in play. */
 const ROLES = {
   tuner: { Act: Player, look: { edge: 1, bright: 1.18 }, eye: onLens, coat: isBrass, ready: 1 },
-  bobbin: { Act: Bobbin, ready: 3, build: spool, look: { edge: 0.54 } },
-  fork: { Act: Fork, ready: 3, build: tuningFork, look: { edge: 0.42 } },
-  bell: { Act: Bell, ready: 1, build: handbell, look: { edge: 0.48 } },
-  thimble: { Act: Thimble, ready: 6 },
-  marble: { Act: Marble, look: { glass: true }, eye: onFront, ready: 3 },
-  scissors: { Act: Scissors, ready: 2 },
-  cushion: { Act: Cushion, ready: 2 },
-  bunny: { Act: Bunny, ready: 6, build: dustBunny, look: { edge: 0.22 } },
-  moth: { Act: Moth, ready: 3, build: moth, look: { edge: 0.3 } },
-  cymbal: { Act: Cymbal, ready: 2, build: cymbals, look: { edge: 0.2 } },
-  mother: { Act: Mother, ready: 1, build: dustMother, look: { edge: 0.24 } },
-  key: { Act: Key, ready: 1, off: 'metronome' }, // no model of its own: the one in the case
-  metronome: { Act: Metronome, look: { front: 0.12 }, ready: 1 },
-  ...abroad.ROLES,
+  ...nights.ROLES,
 };
 
 /** Seconds until the nth of them jumps. */
@@ -168,7 +136,7 @@ export class Characters {
     p.on(e);
     if (e.type === 'hit') {
       p.struck(e.dir, e.dmg);
-      if (p.who === 'metronome') for (let n = p.lose(e.dmg); n--; ) this.wrecks.dropGear(p.x, p.z + 2.4);
+      for (let n = p.lose(e.dmg); n--; ) this.wrecks.dropGear(p.x, p.z + 2.4);
     }
     if (e.type !== 'die') return;
     this.enemies.splice(this.enemies.indexOf(p), 1);
@@ -198,7 +166,7 @@ export class Characters {
       if (!p) {
         p = this.enter(f.kind, f.x, f.z, f.face);
         p.id = f.id;
-        if (f.kind === 'metronome') this.wrecks.makeWay(f.kind);
+        if (ROLES[f.kind].alone) this.wrecks.makeWay(f.kind);
         this.enemies.push(p);
       }
       p.seen = now;

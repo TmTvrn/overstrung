@@ -5,7 +5,8 @@ import { AimGuide } from './aim-guide.js';
 import { DustFigures } from './dust-figures.js';
 import { Particles } from './particles.js';
 import { EVENT_EFFECTS } from './event-effects.js';
-import { boltShape, gearShape, poseProjectiles } from './projectiles.js';
+import { boltShape, gearShape } from './ammo.js';
+import { poseProjectiles } from './projectiles.js';
 import { CHARM_SHAPES, poseCharms } from './charms.js';
 import { Fittings } from './fittings.js';
 import { TAU } from '../../shared/math.js';
@@ -51,7 +52,7 @@ export class Effects extends Particles {
     this.lead = new Chunks(scene, new THREE.IcosahedronGeometry(1, 3), solid, { each: 64 });
     this.gears = new Chunks(scene, gearShape(), solid, { each: 48 });
     this.bolts = new Chunks(scene, boltShape(), solid, { each: 48 + TEETH * 2 });
-    // One turn of a curly cable; view/characters/cable.js threads them.
+    // One turn of a curly cable; coils.js threads them.
     this.coils = new Chunks(scene, new THREE.TorusGeometry(0.15, 0.054, 4, 9).rotateY(Math.PI / 2), solid, {
       each: 420,
     });

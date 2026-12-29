@@ -1,6 +1,7 @@
 /** The Puffer: a blow-up fish from somebody's pool party. Four colours of vinyl, seams, a stopper on top, and three patches it hasn't needed yet. */
 import * as T from 'three';
-import { INK, ball, eyes, horn, part } from './beach-kit.js';
+import { INK, eyes, part } from './beach-kit.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.3;
 

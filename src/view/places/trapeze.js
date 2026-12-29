@@ -1,6 +1,8 @@
 /** The tremolo bar: a length of chrome with a white tip on it, over the back edge. It goes down on one side and the whole world goes with it. */
 import { smooth } from '../../shared/math.js';
-import { ball, col, rod, stained, turned } from './shapes.js';
+import { col } from '../colours.js';
+import { stained } from '../build/paint.js';
+import { ball, rod, turned } from '../build/shapes.js';
 
 const LONG = 9;
 const bar = () => rod(0.2, 0.27, LONG, 16).rotateZ(-Math.PI / 2);

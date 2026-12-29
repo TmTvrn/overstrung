@@ -1,7 +1,10 @@
 /** The other plectrum. It is as wide as a door, and somebody has hold of the far end of it. */
 import { smooth } from '../../shared/math.js';
+import { DOWN } from '../camera.js';
 import { ENDS, wallAt } from '../../sim/places/plectrum.js';
-import { ball, col, cut, stained } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { ball, cut } from '../build/shapes.js';
+import { col } from '../colours.js';
 
 /** A bachi: a handle, and a blade that opens out like a ginkgo leaf. Its edge is along x, at the bottom. */
 const shape = () =>
@@ -56,7 +59,6 @@ const shape = () =>
     [ball(0.16, 0.16, 0.06, 12).translate(0, 5.9, 0.33), col('#d9a441')],
   ]);
 
-const DOWN = Math.PI / 2;
 export const plectrum = {
   shapes: { bachi: { shape, rough: 0.34 } },
   begin(v) {

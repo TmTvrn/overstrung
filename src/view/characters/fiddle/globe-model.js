@@ -1,8 +1,8 @@
 /** The Globe: a plinth with a face, a cabin on top of it with a light in the window, and a glass that comes off. */
 import * as T from 'three';
 import { DOME } from '../../../sim/enemies/fiddle/globe.js';
-import { ball } from '../soft.js';
-import { block, eyes, hoop, litBox, tin, turned } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, eyes, ring, tin, turned } from '../../build/shapes.js';
 
 const PAINT = [
   [0x5b2a1c, 70], // the plinth
@@ -19,7 +19,7 @@ const PAINT = [
   [0xb8403a, 120],
 ];
 const [WOOD, MOULD, BRASS, SNOW, LOG, ROOF, LIT, FIR, IVORY, INK, DARK, RED] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 export const RIM = 1.28; // of the glass, at the bottom
 
 export function snowGlobe() {
@@ -33,25 +33,25 @@ export function snowGlobe() {
     add(
       turned(
         [
-          [0.2, 1.06],
-          [1.36, 1.06],
-          [1.44, 1.0],
-          [1.44, 0.9],
-          [1.3, 0.84],
-          [1.24, 0.72],
-          [1.3, 0.3],
-          [1.42, 0.2],
-          [1.6, 0.14],
-          [1.62, 0.02],
-          [1.5, -0.04],
           [0.2, -0.04],
+          [1.5, -0.04],
+          [1.62, 0.02],
+          [1.6, 0.14],
+          [1.42, 0.2],
+          [1.3, 0.3],
+          [1.24, 0.72],
+          [1.3, 0.84],
+          [1.44, 0.9],
+          [1.44, 1.0],
+          [1.36, 1.06],
+          [0.2, 1.06],
         ],
         44,
       ),
       WOOD,
     );
-    add(hoop(1.45, 0.055, 44), BRASS, 0, 0.95);
-    add(hoop(1.6, 0.06, 44), MOULD, 0, 0.08);
+    add(ring(1.45, 0.055, 44), BRASS, 0, 0.95);
+    add(ring(1.6, 0.06, 44), MOULD, 0, 0.08);
     // Two little curtains of beading, so that you see it turn.
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2;
@@ -106,8 +106,8 @@ export function snowGlobe() {
   });
   // The brass foot the glass stands in, and the knob it is lifted by. Its middle is the middle of that ring.
   part(scene, 'lid', 0, 1.36, 0, add => {
-    add(hoop(RIM + 0.02, 0.085, 48), BRASS);
-    add(hoop(RIM - 0.03, 0.05, 48), MOULD, 0, 0.1);
+    add(ring(RIM + 0.02, 0.085, 48), BRASS);
+    add(ring(RIM - 0.03, 0.05, 48), MOULD, 0, 0.1);
     add(ball(0.17, 0.15, 0.17), BRASS, 0, 1.8);
     add(tin(0.24, 0.07, 0.17), BRASS, 0, 1.68);
   });

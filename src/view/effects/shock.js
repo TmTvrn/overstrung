@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toRim } from '../../shared/arena.js';
 import { soundRun } from '../../shared/shelter.js';
 import { TAU } from '../../shared/math.js';
+import { LAID_OVER } from './glsl.js';
 
 const ROUND = 180, // parts of the ring, each stopped somewhere of its own
   WAKE = 2.6, // units the ripples trail behind the front
@@ -49,12 +50,7 @@ export class Shocks {
             uniforms: { ring: { value: where } },
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            blending: THREE.CustomBlending,
-            blendSrc: THREE.OneFactor,
-            blendDst: THREE.OneMinusSrcAlphaFactor,
+            ...LAID_OVER,
           }),
         );
       mesh.frustumCulled = false;
@@ -80,10 +76,10 @@ export class Shocks {
     stop.needsUpdate = true;
   }
   flush() {
-    // An unused one stays in the scene at no strength, so that its shader is made before the curtain and never in play.
-    for (let i = 0; i < AT_ONCE; i++) if (i >= this.used) this.rings[i].where.w = 0;
+    for (let i = 0; i < AT_ONCE; i++) this.rings[i].mesh.visible = i < this.used;
   }
   clear() {
     this.used = 0;
+    this.flush();
   }
 }

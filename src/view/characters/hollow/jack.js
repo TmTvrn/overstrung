@@ -1,16 +1,17 @@
 /** The Jack. All nose and hurry, with its tail behind it: a stub of curly cable when it is loose, and the width of the floor when it isn't. */
 import { Color, Vector3 } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
+import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
-import { cable, cord } from '../cable.js';
+import { cable, curlyCord } from '../../effects/coils.js';
+import { repainted } from '../../build/paint.js';
 
-const WIRE = new Color('#8a3fc4'),
+const WIRE = col('#8a3fc4'),
   LIVE = new Color(0.3, 0.85, 1.6),
   AT = new Vector3();
 // Splitter, in orange, with orange cable, and two of it.
 const SPLITTER = { 2: 0xf0541e, 3: 0xffd23c, 7: 0x18b7c4, 8: 0xa8fff4 },
-  ORANGE = new Color('#ff6a1c');
+  ORANGE = col('#ff6a1c');
 const TAIL = 1.5; // units of it when it is loose
 
 /* What it reads past x, z, face, r, id, enter:
@@ -99,7 +100,7 @@ export class Jack extends Character {
     else if (live) cable(effects, f.ax, f.az, f.bx, f.bz, 0.7, wire, LIVE, 1, this.age);
     else {
       const wag = 0.5 * Math.sin(this.age * (silly ? 13 : 4));
-      cord(
+      curlyCord(
         effects,
         tx,
         ty,

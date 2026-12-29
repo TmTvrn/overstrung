@@ -1,8 +1,8 @@
 /** Daruma: papier-mache over lead, as round as an egg, in seven coats of red. Gold round his face, brows like brushstrokes, and where his eyes
     should be, two white rounds waiting for somebody to paint them. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
-import { cord, hoop, sheet } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, cord, hoop, sheet } from '../../build/shapes.js';
 
 export const RADIUS = 1.8; // as modelled
 

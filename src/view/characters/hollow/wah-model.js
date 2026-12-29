@@ -1,7 +1,7 @@
 /** The Wah: a rocker pedal. The part you put your foot on is its upper jaw, and the rest is appetite. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { block, eyes, litBox, pipe, tin } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, eyes, pipe, tin } from '../../build/shapes.js';
 
 export const RADIUS = 1.75; // as modelled
 const PAINT = [
@@ -18,7 +18,7 @@ const PAINT = [
   [0xf6b73c, 90, 200], // the gear it swallows by
 ];
 const [ENAMEL, LIGHT, CHROME, RUBBER, RIB, GUM, TONGUE, IVORY, BLACK, THROAT, BRASS] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 const LONG = 3.1,
   WIDE = 2.15;

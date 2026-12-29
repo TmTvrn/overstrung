@@ -3,20 +3,12 @@
 import * as THREE from 'three';
 import { depthInside } from '../../shared/arena.js';
 import { TAU, lerp } from '../../shared/math.js';
+import { CONFETTI } from '../instruments/index.js';
 import { Chunks } from './chunks.js';
 
 const MANY = 260;
 const LONG = 4.6; // seconds from the first of it to the last
 const HIGH = [8, 13]; // units up it starts
-const of = (...names) => names.map(c => new THREE.Color(c));
-
-/** By instrument. `long` against `wide` makes it a petal or a slip of paper; `falls` in units a second. */
-const KINDS = [
-  { tones: of('#ffd98a', '#e3b45c', '#a8201c', '#7a1414'), metal: 0.7, rough: 0.34, long: 0.2, wide: 0.1, falls: 3.4 }, // gold leaf, and velvet
-  { tones: of('#fff4e2', '#ffd15c', '#ff7f8e', '#fff4e2'), metal: 0, rough: 0.7, long: 0.24, wide: 0.17, falls: 2.7 }, // plumeria
-  { tones: of('#ffc4cf', '#ff9fb2', '#fff0ee', '#ffb7c4'), metal: 0, rough: 0.7, long: 0.19, wide: 0.13, falls: 2.3 }, // cherry
-  { tones: of('#ff8a2a', '#ff5fa2', '#2fc0b4', '#ffe05c'), metal: 0, rough: 0.6, long: 0.22, wide: 0.16, falls: 3 }, // whatever was in the van
-];
 const turn = new THREE.Quaternion(),
   way = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -46,7 +38,7 @@ export class Confetti {
   /** Let it come down, on the floor there is now. */
   fall(instrument) {
     const r = this.rand,
-      kind = (this.kind = KINDS[instrument] || KINDS[0]);
+      kind = (this.kind = CONFETTI[instrument]);
     this.age = 0;
     this.bits.forEach((b, i) => {
       for (let tries = 0; tries < 6; tries++) {

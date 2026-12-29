@@ -51,14 +51,21 @@ export function join(parts) {
       from = mesh.geometry.index;
     for (let i = 0; i < from.count; i++) index[t++] = v + from.getX(i);
     for (let i = 0; i < p.count; i++, v++) {
-      at.set([p.getX(i), p.getY(i), p.getZ(i)], v * 3);
-      normal.set([m.getX(i), m.getY(i), m.getZ(i)], v * 3);
-      uv.set([u.getX(i), u.getY(i)], v * 2);
-      const eye = iris && iris(p.getX(i), p.getY(i), p.getZ(i), mesh.name);
-      bone.set(
-        [b, (eye?.[0] ?? 0) * 1000, (eye?.[1] ?? 0) * 1000, eye ? 1 : coat?.(p.getX(i), mesh.name) ? -1 : 0],
-        v * 4,
-      );
+      const x = (at[v * 3] = p.getX(i)),
+        y = (at[v * 3 + 1] = p.getY(i)),
+        z = (at[v * 3 + 2] = p.getZ(i));
+      normal[v * 3] = m.getX(i);
+      normal[v * 3 + 1] = m.getY(i);
+      normal[v * 3 + 2] = m.getZ(i);
+      uv[v * 2] = u.getX(i);
+      uv[v * 2 + 1] = u.getY(i);
+      bone[v * 4] = b;
+      const eye = iris && iris(x, y, z, mesh.name);
+      if (eye) {
+        bone[v * 4 + 1] = eye[0] * 1000;
+        bone[v * 4 + 2] = eye[1] * 1000;
+        bone[v * 4 + 3] = 1;
+      } else if (coat?.(x, mesh.name)) bone[v * 4 + 3] = -1;
     }
   }
   const g = new THREE.BufferGeometry();

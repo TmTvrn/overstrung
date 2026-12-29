@@ -1,7 +1,9 @@
 /** The Hermit: a coral crab with one good claw, in a shell it is very proud of. The shell is a part of its own, because it doesn't always have it. */
+import { col } from '../../colours.js';
 import * as T from 'three';
-import { INK, ball, horn, part, whorl } from './beach-kit.js';
-import { stained } from '../../effects/chunks.js';
+import { INK, part, whorl } from './beach-kit.js';
+import { stained } from '../../build/paint.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.05;
 export const LEGS = 6;
@@ -22,8 +24,8 @@ export function shellInto(add, k = 1) {
 }
 /** One lying about, or in the sling: striped like the one on its back, with the same pink door. */
 export function shellShape() {
-  const cream = new T.Color('#ffe2b8'),
-    stripe = new T.Color('#d8632c'),
+  const cream = col('#ffe2b8'),
+    stripe = col('#d8632c'),
     pieces = [];
   whorl((g, c) => pieces.push([g, c ? stripe : cream]), {
     wide: 0.24,
@@ -36,7 +38,7 @@ export function shellShape() {
   });
   pieces.push([
     new T.TorusGeometry(0.27, 0.075, 8, 18).scale(1.05, 0.9, 1).translate(0.06, -0.06, 0.3),
-    new T.Color('#ff8fa3'),
+    col('#ff8fa3'),
   ]);
   return stained(pieces);
 }

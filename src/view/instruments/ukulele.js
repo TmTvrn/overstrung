@@ -1,7 +1,8 @@
 /** What is seen of a beach besides its photographs. The shape of this is in ./index.js. */
-import { Color } from 'three';
+import { Euler, Quaternion } from 'three';
+import { DOWN } from '../camera.js';
+import { GLASS, WHITE, col, cols } from '../colours.js';
 import { STREAK } from '../effects/sprites.js';
-import { GLASS } from '../effects/colours.js';
 import { Coconut, Husk } from '../characters/ukulele/coconut.js';
 import { bowlShape, coconutModel, huskModel, inkShape } from '../characters/ukulele/coconut-model.js';
 import { Conch } from '../characters/ukulele/conch.js';
@@ -17,19 +18,28 @@ import { octopusModel } from '../characters/ukulele/octopus-model.js';
 import { Puffer } from '../characters/ukulele/puffer.js';
 import { pufferModel } from '../characters/ukulele/puffer-model.js';
 
-const of = (...names) => names.map(c => new Color(c));
-const HUSK = of('#6b3d1e', '#fff6e6'),
-  VINYL = of('#ff6a4d', '#23c4c0'),
-  SHELL = of('#ffe9c9', '#e0874a'),
-  INK = of('#3a1450', '#6a2494'),
-  LEAF = of('#4fc22e', '#d8ec7a');
-const SLIP = of('#2f7dff', '#ffe169');
-const SKY = new Color('#7fb4ff');
-const LAGOON = new Color('#58e6d8'),
-  NOON = new Color('#ffd68a'),
-  VIOLET = new Color('#9b5bd0');
-const WHITE = new Color(1, 1, 1); // for what brings its own colours
-const DOWN = Math.PI / 2;
+const HUSK = cols('#6b3d1e', '#fff6e6'),
+  VINYL = cols('#ff6a4d', '#23c4c0'),
+  SHELL = cols('#ffe9c9', '#e0874a'),
+  INK = cols('#3a1450', '#6a2494'),
+  LEAF = cols('#4fc22e', '#d8ec7a');
+const SLIP = cols('#2f7dff', '#ffe169');
+const SKY = col('#7fb4ff');
+const LAGOON = col('#58e6d8'),
+  NOON = col('#ffd68a'),
+  VIOLET = col('#9b5bd0');
+const turn = new Quaternion(),
+  euler = new Euler();
+
+/** Clapped under half a coconut, and going nowhere. */
+function capped(W, f, effects) {
+  const left = f.capped - W.t,
+    down = Math.min(1, (3 - Math.min(3, left)) * 6),
+    k = f.r * 2.25 * (left < 0.2 ? 1 + (0.2 - left) * 1.5 : 1),
+    jolt = Math.max(0, Math.sin(W.t * 13 + f.id)) ** 3;
+  turn.setFromEuler(euler.set(Math.PI + 0.12 * jolt, W.t * 0.4, 0.14 * Math.sin(W.t * 9)));
+  effects.oddments.bowl.put(f.x, k * 0.32 + 0.16 * jolt + (1 - down) * 2, f.z, k, k * 1.15, k, turn, WHITE, 0, 0.85);
+}
 
 export const ukulele = {
   looks: {
@@ -50,9 +60,9 @@ export const ukulele = {
   /** What can be caught here and nowhere else. Drawn as the gears are: `rough` and `metal` as there, `size` and how it `spins`. */
   oddments: {
     shell: { shape: shellShape, colour: WHITE, metal: 0, rough: 0.4, size: 1.25, spins: 17, lies: 0.42 },
-    bowl: { shape: bowlShape, colour: WHITE, metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.68 },
+    bowl: { shape: bowlShape, colour: WHITE, metal: 0, rough: 0.85, size: 1.35, spins: 9, lies: 0.4896 },
     tail: { shape: tailShape, colour: WHITE, metal: 0, rough: 0.4, size: 1.15, spins: 13, lies: 0.3 },
-    ink: { shape: inkShape, colour: new Color('#4b1a78'), metal: 0.1, rough: 0.12, size: 1, spins: 3, lies: 0.3 },
+    ink: { shape: inkShape, colour: col('#4b1a78'), metal: 0.1, rough: 0.12, size: 1, spins: 3, lies: 0.3 },
   },
   breakups: {
     gecko: { out: 4, up: 7, spill: [['shot', 1, 1]], from: 0.5, tall: 0 },
@@ -65,6 +75,16 @@ export const ukulele = {
     conch: { out: 7, up: 11, spill: [['shot', 12, 1.3]], from: 1, tall: 2 },
   },
   lies: { gecko: 1.2, coconut: 1, husk: 1, puffer: 2, hermit: 1.4, octopus: 1.8, jelly: 1.5 },
+  plights: { capped },
+  gels: cols('#ffb04a', '#ff6f91', '#5fd0ff'),
+  confetti: {
+    tones: cols('#fff4e2', '#ffd15c', '#ff7f8e', '#fff4e2'),
+    metal: 0,
+    rough: 0.7,
+    long: 0.24,
+    wide: 0.17,
+    falls: 2.7,
+  }, // plumeria
   stage: {
     geckoflung({ camera }, e) {
       camera.shove(e.dir, 2);

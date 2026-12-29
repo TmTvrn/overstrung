@@ -1,8 +1,8 @@
 /** The four chrome posts, over the ones in the photograph, so that they can turn. */
 import { PEGS } from '../../sim/places/pegs.js';
 import { smooth } from '../../shared/math.js';
-import { col } from './shapes.js';
 import * as THREE from 'three';
+import { col } from '../colours.js';
 
 const COPPER = col('#ffb070');
 const FADE = 0.8; // seconds for the shine on it to come home

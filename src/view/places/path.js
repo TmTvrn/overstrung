@@ -2,7 +2,9 @@
 import { damp, smooth } from '../../shared/math.js';
 import { LIFTS } from '../../sim/places/path.js';
 import { GLEAM } from '../effects/sprites.js';
-import { ball, col, rod, stained, turned } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { ball, rod, turned } from '../build/shapes.js';
+import { col } from '../colours.js';
 
 const HALF = 1.72; // half as wide as the lid is drawn
 const CORNER = 2.25;

@@ -4,14 +4,13 @@ import * as THREE from 'three';
 import { platesOf } from '../../shared/fitting-drawings.js';
 import { onFloor } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
-import { COPPER } from './colours.js';
+import { col } from '../colours.js';
+import { COPPER } from '../colours.js';
+import { GLOW, GOLD, LEAN } from './charms.js';
 import { Chunks } from './chunks.js';
 import { GLEAM, STREAK } from './sprites.js';
 
-const LEAN = -0.62; // tipped back, to face the camera
-const GOLD = new THREE.Color('#ffc65c');
-const PALE = new THREE.Color('#ffcc70').multiplyScalar(1.3); // broad flat plates have more of the dark house in them than a charm has
-const GLOW = new THREE.Color(1.5, 0.86, 0.3);
+const PALE = col('#ffcc70').multiplyScalar(1.3); // broad flat plates have more of the dark house in them than a charm has
 const FIRE = new THREE.Color(2.4, 0.95, 0.25);
 const turn = new THREE.Quaternion();
 const euler = new THREE.Euler();

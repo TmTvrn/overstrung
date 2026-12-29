@@ -1,7 +1,10 @@
 /** Five hammers from over the edge of the felt. They lift out of the row, hang there shaking while you look at them, and come down one after another. */
 import { damp, smooth } from '../../shared/math.js';
 import { FALL, LIE, MANY } from '../../sim/places/hammers.js';
-import { ball, col, cut, rod, stained, turned } from './shapes.js';
+import { GOLD } from '../colours.js';
+import { stained } from '../build/paint.js';
+import { ball, cut, rod, turned } from '../build/shapes.js';
+import { col } from '../colours.js';
 
 const LONG = 9; // from the middle of the head to the hinge
 const UP = 0.36; // radians it is lifted by
@@ -129,4 +132,3 @@ export const hammers = {
     }
   },
 };
-const GOLD = col('#ffb060');

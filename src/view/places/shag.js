@@ -1,8 +1,10 @@
 /** Nylon, and what gathers in it. The pile stands on end wherever it is, and then there is a small stroke of lightning. */
 import { damp, smooth } from '../../shared/math.js';
 import { HEIGHT, onFloor } from '../../shared/arena.js';
+import { col } from '../colours.js';
 import { STREAK, GLEAM } from '../effects/sprites.js';
-import { col, rod, stained } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { rod } from '../build/shapes.js';
 
 const HAIRS = 230;
 const WIDE = 2.3;

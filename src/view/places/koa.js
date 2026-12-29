@@ -1,8 +1,8 @@
 /** The sea. The sheet of water is floor.js's; what it throws up along its front is here. */
 import { edgeAt, SHEET } from '../../sim/places/koa.js';
 import { onFloor } from '../../shared/arena.js';
+import { col } from '../colours.js';
 import { PUFF } from '../effects/sprites.js';
-import { col } from './shapes.js';
 
 const SPRAY = col('#e8fbff');
 export const koa = {

@@ -2,14 +2,15 @@
     you can see right into the works. */
 import { Color, Quaternion, Vector3 } from 'three';
 import { clamp, damp, smooth } from '../../../shared/math.js';
+import { col } from '../../colours.js';
 import { Character } from '../character.js';
-import { cable } from '../cable.js';
+import { cable } from '../../effects/coils.js';
 
 const HIGH = 4.2;
 const REACH = 13; // units its ring runs, as the rules have it
-const WIRE = new Color('#e8573c'),
+const WIRE = col('#e8573c'),
   LIVE = new Color(1.5, 0.8, 0.25),
-  CHROME = new Color('#e6ecf0'),
+  CHROME = col('#e6ecf0'),
   LEVEL = new Quaternion(),
   AT = new Vector3();
 

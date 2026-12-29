@@ -1,7 +1,8 @@
 /** The Cymbals: two spun brass plates hinged at the back like a clam, red felt between them, two eyes that would rather you hadn't looked,
     and a leather strap in a bow on top. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
+import { paintBox } from '../../build/paint.js';
+import { ball } from '../../build/shapes.js';
 
 export const RADIUS = 1.3; // as modelled
 

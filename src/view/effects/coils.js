@@ -10,7 +10,7 @@ const RINGS = 130; // most in one cable
 
 /** Ring by ring from one end to the other. `long`: how much of it there is; what isn't needed sags. `snag`: 0..1, how far its middle is
     held down at the height of a string. */
-export function cord(effects, ax, ay, az, bx, by, bz, long, snag, color, fat = 1, gap = 0.27) {
+export function curlyCord(effects, ax, ay, az, bx, by, bz, long, snag, color, fat = 1, gap = 0.27) {
   const dx = bx - ax,
     dz = bz - az,
     run = Math.sqrt(dx * dx + dz * dz) || 1e-3,

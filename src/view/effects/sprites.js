@@ -1,7 +1,7 @@
 /** Everything made of light, dust or shade: sparks, puffs, streaks, motes, grains, the dark under things, chalk.
  *  One material draws them all as flat quads; the colour is premultiplied, so light adds, dust veils and shade darkens in a single pass. */
 import * as THREE from 'three';
-import { FLIGHT, NOISE } from './glsl.js';
+import { FLIGHT, NOISE, LAID_OVER } from './glsl.js';
 import { InstancePool } from './instance-pool.js';
 
 export const SPARK = 1,
@@ -93,12 +93,7 @@ export function spriteMaterial(uniforms) {
     uniforms,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
+    ...LAID_OVER,
   });
 }
 

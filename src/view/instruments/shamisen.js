@@ -1,5 +1,6 @@
 /** What is seen of Japan besides its photographs. The shape of this is in ./index.js. */
-import * as THREE from 'three';
+import { DOWN } from '../camera.js';
+import { AMBER, BRASS, GLASS, col, cols } from '../colours.js';
 import { Daruma } from '../characters/shamisen/daruma.js';
 import { darumaDoll } from '../characters/shamisen/daruma-model.js';
 import { Fan } from '../characters/shamisen/fan.js';
@@ -12,15 +13,12 @@ import { Lion } from '../characters/shamisen/lion.js';
 import { lionHead } from '../characters/shamisen/lion-model.js';
 import { Top } from '../characters/shamisen/top.js';
 import { spinningTop } from '../characters/shamisen/top-model.js';
-import { BRASS, GLASS } from '../effects/colours.js';
 import { drop, ember, jingle, star } from '../effects/ammo.js';
 
-const AMBER = new THREE.Color('#ff9440'),
-  WHITE = new THREE.Color('#fff0d8'),
-  PETALS = [new THREE.Color('#ffb7c9'), new THREE.Color('#fff3f0')],
-  PAPER = [new THREE.Color('#e8452a'), new THREE.Color('#fff1d6')],
-  RAIN = [new THREE.Color('#6fd0ff'), new THREE.Color('#dff6ff')];
-const DOWN = Math.PI / 2; // toward the camera, on the floor
+const PALE = col('#fff0d8'),
+  PETALS = cols('#ffb7c9', '#fff3f0'),
+  PAPER = cols('#e8452a', '#fff1d6'),
+  RAIN = cols('#6fd0ff', '#dff6ff');
 const ROUND = Math.PI;
 
 export const shamisen = {
@@ -57,6 +55,15 @@ export const shamisen = {
   },
   lies: { top: 1.7, fan: 1.8, lantern: 1.2, daruma: 3, kasa: 3, lion: 5 },
   ammo: { drop, ember, jingle, star },
+  gels: cols('#ff8a4a', '#ff86a8', '#8f9cff'),
+  confetti: {
+    tones: cols('#ffc4cf', '#ff9fb2', '#fff0ee', '#ffb7c4'),
+    metal: 0,
+    rough: 0.7,
+    long: 0.19,
+    wide: 0.13,
+    falls: 2.3,
+  }, // cherry
   stage: {
     darumaRoll({ camera }) {
       camera.rattle(0.2);
@@ -68,7 +75,7 @@ export const shamisen = {
     kasaFlip({ camera, lights }, e) {
       camera.shove(e.dir, 4);
       camera.rattle(0.35);
-      lights.flash(e.x, 1.4, e.z, 2.4, 0.25, WHITE);
+      lights.flash(e.x, 1.4, e.z, 2.4, 0.25, PALE);
     },
     emberBurst({ lights, camera }, e) {
       lights.flash(e.x, 1.4, e.z, 5, 0.35, AMBER);
@@ -91,7 +98,7 @@ export const shamisen = {
     lionPop({ camera, lights }, e) {
       camera.shove(DOWN, 5);
       camera.rattle(0.5);
-      lights.flash(e.x, 1.6, e.z, 3.5, 0.3, WHITE);
+      lights.flash(e.x, 1.6, e.z, 3.5, 0.3, PALE);
     },
     lionChase({ camera }) {
       camera.rattle(0.3);

@@ -1,7 +1,7 @@
 /** The Cuckoo: a wooden house with a clock for a face, two doors over it, snow on the roof, and two iron pine cones to walk on. And its bird. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { block, eyes, hoop, litBox, pipe, tin } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, eyes, pipe, ring, tin } from '../../build/shapes.js';
 
 const PAINT = [
   [0x7a4224, 105], // the house
@@ -20,7 +20,7 @@ const PAINT = [
   [0xffcf74, 90, 0, 0xffa630], // a lamp indoors
 ];
 const [WOOD, CARVED, PROUD, SNOW, DIAL, BRASS, DARK, IRON, LEAF, RED, IVORY, INK, BLUE, LAMP] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 export const FACE = [0, 1.92, 1.02]; // the middle of the dial
 export const PEAK = 4.35; // how high it stands
 
@@ -48,7 +48,7 @@ export function cone(add, colour = IRON) {
       );
     }
   }
-  add(hoop(0.09, 0.03, 12).rotateX(Math.PI / 2), BRASS, 0, 0.05);
+  add(ring(0.09, 0.03, 12).rotateX(Math.PI / 2), BRASS, 0, 0.05);
 }
 /** One hand of the clock, along +y from its boss. */
 export function clockHand(long) {
@@ -197,7 +197,7 @@ const FEATHERS = [
   [0xf0be55, 55, 215],
 ];
 const [BACK, TIP, FRONT, BAR, BEAK, CHEEK, WHITE, PUPIL, GILT] = FEATHERS.map((_, i) => i);
-const feather = litBox(FEATHERS);
+const feather = paintBox(FEATHERS);
 
 export function woodenBird() {
   const scene = new T.Group(),

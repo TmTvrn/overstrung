@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FLOOR, toRim } from '../../shared/arena.js';
 import { soundRun } from '../../shared/shelter.js';
-import { NOISE } from './glsl.js';
+import { NOISE, LAID_OVER } from './glsl.js';
 
 const LANES = 64, // strips across the way it runs
   ROWS = 8, // and along it, from the front back
@@ -50,24 +50,19 @@ export class Tide {
     geometry.setAttribute('lane', this.lane);
     geometry.setIndex(index);
     this.sea = new THREE.Vector4();
-    const mesh = new THREE.Mesh(
+    const mesh = (this.mesh = new THREE.Mesh(
       geometry,
       new THREE.ShaderMaterial({
         name: 'tide',
         uniforms: { sea: { value: this.sea } },
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
+        ...LAID_OVER,
       }),
-    );
+    ));
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
-    scene.add(mesh); // at no strength it stays in the scene, so that its shader is made before the curtain
+    scene.add(mesh);
   }
   begin() {
     this.sea.z = 0;
@@ -91,8 +86,11 @@ export class Tide {
     }
     this.lane.needsUpdate = true;
   }
-  flush() {}
+  flush() {
+    this.mesh.visible = this.sea.z > 0;
+  }
   clear() {
     this.sea.z = 0;
+    this.flush();
   }
 }

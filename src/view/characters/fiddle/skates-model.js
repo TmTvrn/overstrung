@@ -1,8 +1,7 @@
 /** The Skates: white boots, red laces, and somebody's best blades. The two of them are one body, until they are not. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { block, eyes, litBox, turned } from '../lit.js';
-import { cord } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, block, cord, eyes, turned } from '../../build/shapes.js';
 
 const PAINT = [
   [0xf3efe8, 90], // boot
@@ -17,7 +16,7 @@ const PAINT = [
   [0xf0c763, 60, 210], // eyelets
 ];
 const [BOOT, SEAM, LACE, LINING, STEEL, SOLE, IVORY, INK, MOUTH, BRASS] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 
 /** Toe forward. The sole of it is at nothing, and the blade hangs under. */
 function boot(add, side) {
@@ -27,13 +26,13 @@ function boot(add, side) {
   add(ball(0.33, 0.36, 0.56), BOOT, 0, 0.36, -0.08);
   add(
     turned([
-      [0.36, 1.42],
-      [0.39, 1.38],
-      [0.34, 1.1],
-      [0.29, 0.82],
-      [0.32, 0.55],
-      [0.37, 0.3],
       [0.3, 0.1],
+      [0.37, 0.3],
+      [0.32, 0.55],
+      [0.29, 0.82],
+      [0.34, 1.1],
+      [0.39, 1.38],
+      [0.36, 1.42],
     ]).scale(1, 1, 1.12),
     BOOT,
     0,

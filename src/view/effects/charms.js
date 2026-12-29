@@ -2,12 +2,14 @@
     sit. While one is being played, what it does is shown on whoever it is done to. */
 import * as THREE from 'three';
 import { smooth } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { GOING, LIFE } from '../../sim/charms.js';
 import { GLEAM } from './sprites.js';
 
-const LEAN = -0.62; // tipped back, to face the camera
-const GOLD = new THREE.Color('#ffc65c');
-const GLOW = new THREE.Color(1.5, 0.86, 0.3);
+// As the parts of the road are shown too (fittings.js).
+export const LEAN = -0.62; // tipped back, to face the camera
+export const GOLD = col('#ffc65c');
+export const GLOW = new THREE.Color(1.5, 0.86, 0.3);
 const COLD = new THREE.Color(0.5, 0.86, 1.4);
 const LOUD = new THREE.Color(2.4, 1.35, 0.4);
 const turn = new THREE.Quaternion();

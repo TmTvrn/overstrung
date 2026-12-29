@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { lerp } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { Chunks, chunkMaterial } from '../effects/chunks.js';
 import { ROW } from './wire-geometry.js';
 
-const STEEL = new THREE.Color('#9aa0a8'),
-  COPPER = new THREE.Color('#e08a4c'),
+const STEEL = col('#9aa0a8'),
+  COPPER = col('#e08a4c'),
   RIGHT = new THREE.Vector3(1, 0, 0);
 const turnA = new THREE.Quaternion(),
   turnB = new THREE.Quaternion(),

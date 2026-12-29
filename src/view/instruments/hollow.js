@@ -1,7 +1,8 @@
 /** What is seen of a van besides its photographs. The shape of this is in ./index.js. */
 import * as THREE from 'three';
 import { HEIGHT } from '../../shared/arena.js';
-import { GLASS, BRASS } from '../effects/colours.js';
+import { DOWN } from '../camera.js';
+import { BRASS, GLASS, col, cols } from '../colours.js';
 import { GLEAM } from '../effects/sprites.js';
 import { Amp } from '../characters/hollow/amp.js';
 import { combo } from '../characters/hollow/amp-model.js';
@@ -16,18 +17,17 @@ import { glassValve } from '../characters/hollow/valve-model.js';
 import { Wah } from '../characters/hollow/wah.js';
 import { rocker } from '../characters/hollow/wah-model.js';
 
-const AMBER = new THREE.Color('#ff8a30'),
-  ARC = new THREE.Color('#7fc4ff'),
-  GOLD = new THREE.Color('#ffc060'),
-  CHERRY = [new THREE.Color('#d8485e'), new THREE.Color('#f7d9cf'), new THREE.Color('#2f9d96')],
-  GREEN = [new THREE.Color('#5fb52e'), new THREE.Color('#e8eef2')],
-  CREAM = [new THREE.Color('#fff0cc'), new THREE.Color('#2fa39a'), new THREE.Color('#e9b35c')],
+const AMBER = col('#ff8a30'),
+  ARC = col('#7fc4ff'),
+  GOLD = col('#ffc060'),
+  CHERRY = cols('#d8485e', '#f7d9cf', '#2f9d96'),
+  GREEN = cols('#5fb52e', '#e8eef2'),
+  CREAM = cols('#fff0cc', '#2fa39a', '#e9b35c'),
   EMBER = new THREE.Color(1, 0.42, 0.12),
-  CLEAR = new THREE.Color('#ffd9b4'),
-  SILVER = new THREE.Color('#eef4f7'),
+  CLEAR = col('#ffd9b4'),
+  SILVER = col('#eef4f7'),
   turn = new THREE.Quaternion(),
   euler = new THREE.Euler();
-const DOWN = Math.PI / 2; // toward the camera, on the floor
 
 export const hollow = {
   looks: {
@@ -73,8 +73,17 @@ export const hollow = {
     },
   },
   // Nobody throws this one. It is what a Fuzz sits in.
-  oddments: { pile: { shape: pileShape, colour: new THREE.Color('#a02c5c'), metal: 0, rough: 1 } },
+  oddments: { pile: { shape: pileShape, colour: col('#a02c5c'), metal: 0, rough: 1 } },
   lies: { valve: 0.9, jack: 1.4, dice: 3, wah: 3, fuzz: 1.7 },
+  gels: cols('#ff7a2a', '#ff4fae', '#38d6c4', '#a45cff'),
+  confetti: {
+    tones: cols('#ff8a2a', '#ff5fa2', '#2fc0b4', '#ffe05c'),
+    metal: 0,
+    rough: 0.6,
+    long: 0.22,
+    wide: 0.16,
+    falls: 3,
+  }, // whatever was in the van
   stage: {
     valverush({ camera }, e) {
       camera.shove(e.dir ?? 0, 1);

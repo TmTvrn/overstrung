@@ -4,6 +4,8 @@ import { CAMERA } from '../shared/arena.js';
 import { clamp, lerp, smooth } from '../shared/math.js';
 import { Glide, Spring } from '../shared/motion.js';
 
+/** Toward the camera, on the floor: which way to shove it for a weight coming down. */
+export const DOWN = Math.PI / 2;
 const RAD = Math.PI / 360, // half an angle, in degrees, to radians
   WIDE = 15.3, // half the floor the camera sees at rest, across and down: turns shares of the picture into distance
   DEEP = 9.6,

@@ -1,10 +1,5 @@
-/** Soft things made of nothing but geometry: balls of fluff, fibre by fibre, painted from a strip of a few colours, so that each creature is
-    still one mesh and one draw call. For creatures built in code and not in Blender. */
+/** A coat for a creature, fibre by fibre. */
 import * as T from 'three';
-import { join } from './rig.js';
-
-export const ball = (x, y = x, z = x) =>
-  (x < 0.21 ? new T.SphereGeometry(1, 14, 9) : new T.SphereGeometry(1, 20, 13)).scale(x, y, z);
 
 const ALONG = new T.Vector3(),
   SIDE = new T.Vector3();
@@ -58,54 +53,4 @@ export function coat(add, dice, many, [rx, ry, rz], long, thick, [shade, mid, pa
     const lit = out.y * 0.6 + dice() * 0.9;
     add(fibre(points, thick, out), lit > 0.75 ? pale : lit > 0.15 ? mid : shade);
   }
-}
-/** The same strip of colours with some of them changed, for one of a kind that stands out: { place in the box: sRGB }. Made once for each
-    set of changes, and shared. */
-const REPAINTED = new WeakMap();
-export function repainted(map, changes) {
-  let done = REPAINTED.get(changes);
-  if (done) return done;
-  const data = map.image.data.slice();
-  for (const i in changes) {
-    data[i * 4] = changes[i] >> 16;
-    data[i * 4 + 1] = (changes[i] >> 8) & 255;
-    data[i * 4 + 2] = changes[i] & 255;
-  }
-  done = new T.DataTexture(data, map.image.width, 1);
-  done.colorSpace = map.colorSpace;
-  done.needsUpdate = true;
-  REPAINTED.set(changes, done);
-  return done;
-}
-/** A paint box: `paint` is [sRGB, roughness 0..255, metal 0..255 (none, if left out), glow (an sRGB of its own light, if it has any)][]. Returns `part(parent, name, x, y, z, build)`, which makes one
-    named part. `build` is handed `add(geometry, colour, dx, dy, dz)`; a colour is its place in the box. */
-export function paintBox(paint) {
-  const strip = (pixel, space = T.NoColorSpace) => {
-    const t = new T.DataTexture(new Uint8Array(paint.flatMap(pixel)), paint.length, 1);
-    t.colorSpace = space;
-    t.needsUpdate = true;
-    return t;
-  };
-  const map = strip(([c]) => [c >> 16, (c >> 8) & 255, c & 255, 255], T.SRGBColorSpace),
-    rough = strip(([, r, metal = 0]) => [0, r, metal, 255]),
-    material = new T.MeshStandardMaterial({ map, roughnessMap: rough, metalnessMap: rough, metalness: 1 });
-  if (paint.some(([, , , glow]) => glow))
-    material.emissiveMap = strip(
-      ([, , , glow = 0]) => [glow >> 16, (glow >> 8) & 255, glow & 255, 255],
-      T.SRGBColorSpace,
-    );
-  return (parent, name, x, y, z, build) => {
-    const pieces = [];
-    build((g, colour, dx = 0, dy = 0, dz = 0) => {
-      g.translate(dx, dy, dz);
-      const { uv } = g.attributes;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (colour + 0.5) / paint.length, 0.5);
-      pieces.push({ mesh: { geometry: g }, bone: 0 });
-    });
-    const mesh = new T.Mesh(join(pieces), material);
-    mesh.name = name;
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
-    return mesh;
-  };
 }

@@ -1,18 +1,23 @@
-/** What the shamisen's creatures throw, where that isn't lead. Yours or theirs shows as it does with lead: theirs are cold and come out small, yours are warm. */
+/** What is thrown that isn't lead, a pin or a thing of one piece (those are in projectiles.js). Yours or theirs shows as it does with lead: theirs are cold and come out small, yours are warm. */
 import * as T from 'three';
 import { HEIGHT } from '../../shared/arena.js';
 import { smooth } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { GLEAM } from './sprites.js';
 
 const Q = new T.Quaternion(),
   E = new T.Euler();
-const RAIN = new T.Color('#4fc3ff'),
-  SWEET = new T.Color('#c9f3ff'),
-  GOLD = new T.Color('#ffc545'),
-  COAL = new T.Color('#4a1a10'),
-  HOT = new T.Color('#ff5a14'),
+const RAIN = col('#4fc3ff'),
+  SWEET = col('#c9f3ff'),
+  GOLD = col('#ffc545'),
+  COAL = col('#4a1a10'),
+  HOT = col('#ff5a14'),
   FLAME = new T.Color(3.4, 1.15, 0.22),
   WATER = new T.Color(0.35, 0.8, 1.2);
+
+/** The brass of what is stamped out of sheet, and the light in a bolt. */
+export const BRIGHT = col('#ffc04f'),
+  ARC = col('#80eaff');
 
 const along = q => (q.held ? q.face : Math.atan2(q.vz, q.vx));
 const size = (q, fresh) => (0.35 + 0.65 * smooth(1 - fresh)) * (q.spent > 0 ? Math.max(0.01, 1 - q.spent * 2) : 1);
@@ -67,3 +72,53 @@ export function star(q, x, z, fresh, effects) {
   effects.lead.put(x, HEIGHT, z, 0.12 * k, 0.12 * k, 0.12 * k, Q, HOT, 0, 0.4);
   effects.air.put(GLEAM, x, HEIGHT, z, 0, 0, 0, FLAME, 0.9 * k, 0.34 * k, 1);
 }
+
+// Stamp both pieces out of sheet metal. The bevel picks out the silhouette in the piano light.
+function stamp(shape) {
+  return new T.ExtrudeGeometry(shape, {
+    depth: 0.09,
+    bevelSegments: 1,
+    bevelSize: 0.014,
+    bevelThickness: 0.02,
+    curveSegments: 8,
+  })
+    .translate(0, 0, -0.045)
+    .rotateX(-Math.PI / 2);
+}
+
+export function gearShape() {
+  const rim = new T.Shape();
+  for (let i = 0; i < 32; i++) {
+    const angle = (i * Math.PI) / 16;
+    const radius = i % 4 < 2 ? 0.36 : 0.25;
+    const x = Math.cos(angle) * radius,
+      y = Math.sin(angle) * radius;
+    if (i) rim.lineTo(x, y);
+    else rim.moveTo(x, y);
+  }
+  const bore = new T.Path();
+  bore.absarc(0, 0, 0.13, 0, Math.PI * 2);
+  rim.holes.push(bore);
+  return stamp(rim);
+}
+
+export function boltShape() {
+  const shape = new T.Shape();
+  shape.moveTo(0.54, 0.09);
+  shape.lineTo(-0.11, 0.23);
+  shape.lineTo(-0.04, 0.04);
+  shape.lineTo(-0.48, 0.13);
+  shape.lineTo(-0.48, -0.14);
+  shape.lineTo(0.16, -0.21);
+  shape.lineTo(0.1, -0.04);
+  return stamp(shape);
+}
+function plate(family, q, angle, x, z, fresh, effects, color) {
+  const k = (q.held ? 0.81 : 1) * (1 - 0.26 * fresh);
+  Q.setFromEuler(E.set(0.19, -angle, 0));
+  family.put(x, HEIGHT, z, k, k, k, Q, color, 0.48, 0.27);
+  effects.shade(x, z, 0.41 * k);
+}
+export const gear = (q, x, z, fresh, effects) =>
+  plate(effects.gears, q, q.age * (q.held ? 2 : 11) + q.id, x, z, fresh, effects, BRIGHT);
+export const bolt = (q, x, z, fresh, effects) => plate(effects.bolts, q, along(q), x, z, fresh, effects, ARC);

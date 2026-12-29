@@ -1,7 +1,7 @@
 /** The Mitten: knitted by a grandmother, in rows, with a snowflake on the back of it. It walks on its cuff. */
 import * as T from 'three';
-import { ball } from '../soft.js';
-import { eyes, litBox } from '../lit.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, eyes } from '../../build/shapes.js';
 
 const PAINT = [
   [0xc22b33, 245], // red wool
@@ -13,7 +13,7 @@ const PAINT = [
   [0xe9d8c4, 245],
 ];
 const [RED, LIGHT, WHITE, IVORY, INK, DEEP, CREAM] = PAINT.map((_, i) => i);
-const part = litBox(PAINT);
+const part = paintBox(PAINT);
 /** The other pair in the box. */
 export const GREEN = { [RED]: 0x1f6a55, [LIGHT]: 0x35866c, [DEEP]: 0x144a3e };
 

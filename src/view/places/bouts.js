@@ -3,7 +3,9 @@ import { clamp, smooth } from '../../shared/math.js';
 import { onFloor } from '../../shared/arena.js';
 import { HAIR, STROKE } from '../../sim/places/bouts.js';
 import { PUFF } from '../effects/sprites.js';
-import { ball, col, cut, rod, stained } from './shapes.js';
+import { stained } from '../build/paint.js';
+import { ball, cut, rod } from '../build/shapes.js';
+import { col } from '../colours.js';
 
 const LONG = 25; // units, from the frog to the tip
 const ROSIN = col('#fff0cf');

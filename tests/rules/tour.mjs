@@ -15,6 +15,7 @@ const vendor = new URL('../../vendor/', import.meta.url).href;
 const found = name =>
   name === 'three' ? vendor + 'three.module.min.js' : name.replace(/^three\/addons\//, vendor + 'addons/');
 registerHooks({ resolve: (name, at, next) => next(found(name), at) });
+const { piano: pianoView } = await import('../../src/view/instruments/piano.js');
 const { ukulele: ukuleleView } = await import('../../src/view/instruments/ukulele.js');
 const { shamisen: shamisenView } = await import('../../src/view/instruments/shamisen.js');
 const { hollow: hollowView } = await import('../../src/view/instruments/hollow.js');
@@ -31,12 +32,12 @@ const alone = (what, tables) => {
     }
   return seen;
 };
-const VIEWS = [ukuleleView, shamisenView, hollowView, fiddleView];
+const VIEWS = [pianoView, ukuleleView, shamisenView, hollowView, fiddleView];
 const roles = alone(
   'somebody',
   VIEWS.map(v => v.roles),
 );
-for (const part of ['looks', 'breakups', 'stage', 'effects', 'ammo', 'oddments'])
+for (const part of ['looks', 'breakups', 'deaths', 'plights', 'stage', 'effects', 'ammo', 'oddments'])
   alone(
     part,
     VIEWS.map(v => v[part]),

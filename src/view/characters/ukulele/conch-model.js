@@ -1,8 +1,9 @@
 /** Old Conch. A crab with eyebrows, a moustache and opinions, in the finest shell on the beach, with plumeria on it that somebody left there
     and nobody has dared to take. Under all that is a rather small red crab; and there is one more shell, for later, that doesn't fit. */
 import * as T from 'three';
-import { INK, ball, horn, part, plumeria, whorl } from './beach-kit.js';
+import { INK, part, plumeria, whorl } from './beach-kit.js';
 import { claw, shellInto, stalks } from './hermit-model.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.9;
 export const NAKED = 1.2; // how big the rules think the crab is by itself

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 /** `characters` offers one of everyone, as they live and as they lie in pieces. */
 export async function prewarm({ renderer, scene, camera, characters, postprocessing, reflections, set, render }) {
   const party = new THREE.Group(),
-    were = [];
+    were = [],
+    empty = new Set();
   scene.add(party);
   for (const o of characters.samples()) {
     if (o.parent === scene) continue; // on already, and maybe in the middle of a fight
@@ -18,8 +19,10 @@ export async function prewarm({ renderer, scene, camera, characters, postprocess
     o.visible = true;
     o.frustumCulled = false;
     if (o.isInstancedMesh && !o.count) o.count = 1;
+    if (o.geometry?.instanceCount === 0) empty.add(o.geometry); // a pool with nothing in it yet: one copy, of no size
     if (o.isMesh && party.getObjectById(o.id)) o.castShadow = o.receiveShadow = true;
   });
+  for (const pool of empty) pool.instanceCount = 1;
   // For the target it will be drawn to: the shader depends on it. This also counts the lights, which shadows' shaders depend on.
   renderer.setRenderTarget(postprocessing.shot);
   await renderer.compileAsync(scene, camera);
@@ -34,6 +37,7 @@ export async function prewarm({ renderer, scene, camera, characters, postprocess
     o.castShadow = casts;
     if (o.isInstancedMesh) o.count = count;
   }
+  for (const pool of empty) pool.instanceCount = 0;
   scene.remove(party);
   for (const o of [...party.children]) party.remove(o);
 }

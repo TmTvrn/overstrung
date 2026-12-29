@@ -1,10 +1,10 @@
 /** The Snowman. He slides from hop to hop on his behind, and without his head he is an embarrassed pair of arms. */
-import { Color, Quaternion } from 'three';
+import { Quaternion } from 'three';
 import { clamp, smooth } from '../../../shared/math.js';
+import { WHITE, col } from '../../colours.js';
 import { Character } from '../character.js';
 
-const SNOW = new Color('#eef4fb'),
-  WHITE = new Color(1, 1, 1), // it brings its own colours
+const SNOW = col('#eef4fb'),
   LEVEL = new Quaternion();
 
 /* What it reads past x, z, face, r, id, enter:

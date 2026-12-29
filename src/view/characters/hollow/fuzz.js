@@ -1,12 +1,13 @@
 /** The Fuzz. Two eyes in the rug, and then, much too close, the rest of it. */
-import { Color, Quaternion } from 'three';
+import { Quaternion } from 'three';
 import { TAU, clamp, smooth } from '../../../shared/math.js';
+import { cols } from '../../colours.js';
 import { Character } from '../character.js';
 import { RADIUS } from './fuzz-model.js';
 
 const DEEP = 0.8; // units it settles into the pile
 const HIGH = 3.2;
-const PILE = [new Color('#a23a68'), new Color('#c67d2e')], // the rug, and the flower in the middle of it
+const PILE = cols('#a23a68', '#c67d2e'), // the rug, and the flower in the middle of it
   FLOWER = [4.4, 3.4], // half its width, and its depth
   FLAT = new Quaternion();
 const REACH = 11.5; // units the wave runs, as the rules have it

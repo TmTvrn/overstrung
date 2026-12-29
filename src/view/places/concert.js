@@ -1,7 +1,7 @@
 /** A follow spot, worked by somebody up in the dark who has lost whoever it was meant for. */
 import { damp } from '../../shared/math.js';
+import { col } from '../colours.js';
 import { GLEAM } from '../effects/sprites.js';
-import { col } from './shapes.js';
 
 const LIME = col('#ffe2b4');
 export const concert = {

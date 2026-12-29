@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import './shading.js';
 import { clamp } from '../../shared/math.js';
-import { decode } from './backdrop.js';
+import { develop } from './develop.js';
 
-export const MAX_FLASHES = 4; // flashes at once
+const MAX_FLASHES = 4; // flashes at once
 const LIVELIER = 1.3, // the living get a touch more lamp than the photograph did, so they stand out from the furniture
   WINDOW = 0.35,
   ROOM = 1.05,
@@ -132,7 +132,7 @@ export class Lights {
 
   /** The room as the metal sees it. */
   room(renderer, texture, info) {
-    const wide = decode(renderer, texture, info, 1024, 512),
+    const wide = develop(renderer, texture, info, 1024, 512),
       maker = (this.maker ||= new THREE.PMREMGenerator(renderer));
     wide.texture.mapping = THREE.EquirectangularReflectionMapping;
     this.around?.dispose(); // the target: letting go of its texture alone frees nothing

@@ -1,8 +1,8 @@
 /** The Fan: eleven bamboo ribs on one rivet, with a painted leaf pleated between them. The two outer sticks are lacquered. Her face is the rivet's, or
     something very like it, and she trails a tassel. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
-import { block, cord, hoop, sheet } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, bar, cord, hoop, sheet } from '../../build/shapes.js';
 
 export const RADIUS = 1; // as modelled
 export const BLADES = 11;
@@ -30,13 +30,7 @@ const HALF = SPREAD / (BLADES - 1) / 2; // half the angle one blade covers
 /** One blade, its rib standing straight up from the rivet: a pleat either side of it. */
 function blade(add, i) {
   const outer = i === 0 || i === BLADES - 1;
-  add(
-    block(outer ? 0.075 : 0.045, LONG / 2, 0.03, 0.4),
-    outer ? LACQUER : BAMBOO,
-    0,
-    LONG / 2 - 0.06,
-    outer ? 0.05 : 0,
-  );
+  add(bar(outer ? 0.075 : 0.045, LONG / 2, 0.03, 0.4), outer ? LACQUER : BAMBOO, 0, LONG / 2 - 0.06, outer ? 0.05 : 0);
   const bands = [
     [LEAF, 1.34, PLUM, VALLEY],
     [1.34, 1.46, GOLD, GOLD],
@@ -115,7 +109,7 @@ export function foldingFan() {
   });
   for (const s of [-1, 1])
     part(scene, s < 0 ? 'left' : 'right', s * 0.24, 0.13, 0.1, add => {
-      add(block(0.15, 0.09, 0.26, 0.5), LACQUER);
+      add(bar(0.15, 0.09, 0.26, 0.5), LACQUER);
       add(ball(0.13, 0.09, 0.16), WHITE, 0, 0.09, 0.03);
       add(hoop(0.1, 0.025, 14).rotateX(1.2), CORD, 0, 0.15, 0.1);
     });

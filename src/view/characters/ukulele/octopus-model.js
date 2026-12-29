@@ -1,6 +1,7 @@
 /** The Octopus: a rubber bath toy, plum on top and lilac underneath, with a snorkel it has never needed. */
 import * as T from 'three';
-import { INK, ball, eyes, horn, part } from './beach-kit.js';
+import { INK, eyes, part } from './beach-kit.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.45;
 export const ARMS = 8;

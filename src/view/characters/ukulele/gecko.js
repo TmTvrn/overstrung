@@ -2,9 +2,9 @@
 import { HEIGHT } from '../../../shared/arena.js';
 import { clamp, smooth } from '../../../shared/math.js';
 import { Character } from '../character.js';
-import { repainted } from '../soft.js';
 import { LEGS, RADIUS } from './gecko-model.js';
 import { INK } from './beach-kit.js';
+import { repainted } from '../../build/paint.js';
 
 // Slip is the blue one, with a yellow belly and pink spots.
 const SLIP = {

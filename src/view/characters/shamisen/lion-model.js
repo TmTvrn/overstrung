@@ -2,8 +2,9 @@
     The cloth is seven humps, each its own part, that go wherever the rules have dragged them. Nobody is under there. */
 import * as T from 'three';
 import { seededRandom } from '../../../shared/random.js';
-import { ball, coat, paintBox } from '../soft.js';
-import { block, cord, hoop, sheet } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, bar, cord, hoop, sheet } from '../../build/shapes.js';
+import { coat } from '../../build/fur.js';
 
 export const RADIUS = 1.75; // as modelled
 export const HUMPS = 7;
@@ -77,8 +78,8 @@ export function lionHead() {
   const scene = new T.Group(),
     dice = seededRandom(23);
   const head = part(scene, 'head', 0, 1.15, -0.5, add => {
-    add(block(1.32, 0.78, 1.08, 0.55), RED, 0, 0.72, 0.35);
-    add(block(1.12, 0.42, 0.62, 0.55), RED, 0, 0.45, 1.28); // the muzzle
+    add(bar(1.32, 0.78, 1.08, 0.55), RED, 0, 0.72, 0.35);
+    add(bar(1.12, 0.42, 0.62, 0.55), RED, 0, 0.45, 1.28); // the muzzle
     add(ball(1.12, 0.3, 1.32), TONGUE, 0, 0.16, 0.6); // and the roof of its mouth
     // Lips of gold, and teeth to clap.
     add(
@@ -98,7 +99,7 @@ export function lionHead() {
     );
     for (let i = 0; i < 8; i++) {
       const a = (i / 7 - 0.5) * 2.1;
-      add(block(0.115, 0.13, 0.07, 0.45).rotateY(a), GOLD, Math.sin(a) * 0.98, 0.07, 0.86 + Math.cos(a) * 0.86);
+      add(bar(0.115, 0.13, 0.07, 0.45).rotateY(a), GOLD, Math.sin(a) * 0.98, 0.07, 0.86 + Math.cos(a) * 0.86);
     }
     // A great flared nose.
     add(ball(0.42, 0.27, 0.3), RED, 0, 0.83, 1.66);
@@ -167,11 +168,11 @@ export function lionHead() {
       add(ball(0.1, 0.32, 0.23).rotateZ(-s * 0.75), GOLD, s * 0.31, 0.21, 0.13);
     });
   const jaw = part(head, 'jaw', 0, -0.1, -0.2, add => {
-    add(block(1.1, 0.2, 1.12, 0.5), RED, 0, -0.16, 0.85);
-    add(block(0.98, 0.1, 1.02, 0.5), THROAT, 0, 0.0, 0.85);
+    add(bar(1.1, 0.2, 1.12, 0.5), RED, 0, -0.16, 0.85);
+    add(bar(0.98, 0.1, 1.02, 0.5), THROAT, 0, 0.0, 0.85);
     for (let i = 0; i < 8; i++) {
       const a = (i / 7 - 0.5) * 2.0;
-      add(block(0.11, 0.12, 0.065, 0.45).rotateY(a), GOLD, Math.sin(a) * 0.92, 0.07, 0.98 + Math.cos(a) * 0.86);
+      add(bar(0.11, 0.12, 0.065, 0.45).rotateY(a), GOLD, Math.sin(a) * 0.92, 0.07, 0.98 + Math.cos(a) * 0.86);
     }
     tuft(add, dice, [0.3, 0.32, 0.24], [0, -0.38, 1.7], 80, 0.3);
   });

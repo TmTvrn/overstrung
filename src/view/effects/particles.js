@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HEIGHT, toRim, depthInside } from '../../shared/arena.js';
 import { TAU, lerp } from '../../shared/math.js';
 import { GLEAM, PUFF, SPARK } from './sprites.js';
-import { COPPER, WOOD } from './colours.js';
+import { COPPER, WOOD } from '../colours.js';
 
 const EMBER = new THREE.Color('#ffb35c'),
   DUST = new THREE.Color('#e2b27c'),

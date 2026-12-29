@@ -1,6 +1,7 @@
 /** The Glass Jelly: a blown glass float in a net of old rope, with the ends trailing. Somebody has moved in, and left the light on. */
 import * as T from 'three';
-import { INK, ball, eyes, horn, part } from './beach-kit.js';
+import { INK, eyes, part } from './beach-kit.js';
+import { ball, horn } from '../../build/shapes.js';
 
 export const RADIUS = 1.15;
 export const ROPES = 7;

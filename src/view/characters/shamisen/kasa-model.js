@@ -1,8 +1,8 @@
 /** The Umbrella: oiled paper on sixteen ribs, indigo with a white bull's-eye, one great eye looking out from under it, a tongue it can't keep in, and one
     foot in a wooden sandal. Its panels are parts of their own, hinged at the ferrule, so that it can really open, and really blow inside out. */
 import * as T from 'three';
-import { ball, paintBox } from '../soft.js';
-import { block, cord, hoop, rod, sheet } from '../shapes.js';
+import { paintBox } from '../../build/paint.js';
+import { ball, bar, cord, hoop, rod, sheet } from '../../build/shapes.js';
 
 export const RADIUS = 1.95; // as modelled, open
 export const PANELS = 12;
@@ -104,8 +104,8 @@ export function umbrella() {
     );
   });
   part(scene, 'foot', 0, 0.16, 0.06, add => {
-    add(block(0.27, 0.05, 0.42, 0.4), BAMBOO, 0, 0.02, 0.04);
-    for (const z of [-0.12, 0.24]) add(block(0.24, 0.07, 0.05, 0.4), BAMBOO, 0, -0.08, z);
+    add(bar(0.27, 0.05, 0.42, 0.4), BAMBOO, 0, 0.02, 0.04);
+    for (const z of [-0.12, 0.24]) add(bar(0.24, 0.07, 0.05, 0.4), BAMBOO, 0, -0.08, z);
     add(ball(0.17, 0.13, 0.27), SKIN, 0, 0.15, 0.04);
     add(rod(0.1, 0.12, 0.4), SKIN, 0, 0.36, -0.08);
     for (const s of [-1, 1])
