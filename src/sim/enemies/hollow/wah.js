@@ -10,7 +10,7 @@ import { spread } from '../../shoot.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { holdsOn, openAir } from '../sound.js';
 
 const WALK = 2;
@@ -201,8 +201,7 @@ function spitOut(W, f, dir) {
   o.enter = 0;
   o.ghost = false;
   o.stun = SPAT.daze;
-  o.vx = Math.cos(dir) * SPAT.speed;
-  o.vz = Math.sin(dir) * SPAT.speed;
+  send(o, dir, SPAT.speed);
   W.events.push({ type: 'wahspat', enemy: o.id, x: o.x, z: o.z, dir });
 }
 /** Over the wire, to the other arm. */

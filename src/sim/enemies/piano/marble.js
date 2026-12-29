@@ -2,7 +2,7 @@
 import { keepIn } from '../../../shared/arena.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, mayStrike } from '../behaviour.js';
+import { TELL, become, mayStrike, send } from '../behaviour.js';
 import { CALM, offRim, offWire } from '../rolling.js';
 
 const ROLL = { cruise: 6, charge: 13, rest: [2, 3.2] };
@@ -23,8 +23,7 @@ export const marble = {
     f.mode = 'roll';
     f.wait = W.rand(1, 1.8);
     const a = W.rand(0.4, 2.7);
-    f.vx = Math.cos(a) * ROLL.cruise;
-    f.vz = Math.sin(a) * ROLL.cruise;
+    send(f, a, ROLL.cruise);
   },
   hit: (W, f, dmg, dir, by) => (W.territory || f.ghost ? 0 : by === 'chord' ? dmg * 2 : dmg),
   step(W, f) {
@@ -36,8 +35,7 @@ export const marble = {
     if (W.territory) {
       const dir = hyp(f.vx, f.vz) > 0.01 ? Math.atan2(f.vz, f.vx) : f.face;
       const speed = 5.4 * W.rules.shot;
-      f.vx = Math.cos(dir) * speed;
-      f.vz = Math.sin(dir) * speed;
+      send(f, dir, speed);
       f.spin += (speed * DT) / f.r;
       f.face = dir;
       return;
@@ -84,7 +82,6 @@ function windUp(W, f, at) {
   if (f.modeT < wind - 0.15) f.face = at;
   if (f.modeT < wind) return;
   become(f, 'roll');
-  f.vx = Math.cos(f.face) * ROLL.charge;
-  f.vz = Math.sin(f.face) * ROLL.charge;
+  send(f, f.face, ROLL.charge);
   f.wait = W.rand(ROLL.rest[0], ROLL.rest[1]) * W.rules.rest;
 }

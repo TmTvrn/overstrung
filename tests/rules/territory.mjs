@@ -13,7 +13,7 @@ import { stepTerritory } from '../../src/sim/territory.js';
 import { TrapPlan } from '../../src/view/effects/trap-plan.js';
 import { GOAL } from '../../src/shared/tour.js';
 import { FLOOR } from '../../src/shared/arena.js';
-import { polygonArea, insidePolygon } from '../../src/shared/polygon.js';
+import { insidePolygon } from '../../src/shared/polygon.js';
 
 function floor() {
   const W = createWorld({ wave: 1 });

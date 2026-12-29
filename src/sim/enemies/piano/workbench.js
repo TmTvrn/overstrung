@@ -3,7 +3,7 @@ import { hyp, turn } from '../../../shared/math.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -44,8 +44,7 @@ function hit(W, f, dmg, dir, by) {
   // Knock the bell into a corner. Its skirt takes the blow and saves the clapper.
   if (f.mode !== 'reel') {
     const push = f.kind === 'bell' ? 6 : 8;
-    f.vx = Math.cos(dir) * push;
-    f.vz = Math.sin(dir) * push;
+    send(f, dir, push);
     if (f.kind === 'bell') W.events.push({ type: 'bump', x: f.x, z: f.z, heavy: true, speed: 9 });
     become(f, 'reel');
     f.wind = 0;

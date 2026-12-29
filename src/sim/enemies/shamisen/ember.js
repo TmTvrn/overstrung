@@ -2,9 +2,9 @@
 // through. But a wire in your hands sweeps it up like anything else, and thrown, it goes off like a firework.
 import { hurtPlayer, lands } from '../../combat.js';
 import { hyp } from '../../../shared/math.js';
-import { keepIn } from '../../../shared/arena.js';
 import { AMMO } from '../../ammo.js';
 import { shoot } from '../../shoot.js';
+import { slide, take } from '../../shots.js';
 import { nearestOnString } from '../../strings/wire.js';
 import { DT, TUNE } from '../../tuning.js';
 
@@ -23,24 +23,14 @@ export function dropEmber(W, f, x, z, dir, speed) {
 AMMO.ember = {
   lie(W, q) {
     const p = W.player;
-    const slow = Math.exp(-ROLL * DT);
-    q.vx *= slow;
-    q.vz *= slow;
-    q.x += q.vx * DT;
-    q.z += q.vz * DT;
-    keepIn(q);
+    slide(q, ROLL);
     if (q.age > GLOW) return void (q.dead = true);
     for (const s of W.strings) {
       if (s.mode !== 'set' && s.mode !== 'hold') continue;
       const n = nearestOnString(q.x, q.z, s);
       if (s.mode === 'hold') {
         if (n.d > PICK || s.loads >= TUNE.hold) continue;
-        q.held = s.id;
-        q.lies = false;
-        s.loads++;
-        s.amp = Math.max(s.amp, 0.22);
-        W.events.push({ type: 'catch', string: s.id, x: n.x, z: n.z, count: s.loads, ammo: 'ember' });
-        return;
+        return take(W, s, q, n.x, n.z);
       }
       if (n.d > NEAR || s.old) continue;
       s.wear += SINGE * DT;

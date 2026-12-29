@@ -7,7 +7,7 @@ import { hyp } from '../../../shared/math.js';
 import { AMMO } from '../../ammo.js';
 import { shoot, spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 const WALK = 2.7;
 const BALLS = { many: 3, gap: 0.3, speed: 9, wind: 1.05, rest: [1.7, 2.6] };
@@ -44,8 +44,7 @@ export const snowman = {
       off(W, f, dir);
       return 2;
     }
-    f.vx = Math.cos(dir) * 5;
-    f.vz = Math.sin(dir) * 5;
+    send(f, dir, 5);
     if (!f.head) return Math.min(2, dmg);
     if (f.safe > 0) return 0;
     off(W, f, dir);

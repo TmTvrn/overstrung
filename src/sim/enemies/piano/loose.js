@@ -3,11 +3,11 @@
 // Your wire is in its way: it trips over whatever is standing, and goes down on the far side of it. Throw enough at it and it goes over backwards.
 import { hitEnemy, hurtPlayer, lands } from '../../combat.js';
 import { keepIn } from '../../../shared/arena.js';
-import { clamp, hyp, turn } from '../../../shared/math.js';
+import { clamp, hyp } from '../../../shared/math.js';
 import { nearestOnSegment, segmentCrossing } from '../../geometry.js';
 import { shoot } from '../../shoot.js';
 import { BEAT, DT } from '../../tuning.js';
-import { become } from '../behaviour.js';
+import { become, face } from '../behaviour.js';
 
 export const HALF = 3.3; // from its feet to its middle, once it is down
 const TEAR = 1.7; // seconds of tearing
@@ -60,7 +60,7 @@ export const LOOSE = {
     const at = Math.atan2(p.z - f.z, p.x - f.x);
     f.arm += (Math.PI / 2 + (f.side ? 0.55 : -0.55) - f.arm) * 0.07; // still in time with itself, if with nothing else
     f.tips = Math.max(0, f.tips - STEADIES * DT);
-    f.face += clamp(turn(f.face, at), -1.9 * DT, 1.9 * DT);
+    face(f, at, 1.9);
     f.u += DT / len;
     const stepping = (f.u * len - beat.rest * 0.8) / (len - beat.rest * 0.8);
     if (stepping > 0 && stepping < 1) {
@@ -82,7 +82,7 @@ export const LOOSE = {
     const wind = LEAN * W.rules.tell;
     if (f.modeT < wind - 0.3) {
       const at = Math.atan2(p.z - f.z, p.x - f.x);
-      f.face += clamp(turn(f.face, at), -2.4 * DT, 2.4 * DT);
+      face(f, at, 2.4);
     }
     if (f.modeT >= wind) fall(W, f, false);
   },

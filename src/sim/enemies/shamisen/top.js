@@ -2,11 +2,11 @@
 // alone it runs down, wobbles and goes to sleep on its side. Where there is no room it knocks itself silly. Caught on a wire you are
 // holding and thrown, it goes on spinning where it comes down, and for a while everything it bowls over is on your side of the bill.
 import { killEnemy, hitEnemy, lands } from '../../combat.js';
-import { keepIn, sees } from '../../../shared/arena.js';
+import { sees } from '../../../shared/arena.js';
 import { hyp, lerp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, mayStrike } from '../behaviour.js';
+import { TELL, become, mayStrike, send } from '../behaviour.js';
 import { CALM, offRim, offWire } from '../rolling.js';
 
 const REV = { first: 0.72, wire: 0.2, wanes: 0.07, dart: 0.17, asleep: 0.14, fast: 0.5, lead: 0.3 };
@@ -41,14 +41,12 @@ export const top = {
     f.wait = W.rand(1.2, 2);
     f.mode = 'roll';
     const a = W.rand(0.4, 2.7);
-    f.vx = Math.cos(a) * 5;
-    f.vz = Math.sin(a) * 5;
+    send(f, a, 5);
   },
   hit(W, f, dmg, dir, by) {
     if (f.ghost || f.yours > 0) return 0;
     if (by === 'chord') return dmg * 2;
-    f.vx = Math.cos(dir) * 7;
-    f.vz = Math.sin(dir) * 7;
+    send(f, dir, 7);
     if (f.mode === 'sleep' || f.stun > 0 || by !== 'shot' || dmg > 2 || f.rev < REV.fast) return dmg;
     f.rev -= REV.lead;
     if (f.mode === 'wind') become(f, 'roll');
@@ -78,8 +76,7 @@ export const top = {
       v = hyp(f.vx, f.vz) || 1,
       n = lerp(v, want, Math.min(1, (v > want ? 0.9 : 2) * DT)),
       a = Math.atan2(f.vz, f.vx) + (v > want + 2 ? 0 : f.turn * lerp(1.5, 0.35, f.rev) * DT);
-    f.vx = Math.cos(a) * n;
-    f.vz = Math.sin(a) * n;
+    send(f, a, n);
     f.face = a;
     f.wait -= DT;
     if (f.wait <= 0 && f.rev > 0.3 && sees(f.x, f.z, p.x, p.z) && mayStrike(W, 0.9)) become(f, 'wind');
@@ -108,8 +105,7 @@ export const top = {
     f.yours = f.calm = YOURS.for;
     f.been = [];
     const a = Math.atan2(-f.z, -f.x);
-    f.vx = Math.cos(a) * YOURS.speed;
-    f.vz = Math.sin(a) * YOURS.speed;
+    send(f, a, YOURS.speed);
     lands(W, 0.04);
     W.events.push({ type: 'topYours', enemy: f.id, x: f.x, z: f.z });
   },
@@ -125,8 +121,7 @@ function wake(W, f) {
   f.calm = CALM;
   f.wait = W.rand(0.8, 1.4) * W.rules.rest;
   const a = Math.atan2(W.player.z - f.z, W.player.x - f.x) + f.turn * 0.9;
-  f.vx = Math.cos(a) * 4;
-  f.vz = Math.sin(a) * 4;
+  send(f, a, 4);
 }
 
 /** Rises up on its point and hums, looking at you; then it comes. */
@@ -139,8 +134,7 @@ function windUp(W, f) {
   if (f.modeT < wind) return;
   become(f, 'roll');
   f.rev = Math.max(REV.asleep, f.rev - REV.dart);
-  f.vx = Math.cos(f.face) * DART;
-  f.vz = Math.sin(f.face) * DART;
+  send(f, f.face, DART);
   f.wait = W.rand(REST[0], REST[1]) * W.rules.rest;
 }
 

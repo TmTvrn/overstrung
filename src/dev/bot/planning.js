@@ -1,11 +1,10 @@
 // What the bot works out about the floor before it does anything: what is coming, and where a string would be worth laying.
 import { onFloor, toRim } from '../../shared/arena.js';
-import { hyp, lerp, turn } from '../../shared/math.js';
+import { hyp, turn } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
 import { insidePolygon, nearestOnSegment } from '../../sim/geometry.js';
 import { ENEMIES } from '../../sim/enemies/registry.js';
 import { cellAt, trapSize } from '../../sim/strings/spaces.js';
-import { TUNE } from '../../sim/tuning.js';
 
 /** Where will this pass me, and when? Null if it won't come near. */
 export function coming(p, q, pad = 0.5) {

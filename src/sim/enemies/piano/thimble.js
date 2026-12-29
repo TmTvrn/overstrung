@@ -4,7 +4,7 @@ import { clamp, hyp, turn } from '../../../shared/math.js';
 import { shoot } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { stringOf } from '../../strings/wire.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -51,8 +51,7 @@ export const thimble = {
     if (f.ghost) return 0;
     if (f.mode === 'duck' && by !== 'chord') {
       // There is nothing to hit but cup. It rings, and goes for a slide.
-      f.vx = Math.cos(dir) * 7;
-      f.vz = Math.sin(dir) * 7;
+      send(f, dir, 7);
       W.events.push({ type: 'bump', x: f.x, z: f.z, speed: 9, heavy: true });
       return 0;
     }
@@ -60,8 +59,7 @@ export const thimble = {
     else if (by === 'shot' && dmg < 4) dmg = 1;
     if (dmg < f.hp) {
       if (f.mode !== 'reel') {
-        f.vx = Math.cos(dir) * 9;
-        f.vz = Math.sin(dir) * 9;
+        send(f, dir, 9);
       }
       become(f, 'reel');
       f.tilt = 0;

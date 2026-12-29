@@ -10,7 +10,7 @@ import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { leapFor, leaping } from '../leap.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 const EMPTY = 1.3; // units across the middle, half
 const FULL = 2.05;
@@ -190,8 +190,7 @@ function blurt(W, f) {
     v = JET.speed * W.rules.shot ** 0.5 * (1 - 0.45 * k);
   f.air = lerp(1, 0.4, k);
   f.r = lerp(FULL, EMPTY, k);
-  f.vx = Math.cos(f.face) * v;
-  f.vz = Math.sin(f.face) * v;
+  send(f, f.face, v);
   if (!f.did && p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.7) f.did = hurtPlayer(W, f.x, f.z);
   if (k < 1) return;
   f.did = false;
@@ -207,8 +206,7 @@ function letGo(W, f, dir) {
   f.did = false;
   f.ghost = true; // too quick to be shut in, or hit, until it has run out
   f.curl = W.rand() < 0.5 ? -1 : 1;
-  f.vx = Math.cos(dir) * LOOSE.speed[0];
-  f.vz = Math.sin(dir) * LOOSE.speed[0];
+  send(f, dir, LOOSE.speed[0]);
   lands(W, 0.05);
   W.events.push({ type: 'pufferpop', enemy: f.id, x: f.x, z: f.z, dir });
 }
@@ -218,8 +216,7 @@ function whizz(W, f) {
     a = Math.atan2(f.vz, f.vx) + f.curl * LOOSE.curl * Math.sin(k * 9) * DT;
   f.air = Math.max(0, 1 - k);
   f.r = lerp(FULL, FLAT, Math.min(1, k * 2.5));
-  f.vx = Math.cos(a) * v;
-  f.vz = Math.sin(a) * v;
+  send(f, a, v);
   f.face = a + Math.PI; // the wind comes out of its mouth
   f.spin += DT * 20 * (1 - k);
   if (k < 1) return;

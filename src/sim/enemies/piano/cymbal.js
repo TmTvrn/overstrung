@@ -4,7 +4,7 @@
 import { clamp, hyp } from '../../../shared/math.js';
 import { sees, wayTo } from '../../../shared/arena.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { ringOn, sendRing } from '../sound.js';
 
 const RING = { speed: 11.5, reach: 13, sing: 0.75 }; // units a second, units, and how hard it sets a wire swinging
@@ -33,8 +33,7 @@ export const cymbal = {
     if (f.mode === 'aim' || f.mode === 'reel') {
       // Down its throat.
       if (f.mode === 'aim') become(f, 'reel');
-      f.vx = Math.cos(dir) * 5;
-      f.vz = Math.sin(dir) * 5;
+      send(f, dir, 5);
       return dmg;
     }
     f.vx += Math.cos(dir) * 5;

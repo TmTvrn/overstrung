@@ -12,7 +12,7 @@ import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { leapFor, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 export const CORD = 6.2; // units of it
 const RATTLE = 1.25; // the warning is this many times the usual one
@@ -87,8 +87,7 @@ export const dice = {
     }
     if (f.mode !== 'snag') become(f, 'reel');
     f.wind = 0;
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     W.events.push({ type: 'dicethud', x: f.x, z: f.z });
     return 0;
   },
@@ -131,8 +130,7 @@ export const dice = {
       W.events.push({ type: 'diceroll', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'roll') {
       const v = ROLL.speed * W.rules.shot * Math.min(1, 2.4 * (1.08 - f.modeT / ROLL.for));
-      f.vx = Math.cos(f.face) * v;
-      f.vz = Math.sin(f.face) * v;
+      send(f, f.face, v);
       f.spin += (v * DT) / f.r;
       if (!f.did && p.mode !== 'dash' && hyp(dx, dz) < f.r + p.r * 0.9) f.did = hurtPlayer(W, f.x, f.z);
       if (f.modeT < ROLL.for) return;

@@ -12,7 +12,7 @@ import { soundRun } from '../../../shared/shelter.js';
 import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { ENEMIES } from '../registry.js';
-import { TELL, become, face, go } from '../behaviour.js';
+import { TELL, become, face, go, send } from '../behaviour.js';
 import { leave } from './coconut.js';
 import { leapFor, leaping } from '../leap.js';
 import { cymbal } from '../piano/cymbal.js';
@@ -348,8 +348,7 @@ function bareheaded(W, f, dir) {
   f.ring = 0;
   f.stun = Math.max(f.stun, 1.3);
   f.wash = SHELLS.wash;
-  f.vx = Math.cos(dir) * 5;
-  f.vz = Math.sin(dir) * 5;
+  send(f, dir, 5);
   become(f, 'reel');
   leave(W, f.x, f.z, dir, 24, 'shell', { stay: true });
   W.events.push({ type: 'hermitout', enemy: f.id, x: f.x, z: f.z, dir });

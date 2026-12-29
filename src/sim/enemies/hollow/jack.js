@@ -12,7 +12,7 @@ import { shoot } from '../../shoot.js';
 import { DT, TUNE } from '../../tuning.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { createString, dropString, stringOf } from '../../strings/wire.js';
 
 const HOP = { speed: 5.2, beat: 0.42 };
@@ -59,8 +59,7 @@ export const jack = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
     if (by === 'chord') return f.champion ? dmg : dmg * 2;
-    f.vx = Math.cos(dir) * 7;
-    f.vz = Math.sin(dir) * 7;
+    send(f, dir, 7);
     pulled(W, f);
     return dmg;
   },

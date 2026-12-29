@@ -63,36 +63,40 @@ function fly(W, q, k) {
   meetRim(W, q);
   if (q.age > LIFE) q.dead = true;
 }
-function skitter(q) {
-  q.spent += DT;
-  const slow = Math.exp(-SPENT.drag * DT);
+/** Along the floor, and slower. */
+export function slide(q, drag) {
+  const slow = Math.exp(-drag * DT);
   q.vx *= slow;
   q.vz *= slow;
   q.x += q.vx * DT;
   q.z += q.vz * DT;
   keepIn(q);
+}
+function skitter(q) {
+  q.spent += DT;
+  slide(q, SPENT.drag);
   if (q.spent > SPENT.life) q.dead = true;
 }
 
 const LEFT = { drag: 3.2, life: 24, reach: 0.35 }; // what is left lying slides to a stop, and is there for a while
 /** Somebody's shell, or half of one. Draw a wire across it and it is in your sling. */
 export function lie(W, q) {
-  const slow = Math.exp(-LEFT.drag * DT);
-  q.vx *= slow;
-  q.vz *= slow;
-  q.x += q.vx * DT;
-  q.z += q.vz * DT;
-  keepIn(q);
+  slide(q, LEFT.drag);
   if (q.age > LEFT.life && !q.stay) q.dead = true;
   const s = stringOf(W, W.player.string);
   if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return;
   const n = nearestOnString(q.x, q.z, s);
   if (n.d >= q.r + LEFT.reach) return;
+  take(W, s, q, q.x, q.z);
+}
+
+/** Into the sling with it, from (x, z) on the wire. */
+export function take(W, s, q, x, z, amp = 0.22) {
   q.lies = false;
   q.held = s.id;
   s.loads++;
-  s.amp = Math.max(s.amp, 0.22);
-  W.events.push({ type: 'catch', string: s.id, x: q.x, z: q.z, count: s.loads, ammo: q.ammo });
+  s.amp = Math.max(s.amp, amp);
+  W.events.push({ type: 'catch', string: s.id, x, z, count: s.loads, ammo: q.ammo });
 }
 
 /** Caught: it slides down the wire into the crook and sits there, two abreast. */
@@ -137,12 +141,8 @@ function meetWire(W, q) {
     }
   }
   if (!first) return false;
-  if (first.mode === 'hold' && first.loads < TUNE.hold) {
-    q.held = first.id;
-    first.loads++;
-    first.amp = Math.max(first.amp, 0.22);
-    W.events.push({ type: 'catch', string: first.id, x: AT.x, z: AT.z, count: first.loads, ammo: q.ammo });
-  } else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
+  if (first.mode === 'hold' && first.loads < TUNE.hold) take(W, first, q, AT.x, AT.z);
+  else bat(W, q, first, stringEnd(first, leg), stringEnd(first, leg + 1), AT);
   return true;
 }
 function bat(W, q, s, a, b, n) {

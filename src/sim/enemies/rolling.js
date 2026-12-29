@@ -10,7 +10,7 @@ import { shoot } from '../shoot.js';
 import { DT } from '../tuning.js';
 import { stringEnd, stringSegments, nearestOnString, stringOf, isTaut } from '../strings/wire.js';
 import { ENEMIES } from './registry.js';
-import { become, outOf } from './behaviour.js';
+import { become, outOf, send } from './behaviour.js';
 
 export const CALM = 0.8; // seconds after landing, or being let go of, before it can hurt you
 export const WIRE = 0.6; // it meets the wire this far from its middle
@@ -120,8 +120,7 @@ function settle(W, f) {
   f.calm = CALM;
   f.twist = 0;
   f.wait = W.rand(1.6, 2.4);
-  f.vx = Math.cos(a) * 4;
-  f.vz = Math.sin(a) * 4;
+  send(f, a, 4);
   keepIn(f);
   const own = ENEMIES[f.kind].settled; // not everything a string can throw is glass
   if (own) return own(W, f, thrown);

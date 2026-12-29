@@ -7,7 +7,7 @@ import { rimAt, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { soundRun } from '../../../shared/shelter.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { gift } from '../../charms.js';
@@ -59,8 +59,7 @@ export const hermit = {
       return DRESSED.hp - BARE.hp;
     }
     become(f, 'tuck');
-    f.vx = Math.cos(dir) * 6;
-    f.vz = Math.sin(dir) * 6;
+    send(f, dir, 6);
     W.events.push({ type: 'bump', x: f.x, z: f.z, heavy: true, speed: 7 });
     return 0;
   },
@@ -144,8 +143,7 @@ function evict(W, f, dir, quiet, left = true) {
   f.safe = SAFE;
   f.wind = 0;
   f.stun = 0;
-  f.vx = Math.cos(dir) * 7;
-  f.vz = Math.sin(dir) * 7;
+  send(f, dir, 7);
   become(f, 'reel');
   lands(W, 0.05);
   if (left) leave(W, f.x, f.z, Math.atan2(W.player.z - f.z, W.player.x - f.x), 14, 'shell', { from: f.id });
@@ -161,8 +159,7 @@ function undress(W, f, dir, left) {
   f.safe = SAFE;
   f.lost = f.tuck = f.wind = 0;
   f.stun = Math.max(f.stun, 0.8);
-  f.vx = Math.cos(dir) * 7;
-  f.vz = Math.sin(dir) * 7;
+  send(f, dir, 7);
   become(f, 'reel');
   if (left) {
     const p = W.player,

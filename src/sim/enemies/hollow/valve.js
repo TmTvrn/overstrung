@@ -9,7 +9,7 @@ import { soundRun } from '../../../shared/shelter.js';
 import { AMMO } from '../../ammo.js';
 import { shoot } from '../../shoot.js';
 import { DT, TUNE } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { dropString, nearestOnString, stringOf } from '../../strings/wire.js';
 
 const HEAT = 5.6; // seconds from cold to white hot
@@ -41,8 +41,7 @@ export const valve = {
       burst(W, f.x, f.z, BLAST.reach);
       return f.hp;
     }
-    f.vx = Math.cos(dir) * 7;
-    f.vz = Math.sin(dir) * 7;
+    send(f, dir, 7);
     f.heat = Math.min(HOT - 0.02, f.heat + 0.2);
     return dmg;
   },
@@ -72,8 +71,7 @@ export const valve = {
       W.events.push({ type: 'valverush', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'rush') {
       const v = RUSH.speed * W.rules.shot;
-      f.vx = Math.cos(f.face) * v;
-      f.vz = Math.sin(f.face) * v;
+      send(f, f.face, v);
       if (p.mode !== 'dash' && d < f.r + p.r * 0.8 && !caught(W, f)) {
         hurtPlayer(W, f.x, f.z);
         goOff(W, f, f.face + Math.PI, false);
@@ -134,8 +132,7 @@ function toShot(W, f, s, dir) {
 function goOff(W, f, back, shards) {
   become(f, 'soot');
   f.heat = f.wind = 0;
-  f.vx = Math.cos(back) * 5;
-  f.vz = Math.sin(back) * 5;
+  send(f, back, 5);
   W.events.push({ type: 'valveburst', x: f.x, z: f.z, reach: 1.6 });
   if (!shards) return;
   const { d, nx, nz } = rimAt(f.x, f.z),

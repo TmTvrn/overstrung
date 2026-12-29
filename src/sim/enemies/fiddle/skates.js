@@ -8,7 +8,7 @@ import { hurtPlayer, lands } from '../../combat.js';
 import { depthInside, keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { DT, TUNE } from '../../tuning.js';
-import { dropString, isTaut, nearestOnString } from '../../strings/wire.js';
+import { dropString, nearestOnString } from '../../strings/wire.js';
 import { TELL, become, face, go, mayStrike } from '../behaviour.js';
 import { spill } from './icicle.js';
 import { leapTo, leaping } from '../leap.js';

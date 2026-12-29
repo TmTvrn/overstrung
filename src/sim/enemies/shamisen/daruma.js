@@ -7,7 +7,7 @@ import { hyp } from '../../../shared/math.js';
 import { spread } from '../../shoot.js';
 import { stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 
 const WALK = 2.5; // units a second, in hops
@@ -148,8 +148,7 @@ function listen(W, f) {
 function roll(W, f) {
   const p = W.player,
     v = (f.hp < f.maxHp ? ROLL.eyed : ROLL.speed) * W.rules.shot ** 0.5;
-  f.vx = Math.cos(f.face) * v;
-  f.vz = Math.sin(f.face) * v;
+  send(f, f.face, v);
   f.tumble += (v * DT) / f.r;
   if (p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.7 + 0.1 && hurtPlayer(W, f.x, f.z))
     return over(W, f, 0.2);

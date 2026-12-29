@@ -10,7 +10,7 @@ import { AMMO } from '../../ammo.js';
 import { shoot, spit } from '../../shoot.js';
 import { isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { ENEMIES } from '../registry.js';
 
@@ -132,8 +132,7 @@ export const kasa = {
       W.events.push({ type: 'kasaRide', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'ride') {
       const v = RIDE.speed * W.rules.shot ** 0.5;
-      f.vx = Math.cos(f.face) * v;
-      f.vz = Math.sin(f.face) * v;
+      send(f, f.face, v);
       if (p.mode !== 'dash' && d < f.r + p.r * 0.6 && hurtPlayer(W, f.x, f.z)) return shut(W, f);
       if (f.modeT >= RIDE.for) shut(W, f);
     } else {
@@ -248,8 +247,7 @@ AMMO.drop = {
       if (f.dead || f.ghost || ENEMIES[f.kind].fixed) continue;
       if (f !== first && hyp(f.x - q.x, f.z - q.z) > SPLASH.reach + f.r) continue;
       const k = SPLASH.shove / Math.max(1, ENEMIES[f.kind].weight ** 0.5);
-      f.vx = Math.cos(dir) * k;
-      f.vz = Math.sin(dir) * k;
+      send(f, dir, k);
     }
     W.events.push({ type: 'dropSplash', x: q.x, z: q.z, dir });
   },

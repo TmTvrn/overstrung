@@ -4,7 +4,7 @@
 import { sees } from '../../../shared/arena.js';
 import { hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { ROLL, dropEmber } from './ember.js';
 
 const FLOAT = 3.3; // units a second
@@ -31,8 +31,7 @@ export const lantern = {
   hit(W, f, dmg, dir, by) {
     if (f.ghost) return 0;
     if (by === 'chord') return dmg * 3;
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     become(f, 'reel');
     return Math.min(dmg, 2);
   },

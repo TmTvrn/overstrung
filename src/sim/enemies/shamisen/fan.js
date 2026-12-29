@@ -10,7 +10,7 @@ import { spread } from '../../shoot.js';
 import { isTaut, nearestOnString } from '../../strings/wire.js';
 import { DT } from '../../tuning.js';
 import { gift } from '../../charms.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { holdsOn } from '../sound.js';
 
@@ -64,8 +64,7 @@ export const fan = {
       return 2;
     }
     if (by === 'chord') return dmg * 2;
-    f.vx = Math.cos(dir) * 6;
-    f.vz = Math.sin(dir) * 6;
+    send(f, dir, 6);
     if (f.mode === 'poise' || f.mode === 'aim') become(f, 'gasp');
     return dmg;
   },
@@ -118,8 +117,7 @@ export const fan = {
       f.wind = Math.min(1, f.modeT / wind);
       if (f.modeT < wind) return;
       become(f, 'stab');
-      f.vx = Math.cos(f.face) * STAB.speed;
-      f.vz = Math.sin(f.face) * STAB.speed;
+      send(f, f.face, STAB.speed);
       W.events.push({ type: 'fanStab', enemy: f.id, x: f.x, z: f.z, dir: f.face });
     } else if (f.mode === 'stab') {
       f.wind = 1;
@@ -171,8 +169,7 @@ function gale(W, f) {
       continue;
     const v = Math.max(9, hyp(q.vx, q.vz) * GALE.turn * 0.7),
       a = Math.atan2(-q.vz, -q.vx);
-    q.vx = Math.cos(a) * v;
-    q.vz = Math.sin(a) * v;
+    send(q, a, v);
     q.mine = q.fierce = q.past = false;
     q.struck = null;
     q.age = 0.4;

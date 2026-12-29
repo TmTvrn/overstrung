@@ -6,7 +6,7 @@ import { rimAt } from '../../../shared/arena.js';
 import { hurtPlayer } from '../../combat.js';
 import { clamp, hyp, turn } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { nearestOnSegment } from '../../geometry.js';
 import { spawnEnemy } from '../spawn.js';
 
@@ -75,8 +75,7 @@ export const bunny = {
       f.wind = 0;
       const far = f.pounce ? POUNCE.far : SIZES[f.size].far;
       const v = (f.tame && !f.pounce ? clamp(hyp(p.x - f.x, p.z - f.z) - SNIFF, 0.9, far) : far) / AIR;
-      f.vx = Math.cos(f.goal) * v;
-      f.vz = Math.sin(f.goal) * v;
+      send(f, f.goal, v);
     } else if (f.mode === 'leap') {
       f.leap = Math.min(1, f.modeT / AIR);
       if (f.pounce && p.mode !== 'dash' && hyp(p.x - f.x, p.z - f.z) < f.r + p.r && hurtPlayer(W, f.x, f.z))

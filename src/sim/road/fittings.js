@@ -24,7 +24,6 @@ import { hyp } from '../../shared/math.js';
 import { ENEMIES, isLight } from '../enemies/registry.js';
 import { nearestOnSegment } from '../geometry.js';
 import { shoot } from '../shoot.js';
-import { DT } from '../tuning.js';
 import { makeRoom } from '../strings/weapon.js';
 import { createString, stringOf } from '../strings/wire.js';
 

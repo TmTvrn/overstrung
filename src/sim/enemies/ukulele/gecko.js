@@ -8,7 +8,7 @@ import { clamp, hyp } from '../../../shared/math.js';
 import { nearestOnSegment, sideOf } from '../../geometry.js';
 import { spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { lands } from '../../combat.js';
 import { AMMO } from '../../ammo.js';
 import { gift } from '../../charms.js';
@@ -210,8 +210,7 @@ function fling(W, f, s) {
     f.vx = nx * Math.min(FLING, toRim(n.x, n.z, nx, nz) * 2);
     f.vz = nz * Math.min(FLING, toRim(n.x, n.z, nx, nz) * 2);
   } else {
-    f.vx = Math.cos(dir) * 5;
-    f.vz = Math.sin(dir) * 5;
+    send(f, dir, 5);
   }
   f.last = f.road;
   f.since = f.road = f.wind = 0;

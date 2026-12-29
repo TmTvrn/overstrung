@@ -8,7 +8,7 @@ import { hyp, turn } from '../../../shared/math.js';
 import { spit } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { spawnEnemy } from '../spawn.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 
 export const YARN = 9.5; // units of it
 const WIDE = 4.3; // how far off either side of you they like to be
@@ -52,8 +52,7 @@ export const mitten = {
       }
     }
     f.full = '';
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     if (f.mode !== 'stung') become(f, 'reel');
     return dmg;
   },
@@ -86,8 +85,7 @@ export const mitten = {
     } else if (f.mode === 'aim') aim(W, f, o, at);
     else if (f.mode === 'clap') rush(W, f, o);
     else if (f.mode === 'slap') {
-      f.vx = Math.cos(f.face) * SLAP.speed;
-      f.vz = Math.sin(f.face) * SLAP.speed;
+      send(f, f.face, SLAP.speed);
       if (p.mode !== 'dash' && !f.met && hyp(p.x - f.x, p.z - f.z) < f.r + p.r * 0.9) f.met = hurtPlayer(W, f.x, f.z);
       if (f.modeT < SLAP.for && !f.leans) return;
       become(f, 'reel');

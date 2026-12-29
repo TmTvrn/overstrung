@@ -5,7 +5,7 @@ import { hurtPlayer, killEnemy } from '../../combat.js';
 import { keepIn, sees, wayTo } from '../../../shared/arena.js';
 import { clamp, hyp } from '../../../shared/math.js';
 import { DT } from '../../tuning.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { leapTo, leaping } from '../leap.js';
 import { spawnEnemy } from '../spawn.js';
 import { holdsOn, openAir } from '../sound.js';
@@ -154,8 +154,7 @@ function drop(W, f, dir) {
   kid.ghost = false;
   kid.safe = 0.35;
   kid.face = kid.goal = a;
-  kid.vx = Math.cos(a) * 7;
-  kid.vz = Math.sin(a) * 7;
+  send(kid, a, 7);
   become(kid, 'leap');
   keepIn(kid);
 }

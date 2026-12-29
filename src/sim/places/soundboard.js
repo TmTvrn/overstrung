@@ -11,6 +11,7 @@ import { shoot } from '../shoot.js';
 import { nearestOnString, stringOf } from '../strings/wire.js';
 import { DT, TUNE } from '../tuning.js';
 import { sound, stands, strike, strikeYou } from './bodies.js';
+import { take } from '../shots.js';
 
 const SIZE = 0.62;
 const ROLL = { speed: 9.5, drag: 0.16, rim: 0.86, wire: 0.92 }; // units a second as it comes in; what is lost a second, and what is kept off a wall
@@ -97,11 +98,7 @@ function taken(W, q) {
   if (!s || s.mode !== 'hold' || s.loads >= TUNE.hold || q.age < 0.25) return false;
   const n = nearestOnString(q.x, q.z, s);
   if (n.d >= q.r + 0.75) return false; // well before it gets to you, standing at it
-  q.lies = false;
-  q.held = s.id;
-  s.loads++;
-  s.amp = Math.max(s.amp, 0.5);
-  W.events.push({ type: 'catch', string: s.id, x: q.x, z: q.z, count: s.loads, ammo: q.ammo });
+  take(W, s, q, q.x, q.z, 0.5);
   return true;
 }
 function offWire(W, q) {

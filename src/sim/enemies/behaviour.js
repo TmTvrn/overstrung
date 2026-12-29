@@ -17,6 +17,11 @@ export function go(f, a, v, k = 0.1) {
   f.vx = lerp(f.vx, Math.cos(a) * v, k);
   f.vz = lerp(f.vz, Math.sin(a) * v, k);
 }
+/** Off that way, at once. */
+export function send(f, a, v) {
+  f.vx = Math.cos(a) * v;
+  f.vz = Math.sin(a) * v;
+}
 export function become(f, mode) {
   f.mode = mode;
   f.modeT = 0;

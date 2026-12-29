@@ -9,7 +9,7 @@ import { AMMO } from '../../ammo.js';
 import { shoot, spread } from '../../shoot.js';
 import { DT } from '../../tuning.js';
 import { dropString, isTaut, nearestOnString, stringOf } from '../../strings/wire.js';
-import { TELL, become, face, go, mayStrike } from '../behaviour.js';
+import { TELL, become, face, go, mayStrike, send } from '../behaviour.js';
 import { lands } from '../../combat.js';
 
 const BEAT = 0.44; // seconds to a step
@@ -62,8 +62,7 @@ export const nutcracker = {
       f.out = true;
       return 2;
     }
-    f.vx = Math.cos(dir) * 8;
-    f.vz = Math.sin(dir) * 8;
+    send(f, dir, 8);
     if (f.mode !== 'reel') f.dizzy = KNOCKED;
     f.jaw = 0;
     become(f, 'reel');
