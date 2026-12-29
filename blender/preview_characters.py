@@ -4,7 +4,7 @@ import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import characters as cast
 from character_tools import *
-from mathutils import Euler, Quaternion
+from mathutils import Quaternion
 
 out, J = sys.argv[1], json.loads(sys.argv[2]); w, h, spp = (int(x) for x in (sys.argv[3:6] + ['900', '600', '32'][len(sys.argv[3:6]):]))
 s = reset(); s.render.threads_mode = 'FIXED'; s.render.threads = 2

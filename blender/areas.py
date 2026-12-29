@@ -1,8 +1,7 @@
 """The other places in the piano. Same floor, same camera, another world each. room.py is the first of them, the soundboard.
 Each has a build, which stands it up, and LIGHT, which says what it is seen by. photograph_room.py takes the pictures (AREA=hammers ...).
 Built like room.py: game units, Blender axes (x, -z, y). Names starting `inlay` lie in the floor and are left out of the shapes."""
-import math, random
-import room_tools
+import modelling
 import room as B
 from room_tools import *
 from shapely.geometry import LineString, Point, Polygon, box
@@ -31,16 +30,6 @@ def curve():
     """The bentside, from the back corner round to the right: (point, outward normal), evenly spaced."""
     W = [(p, n) for p, n in B.walk(B.OUT.exterior.coords, 0.05) if p.x > 2.15 and p.y > -1.55 and (p.x < 11.99 or p.y > -1.5)]
     W.sort(key=lambda q: q[0].x - q[0].y); return W
-def back_and_curve(gap, far, start=-15.5, reach=17.0):
-    """Places to stand something every `gap`, `far` outside the floor, along the back and round the bentside."""
-    line = [(Vector((x / 20, 7.0)), Vector((0, 1))) for x in range(int(start * 20), int(2.2 * 20))]
-    C = curve(); C = [(p, sum((C[max(0, min(len(C) - 1, i + k))][1] for k in range(-14, 15)), Vector((0, 0))).normalized()) for i, (p, n) in enumerate(C)]
-    pts = [(p + n * far, n) for p, n in line + C]; pts += [(pts[-1][0] + Vector((0, -k * 0.05)), Vector((1, 0))) for k in range(1, int(reach * 20) - 100)]
-    out = [pts[0]]; run = 0
-    for (a, _), (b, n) in zip(pts, pts[1:]):
-        run += (b - a).length
-        if run >= gap: out.append((b, n)); run = 0
-    return out
 def around(gap, far, keep=lambda p, n: True, step=0.05):
     """Places to stand something every `gap`, `far` outside the floor whatever its shape, wherever `keep` (the place, the way out) says. Only
     where there is room: past a wall that juts in, the ways out cross, and nothing is stood twice."""
@@ -57,7 +46,7 @@ RAIL = [(0.50, -0.05), (0.50, 0.40), (0.40, 0.47), (0.31, 0.55), (0.31, 0.65), (
 ROUND = [(0.50, -0.05), (0.46, 0.38), (0.34, 0.50), (0.32, 0.64), (0.40, 0.78), (0.56, 0.86), (0.74, 0.86), (0.90, 0.78), (0.98, 0.62), (0.96, 0.44), (0.90, 0.30), (0.98, 0.10), (1.02, -0.05)]
 SQUARE = [(0.50, -0.05), (0.50, 0.40), (0.34, 0.44), (0.32, 0.50), (0.32, 0.78), (0.37, 0.84), (0.44, 0.86), (1.10, 0.86), (1.17, 0.84), (1.22, 0.78), (1.22, -0.05)]
 def dust(n, col, seed=5):
-    if room_tools.LOD < 1: return
+    if modelling.LOD < 1: return
     rnd = random.Random(seed); lint = plain('lint', col, 1.0); W = B.walk(B.OUT.exterior.coords, 0.01)
     for _ in range(n):
         p, k = rnd.choice(W); p = p - k * min(0.7, rnd.expovariate(8)); ball('grit', rnd.uniform(0.007, 0.024), (p.x, p.y, 0.008), (1.4, 0.8, 0.6), lint, sub=1)
@@ -90,7 +79,7 @@ def hammer(p, n, wood_, white, under, lift, seed):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); rim = [x for x in bm.edges if (x.verts[0].co.y > 0) == (x.verts[1].co.y > 0)]
         bmesh.ops.bevel(bm, geom=rim, offset=0.09, segments=2, affect='EDGES'); return from_bm(name, bm, mat, tip)
     egg('felt', [(-0.95, 1.0), (-0.88, 1.75), (-0.42, 2.6), (0, 2.95), (0.42, 2.6), (0.88, 1.75), (0.95, 1.0), (0.55, 0.65), (0, 1.25), (-0.55, 0.65), (-0.95, 1.0)], 0.92, white)
-    if room_tools.LOD == 1: # Three grooves, where it has struck the same three strings ten thousand times.
+    if modelling.LOD == 1: # Three grooves, where it has struck the same three strings ten thousand times.
         for k in (-0.24, 0, 0.24): tube('groove', [(-0.34, k, 2.70), (-0.12, k, 2.90), (0.12, k, 2.90), (0.34, k, 2.70)], 0.045, 8, bpy.data.materials['mark'], tip)
     egg('under', [(-0.44, 0.72), (-0.36, 1.55), (0, 2.0), (0.36, 1.55), (0.44, 0.72), (0, 0.6), (-0.44, 0.72)], 0.96, under); egg('core', [(-0.28, 0.2), (-0.2, 1.2), (0, 1.55), (0.2, 1.2), (0.28, 0.2), (0, 0.1), (-0.28, 0.2)], 1.0, wood_)
     return e
@@ -160,8 +149,8 @@ def boards():
     d = m.math('MULTIPLY', m.ramp(m.math('ADD', big, m.math('MULTIPLY', mid, 0.5)), 0.62, 0.92), m.ramp(m.noise(20, 4, 0.8), 0.25, 0.65, 0.4, 1)); c = m.mix(m.math('MULTIPLY', d, 0.42), c, (0.205, 0.205, 0.185)); c = m.mix(gap, c, (0.004, 0.004, 0.004)); near = m.crease(1.5); c = m.mix(m.ramp(near, 0.45, 0.97, 0.7, 0), c, (0.016, 0.016, 0.014))
     nn = m.bump(m.math('SUBTRACT', 1.0, gap), 0.8, 0.06); nn = m.bump(grain, 0.35, 0.03, nn); nn = m.bump(pore, 0.25, 0.012, nn); m.set(Base_Color=c, Roughness=m.mix(d, m.ramp(mid, 0.3, 0.7, 0.60, 0.74), 0.95), Normal=nn, Specular_IOR_Level=0.3); return m.mat
 def spring(at, to, r, turns, wr, mat):
-    a, b = Vector(at), Vector(to); d = b - a; q = d.to_track_quat('Z', 'Y'); n = int(turns * (22 if room_tools.LOD == 1 else 9)); P = [a + q @ Vector((math.cos(math.tau * turns * i / n) * r, math.sin(math.tau * turns * i / n) * r, d.length * i / n)) for i in range(n + 1)]
-    return tube('spring', P, wr, 10 if room_tools.LOD == 1 else 5, mat)
+    a, b = Vector(at), Vector(to); d = b - a; q = d.to_track_quat('Z', 'Y'); n = int(turns * (22 if modelling.LOD == 1 else 9)); P = [a + q @ Vector((math.cos(math.tau * turns * i / n) * r, math.sin(math.tau * turns * i / n) * r, d.length * i / n)) for i in range(n + 1)]
+    return tube('spring', P, wr, 10 if modelling.LOD == 1 else 5, mat)
 def pedals():
     rnd = random.Random(31); BR = metal('pedalbrass', (0.83, 0.53, 0.19), 0.17, 0.18); RU = metal('rust', (0.30, 0.28, 0.27), 0.42, 0.8, 0.95); IR = metal('iron', (0.17, 0.165, 0.165), 0.42, 0.7, 0.55); ST = metal('steel', (0.48, 0.48, 0.47), 0.28, 0.2, 0.25); LA = B.lacquer(); TE = B.felt('teal', (0.035, 0.115, 0.115), 1.0); OX = B.felt('ox', (0.27, 0.05, 0.025), 0.7); FL = B.felt('fluff', (0.27, 0.26, 0.24), 0.0)
     block('floor', (70, 44, 0.4), (0, 2, -0.2), 0, boards()); cushion_rim(TE); B.sweep('rail', RAIL, RU, 0.10, 0.03, 6)
@@ -184,7 +173,7 @@ def pedals():
     t = B.slab('ticket', box(-2.9, -0.95, 2.9, 0.95).difference(Point(-2.9, 0).buffer(0.35)).difference(Point(2.9, 0).buffer(0.35)), 0, 0.05, B.paper(), 0.01); t.location = (4.6, -9.9, 0.02); t.rotation_euler[2] = -0.10
     INK = plain('ink', (0.20, 0.03, 0.025), 0.8); o = B.text('ADMIT ONE', 0.92, (4.6, -10.18, 0.055), -0.10, INK, 0.001, font())
     tube('hairpin', [(p.x, p.y, 0.09) for p in catmull([(9.0, -9.0, 0), (11.0, -9.05, 0), (12.6, -9.3, 0), (13.1, -9.75, 0), (12.6, -10.1, 0), (11.4, -9.9, 0), (10.4, -10.15, 0), (9.2, -10.0, 0)], 8)], 0.075, 10, IR)
-    if room_tools.LOD == 1:
+    if modelling.LOD == 1:
         G = plain('web', (0.62, 0.64, 0.62), 0.9); C = plain('fluffhair', (0.42, 0.41, 0.38), 1.0)
         for cx, cy, R in ((11.2, 10.4, 0.95), (-13.6, -9.4, 0.8), (15.4, -7.6, 1.1), (-3.3, -9.3, 0.55), (-15.9, 8.9, 0.9), (3.6, 9.6, 0.7)): # Dust bunnies.
             for _ in range(int(900 * R)):
@@ -216,7 +205,7 @@ def concert():
         gem = lambda l, w: Polygon([(q.x + u * c - v * s, q.y + u * s + v * c) for u, v in ((l, 0), (0, w), (-l, 0), (0, -w))])
         B.slab('inlay', gem(0.30, 0.17).difference(gem(0.17, 0.095)), -0.02, 0.004, AUI, 0.001, 1); B.slab('inlay', gem(0.17, 0.095), -0.02, 0.003, HEART, 0.001, 1)
     # The curtain across the back, breaking on the boards in heavy folds.
-    bm = bmesh.new(); N, H = (960, 40) if room_tools.LOD == 1 else (360, 8); G = []
+    bm = bmesh.new(); N, H = (960, 40) if modelling.LOD == 1 else (360, 8); G = []
     for i in range(N + 1):
         u = i / N; x = -27 + 54 * u; col = []
         for k in range(H + 1):
@@ -264,4 +253,4 @@ for abroad in ('ukulele', 'shamisen', 'hollow', 'fiddle'):
     BUILD.update(module.BUILD); LIGHT.update(module.LIGHT)
 def build(name, lod=1.0):
     global HOUSE
-    room_tools.LOD = lod; B.OUT = B.outline(name.split('-')[0]); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()
+    modelling.LOD = lod; B.OUT = B.outline(name.split('-')[0]); HOUSE = LIGHT[name].get('house', 1.0); BUILD[name.split('-')[0]]()
