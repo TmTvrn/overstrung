@@ -6,6 +6,7 @@ import { insidePolygon, polygonArea } from './polygon.js';
 const CLEAR = 0.05; // past the line by less than this, you are standing on it and not inside
 
 const SLIVER = 0.05; // a cut leaving less than this on one side isn't one
+const PLAIN = 0.001; // this far from an edge there is no doubt about being inside it
 
 /** poly: the outline. area. inside: ids of who it would hold. player: whether it would hold you, and so never ring. */
 export function createPocket() {
@@ -56,6 +57,12 @@ function crossed(poly, x, z, c, s) {
       CROSSINGS[j] = CROSSINGS[j - 1];
       CROSSINGS[j - 1] = later;
     }
+  // In and out once each, with (x,z) in between: then no wall is in the way, and there is no need to go and ask them all.
+  if (n === 2 && CROSSINGS[0].u < -PLAIN && CROSSINGS[1].u > PLAIN) {
+    copy(IN, CROSSINGS[0]);
+    copy(OUT, CROSSINGS[1]);
+    return true;
+  }
   const back = FLOOR.convex ? Infinity : toRim(x, z, s, -c);
   const on = FLOOR.convex ? Infinity : toRim(x, z, -s, c);
   let wide = -1;

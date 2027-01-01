@@ -3,6 +3,7 @@
 import { ARENA, onFloor } from '../../shared/arena.js';
 import { hyp } from '../../shared/math.js';
 import { createPocket, cutBeyond } from '../../shared/pocket.js';
+import { polygonArea } from '../../shared/polygon.js';
 import { ENEMIES } from '../enemies/registry.js';
 import { DT, TUNE } from '../tuning.js';
 import { closesOff, createString, dropString } from './wire.js';
@@ -54,10 +55,12 @@ export function lendHand(W) {
 }
 
 const POCKET = createPocket();
-/** What is left of `poly` on f's side of the line through (x,z) square to `aim`. */
-function around(poly, f, x, z, aim) {
-  const side = (f.x - x) * Math.cos(aim) + (f.z - z) * Math.sin(aim) > 0 ? 1 : -1;
-  return cutBeyond(poly, x, z, Math.cos(aim) * side, Math.sin(aim) * side, POCKET);
+/** What is left of `poly` on f's side of the line through (x,z) square to `aim`. `whole`: its area, if you have it. */
+function around(poly, f, x, z, aim, whole) {
+  const c = Math.cos(aim);
+  const s = Math.sin(aim);
+  const side = (f.x - x) * c + (f.z - z) * s > 0 ? 1 : -1;
+  return cutBeyond(poly, x, z, c * side, s * side, POCKET, whole);
 }
 /** The space f would be in if the old strings were gone. */
 function spaceOf(W, f) {
@@ -73,9 +76,15 @@ function spaceOf(W, f) {
 const others = W => W.enemies.filter(o => !o.dead && !ENEMIES[o.kind].fixed);
 const spacesOf = W => others(W).map(o => spaceOf(W, o));
 
+/** Would a line here fall on them? */
+function under(x, z, aim) {
+  const c = Math.cos(aim);
+  const s = Math.sin(aim);
+  return o => Math.abs((o.x - x) * c + (o.z - z) * s) < o.r + CLEAR;
+}
 /** What a line here would leave f in, or nothing if it would fall on somebody or shut anybody in. */
 function leftIn(W, f, spaces, x, z, aim) {
-  const near = o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR;
+  const near = under(x, z, aim);
   const all = others(W);
   if (near(W.player) || all.some(near)) return null;
   let lane = null;
@@ -100,26 +109,29 @@ function lookOneWay(W, f, look) {
     if (!onFloor(x, z)) continue;
     const lane = leftIn(W, f, spaces, x, z, aim);
     if (!lane) continue;
+    // behind the Metronome it can't be seen whole
+    const worth = W.enemies.some(under(x, z, aim)) ? 0.7 : 1;
+    const beaten = most => look.best && most * worth <= look.best.score; // it can't win any more, and the rest is dear
+    if (beaten(OWN * WAYS + 8 * MOST)) continue;
+    const whole = polygonArea(lane);
     // from where you stand first of all, as in the opening; then from a step away, then from anywhere near it
-    let score = OWN * ways(lane, f, p.x, p.z);
+    let score = OWN * ways(lane, whole, f, p.x, p.z);
     for (let k = 0; k < 8; k++) {
-      if (look.best && score + (8 - k) * MOST <= look.best.score) break; // it can't win any more, and this is dear
+      if (beaten(score + (8 - k) * MOST)) break;
       const c = Math.cos(k * 0.785);
       const n = Math.sin(k * 0.785);
-      if (onFloor(p.x + c * 2, p.z + n * 2)) score += STEP * ways(lane, f, p.x + c * 2, p.z + n * 2);
-      if (onFloor(f.x + c * 6, f.z + n * 6)) score += ways(lane, f, f.x + c * 6, f.z + n * 6);
+      if (onFloor(p.x + c * 2, p.z + n * 2)) score += STEP * ways(lane, whole, f, p.x + c * 2, p.z + n * 2);
+      if (onFloor(f.x + c * 6, f.z + n * 6)) score += ways(lane, whole, f, f.x + c * 6, f.z + n * 6);
     }
-    // behind the Metronome it can't be seen whole
-    if (W.enemies.some(o => Math.abs((o.x - x) * Math.cos(aim) + (o.z - z) * Math.sin(aim)) < o.r + CLEAR))
-      score *= 0.7;
+    score *= worth;
     if (!look.best || score > look.best.score) look.best = { x, z, aim, score };
   }
 }
 /** How many of the ways you might aim at it from here would finish it. */
-function ways(lane, f, x, z) {
+function ways(lane, whole, f, x, z) {
   if (hyp(f.x - x, f.z - z) < f.r + 1) return 0;
   const at = Math.atan2(f.z - z, f.x - x);
   let n = 0;
-  for (let k = 0; k < WAYS; k++) if (around(lane, f, x, z, at + (k - 4) * 0.12).area < TUNE.tuned) n++;
+  for (let k = 0; k < WAYS; k++) if (around(lane, f, x, z, at + (k - 4) * 0.12, whole).area < TUNE.tuned) n++;
   return n;
 }
