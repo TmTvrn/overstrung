@@ -47,7 +47,7 @@ And beside it, for both engines: the shield, the paddle, the throw with and with
 - **Its live piano** is 1.9 MB (1.2 MB compressed) and takes 28 to 67% of a block for eight notes here, beside the wires. It plays piano notes, and the game has strings for that. Not shipped.
 - **Its latches** were the model for the sound under a shut trap: `latch` in `object-sounds.js` was shaped to one of them, band by band.
 - **Its rooms** were worked out for the beach, the tea house, the van and the cabin. `rooms.js` does the same sums in 90 lines, and comes within a few decibels of them in each slice of time. Its measured rooms (CC BY) suit none of the five places.
-- **Its plucked and bowed instruments** were put beside our five, note by note. The nearest is 10 dB off and there is no ukulele, shamisen or fiddle among them, so they stayed references.
+- **Its plucked and bowed instruments** were put beside our five, note by note. The nearest is 10 dB off and there is no ukulele, shamisen or fiddle among them, so they stay references.
 - **The piano's action** it models follows recorded key releases whose source its notices don't name. Left out for that.
 
 If any of its tables, rooms or engine should ever travel with the game, its `LICENSE` and `THIRD-PARTY-NOTICES.md` go with them, and outside the CC0 dedication of [`audio/`](../../audio/README.md).
@@ -85,7 +85,8 @@ One 128-sample block at 48 kHz has 2.67 ms. `node tools/strings-lab/trace/compar
 | everything there can be, at once | JavaScript | 31% | 57% | 61% |
 | | Blood | 9% | 11% | 14% |
 
-That is arithmetic outside a browser, not a callback on time: BROWSER
+That is arithmetic outside a browser, not a callback on time. In Chromium, rendered offline, a minute of the first wave takes 1.5 s and not 5.0, and a minute of *Curtain Call* 1.6 and not 7.7. Live, in the same Chromium on Low with the picture drawn by the processor too, a bot played *Split the Keys* and *Curtain Call* (`?practice`) for 40 s each: 0 blocks late by the browser's own count, and it never asked for less. Over a whole night from there the mix is within 0.1 dB of the JavaScript's, and its highest peak the same.
+
 It takes 800 KB of memory and 73 KB to download.
 
 ## What was checked
