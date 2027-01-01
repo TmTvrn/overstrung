@@ -1,10 +1,25 @@
 /** The way to the wires on the audio thread: one node, and what the game's state means to them. controller.js looks after both. */
 import { clamp } from '../../shared/math.js';
 
+/** The wires as Blood has them (../blood), fetched once. Null if they can't be had, and then they are worked out in JavaScript. */
+let bytes = null;
+const strings = () =>
+  (bytes ??= Promise.resolve()
+    .then(() => fetch(new URL('../blood/strings.wasm', import.meta.url)))
+    .then(found => (found.ok ? found.arrayBuffer() : null))
+    .catch(() => null)
+    .then(got => {
+      if (!got) bytes = null; // so that it is asked for again next time
+      return got;
+    }));
+
 export async function connectStrings(ctx, wireInput, options = {}) {
   if (!ctx.audioWorklet || !globalThis.AudioWorkletNode) return null;
   try {
-    await ctx.audioWorklet.addModule(new URL('./processor.js', import.meta.url));
+    const [wasm] = await Promise.all([
+      options.blood ? strings() : null,
+      ctx.audioWorklet.addModule(new URL('./processor.js', import.meta.url)),
+    ]);
     const node = new AudioWorkletNode(ctx, 'physical-strings', {
       numberOfInputs: 0,
       numberOfOutputs: 1,
@@ -15,6 +30,7 @@ export async function connectStrings(ctx, wireInput, options = {}) {
         timeline: options.timeline,
         first: options.first,
         live: options.live,
+        wasm,
       },
     });
     node.port.onmessage = ({ data }) => options.onWord?.(data);

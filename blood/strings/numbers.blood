@@ -1,0 +1,44 @@
+namespace strings
+
+pub const TAU: f64 = 6.283185307179586
+pub const PI: f64 = 3.141592653589793
+
+/// The same clamp as the game's: a number that isn't one comes out as the lower end.
+pub fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
+    if !(x > lo) { lo } else if x > hi { hi } else { x }
+}
+pub fn unit(x: f64) -> f64 { clamp(x, 0.0, 1.0) }
+pub fn smooth(x: f64) -> f64 {
+    let t = unit(x)
+    t * t * (3.0 - 2.0 * t)
+}
+pub fn square(x: f64) -> f64 { x * x }
+
+pub fn hz(note: f64) -> f64 { 440.0 * std.f64.pow(2.0, (note - 69.0) / 12.0) }
+/// How far a piano's wire is from a perfectly bendy one. Wound below 45, plain above.
+pub fn stiffness(note: f64) -> f64 {
+    if note < 45.0 { 0.00032 - (note - 26.0) * 0.000009 } else { 0.00015 * std.f64.exp((note - 45.0) * 0.075) }
+}
+
+/// The seeded chance the whole game uses (mulberry32, src/shared/random.js), dealt out into a table once and for all.
+@overflow(wrap)
+pub fn deal(mut out: [f64], seed: u32, lo: f64, hi: f64) {
+    let s = seed
+    for i in 0..out.len() {
+        s = s + 0x6d2b79f5
+        let t = (s ^ (s >> 15)) * (1 | s)
+        t = (t + (t ^ (t >> 7)) * (61 | t)) ^ t
+        out[i] = lo + (t ^ (t >> 14)).to_f64() / 4294967296.0 * (hi - lo)
+    }
+}
+/// A cheaper chance, for noise: one step of it, and what it comes to between -1 and 1.
+@overflow(wrap)
+pub fn churn(seed: u32) -> u32 { seed * 1664525 + 1013904223 }
+pub fn swing(seed: u32) -> f64 { seed.to_i32().to_f64() / 2147483648.0 }
+
+test "the chance is the game's own" {
+    let out = [0.0f64; 3]
+    deal(mut out, 4242, 0.0, 1.0)
+    for i in 0..3 { assert out[i] >= 0.0 && out[i] < 1.0 }
+    assert swing(0x80000000) == -1.0
+}

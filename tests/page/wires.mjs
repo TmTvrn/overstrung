@@ -17,6 +17,7 @@ ok(
   await until('game.session.sound?.wires.active'),
   `${await p.evaluate('game.W.t.toFixed(1)')} s in`,
 );
+ok('and it is Blood that works them out', await p.evaluate('game.session.sound.wires.route.blood'));
 // An ear on what they alone are saying.
 await p.evaluate(() => {
   const { sound } = game.session;
@@ -63,6 +64,22 @@ await p.evaluate(() => game.settings.set('strings', 'classic'));
 ok('turned off, the other speaks', await p.evaluate('!game.session.sound.wires.active'));
 await p.evaluate(() => game.settings.set('strings', 'live'));
 ok('and back on, they do', await until('game.session.sound.wires.active'));
+// Blood itself comes apart, with a wire in your hands. It is the same wires after that, from the other side.
+await p.mouse.down();
+await until('game.W.player.mode === "hold"');
+await p.evaluate(() => {
+  const { route } = game.session.sound.wires;
+  window.broken = route;
+  route.node.port.postMessage([{ type: 'open', id: 77, note: 1e308, pan: NaN }]);
+  route.node.onprocessorerror();
+});
+ok('if Blood breaks, the recordings speak at once', await p.evaluate('!game.session.sound.wires.active'));
+await p.mouse.up();
+ok(
+  'and then the same wires without it',
+  (await until('game.session.sound.wires.active')) &&
+    (await p.evaluate('game.session.sound.wires.route !== broken && !game.session.sound.wires.route.blood')),
+);
 ok('nothing went wrong on the page', !L.problems.length, L.problems[0]);
 await L.close();
 end();

@@ -1,0 +1,108 @@
+namespace strings
+
+// The strings you didn't string: a trap closing, a parry, a tuning pin. Same steel, same bridge, same plate. Nobody ever holds one or
+// cuts one, which makes them much less work than a wire.
+priv const AT: f64 = 0.123 // where along it a hammer would strike: about an eighth
+priv const DEPTH: f64 = 0.36
+priv const BLOW: f64 = 0.09
+priv const NEVER: f64 = 1e9
+priv const INAUDIBLE: f64 = 1e-7
+
+@repr(C)
+pub struct Song {
+    id: i32
+    active: u32
+    changed: u32
+    seed: u32
+    pan: f64
+    age: f64
+    hold: f64
+    damp: f64
+    sour: f64
+    tau: f64
+    noise: f64
+    lp: f64
+    last: f64
+    offset: f64
+    flux: f64
+    wide: f64
+    main: Modes
+}
+
+/// What is asked for when one is sung (src/audio/physical/song.js).
+@repr(C) @derive(Copy)
+pub struct Call { key: i32, pad: u32, note: f64, vol: f64, lp: f64, hold: f64, fall: f64, tau: f64, pan: f64 }
+
+pub fn song_init(mut s: Song, low: bool) {
+    s.main.limit = if low { 14 } else { 28 }
+    s.main.copies = 2
+    song_stop(mut s)
+}
+pub fn song_stop(mut s: Song) {
+    s.active = 0
+    s.id = 0
+    s.last = 0.0
+    s.offset = 0.0
+    s.noise = 0.0
+    s.flux = 0.0
+    s.wide = 0.0
+}
+
+pub fn song_start(mut s: Song, r: Rate, c: Call, tone: Tone) {
+    s.offset = s.last // whatever it was saying before
+    s.changed = 1
+    s.active = 1
+    s.id = c.key
+    s.seed = c.key.to_u32()
+    s.pan = clamp(c.pan, -0.68, 0.68)
+    s.age = 0.0
+    s.hold = if c.hold > 0.0 { c.hold } else { NEVER }
+    s.damp = if c.hold > 0.0 { 1.0 / (c.hold * 0.35) } else { 0.0 }
+    s.sour = std.f64.pow(2.0, c.fall / 12.0) - 1.0
+    s.tau = c.tau
+    let f = hz(c.note)
+    modes_tune(mut s.main, r.sr, c.note, f, stiffness(c.note) * tone.bend, false, tone)
+    // A finger's width of `lp`: the partial that far up is down by half.
+    let width = clamp(0.8 * f / c.lp, 0.004, 0.12)
+    modes_excite(mut s.main, AT, DEPTH * c.vol, true, width, 1.0)
+    modes_excite(mut s.main, AT, BLOW * c.vol, false, width, unit(c.lp / 9000.0))
+    s.noise = 0.2 * c.vol * std.f64.min(1.0, c.lp / 9000.0)
+    s.lp = 0.0
+}
+
+/// Let go now, over about k seconds.
+pub fn song_hush(mut s: Song, k: f64) {
+    s.hold = std.f64.min(s.hold, s.age)
+    s.damp = std.f64.max(s.damp, 1.0 / k)
+}
+
+pub fn song_prepare(mut s: Song, r: Rate, dt: f64) {
+    let bent = if s.sour != 0.0 { 1.0 + s.sour * std.f64.exp(-s.age / s.tau) } else { 1.0 }
+    // A hand coming down on it, firmer all the time.
+    let since = s.age - s.hold
+    modes_prepare(mut s.main, r.sr, bent * bent, if since >= 0.0 { s.damp * (1.0 + 0.5 * since * s.damp) } else { 0.0 }, true, 1.0)
+    s.flux = s.main.flux
+    s.age += dt
+    if s.main.energy < INAUDIBLE { song_stop(mut s) }
+}
+
+@budget(max_heap_allocs: 0)
+pub fn song_step(mut s: Song, r: Rate, bridge: f64) -> f64 {
+    let y = modes_step(mut s.main, bridge, 0.0)
+    s.flux = s.main.flux
+    if s.noise > 1e-9 {
+        s.seed = churn(s.seed)
+        let n = swing(s.seed)
+        s.lp += (n - s.lp) * 0.18
+        y += (n - s.lp) * s.noise
+        s.noise *= r.crisp
+    }
+    if s.changed != 0 {
+        s.offset -= y
+        s.changed = 0
+    }
+    s.last = y + s.offset
+    s.offset = if s.offset.abs() > 1e-12 { s.offset * r.edge } else { 0.0 }
+    s.wide = s.main.wide * PICKUP
+    s.last * PICKUP
+}

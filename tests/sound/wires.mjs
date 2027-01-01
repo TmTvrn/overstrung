@@ -210,6 +210,27 @@ async function session(settings, card = createSoundCard({ live: true, worklet })
   a.configure(CLASSIC);
   ok('switched off, it is off', !a.wires.active && throwOne() === 0);
 }
+// The same wires two ways: Blood, and if that breaks, without.
+{
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+  const { a, play, throwOne } = await session(LIVE);
+  await soon();
+  made[0].hear('blood');
+  made[0].hear('ready');
+  play(1);
+  ok('Blood is asked for first', a.wires.active && made[0].options.wasm?.byteLength === 8);
+  made[0].onprocessorerror();
+  ok('when it breaks there is no silence', !a.wires.active && throwOne() === 0);
+  await soon();
+  made[1].hear('ready');
+  play(1);
+  ok('then it is JavaScript', a.wires.active && !made[1].options.wasm && made[1].on === 1 && !made[0].on);
+  made[1].onprocessorerror();
+  await soon();
+  ok('and when that breaks, the recordings', !a.wires.active && made.length === 2 && throwOne() === 0);
+  globalThis.fetch = real;
+}
 for (const [name, broken] of [
   ['no worklets', null],
   ['a worklet that will not load', { addModule: () => Promise.reject(new Error('blocked')) }],

@@ -1,6 +1,8 @@
 /** The wires, on the audio thread. Told what happened as an array of commands, live through its port or, offline, all at once beforehand.
- * Live it also says three things back: 'ready' once it has rehearsed, 'late' if this machine can't keep up with it, and 'ended'. */
+ * It says back 'blood' if it is Blood that works
+ * them out and not the JavaScript beside this; and, live, 'ready' once it has rehearsed, 'late' if this machine can't keep up, and 'ended'. */
 import { Frame } from './frame.js';
+import { BloodFrame } from '../blood/frame.js';
 import { GRAND, REFINED } from './wire.js';
 import { Rehearsal } from './rehearsal.js';
 
@@ -11,11 +13,10 @@ const PARTING = 0.5; // seconds to ring out in when it is no longer wanted
 class StringProcessor extends AudioWorkletProcessor {
   constructor({ processorOptions: o = {} }) {
     super();
-    this.frame = new Frame(sampleRate, { ...o, piano: o.first ? GRAND : REFINED });
     this.timeline = o.timeline;
     this.next = 0;
     this.live = !!o.live;
-    this.rehearsal = o.live ? new Rehearsal(this.frame) : null;
+    this.frame = this.rehearsal = null; // until it knows which of the two it is
     this.end = Infinity;
     this.spent = 0; // milliseconds of work since the last look,
     this.blocks = 0; // and in how many blocks
@@ -23,17 +24,38 @@ class StringProcessor extends AudioWorkletProcessor {
       for (let i = 0; i < data.length; i++) {
         if (data[i].type === 'end') {
           this.end = currentTime + PARTING;
-          this.frame.leave();
-        } else if (!this.rehearsal) this.frame.send(data[i]);
+          this.frame?.leave();
+        } else if (this.frame && !this.rehearsal) this.frame.send(data[i]);
       }
     };
+    if (!o.wasm) this.begin(o);
+    // Offline there is no later: the first block is wanted as soon as this returns.
+    else if (!o.live) this.begin(o, new WebAssembly.Module(o.wasm));
+    else
+      WebAssembly.compile(o.wasm).then(
+        module => this.begin(o, module),
+        () => this.begin(o),
+      );
+  }
+  begin(o, module) {
+    if (module) {
+      try {
+        this.frame = new BloodFrame(module, sampleRate, o);
+        this.port.postMessage('blood');
+      } catch {
+        // another version, or no room for it: the same wires are to be had below
+      }
+    }
+    this.frame ??= new Frame(sampleRate, { ...o, piano: o.first ? GRAND : REFINED });
+    this.rehearsal = o.live ? new Rehearsal(this.frame) : null;
   }
 
   process(inputs, outputs) {
-    if (currentTime >= this.end || (this.rehearsal && this.end < Infinity)) {
+    if (currentTime >= this.end || (this.end < Infinity && (this.rehearsal || !this.frame))) {
       this.port.postMessage('ended');
       return false;
     }
+    if (!this.frame) return true;
     if (!this.live) return this.render(outputs[0]);
     const began = Date.now();
     if (!this.rehearsal) this.render(outputs[0]);
@@ -58,12 +80,13 @@ class StringProcessor extends AudioWorkletProcessor {
         const item = this.timeline[this.next];
         const at = item.frame - currentFrame;
         if (at >= left.length) break;
-        if (at > offset) {
+        // Blood is told where in the block each thing happens. The other has its blocks cut up for it.
+        if (at > offset && !this.frame.timed) {
           this.frame.render(left, right, offset, at);
           offset = at;
         }
         const batch = item.commands;
-        for (let i = 0; i < batch.length; i++) this.frame.send(batch[i]);
+        for (let i = 0; i < batch.length; i++) this.frame.send(batch[i], Math.max(0, at));
         this.next++;
       }
     }

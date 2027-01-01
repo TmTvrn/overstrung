@@ -1,0 +1,86 @@
+namespace strings
+
+// What the browser can call (src/audio/blood/engine.js). It owns one block of memory os_size() long, and hands it back each time.
+pub const VERSION: i32 = 1
+
+@export("os_version")
+pub fn version() -> i32 { VERSION }
+
+@export("os_size")
+pub fn size() -> u32 { std.mem.size_of<Frame>().to_u32() }
+
+@export("os_init")
+pub fn init(mut e: Frame, sr: f64, low: i32, seed: i32) -> i32 {
+    if !(sr >= 8000.0 && sr <= 384000.0) { return -1 }
+    frame_init(mut e, sr, low != 0, seed.to_u32())
+    0
+}
+
+/// Every instrument's wire, eleven numbers each, in the order of the tour.
+@export("os_tones")
+pub fn tones(mut e: Frame, table: [f64]) -> i32 {
+    if e.ready != 1 || table.len() % 11 != 0 || table.len() / 11 > TONES { return -1 }
+    for x in table { if !std.f64.is_finite(x) { return -2 } }
+    for i in 0..table.len() / 11 {
+        let t = i * 11
+        e.tones[i] = Tone {
+            ring: table[t], dull: table[t + 1], tilt: table[t + 2], bend: table[t + 3], comb: table[t + 4], buzz: table[t + 5],
+            body: table[t + 6], size: table[t + 7], skin: table[t + 8], drive: table[t + 9], level: table[t + 10]
+        }
+    }
+    frame_tune(mut e, 0.0)
+    0
+}
+
+/// One block: everything that happens in it, in order, and then how it sounds. 0 is well, 1 is that it came apart, less is that the
+/// block was not one.
+@export("os_render")
+pub fn render(mut e: Frame, events: [f64], mut left: [f32], mut right: [f32]) -> i32 {
+    if e.ready != 1 || events.len() % LANES != 0 || left.len() != right.len() { return -1 }
+    let total = left.len()
+    let done: u64 = 0
+    for i in 0..events.len() / LANES {
+        let o = i * LANES
+        let v = Event {
+            kind: std.f64.to_i32_sat(events[o]), id: std.f64.to_i32_sat(events[o + 1]), at: events[o + 2], note: events[o + 3],
+            u: events[o + 4], amount: events[o + 5], pan: events[o + 6], wear: events[o + 7], count: events[o + 8],
+            heavy: events[o + 9], after: events[o + 10], lp: events[o + 11], hold: events[o + 12], fall: events[o + 13],
+            tau: events[o + 14]
+        }
+        let at = clamp(v.at, done.to_f64(), total.to_f64()).to_u64()
+        if at > done {
+            frame_play(mut e, mut left, mut right, done, at)
+            done = at
+        }
+        frame_send(mut e, v)
+    }
+    frame_play(mut e, mut left, mut right, done, total)
+    e.fault.to_i32()
+}
+
+/// For the tools: 0 wires sounding, 1 songs, 2 tails stolen, 3 wires refused, 4 partials being worked out.
+@export("os_stat")
+pub fn stat(e: Frame, which: i32) -> f64 {
+    let wires: f64 = 0.0
+    let songs: f64 = 0.0
+    let partials: f64 = 0.0
+    for i in 0..WIRES {
+        if e.wire[i].active == 0 { continue }
+        wires += 1.0
+        partials += e.wire[i].main.size.to_f64()
+        if e.wire[i].parts != 0 { partials += (e.wire[i].left.size + e.wire[i].right.size).to_f64() }
+    }
+    for i in 0..SONGS {
+        if e.song[i].active == 0 { continue }
+        songs += 1.0
+        partials += e.song[i].main.size.to_f64()
+    }
+    match which {
+        0 => wires
+        1 => songs
+        2 => e.stolen.to_f64()
+        3 => e.refused.to_f64()
+        4 => partials
+        _ => -1.0
+    }
+}

@@ -1,0 +1,176 @@
+namespace strings
+
+// The hook drags an elastic patch across the wire. How far it slips each time depends on how it is holding just there, and the
+// traction that makes is filtered before it drives the partials.
+pub const GRAIN: u64 = 8192
+
+/// What depends only on the sample rate, the same for every hand.
+@repr(C)
+pub struct Skin {
+    dt: f64
+    follow: f64
+    fade: f64
+    skin: f64
+    body: f64
+    dc: f64
+    shoe_a: f64
+    shoe_b: f64
+    shoe_gain: f64
+    scale: f64
+}
+
+@repr(C)
+pub struct Hand {
+    seed: u32
+    held: u32
+    origin: f64
+    turns: f64
+    u: f64
+    draw: f64
+    to_u: f64
+    to_draw: f64
+    speed: f64
+    slide: f64
+    pull: f64
+    grip: f64
+    strain: f64
+    phase: f64
+    grain: f64
+    rub: f64
+    mean: f64
+    wood: f64
+    surface: f64
+    level: f64
+    shoe: f64
+    prev: f64
+    rough: f64
+}
+
+pub fn skin_init(mut k: Skin, sr: f64) {
+    k.dt = 1.0 / sr
+    k.follow = 1.0 - std.f64.exp(-68.0 / sr)
+    k.fade = 1.0 - std.f64.exp(-245.0 / sr)
+    k.skin = 1.0 - std.f64.exp(-TAU * 2350.0 / sr)
+    k.body = 1.0 - std.f64.exp(-TAU * 480.0 / sr)
+    k.dc = 1.0 - std.f64.exp(-TAU * 85.0 / sr)
+    // A small sprung metal shoe rides the winding. Short memory avoids a bell-like attack.
+    let r = std.f64.exp(-1150.0 / sr)
+    k.shoe_a = 2.0 * r * std.f64.cos(TAU * 1870.0 / sr)
+    k.shoe_b = -r * r
+    k.shoe_gain = (1.0 - r) * std.f64.sin(TAU * 1870.0 / sr)
+    k.scale = std.f64.sqrt(sr / 48000.0)
+}
+
+/// A roughness that is a place on the wire, not a moment: go back over it and the same tight and worn patches pass the other way.
+priv fn texture(grain: [f64], x: f64) -> f64 {
+    let n = std.f64.floor(x)
+    let t = x - n
+    let i = n.to_i64()
+    let a = grain[(i & 8191).to_u64()]
+    a + (grain[((i + 1) & 8191).to_u64()] - a) * t * t * (3.0 - 2.0 * t)
+}
+
+pub fn hand_reset(mut h: Hand, seed: u32, note: f64) {
+    h.seed = seed
+    h.held = 0
+    h.origin = (seed & 8191).to_f64()
+    h.turns = if note < 45.0 { 1580.0 + 20.0 * (45.0 - note) } else { 0.0 }
+    h.u = 0.0
+    h.draw = 0.0
+    h.to_u = 0.0
+    h.to_draw = 0.0
+    h.speed = 0.0
+    h.slide = 0.0
+    h.pull = 0.0
+    h.grip = 1.0
+    h.strain = 0.0
+    h.phase = 0.0
+    h.grain = 0.0
+    h.rub = 0.0
+    h.mean = 0.0
+    h.wood = 0.0
+    h.surface = 0.0
+    h.level = 0.0
+    h.shoe = 0.0
+    h.prev = 0.0
+    h.rough = 0.0
+}
+
+pub fn hand_move(mut h: Hand, u: f64, draw: f64) {
+    h.to_u = unit(u)
+    h.to_draw = unit(draw)
+    if h.held == 0 {
+        h.held = 1
+        h.slide = 0.0
+        h.pull = 0.0
+        h.u = h.to_u
+        h.draw = h.to_draw
+    }
+}
+
+/// One sample: what the hand drives the two spans with. What it is heard as directly is left in `surface`, and through the board in `wood`.
+@budget(max_heap_allocs: 0)
+pub fn hand_step(mut h: Hand, k: Skin, grain: [f64], velocity: f64) -> f64 {
+    h.level += k.fade * ((if h.held != 0 { 1.0 } else { 0.0 }) - h.level)
+    if h.held == 0 && h.level < 0.00001 {
+        h.level = 0.0
+        h.wood = 0.0
+        h.surface = 0.0
+        h.speed = 0.0
+        return 0.0
+    }
+    // A second compliant stage keeps the 60 Hz staircase of the game's ticks off the winding.
+    h.slide += k.follow * ((h.to_u - h.u) * k.follow - h.slide)
+    h.pull += k.follow * ((h.to_draw - h.draw) * k.follow - h.pull)
+    let du = h.slide
+    let dd = h.pull
+    h.u += du
+    h.draw += dd
+    let speed = std.f64.min(3.0, (du.abs() + 0.7 * dd.abs()) / k.dt)
+    h.speed += k.follow * (speed - h.speed)
+    let load = h.draw * h.draw
+    let pressure = (0.38 + 0.62 * h.draw) * h.level
+    let motion = h.speed / (0.32 + h.speed)
+    // Slow creep under a steady strain keeps the bridge settling.
+    let track = h.u + 0.055 * load
+    let wear = texture(grain, h.origin + 370.0 * track)
+    let drive = pressure * (motion * (1.0 + 0.36 * wear) + 0.085 * load)
+    // It slips by how fast the wire is going under the hook, not by how fast the hook is.
+    let travel = std.f64.max(0.0, speed - motion * clamp(velocity * 2.1, -0.16, 0.16))
+    h.strain += k.dt * (1360.0 * travel + 37.0 * load)
+    h.seed = churn(h.seed)
+    let noise = swing(h.seed)
+    let slip = 0.0
+    if h.strain >= h.grip {
+        slip = h.strain * (1.0 + noise * 0.28)
+        h.strain *= 0.12
+        h.grip = (1.0 + 0.54 * noise) * (1.0 + 0.22 * load)
+    }
+    // Along a wound string it crosses copper turns. The patch gives, and rounds the ridges.
+    h.grain += k.skin * (noise * k.scale - h.grain)
+    let ridge = 0.0
+    if h.turns > 0.0 {
+        // Some of the wrap also rolls over the curved hook during a straight pull.
+        let roll = du + 0.11 * dd * h.draw
+        h.phase += clamp(roll * h.turns, -0.18, 0.18) * (1.0 + 0.35 * h.grain)
+        h.phase -= std.f64.floor(h.phase)
+        ridge = std.f64.sin(TAU * h.phase) * std.f64.min(1.0, roll.abs() / k.dt * 12.0)
+    }
+    h.rub += k.body * (h.strain + h.grain - h.rub)
+    h.mean += k.dc * (h.rub - h.mean)
+    let traction = h.rub - h.mean
+    h.rough += k.body * (h.grain - h.rough)
+    let high = h.grain - h.rough
+    let distance = (du + dd * 0.11 * h.draw).abs()
+    // Going very fast, the finest of it would fold back into what can be heard.
+    let detail = texture(grain, h.origin + 31200.0 * track) * std.f64.min(1.0, distance / k.dt * 85.0) *
+        unit((0.6 - 31200.0 * distance) / 0.3)
+    let scrape = h.grain + 0.5 * detail
+    let ring = k.shoe_a * h.shoe + k.shoe_b * h.prev +
+        k.shoe_gain * (slip * k.dt * 48000.0 + 0.46 * high + 0.45 * detail)
+    h.prev = h.shoe
+    h.shoe = ring
+    h.surface = drive * (0.055 * scrape + 0.016 * high + 0.95 * ring + 0.051 * ridge)
+    h.wood = drive * (0.049 + 0.028 * load) * traction
+    k.dt * 48000.0 * (0.075 * h.wood + 0.011 * h.surface)
+}

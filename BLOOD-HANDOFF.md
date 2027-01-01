@@ -2,7 +2,7 @@
 
 **First deliverable** — Play the same slow draw, catch, throw and cut through the current physical wire engine and a Blood/Wasm implementation in the game. Keep the expressive wire response and improve headroom for dense encounters. Continue through the queue after this first playable result.
 
-Read [the live wire architecture](src/audio/physical/README.md), [listening studies](audio/README.md), [integration](docs/strings/integration.md) and [existing verification](docs/strings/verification.md). The older study II handoff predates production integration. The game already computes damping, winding, contact, split spans, plate response and sympathetic wires. Treat these as the baseline. Coordinate reusable findings with [MIDImancy](https://github.com/TmTvrn/MIDImancy/blob/main/BLOOD-HANDOFF.md).
+Read [the live wire architecture](src/audio/physical/README.md), [listening studies](audio/README.md), and [how the strings were checked](docs/strings/README.md). The older study II handoff predates production integration. The game already computes damping, winding, contact, split spans, plate response and sympathetic wires. Treat these as the baseline. Coordinate reusable findings with [MIDImancy](https://github.com/TmTvrn/MIDImancy/blob/main/BLOOD-HANDOFF.md).
 
 ## Implementation queue
 

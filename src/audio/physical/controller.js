@@ -12,8 +12,9 @@ export const GRIT = 0.18; // how much of it goes through the overtones for small
 const SUNG = 1.25; // a sung note against a recording of the same
 const NEVER = -9;
 
-/** 'classic' is the engine it replaces. 'first' is the study it grew out of, only for listening tests, and only from the address bar. */
-const WAYS = { live: { first: false }, first: { first: true } };
+/** 'live' is worked out in Blood (../blood), and in JavaScript where that can't be had. 'classic' is the engine both replace. From the address
+    bar only, for listening tests: 'js' is never Blood, and 'first' is the study it all grew out of. */
+const WAYS = { live: { blood: true }, js: {}, first: { first: true } };
 
 /** Every wire up is straight and out of your hands, so there is no motion the new voice would have to take over halfway. */
 const settled = W => W.strings.every(s => s.mode === 'set' || s.mode === 'gone');
@@ -50,7 +51,7 @@ export class Wires {
     const out = mixer.level(LEVEL, mixer.lanes.wire.in);
     const send = mixer.level(GRIT, mixer.grit);
     out.connect(send);
-    const route = { node: null, out, send, way, quality, ready: false, failed: false };
+    const route = { node: null, out, send, way, quality, blood: false, ready: false, failed: false };
     route.node = await connectStrings(ctx, out, {
       ...WAYS[way],
       quality,
@@ -82,10 +83,13 @@ export class Wires {
     this.active = false;
     this.route = null;
     this.unplug(route);
+    // It was Blood that broke, and the same wires can be had without it.
+    if (route.blood && this.audio.live) this.start({ way: 'js', quality: route.quality });
   }
   /** What the audio thread has to say for itself. */
   told(route, word) {
     if (word === 'ended') this.unplug(route);
+    if (word === 'blood') route.blood = true;
     if (route !== this.route) return;
     if (word === 'ready') route.ready = true;
     // More than this machine can do: once more with half the partials, and if that is too many, not at all.

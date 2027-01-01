@@ -1,0 +1,401 @@
+namespace strings
+
+// The game's wire, as src/audio/physical/wire.js has it under REFINED. The full wire keeps its motion while it is touched. Two
+// smaller banks carry the friction either side of the hand, then decay into the release; a cut uses them for the two ends flying back.
+pub const PRESTRAIN: f64 = 0.004
+pub const STRETCH: f64 = 0.00165
+pub const PICKUP: f64 = 0.155
+priv const FRICTION: f64 = 0.8
+priv const STRIKE: f64 = 1.8
+priv const FLICK: f64 = 0.12
+priv const HAND: f64 = 20.0
+priv const SLIDE: f64 = 0.006
+priv const PULL: f64 = 0.03
+priv const RECENT: f64 = 0.4
+priv const FRAY_GAP: f64 = 0.022
+priv const LOOSE: f64 = 4.0
+priv const HUSHED: f64 = 26.0
+pub const ROUGH: u64 = 16384
+
+/// What depends only on the sample rate.
+@repr(C)
+pub struct Rate {
+    sr: f64
+    crisp: f64
+    edge: f64
+    strand_a: f64
+    strand_b: f64
+    low: u32
+    pad: u32
+}
+
+@repr(C)
+pub struct Wire {
+    id: i32
+    active: u32
+    held: u32
+    broken: u32
+    retired: u32
+    parts: u32
+    changed: u32
+    cursor: u32
+    rebound: i32
+    pad: u32
+    note: f64
+    f: f64
+    stiff: f64
+    flux: f64
+    wide: f64
+    ratio: f64
+    pan: f64
+    u: f64
+    draw: f64
+    stress: f64
+    initial: f64
+    wood: f64
+    along: f64
+    age: f64
+    damp: f64
+    noise: f64
+    noise_decay: f64
+    lp: f64
+    last: f64
+    offset: f64
+    slide: f64
+    pull: f64
+    split_at: f64
+    at_break: f64
+    buzz: f64
+    fray: f64
+    gap: f64
+    strand: f64
+    strand_was: f64
+    reach: f64
+    hand: Hand
+    axial: Axial
+    main: Modes
+    left: Modes
+    right: Modes
+}
+
+pub fn rate_init(mut k: Rate, sr: f64, low: bool) {
+    k.sr = sr
+    k.low = if low { 1 } else { 0 }
+    k.crisp = std.f64.exp(-1.0 / (0.004 * sr))
+    k.edge = std.f64.exp(-1.0 / (0.0014 * sr))
+    let r = std.f64.exp(-1300.0 / sr)
+    k.strand_a = 2.0 * r * std.f64.cos(TAU * 3150.0 / sr)
+    k.strand_b = -r * r
+}
+
+pub fn wire_init(mut w: Wire, low: bool) {
+    w.active = 0
+    w.id = 0
+    w.main.limit = if low { 22 } else { 54 }
+    w.main.copies = if low { 2 } else { 3 }
+    w.left.limit = if low { 6 } else { 14 }
+    w.left.copies = 1
+    w.right.limit = w.left.limit
+    w.right.copies = 1
+}
+
+/// A place along a wire, never quite at the end of it.
+priv fn position(u: f64) -> f64 { if std.f64.is_nan(u) { 0.5 } else { clamp(u, 0.025, 0.975) } }
+
+@overflow(wrap)
+pub fn wire_start(mut w: Wire, k: Rate, id: i32, note: f64, seed: u32, pan: f64, tone: Tone) {
+    w.id = id
+    w.note = note
+    w.f = hz(note)
+    w.stiff = stiffness(note) * tone.bend
+    modes_tune(mut w.main, k.sr, note, w.f, w.stiff, false, tone)
+    w.cursor = seed & 16383
+    w.pan = clamp(pan, -0.68, 0.68)
+    w.active = 1
+    w.changed = 0
+    w.held = 0
+    w.broken = 0
+    w.retired = 0
+    w.parts = 0
+    w.damp = LOOSE
+    w.age = 0.0
+    w.draw = 0.0
+    w.stress = 0.0
+    w.initial = 1e-9
+    w.wood = 0.0
+    w.along = 0.0
+    axial_tune(mut w.axial, k.sr, k.low != 0, w.f, w.stiff, note < 45.0)
+    hand_reset(mut w.hand, seed, note)
+    w.noise = 0.0
+    w.lp = 0.0
+    w.last = 0.0
+    w.flux = 0.0
+    w.wide = 0.0
+    w.offset = 0.0
+    w.u = 0.5
+    w.split_at = 0.5
+    w.at_break = 1.0
+    w.ratio = 1.0
+    w.rebound = 0
+    w.slide = 0.0
+    w.pull = 0.0
+    w.noise_decay = k.crisp
+    w.strand = 0.0
+    w.strand_was = 0.0
+    w.reach = 0.0
+    w.gap = FRAY_GAP
+    w.buzz = tone.buzz
+    w.fray = tone.buzz
+}
+
+/// wear: 0 fresh, 1 gone. Hit once too often, a strand stands out of it and rattles in a wide swing.
+pub fn wire_tire(mut w: Wire, wear: f64) { w.fray = std.f64.max(w.buzz, smooth((wear - 0.3) / 0.38)) }
+
+@overflow(wrap)
+priv fn roll(mut w: Wire, rough: [f64], lo: f64, hi: f64) -> f64 {
+    w.cursor = (w.cursor + 1) & 16383
+    lo + (hi - lo) * rough[w.cursor.to_u64()]
+}
+
+// Whatever is changed at a stroke, what is heard goes on from where it was.
+priv fn join(mut w: Wire) {
+    w.offset = w.last
+    w.changed = 1
+}
+
+pub fn wire_hit(mut w: Wire, r: Rate, u: f64, amount: f64, brush: bool) {
+    if w.broken != 0 || w.retired != 0 { return }
+    let k = unit(amount)
+    let at = position(u)
+    join(mut w)
+    w.noise_decay = r.crisp
+    modes_excite(mut w.main, at, (if brush { 0.21 } else { 0.082 * STRIKE }) * k, brush, if brush { 0.083 } else { 0.016 }, k)
+    w.noise += k * (if brush { 0.035 } else { 0.18 })
+    if !brush { axial_strike(mut w.axial, at, 0.078 * k * k) }
+}
+
+pub fn wire_strum(mut w: Wire, r: Rate, u: f64, amount: f64) {
+    if w.held == 0 { wire_hit(mut w, r, u, amount, true) }
+}
+
+priv fn split(mut w: Wire, r: Rate, u: f64, free: bool) {
+    w.parts = 1
+    w.split_at = u
+    // The two short spans are plain steel whatever the wire is: what is heard of them is mostly the hook.
+    let tone = plain()
+    let scale = if free { 0.5 } else { 1.0 }
+    modes_tune(mut w.left, r.sr, w.note, w.f * scale / u, w.stiff * square(scale / u), free, tone)
+    modes_tune(mut w.right, r.sr, w.note, w.f * scale / (1.0 - u), w.stiff * square(scale / (1.0 - u)), free, tone)
+}
+
+pub fn wire_hold(mut w: Wire, r: Rate, at: f64, drawn: f64) {
+    if w.broken != 0 || w.retired != 0 { return }
+    let u = position(at)
+    let draw = unit(drawn)
+    if w.held == 0 {
+        join(mut w)
+        split(mut w, r, u, false)
+        w.held = 1
+        w.slide = 0.0
+        w.pull = 0.0
+        w.u = u
+        w.draw = draw
+        // The pads briefly brush both new spans, more strongly if the wire was already moving.
+        let seat = 0.017 + 0.033 * std.f64.min(1.0, std.f64.sqrt(w.main.energy))
+        modes_excite(mut w.left, 0.84, seat, false, 0.19, 0.13)
+        modes_excite(mut w.right, 0.86, seat, false, 0.19, 0.13)
+    }
+    hand_move(mut w.hand, u, draw)
+    w.slide += RECENT * (unit((u - w.u).abs() / SLIDE) - w.slide)
+    w.pull += RECENT * (unit((draw - w.draw).abs() / PULL) - w.pull)
+    w.draw = draw
+    w.u = u
+    modes_touch(mut w.main, u, HAND) // a soft hand: a ring that is stopped dead sounds like a fault
+}
+
+pub fn wire_catch(mut w: Wire, r: Rate, u: f64, count: f64, heavy: bool) {
+    wire_hit(mut w, r, u, if heavy { 0.76 } else { 0.36 }, false)
+    let mass = (if heavy { 0.5 } else { 0.055 }) * clamp(count, 1.0, 12.0)
+    modes_load(mut w.main, position(u), mass)
+    if w.held != 0 {
+        let near = u < w.u
+        let at = position(if near { u / w.u } else { (1.0 - u) / (1.0 - w.u) })
+        let blow = if heavy { 0.17 } else { 0.08 }
+        if near {
+            modes_load(mut w.left, at, mass)
+            modes_excite(mut w.left, at, blow, false, 0.09, 0.2)
+        } else {
+            modes_load(mut w.right, at, mass)
+            modes_excite(mut w.right, at, blow, false, 0.09, 0.2)
+        }
+    }
+}
+
+pub fn wire_loose(mut w: Wire, r: Rate, u: f64, power: f64) {
+    if w.broken != 0 || w.retired != 0 { return }
+    let p = unit(power)
+    join(mut w)
+    w.held = 0
+    w.hand.held = 0
+    w.draw = 0.0
+    modes_free(mut w.main)
+    w.u = position(u)
+    // For the same strain it moves less near the bridge.
+    let depth = (0.135 + 0.865 * std.f64.pow(p, 0.78)) * std.f64.sqrt(4.0 * w.u * (1.0 - w.u))
+    let soft = square(1.0 - p)
+    // A hand still going back as it opens leaves a sharper corner. One still sliding along drags the wire off its fingers. How hard
+    // it was pulled, and so how loud it is, is the same either way.
+    let smear = (1.0 - 0.3 * w.pull) * (1.0 + 0.45 * w.slide)
+    let drag = 1.0 + 0.25 * w.pull + 0.6 * w.slide
+    let corner = (0.021 + 0.039 * soft) * smear
+    w.noise_decay = std.f64.pow(r.crisp, 1.0 / (1.0 + 1.6 * w.slide))
+    w.slide = 0.0
+    w.pull = 0.0
+    modes_excite(mut w.main, w.u, depth, true, corner, 1.0)
+    // The harder it was drawn the faster the hook gets out of its way: a flick on top of the pull, and that is where the steel is.
+    modes_excite(mut w.main, w.u, FLICK * p * p, false, corner, 1.0)
+    w.stress = 0.031 * p * p
+    w.initial = std.f64.max(w.main.energy, 1e-9)
+    w.noise += (0.042 + 0.15 * p) * drag
+    axial_strike(mut w.axial, w.u, 0.32 * p * p)
+}
+
+pub fn wire_cut(mut w: Wire, r: Rate, u: f64) {
+    if w.broken != 0 || w.retired != 0 { return }
+    join(mut w)
+    w.broken = 1
+    w.held = 0
+    w.age = 0.0
+    w.u = position(u)
+    let at = w.u
+    split(mut w, r, at, true)
+    w.at_break = std.f64.max(w.ratio, 1.0 + STRETCH / PRESTRAIN * square(w.draw))
+    let snap = 0.35 * std.f64.sqrt(w.at_break) + 0.09 * std.f64.min(w.main.energy, 2.0)
+    // Each free tip is at phase nπ/2 for the odd partials it keeps. Both pull on the plate.
+    modes_excite(mut w.left, 0.5, snap * std.f64.sqrt(w.u), false, 0.031, 1.0)
+    modes_excite(mut w.right, 0.5, snap * std.f64.sqrt(1.0 - w.u), false, 0.031, 1.0)
+    w.noise += 1.8
+    w.noise_decay = r.crisp
+    w.hand.held = 0
+    axial_strike(mut w.axial, w.u, 0.6 * std.f64.sqrt(w.at_break))
+    w.rebound = std.f64.round(r.sr * 0.024).to_i32()
+}
+
+pub fn wire_retire(mut w: Wire) {
+    w.hand.held = 0
+    w.retired = 1
+    w.held = 0
+    w.age = 0.0
+}
+
+/// Nobody's any more, and on its way out.
+pub fn wire_leave(mut w: Wire) {
+    w.id = 0
+    w.damp = HUSHED
+    if w.retired == 0 { wire_retire(mut w) }
+}
+
+pub fn wire_prepare(mut w: Wire, r: Rate, dt: f64) {
+    axial_quiet(mut w.axial)
+    let swing = if w.stress > 0.0 { w.stress * std.f64.min(1.0, w.main.energy / w.initial) } else { 0.0 }
+    w.ratio = 1.0 + STRETCH / PRESTRAIN * (if w.held != 0 { square(w.draw) } else { swing })
+    w.stress = if w.stress > 1e-12 { w.stress * std.f64.exp(-dt / 0.088) } else { 0.0 }
+    let broken = w.broken != 0
+    let loss = if broken { 210.0 } else if w.retired != 0 { w.damp } else { 0.4 * w.fray }
+    modes_prepare(mut w.main, r.sr, w.ratio, loss, !broken && w.retired == 0, 1.0)
+    w.flux = w.main.flux
+    if w.parts != 0 {
+        if broken {
+            // Tension goes first in the shorter piece.
+            let a = w.at_break * std.f64.exp(-w.age / (0.055 + 0.135 * w.u)) * (1.0 + 0.045 * std.f64.sin(195.0 * w.age))
+            let b = w.at_break * std.f64.exp(-w.age / (0.055 + 0.135 * (1.0 - w.u))) * (1.0 - 0.058 * std.f64.sin(143.0 * w.age))
+            modes_prepare(mut w.left, r.sr, a, 3.0 + 1.65 / w.u, false, 1.0)
+            modes_prepare(mut w.right, r.sr, b, 3.0 + 1.65 / (1.0 - w.u), false, 1.0)
+        } else {
+            let held = w.held != 0
+            let hush = if held { 13.0 } else { 45.0 }
+            modes_prepare(mut w.left, r.sr, w.ratio, hush, held, w.split_at / w.u)
+            modes_prepare(mut w.right, r.sr, w.ratio, hush, held, (1.0 - w.split_at) / (1.0 - w.u))
+            if held { w.flux += w.left.flux + w.right.flux }
+        }
+        if w.held == 0 && w.left.alive == 0 && w.right.alive == 0 { w.parts = 0 }
+    }
+    w.age += dt
+    if (w.retired != 0 || broken) && w.parts == 0 && w.main.alive == 0 && w.age > 0.5 { w.active = 0 }
+}
+
+priv fn bounce(mut w: Wire, r: Rate, before: f64, size: u32, q: f64, v: f64) -> f64 {
+    // An end flying back can brush the plate as it passes through the gap. Only the longer part reaches it, and loses a little each time.
+    if w.rebound > 0 {
+        w.rebound -= 1
+        return v
+    }
+    if size == 0 || !(before > 0.0 && q <= 0.0 && v < -0.029) { return v }
+    let impulse = -v
+    w.wood += impulse * 0.5
+    w.noise += 1.7 * impulse
+    axial_strike(mut w.axial, w.u, 0.65 * impulse)
+    w.rebound = std.f64.round(r.sr * (0.014 + w.age * 0.16)).to_i32()
+    v * 0.82
+}
+
+@budget(max_heap_allocs: 0)
+pub fn wire_step(mut w: Wire, r: Rate, k: Skin, rough: [f64], grain: [f64], bridge: f64) -> f64 {
+    let coupled = w.broken == 0 && w.retired == 0
+    let held = w.held != 0
+    let y = modes_step(mut w.main, if coupled { bridge } else { 0.0 }, 0.0)
+    w.flux = if coupled { w.main.flux } else { 0.0 }
+    let slip = if held { modes_grip_speed(w.left) + modes_grip_speed(w.right) } else { 0.0 }
+    let force = hand_step(mut w.hand, k, grain, slip) * FRICTION
+    w.wood = w.hand.wood * FRICTION
+    if held {
+        y += modes_step(mut w.left, bridge, force) + modes_step(mut w.right, bridge, 0.87 * force)
+        w.flux += w.left.flux + w.right.flux
+    } else if w.parts != 0 {
+        let long_left = w.u >= 0.5
+        let before = if long_left { w.left.q[0] } else { w.right.q[0] }
+        if w.left.alive != 0 { y += modes_step(mut w.left, 0.0, 0.0) }
+        if w.right.alive != 0 { y += modes_step(mut w.right, 0.0, 0.0) }
+        if w.broken != 0 && w.age < 0.4 {
+            if long_left {
+                let v = bounce(mut w, r, before, w.left.size, w.left.q[0], w.left.v[0])
+                w.left.v[0] = v
+            } else {
+                let v = bounce(mut w, r, before, w.right.size, w.right.q[0], w.right.v[0])
+                w.right.v[0] = v
+            }
+        }
+    }
+    w.along = axial_step(mut w.axial, w.main.q)
+    y += w.along + w.hand.surface * FRICTION
+    if w.fray > 0.0 { y += rattle(mut w, r, rough) }
+    if w.noise > 1e-9 {
+        let n = roll(mut w, rough, -1.0, 1.0)
+        w.lp += (n - w.lp) * 0.18
+        y += (n - w.lp) * w.noise
+        w.noise *= w.noise_decay
+    }
+    if w.changed != 0 {
+        w.offset -= y
+        w.changed = 0
+    }
+    w.last = y + w.offset
+    w.offset = if w.offset.abs() > 1e-12 { w.offset * r.edge } else { 0.0 }
+    w.wide = w.main.wide * PICKUP
+    w.last * PICKUP
+}
+
+priv fn rattle(mut w: Wire, r: Rate, rough: [f64]) -> f64 {
+    let was = w.reach
+    w.reach = w.main.q[0] + 0.5 * w.main.q[1] + 0.33 * w.main.q[2]
+    let slap = 0.0
+    if was < w.gap && w.reach >= w.gap && w.broken == 0 {
+        // How fast the wire comes at it, and never quite the same place twice.
+        slap = 3.6 * w.fray * std.f64.min(0.25, std.f64.sqrt(w.main.energy)) * roll(mut w, rough, 0.5, 1.0)
+        w.gap = FRAY_GAP * roll(mut w, rough, 0.7, 1.5)
+    }
+    let x = r.strand_a * w.strand + r.strand_b * w.strand_was + slap
+    w.strand_was = w.strand
+    w.strand = x
+    x - w.strand_was
+}

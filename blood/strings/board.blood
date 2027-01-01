@@ -1,0 +1,118 @@
+namespace strings
+
+// The plate all of it drives, stiffer along the grain than across it. Each pair counts half waves one way and the other; the
+// upper ones, which crowd together, are thinned out.
+priv const PLATE: [f64; 40] = [
+    1.0, 1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 3.0, 2.0, 3.0, 3.0, 1.0, 2.0, 5.0, 4.0, 2.0, 2.0, 2.0, 1.0, 4.0,
+    3.0, 3.0, 3.0, 5.0, 1.0, 7.0, 5.0, 2.0, 4.0, 7.0, 6.0, 3.0, 6.0, 6.0, 7.0, 6.0, 8.0, 7.0, 9.0, 8.0
+]
+
+@repr(C)
+pub struct Board {
+    count: u32
+    remaining: u32
+    tail: u32
+    low: u32
+    rim: f64
+    skin: f64
+    bass: f64
+    surface: f64
+    prev: f64
+    prev2: f64
+    left: f64
+    right: f64
+    a: [f64; 20]
+    b: [f64; 20]
+    gain: [f64; 20]
+    side: [f64; 20]
+    y1: [f64; 20]
+    y2: [f64; 20]
+}
+
+pub fn board_init(mut d: Board, sr: f64, low: bool) {
+    d.low = if low { 1 } else { 0 }
+    d.count = if low { 8 } else { 20 }
+    d.tail = std.f64.ceil(sr * 0.45).to_u32()
+    d.rim = 1.0 - std.f64.exp(-TAU * 62.0 / sr)
+    d.skin = 1.0 - std.f64.exp(-TAU * (if low { 2300.0 } else { 3100.0 }) / sr)
+}
+
+/// `size`: how much higher its notes are than a piano's. `skin`: how much sooner it is quiet.
+pub fn board_build(mut d: Board, sr: f64, size: f64, skin: f64) {
+    let low = d.low != 0
+    for i in 0..20 {
+        d.a[i] = 0.0
+        d.b[i] = 0.0
+        d.gain[i] = 0.0
+        d.side[i] = 0.0
+        if i >= d.count.to_u64() { continue }
+        let m = PLATE[2 * i]
+        let k = PLATE[2 * i + 1]
+        let x = 65.0 * m * m
+        let y = 29.0 * k * k
+        let f = size * std.f64.sqrt(x * x + 0.86 * x * y + y * y)
+        if f >= sr * 0.45 { continue }
+        // As loud at its peak whatever its width. They get wider going up: more is radiated, and above the ribs they run together.
+        let w = TAU * f / sr
+        let bandwidth = skin * (15.0 + f * (if low { 0.18 } else { 0.105 }))
+        let alpha = std.f64.sin(w) * bandwidth / (2.0 * f)
+        d.a[i] = 2.0 * std.f64.cos(w) / (1.0 + alpha)
+        d.b[i] = (alpha - 1.0) / (1.0 + alpha)
+        let bridge = 0.55 + 0.45 * (std.f64.sin(m * 1.23) * std.f64.sin(k * 1.71)).abs()
+        d.gain[i] = (if low { 0.88 } else { 0.74 }) * bridge * alpha / (1.0 + alpha)
+        d.side[i] = 0.46 * std.f64.sin(m * 2.4 + k * 1.6)
+    }
+    board_reset(mut d)
+}
+
+pub fn board_reset(mut d: Board) {
+    d.remaining = 0
+    for i in 0..20 {
+        d.y1[i] = 0.0
+        d.y2[i] = 0.0
+    }
+    d.bass = 0.0
+    d.surface = 0.0
+    d.prev = 0.0
+    d.prev2 = 0.0
+    d.left = 0.0
+    d.right = 0.0
+}
+
+@budget(max_heap_allocs: 0)
+pub fn board_step(mut d: Board, force: f64, wood: f64, pan: f64) {
+    let drive = force + 3.0 * wood
+    if drive != 0.0 { d.remaining = d.tail }
+    else {
+        if d.remaining == 0 { return }
+        d.remaining -= 1
+        if d.remaining == 0 {
+            board_reset(mut d)
+            return
+        }
+    }
+    d.bass += d.rim * (drive - d.bass)
+    d.surface += d.skin * (drive - d.bass - d.surface)
+    let delta = std.simd.f64x2.splat(d.surface - d.prev2)
+    d.prev2 = d.prev
+    d.prev = d.surface
+    // Near the strike it moves with the strike. Its own notes keep their own places when another wire takes over.
+    let near = 0.59 * d.surface
+    let mid = std.simd.f64x2.splat(0.0)
+    let side = mid
+    let i: u64 = 0
+    while i < 20 {
+        let y1 = std.simd.f64x2.load_slice(d.y1, i)
+        let v = std.simd.f64x2.load_slice(d.a, i) * y1 + std.simd.f64x2.load_slice(d.b, i) * std.simd.f64x2.load_slice(d.y2, i) +
+            std.simd.f64x2.load_slice(d.gain, i) * delta
+        std.simd.f64x2.store_slice(y1, mut d.y2, i)
+        std.simd.f64x2.store_slice(v, mut d.y1, i)
+        mid = mid + v
+        side = side + v * std.simd.f64x2.load_slice(d.side, i)
+        i += 2
+    }
+    let m = near + std.simd.f64x2.reduce_add(mid)
+    let s = 0.45 * pan * near + std.simd.f64x2.reduce_add(side)
+    d.left = m - s
+    d.right = m + s
+}
