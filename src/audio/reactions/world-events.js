@@ -37,7 +37,9 @@ export const WORLD_EVENTS = {
   },
   dash(a, { x, z, arrow }) {
     a.one('air', { vol: arrow ? 0.6 : 0.36, rate: (arrow ? 1 : 1.5) * a.vary(), x, z, rank: 2 });
-    a.one('zip', { vol: 0.1, rate: 1.7, hold: 0.08, x, z });
+    a.one('zip', { vol: arrow ? 0.3 : 0.1, rate: 1.7, hold: arrow ? 0.16 : 0.08, x, z });
+    // You are still going when a thrown string would have stopped.
+    if (arrow) a.one('air', { at: a.now + 0.11, vol: 0.5, rate: 1.6, x, z, rank: 2 });
   },
   step(a, { x, z }) {
     a.one('step', { vol: 0.11, rate: a.vary(0.12), x, z, rank: 0 });
@@ -83,7 +85,9 @@ export const WORLD_EVENTS = {
   phase(a, { enemy }) {
     const { x = 0, z = 0 } = a.enemies.get(enemy) || {};
     const at = a.now;
-    a.one('crack', { vol: 0.8, x, z, rank: 3 });
+    // In the lane for warnings, or it would be held down with everything it is meant to be heard over.
+    a.one('crack', { ...tell(x, z, 3), vol: 0.54 });
+    a.mixer.clear(3000, 0.3, 6, 2);
     a.one('gears', { at: at + 0.2, vol: 0.45, x, z, rank: 2 });
     a.one('scrape', { at: at + 0.3, vol: 0.34, lane: 'score' });
   },
@@ -138,8 +142,10 @@ export const WORLD_EVENTS = {
     for (let i = 0; i < many; i++)
       a.note('felt', above(62, i + 1), { at: a.now + 0.12 + i * 0.06, vol: 0.26, lp: 7000, hold: 0.4, x, z, rank: 2 });
   },
+  /** Swung round in the air: a swoop upwards. A bite of iron here was a gear being spat at you. */
   charmTurns(a, { x, z }) {
-    if (a.apart('charmTurns', 0.05)) a.one('biteIron', { vol: 0.4, rate: 1.5, x, z, rank: 2 });
+    if (a.apart('charmTurns', 0.05))
+      a.one('zip', { vol: 0.4, rate: 1.6, fall: -9, tau: 0.06, hold: 0.13, x, z, rank: 2 });
   },
   charmOver(a, { x, z }) {
     a.note('felt', above(62, 1), { vol: 0.2, lp: 2200, hold: 0.3, fall: 2, tau: 0.2, x, z });

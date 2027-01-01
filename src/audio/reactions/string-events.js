@@ -5,6 +5,7 @@
 import { nearestEdge } from '../../shared/arena.js';
 import { clamp } from '../../shared/math.js';
 import { SHOT_PLUCK } from '../../sim/tuning.js';
+import { run, tell } from '../figures.js';
 import { above, LOWEST, HIGHEST, TIGHTEN } from '../scale.js';
 
 const lane = 'wire';
@@ -14,6 +15,16 @@ const RETIRED = 0.25;
 const PASSING = 0.25;
 
 const byPitch = (a, b) => a - b;
+/** You are the arrow: the string you held was let go by dashing off it, in this same tick. */
+const flown = W => W.events.some(e => e.type === 'dash' && e.arrow);
+/** What shut a trap, read from what else happened in the tick it shut. Nothing says so outright. */
+function closedBy({ events, player }) {
+  const was = type => events.some(e => e.type === type);
+  if (was('dash')) return 'dash';
+  if (was('loose')) return 'throw';
+  if (was('bite')) return 'landing';
+  return player.mode === 'dash' ? 'dash' : 'landing';
+}
 
 /** The notes of a chord, spread for the ear: never fewer than four, the lowest a bass string, and `turns` inversions up. */
 export function voicing(notes, turns) {
@@ -51,8 +62,10 @@ export const STRING_EVENTS = {
       a.note('wire', a.deep(string), { vol: 0.34, lp: 900, hold: 0.3, fall: 2, tau: 0.08, x, z, lane, silent });
       a.apart('catch', 0);
     } else if (a.apart('catch', 0.03)) {
-      if (ammo === 'gear') a.one('biteIron', { vol: 0.28, hold: 0.06, x, z, lane });
-      if (ammo === 'bolt') a.one('zip', { vol: 0.22, rate: 2, hold: 0.07, x, z, lane });
+      // A gear's teeth go over the wire one after another, a bolt fizzes: long enough to be heard past the thup.
+      if (ammo === 'gear')
+        run(a, 'biteIron', 2, { gap: 0.05, vol: 0.36, fade: 0.7, rate: 0.8, hold: 0.05, x, z, lane });
+      if (ammo === 'bolt') a.one('zip', { vol: 0.3, rate: 2, hold: 0.14, x, z, lane });
       const up = Math.min(7, count - 1); // each one it holds stretches it a little tighter
       a.one('thup', { vol: 0.5, rate: 2 ** ((a.deep(string) + up - 41) / 12), x, z, lane, rank: 2 });
     }
@@ -61,22 +74,32 @@ export const STRING_EVENTS = {
   charged(a, { x, z }) {
     a.one('zip', { at: a.now + 0.24, vol: 0.26, rate: 1.5, hold: 0.13, x, z });
   },
+  /** Struck twice, and low: once is only a hook biting iron. It comes in the thick of things, so they make way for it. */
   shield(a, { x, z }) {
-    a.one('biteIron', { vol: 0.65, rate: 0.72, x, z, rank: 2 });
+    const warning = tell(x, z);
+    a.one('biteIron', { ...warning, vol: 0.32, rate: 0.5 });
+    a.one('biteIron', { ...warning, at: a.now + 0.085, vol: 0.245, rate: 0.75 });
+    a.mixer.clear(1500, 0.16, 8, 3);
   },
   claimed(a, { x, z }) {
     a.one('stamp', { at: a.now + 0.32, vol: 0.42, x, z, rank: 2 });
   },
   overdrive(a, { x, z }) {
     a.one('whip', { vol: 0.52, rate: 1.45, x, z, lane, rank: 2 });
+    // The throw lies over the whip. Three sparks run on after it has hit.
+    run(a, 'spang', 3, { after: 0.05, gap: 0.07, vol: 0.6, rate: 2, hold: 0.06, x, z, lane, rank: 2 });
   },
   ricochet(a, { x, z }) {
-    if (a.apart('ricochet', 0.055)) a.one('biteIron', { vol: 0.46, rate: 1.6, fall: 6, x, z, rank: 2 });
+    if (!a.apart('ricochet', 0.055)) return;
+    a.one('biteIron', { vol: 0.46, rate: 2.2, fall: 6, x, z, rank: 2 });
+    a.one('tick', { at: a.now + 0.045, vol: 0.4, rate: 1.8, x, z, rank: 2 }); // on, and into something else
   },
   discharge(a, { x, z }) {
-    if (a.apart('discharge', 0.08)) a.one('spang', { vol: 0.48, rate: 2, hold: 0.15, x, z, rank: 2 });
+    if (!a.apart('discharge', 0.08)) return;
+    a.one('spang', { vol: 0.48, rate: 2, hold: 0.05, x, z, rank: 2 });
+    run(a, 'tick', 4, { after: 0.05, gap: 0.05, vol: 0.3, fade: 0.85, rate: 2, x, z }); // it crackles as it goes
   },
-  loose(a, { string, x, z, power = 0.5, count = 0 }) {
+  loose(a, { string, x, z, power = 0.5, count = 0 }, W) {
     const n = a.pitch(string);
     const deep = a.deep(string);
     const p = clamp(power);
@@ -94,13 +117,19 @@ export const STRING_EVENTS = {
       a.note('wire', deep, { ...low, silent: live && !yours }),
       a.note('wire', yours ? n : n + 12, { ...high, silent: live && yours }),
     );
-    a.one('thump', { vol: 0.22 + p * 0.45, x, z, lane, rank: 2 });
-    if (p > 0.35) a.one('air', { vol: 0.3 * p, rate: 0.9 + p * 0.5, x, z, lane, rank: 0 });
-    if (count) a.one('lead', { vol: Math.min(0.5, 0.2 + count * 0.06), x, z, lane });
+    // The thump is the weight leaving. With nothing in the crook there is hardly any, only the wire cutting the air; and when what leaves is
+    // you, the dash brings its own air.
+    const arrow = flown(W);
+    const weight = arrow ? 0.35 : count ? 1 : 0.4;
+    a.one('thump', { vol: (0.22 + p * 0.45) * weight, x, z, lane, rank: 2 });
+    if (p > 0.35 && !arrow) a.one('air', { vol: (count ? 0.3 : 0.45) * p, rate: 0.9 + p * 0.5, x, z, lane, rank: 0 });
+    // The lead rattles out after the thump, which would otherwise cover it.
+    if (count) a.one('lead', { at: a.now + 0.045, vol: Math.min(0.5, 0.2 + count * 0.06), x, z, lane });
     a.mixer.dip(1 - 0.65 * p, 0.45);
     a.score.stir(p * (count ? 0.3 : 0.12));
   },
-  /** Batted off a standing string: short and bright. Off one laid at the last instant: it sings, with its harmonics above it. */
+  /** Batted off a standing string: short and bright. Off one laid at the last instant: it sings, with its harmonics
+      above it, far enough apart to be heard climbing. */
   twang(a, { string, x, z, speed = 8, parry }) {
     if (!a.apart(parry ? 'parry' : string, 0.045)) return;
     let n = a.pitch(string);
@@ -108,9 +137,9 @@ export const STRING_EVENTS = {
     if (parry) {
       const at = a.now;
       a.note('wire', n, { vol: 0.62, lp: 14000, hold: 0.5, fall: 1.2, tau: 0.03, x, z, lane, grit: 0.3, rank: 3 });
-      a.note('wire', n + 12, { at: at + 0.018, vol: 0.3, hold: 0.6, x: x - 4, z, lane, rank: 2 });
+      a.note('wire', n + 12, { at: at + 0.05, vol: 0.3, hold: 0.6, x: x - 4, z, lane, rank: 2 });
       a.note('wire', Math.min(HIGHEST, above(n, 3) + 12), {
-        at: at + 0.05,
+        at: at + 0.1,
         vol: 0.24,
         hold: 0.7,
         x: x + 4,
@@ -118,7 +147,7 @@ export const STRING_EVENTS = {
         lane,
         rank: 2,
       });
-      a.one('biteIron', { vol: 0.26, rate: 1.4, x, z, lane });
+      a.one('biteIron', { vol: 0.8, rate: 2.4, x, z, lane });
       a.mixer.dip(0.45, 0.4);
       a.score.echo(n);
       return;
@@ -154,12 +183,19 @@ export const STRING_EVENTS = {
     const old = W.strings.some(s => s.id === string && s.old);
     if (old) a.note('wire', a.pitch(string), { vol: 0.4, lp: 2200, hold: 2.5, lane, rank: 2 });
     a.forget(string);
-    if (a.apart('gone', 0.08)) a.one('whip', { at: a.now + (old ? 0.35 : 0), vol: 0.3, rate: a.vary(), lane, rank: 0 });
+    // Slack and low: at full height it was the hiss of a fork drawing back.
+    if (a.apart('gone', 0.08))
+      a.one('whip', { at: a.now + (old ? 0.35 : 0), vol: 0.24, rate: 0.75 * a.vary(), lane, rank: 0 });
   },
-  /** Shut. One rising note for each of them that is in it, while nothing moves, and then the chord. */
-  shut(a, { enemies, x, z, breath }) {
+  /** Shut. One rising note for each of them that is in it, while nothing moves, and then the chord. The first knock
+      says how it was done: a hook landing taps, a string thrown straight thuds, and you going out through the side is a lash. */
+  shut(a, { enemies, x, z, breath }, W) {
     const n = enemies.length;
-    a.one('knock', { vol: 0.3, rate: 1.3, x, z, lane });
+    const how = closedBy(W);
+    if (how === 'dash') a.one('whip', { vol: 0.45, rate: 1.3, x, z, lane });
+    else if (how === 'throw') a.one('knock', { vol: 0.48, rate: 0.75, x, z, lane });
+    else a.one('knock', { vol: 0.3, rate: 1.3, x, z, lane });
+    a.one('latch', { vol: 0.3, x, z, rank: 1 });
     for (let i = 0; i < n; i++) {
       const at = a.now + (n > 1 ? (i / (n - 1)) * (breath - 0.1) : 0.02);
       const vol = 0.24 + 0.05 * i;
@@ -169,7 +205,8 @@ export const STRING_EVENTS = {
     a.mixer.dip(0.35, breath + 0.1);
   },
   /** The reward: every string around the space, spoken as one rolled chord, low to high, with its own octave blooming above. A trap
-      closing is always given in full. Ringing it again with a dash is shorter and drier. Close on another's heels a chord is turned one
+      closing is always given in full, and the soundboard answers it. Ringing it again with a dash is shorter and drier, and runs the other
+      way, high to low. Close on another's heels a chord is turned one
       inversion higher: a run of them climbs instead of piling up. */
   chord(a, { notes = [], cause, enemies = [] }) {
     const quiet = a.since('chord');
@@ -178,12 +215,12 @@ export const STRING_EVENTS = {
     a.climb = quiet < 4 ? Math.min(4, a.climb + 1) : 0;
     const all = voicing(notes, a.climb);
     const vol = (0.58 + 0.22 * full) / Math.sqrt(all.length);
-    const hold = 0.5 + 1.3 * full;
+    const hold = full ? 1.8 : 0.35;
     const at = a.now;
     const voices = [];
     all.forEach((n, i) => {
       const x = (i / (all.length - 1) - 0.5) * 12;
-      const when = at + i * (0.018 + 0.016 * full);
+      const when = at + (full ? i * 0.034 : (all.length - 1 - i) * 0.018);
       voices.push(a.note('wire', n, { at: when, vol, lp: 7000, hold, x, lane, rank: 2 }));
       if (full > 0.5 || i === all.length - 1) {
         const bloom = { at: when + 0.05, vol: vol * 0.36, lp: 9000, hold: hold * 0.9, x: -x, lane };
@@ -203,6 +240,8 @@ export const STRING_EVENTS = {
       const high = Math.min(HIGHEST, above(all.at(-1), i));
       voices.push(a.note('felt', high, { at: when, vol: 0.2, lp: 5200, hold: 1.6, lane }));
     }
+    // The whole board, so it comes from the middle.
+    if (full && enemies.length) a.wires.bloom?.(all.slice(0, 2), { vol: 0.3, x: 0 });
     a.mixer.dip(0.65 - 0.25 * full, 0.4 + 0.7 * full);
     a.score.answer(all);
   },

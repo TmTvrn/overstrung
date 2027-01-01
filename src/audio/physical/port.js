@@ -83,7 +83,7 @@ const ROLLED = 0.034; // and how long after one another they feel it
 /** Snapshot only values the processor needs, onto the end of `out`. The caller owns the array and can reuse it after postMessage. */
 export function commands(W, out) {
   let snipped = false;
-  for (const e of W.events) snipped ||= e.type === 'snip' && e.string != null;
+  for (const e of W.events) snipped ||= e.type === 'snip' && e.string > 0; // 0: they shut on nothing
   for (const s of W.strings) {
     const pan = clamp((s.a[0] + s.b[0]) / 36, -0.6, 0.6);
     const span = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); // a long one and a short one are not drawn alike (blood/strings/wire.blood)

@@ -239,8 +239,10 @@ export const piano = {
       a.mixer.clear(3000, 0.35, 8, 2);
       a.score.stir(0.2);
     },
-    snip(a, { x, z }) {
-      a.one('snip', { ...tell(x, z), vol: 0.6, rate: a.vary(0.04) });
+    /** Through a wire it is short and bright. On nothing, two big blades knock together. */
+    snip(a, { string, x, z }) {
+      const [vol, rate] = string ? [0.6, 1.35] : [0.45, 0.8];
+      a.one('snip', { ...tell(x, z), vol, rate: rate * a.vary(0.04) });
       a.mixer.clear(2600, 0.2, 8, 2);
     },
     /** The wrong answer: lead sinking into stuffing. */
@@ -261,21 +263,26 @@ export const piano = {
     jam(a, { enemy, string }) {
       const { x = 0, z = 0 } = a.enemies.get(enemy) || {};
       a.one('clunk', { vol: 0.85, x, z, rank: 3 });
-      a.one('creak', { vol: 0.5, rate: 0.5, x, z });
-      const strained = { vol: 0.5, fall: -3, tau: 0.25, lp: 2500, hold: 0.9, x, z, lane: 'wire', rank: 3, grit: 0.5 };
+      a.one('creak', { vol: 0.3, rate: 0.5, x, z });
+      // The escapement goes on trying, a tooth at a time: nothing of yours sounds like that, and what it has caught on is a wire you hold.
+      run(a, 'tick', 4, { after: 0.09, gap: 0.075, vol: 0.3, fade: 0.9, rate: 0.7, up: -0.05, ...tell(x, z) });
+      const strained = { vol: 0.38, fall: -3, tau: 0.25, lp: 2500, hold: 0.9, x, z, lane: 'wire', rank: 3, grit: 0.5 };
       a.speak(string, a.note('wire', a.deep(string), strained));
       a.mixer.dip(0.4, 0.6);
     },
     open(a, { x, z }) {
       run(a, 'creak', 3, { gap: 0.035, vol: 0.3, rate: 1.9, up: 0.25, x, z });
-      a.one('slab', { at: a.now + 0.13, vol: 0.95, x, z, rank: 3 });
+      // In the lane for warnings, or it would be held down with everything it is meant to be heard over.
+      a.one('slab', { ...tell(x, z, 3), at: a.now + 0.13, vol: 0.62 });
       a.one('gears', { at: a.now + 0.16, vol: 0.55, x, z, rank: 2 });
+      a.mixer.clear(3000, 0.25, 6, 2);
       a.mixer.dip(0.5, 0.4);
       a.score.stir(0.5);
     },
     /** Timber. Going over, and not on purpose if it was a wire that did it. */
     topple(a, { x, z, oops }) {
       run(a, 'creak', 5, { gap: 0.06, vol: 0.55, swell: 0.06, rate: oops ? 1.7 : 1.1, up: -0.12, ...tell(x, z, 3) });
+      a.mixer.clear(500, 0.35, 8, 3); // creaking timber lies just where the wires do
       if (oops) a.one('spang', { vol: 0.4, rate: 0.8, x, z, rank: 2 });
     },
     slam(a, { x, z, feet }) {
@@ -367,7 +374,8 @@ export const piano = {
     // A spool unwinds, tines ring, the bell sounds lower before its broad fan.
     bobbin(a, { mode, x, z }, was) {
       if (mode !== 'aim' || was === 'aim') return;
-      a.one('zip', { ...tell(x, z), vol: 0.36, rate: 0.8, hold: 0.25 });
+      // In three tugs. One long whirr is your own reel running out.
+      run(a, 'zip', 3, { gap: 0.085, vol: 0.9, rate: 0.8, up: 0.12, hold: 0.035, ...tell(x, z) });
       a.mixer.clear(1500, 0.26, 8, 2);
     },
     fork(a, { mode, x, z }, was) {
