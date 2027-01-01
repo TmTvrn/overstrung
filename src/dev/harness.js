@@ -10,9 +10,9 @@ export function createHarness({ session, stage, ui, fit }) {
     get W() {
       return session.W;
     },
-    start({ seed, wave = 0, skill = 0.85, title = false, encore = false, instrument = 0, road = null }) {
+    start({ seed, wave = 0, skill = 0.85, title = false, encore = false, instrument = 0, road = null, etude = '' }) {
       if (title) session.quit();
-      else session.start({ seed, wave, encore, instrument, road });
+      else session.start({ seed, wave, encore, instrument, road, etude });
       bot = createBot({ skill, seed });
     },
     /** `given`: hands to use in place of the bot's. */

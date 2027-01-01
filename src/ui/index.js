@@ -385,7 +385,7 @@ export class UserInterface {
   /** A piece begins: its name, but only the first time. */
   begin(e, F) {
     this.recital.begin(e, F.etude);
-    if (!e.tries && !F.etude.heard) this.announce.piece(PIECES[e.id].name);
+    if (!e.tries && !F.etude.heard) this.announce.piece(PIECES[e.id].name, F);
   }
   /** ...and is over. */
   judged(won, E) {
