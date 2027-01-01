@@ -3,6 +3,7 @@
 // The second time, its key falls out and runs. It folds its arm away and waits; shut the key in, and it runs down with the front open.
 // The fourth time there is nothing left to keep time with, and it comes after you itself: loose.js.
 import { killEnemy, hurtPlayer, mend, lands } from '../../combat.js';
+import { FLOOR, depthInside } from '../../../shared/arena.js';
 import { clamp, hyp, lerp } from '../../../shared/math.js';
 import { segmentCrossing, nearestOnSegment } from '../../geometry.js';
 import { shoot } from '../../shoot.js';
@@ -13,6 +14,7 @@ import { LOOSE, lie, rock, shutLying, tearLoose } from './loose.js';
 import { spawnEnemy } from '../spawn.js';
 
 const HOME = { x: -0.8, z: -4.7, from: -11 }; // it slides out of the dark at the back
+const ASIDE = { step: 0.2, back: 2 }; // looking for a place to stand: units at a time, and how much dearer it is to come forward than to go aside
 const ENDS = [0.12, Math.PI - 0.12]; // where the rod rests, radians
 const REACH = 12;
 const SHARE = 16; // health a phase
@@ -30,6 +32,23 @@ const DROP = 1; // when the key falls out
 const SPIT = { every: 3.2, first: 3, count: 4 }; // lead, while the key is out: enough to throw back
 const DOWN = 0.9; // seconds from the key's last note to the front falling open
 
+/** Where it stands on this floor, [x, z]: home, if there are boards there, and else the nearest that has them under the whole of the case. An
+    encore brings it to floors with a wall jutting in just where it would be. */
+function stand(r) {
+  const room = r - 0.05; // the stop it was built for is exactly wide enough
+  if (depthInside(HOME.x, HOME.z) >= room) return [HOME.x, HOME.z];
+  let least = Infinity;
+  let best = [HOME.x, HOME.z];
+  for (let dz = 0; HOME.z + dz < 1; dz += ASIDE.step)
+    for (let x = -FLOOR.half; x <= FLOOR.half; x += ASIDE.step) {
+      const far = Math.abs(x - HOME.x) + dz * ASIDE.back;
+      if (far >= least || depthInside(x, HOME.z + dz) < room) continue;
+      least = far;
+      best = [x, HOME.z + dz];
+    }
+  return best;
+}
+
 export const metronome = {
   r: 2.3,
   hp: SHARE * PHASES,
@@ -40,10 +59,12 @@ export const metronome = {
   alone: f => f.mode !== 'open' && !(f.mode === 'sweep' && f.resting && f.rest < 0.2),
   init(W, f) {
     const phase = W.encore ? 2 : 1; // you have met; it does not start from the beginning
+    const [x, z] = stand(f.r);
     Object.assign(f, {
       mode: 'enter',
-      x: HOME.x,
+      x,
       z: HOME.from,
+      home: z, // how far out it comes
       keep: true,
       phase,
       hp: SHARE * (PHASES + 1 - phase),
@@ -53,7 +74,7 @@ export const metronome = {
       door: 0, // 0..1 open
       droop: 0, // 0..1 as it dies
       bob: 0.25, // where the weight is along the rod
-      reach: REACH,
+      reach: REACH + Math.abs(x - HOME.x), // standing aside, it still gets to the far corner
       arm: ENDS[0],
       armV: 0,
       // keeping time
@@ -126,7 +147,7 @@ function standAside(p, f) {
 }
 
 function enter(W, f) {
-  f.z = lerp(HOME.from, HOME.z, 1 - (1 - clamp(f.modeT / 1.8, 0, 1)) ** 3);
+  f.z = lerp(HOME.from, f.home, 1 - (1 - clamp(f.modeT / 1.8, 0, 1)) ** 3);
   const v = clamp((f.modeT - 1.8) / 0.9, 0, 1);
   f.lift = 1 - v * v * (3 - 2 * v);
   f.bob = lerp(0.8, 0.25, f.lift);

@@ -1,6 +1,4 @@
 /** An étude, from this side of the glass: which piece it is, how many goes you have had at it, and what a press means while it is on. */
-import { FINISHES } from '../shared/finishes.js';
-
 const OFFERED = 3; // goes at one before the composer is offered
 const READY = { again: 0, pick: 0.3, any: 0.9 }; // seconds after losing one before a press is taken for another go, by how much it was meant
 
@@ -51,7 +49,7 @@ export class Recital {
   /** Won: put your stars away, and say what there is to print about it. */
   report(E) {
     const { records } = this.ui;
-    const had = records.stars;
+    const had = records.finishes;
     const before = records.etude(E.id);
     records.star(E.id, E.stars);
     return {
@@ -60,7 +58,7 @@ export class Recital {
       id: E.id,
       stars: E.stars,
       before,
-      fresh: FINISHES.find(one => one.stars > had && one.stars <= records.stars)?.id || '',
+      fresh: records.finishes.find(one => !had.includes(one))?.id || '',
     };
   }
 }

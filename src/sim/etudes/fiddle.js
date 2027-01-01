@@ -5,7 +5,14 @@ const PLENTY = 99; // it is only here to be made a fool of
 /** It doesn't melt while you are thinking. */
 function keepCold(W) {
   for (const q of W.shots) if (q.ammo === 'ice' && q.lies) q.age = Math.min(q.age, 1);
+  // Nor do they: there may be two wires to lay before the door is shut, and the second has to be got to.
+  for (const f of W.enemies)
+    if (f.icedAt === W.t) {
+      f.iced += LINGERS;
+      f.stun += LINGERS;
+    }
 }
+const LINGERS = 2.2; // seconds more than anywhere else
 
 export const fiddle = [
   {
@@ -16,17 +23,20 @@ export const fiddle = [
       { kind: 'icicle', x: -9, z: -3, wait: 0.6 },
       { kind: 'icicle', x: -3, z: 5, wait: 1.6 },
       { kind: 'icicle', x: -9.5, z: 4, wait: 2.6 },
+      { kind: 'icicle', x: -3, z: -1, wait: 0.8, at: 4.6 },
+      { kind: 'icicle', x: -9.5, z: 0, wait: 1.4, at: 5.4 },
+      { kind: 'icicle', x: -4, z: 5, wait: 2, at: 6.2 },
     ],
-    goal: ['snapped', 3],
+    goal: ['snapped', 6],
     well: { most: { hurts: 0 } },
-    best: { most: { wires: 1 } },
+    best: { most: { wires: 2 } }, // the third to land on one is the end of it
   },
   {
     id: 'freddo',
     floor: 'case',
     home: [-6, 2],
     cast: [
-      { kind: 'thimble', x: 0, z: -4.5, hp: PLENTY },
+      { kind: 'thimble', x: 0, z: -4.5, hp: PLENTY, dazed: 9 }, // one to learn it on, while the other does the shooting
       { kind: 'thimble', x: 1, z: 4.5, hp: PLENTY },
     ],
     lying: [
@@ -88,7 +98,7 @@ export const fiddle = [
       { kind: 'snowman', x: -1, z: -4, hp: PLENTY },
       { kind: 'snowman', x: -1, z: 4.5, hp: PLENTY },
     ],
-    goal: ['headless', 2],
+    goal: ['bareheaded', 2],
     well: { most: { hurts: 0 } },
     best: { least: { headed: 1 } },
   },

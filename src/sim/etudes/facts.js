@@ -70,7 +70,8 @@ const FACTS = {
   clapped: 0, // mittens, on a wire
   tipped: 0,
   headed: 0, // struck by somebody's head,
-  headless: 0, // and most at once without one
+  headless: 0, // how many are without one just now,
+  bareheaded: 0, // and times that has come to two
   spilled: 0,
   strokes: 0, // of twelve
 };
@@ -230,7 +231,8 @@ export function count(W, n) {
   n.homeless = Math.max(n.homeless, bare);
   let without = 0;
   for (const f of W.enemies) if (f.head === false && !f.dead) without++;
-  n.headless = Math.max(n.headless, without);
+  if (without > 1 && n.headless < 2) n.bareheaded++;
+  n.headless = without;
 }
 
 /** Over the Metronome's arm: it was coming, and now it is behind you, and you were off the floor in between. */

@@ -9,7 +9,12 @@ const NAMED = 2; // a wave
 const PIECE_NAMED = 1.2; // an étude: whoever you are up against is under it
 const PLAYED = 0.9; // a charm, or a part
 const TOLD = 1.3; // a round won, and 'Trapped', the first time in a game
-const CLEAR = 3; // units further up the floor, for an étude: what is wanted is written under it
+// An étude begins with you on the very spot, and what is wanted is written at the front of the floor. So its name goes in whichever of these rows
+// has nobody in it: units up the floor from where a wave's would be, the best first.
+const ROWS = [3, 5.6, 8.4];
+const WIDE = 0.5; // units to a letter, each way from the middle
+const TALL = 2.6; // how far up the floor a body hides what is behind it,
+const DEEP = 1; // and how far down
 
 export class Announcements {
   constructor(floor) {
@@ -26,8 +31,17 @@ export class Announcements {
     this.line.want = 1;
     this.left = seconds;
   }
-  piece(name) {
-    layOnFloor(this.line.element, FLOOR.title - CLEAR);
+  piece(name, { player, enemies }) {
+    const under = ({ x, z }, row) => Math.abs(x) < name.length * WIDE + 1 && row > z - TALL && row < z + DEEP;
+    let least = Infinity;
+    let best = 0;
+    for (const up of ROWS) {
+      const row = FLOOR.title - up;
+      let taken = under(player, row) ? 10 : 0;
+      for (const f of enemies) if (under(f, row)) taken++;
+      if (taken < least) [least, best] = [taken, row];
+    }
+    layOnFloor(this.line.element, best);
     this.say(name, PIECE_NAMED);
   }
   hush() {

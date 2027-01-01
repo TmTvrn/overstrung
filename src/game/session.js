@@ -80,7 +80,9 @@ export class Session {
   }
   /** As whoever wrote it would play it. */
   async hear(etude) {
+    const { W } = this;
     const { COMPOSER, Hands } = await import('./composer/index.js');
+    if (this.W !== W) return; // you didn't wait: you have gone somewhere else, or it has begun already
     this.play(etude, { hands: W => new Hands(W, COMPOSER[etude]) });
   }
   /** Back to the book, open at the piece you were on. */

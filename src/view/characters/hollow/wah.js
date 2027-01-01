@@ -6,11 +6,13 @@ import { RADIUS } from './wah-model.js';
 
 const GAPE = 0.62; // radians the treadle lifts, wide open
 const HIGH = 3.4;
+const KICKS = 1.15; // seconds from one go at getting out to the next: two kicks, one on each side
 const STREAKS = 130; // wisps a second in the draught
 
 /* What it reads past x, z, face, r, id, enter:
      swell  0..1    tipping back           rock   -1 open .. 1 toe down
      pull   -1..1   the wind: in above 0   leap   0..1 over the wire
+     meal   whoever is inside it, or ''
      mode           'walk', 'aim', 'waa', 'turn', 'wow', 'pant', 'choke', 'vault', 'reel' */
 export class Wah extends Character {
   constructor(rig, dice) {
@@ -19,10 +21,11 @@ export class Wah extends Character {
     this.squash = this.spring(190, 9);
     this.loll = this.spring(110, 7);
     this.cheek = this.spring(210, 10);
+    this.bulge = [this.spring(150, 9), this.spring(150, 9)];
   }
   begin(x, z, face) {
     super.begin(x, z, face);
-    this.owed = this.air = 0;
+    this.owed = this.air = this.kicked = this.since = 0;
   }
   landed() {
     super.landed();
@@ -36,6 +39,11 @@ export class Wah extends Character {
     } else if (e.type === 'hello') {
       this.loll.v += 9;
       this.squash.v += 5;
+    } else if (e.type === 'wahgulp') {
+      this.squash.v += 9;
+      this.cheek.v += 7;
+      this.since = 0;
+      this.kicked = 1; // it takes them a moment to understand
     } else if (e.type === 'wahchoke') {
       this.cheek.v += 9;
       this.squash.v += 6;
@@ -61,6 +69,8 @@ export class Wah extends Character {
       size = f.r / RADIUS;
     if (this.air > 0 && leap === 0) this.squash.v -= 9;
     this.air = leap;
+    const fed = f.meal ? 1 : 0;
+    if (fed) this.kicking(dt);
     const say = this.flourish(1.15); // its own name, once, with the lid going up and down
     this.jaw.to = say
       ? 0.95 * say
@@ -72,9 +82,11 @@ export class Wah extends Character {
             ? 0.4
             : silly
               ? 0.5
-              : 0.1 + 0.07 * Math.sin(this.age * 2.3);
+              : fed
+                ? 0.42 // they are holding it open to look out
+                : 0.1 + 0.07 * Math.sin(this.age * 2.3);
     this.squash.to = full ? 0.12 : 0;
-    this.cheek.to = full || choke ? 1 : 0;
+    this.cheek.to = full || choke ? 1 : 0.45 * fed;
     this.loll.to = tired || silly || say > 0.3 ? 1 : pull > 0 ? 0.4 : 0;
     this.stepSprings(dt);
     const pant = tired * 0.06 * Math.sin(this.age * 12),
@@ -98,6 +110,7 @@ export class Wah extends Character {
     jaw.set(0, 0, shiver);
     treadle.set(-GAPE * open, 0, 0.02 * waddle - shiver);
     gear.set(open * 2.4, 0, 0);
+    this.guest(fed, open, rock);
     tongue.scale.set(1, 1, 0.55 + 0.75 * Math.max(0, this.loll.x));
     tongue.set(
       0.1 - 0.12 * open,
@@ -119,6 +132,31 @@ export class Wah extends Character {
     this.foot('lback', waddle, -1);
     if (dt > 0 && pull) this.wind(f, W, dt, effects, pull);
     this.shade(effects, f.x, f.z, f.r * (1.25 - 0.35 * arc - 0.6 * clamp(this.up / 16)));
+  }
+  /** Somebody would like to be let out. */
+  kicking(dt) {
+    this.since += dt;
+    const at = this.since % KICKS;
+    const now = Math.floor(this.since / KICKS) * 2 + (at > 0.24 ? 1 : 0);
+    if (now <= this.kicked) return;
+    this.kicked = now;
+    this.jaw.v += 5;
+    this.squash.v += 3.5;
+    this.bulge[now % 2].v += 15;
+  }
+  /** Their eyes, low down in the dark, looking for the way out: left, right, and a blink. Ducked when the wind is up. */
+  guest(fed, open, rock) {
+    const { guest, bulgeL, bulgeR } = this.part,
+      there = fed * clamp(open * 5),
+      look = Math.sin(this.age * 1.9),
+      shut = Math.max(0, Math.cos(this.age * 2.1)) ** 40;
+    guest.scale.set(Math.max(0.001, there), Math.max(0.001, there * (1 - 0.9 * shut)), Math.max(0.001, there));
+    guest.set(0.1, 0.5 * look, 0, 0.16 * look, 0.06 * Math.abs(Math.sin(this.age * 5)), -0.7 * Math.abs(rock));
+    [bulgeL, bulgeR].forEach((side, i) => {
+      const out = fed * clamp(this.bulge[i].x, 0, 1);
+      side.scale.setScalar(Math.max(0.001, 0.6 * fed + 0.5 * out));
+      side.set(0, 0, 0, (i ? 1 : -1) * (0.45 * out - 0.1), 0, 0);
+    });
   }
   foot(name, waddle, side) {
     const lift = Math.max(0, waddle * side);

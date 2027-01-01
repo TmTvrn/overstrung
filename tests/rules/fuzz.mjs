@@ -87,7 +87,11 @@ for (let wave = 0; wave < WAVES; wave++)
   for (const hands of all) play(`wave ${wave}`, { seed: wave + 1, wave, level: levels[wave % 3] }, hands);
 for (let seed = 1; seed <= 24; seed++) play(`road ${seed}`, { seed, road: true }, all[seed % all.length]);
 for (let seed = 1; seed <= 24; seed++)
-  play(`encore ${seed}`, { seed, encore: true, wave: seed % 9, instrument: seed % 4 }, all[(seed >> 2) % all.length]);
+  play(
+    `encore ${seed}`,
+    { seed, encore: true, wave: seed % 9, instrument: seed % INSTRUMENTS.length },
+    all[(seed >> 2) % all.length],
+  );
 for (const { id } of ETUDES)
   for (const hands of ['twitch', 'chase']) play(`étude ${id}`, { seed: 1, etude: id }, hands);
 console.log(

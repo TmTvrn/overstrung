@@ -2,6 +2,7 @@
     they are remembered until the page closes. */
 import { RANKS, medalOf } from './medals.js';
 import { starsIn } from './star.js';
+import { FINISHES, finishOf } from '../shared/finishes.js';
 import { BOSS_START, INSTRUMENTS, TOUR, firstStop } from '../shared/tour.js';
 const PLACE = 'overstrung.records';
 // Earlier records predate multi-round territory and its scoring bonuses.
@@ -31,6 +32,7 @@ const LATER = {
   etudes: isBook,
   found: v => Array.isArray(v),
   reel: v => typeof v === 'string',
+  finishes: v => Array.isArray(v),
   bowed: v => v === true || Number.isInteger(v), // how many instruments there were when it was seen; once it was a yes or no
 };
 function sound(kept) {
@@ -46,6 +48,11 @@ export class Records {
     try {
       const kept = JSON.parse(localStorage.getItem(PLACE));
       if (isBook(kept?.best) && isBook(kept.won) && Array.isArray(kept.taught)) this.all = sound(kept);
+      // From before the finishes were written down. What they cost has gone up since, and nobody is to lose what they had.
+      if (!this.all.finishes)
+        this.all.finishes = FINISHES.filter(
+          one => (one.once ?? one.stars) <= this.stars || one.id === this.all.reel,
+        ).map(one => one.id);
     } catch {
       /* nothing kept, or nothing readable */
     }
@@ -139,14 +146,20 @@ export class Records {
   /** Each star may be had on its own, so they add up from one go to another. */
   star(id, bits) {
     this.all.etudes = { ...this.all.etudes, [id]: this.etude(id) | bits };
+    this.all.finishes = [...new Set([...(this.all.finishes || []), ...this.finishes.map(one => one.id)])];
     this.keep();
   }
   get stars() {
     return Object.values(this.all.etudes || {}).reduce((sum, bits) => sum + starsIn(bits), 0);
   }
+  /** The finishes you have: what your stars come to, and any you were ever given, whatever it costs now. */
+  get finishes() {
+    const had = this.all.finishes || [];
+    return FINISHES.filter(one => one.stars <= this.stars || had.includes(one.id));
+  }
   /** What your reel is done over in: shared/finishes.js. */
   get reel() {
-    return this.all.reel || 'brass';
+    return finishOf(this.all.reel).id;
   }
   set reel(id) {
     this.all.reel = id;

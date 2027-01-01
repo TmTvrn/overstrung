@@ -83,7 +83,7 @@ export const FACTS = {
   bitten: { why: 'He cracked it' },
   clapped: { goal: 'Clapped on wire' },
   tipped: { goal: 'Tipped over' },
-  headless: { goal: 'Heads off' },
+  bareheaded: { goal: 'Both heads off' },
   spilled: { goal: 'Feet in the air' },
   strokes: { goal: 'Strokes' },
 };
@@ -329,9 +329,9 @@ export const PIECES = {
   },
   spiccato: {
     name: 'Spiccato',
-    line: 'They fall on you from above. Have a wire there. Snap off three',
+    line: 'They fall on you from above. Have a wire there. Snap off six',
     well: 'Lose no turns',
-    best: 'With one wire',
+    best: 'With two wires',
     tip: 'They fall where you stand. Stand on the wire',
   },
   freddo: {
@@ -365,7 +365,7 @@ export const PIECES = {
   },
   capo: {
     name: 'Capo',
-    line: 'Have both their heads off at once',
+    line: 'Have both their heads off at once. Twice',
     well: 'Lose no turns',
     best: 'Take the second off with the first',
     tip: 'A head goes in a sling. Without his, he has to roll another',

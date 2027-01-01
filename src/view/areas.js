@@ -3,6 +3,7 @@
     camera. How each is photographed is in blender/areas.py. */
 import { TOUR } from '../shared/tour.js';
 import { loadArea } from './assets.js';
+import { bareBoards } from './rendering/bare-boards.js';
 import { LOOKS } from './instruments/index.js';
 
 const HOME = 'soundboard';
@@ -23,22 +24,28 @@ export class Areas {
     this.failed = {};
     this.near = 0; // whose places are kept ready: an instrument, by its number
     this.shown = HOME;
+    this.up = null; // the set that is on the stage: for a place whose own comes late it may be the second
     this.lit = 1;
   }
   look(id = this.shown) {
     return LOOKS[id];
   }
   add(id, area) {
+    const was = this.sets[id];
     this.sets[id] = area;
+    if (id === HOME) this.up ||= area; // the stage is opened with it
+    if (was && was !== this.up) this.release(was); // what is still up is let go when it comes down
   }
   /** Asked for once; after a stumble, again the next time somebody wants it. */
   fetch(id) {
-    if (this.sets[id]) return Promise.resolve();
+    if (this.sets[id] && !this.sets[id].bare) return Promise.resolve();
     return (this.asked[id] ||= this.load(id).then(
       area => this.add(id, area),
       () => {
         this.failed[id] = (this.failed[id] || 0) + 1;
         if (this.failed[id] < GIVE_UP) this.asked[id] = null;
+        // By another light the same place will do; but its walls it has to have.
+        else if (!id.endsWith(LATE) && !this.sets[id]) this.add(id, bareBoards(id, this.sets[HOME]));
       },
     ));
   }
@@ -46,7 +53,7 @@ export class Areas {
     if (!id.endsWith(LATE)) return loadArea(id);
     const same = id.slice(0, -LATE.length);
     await this.fetch(same);
-    if (!this.sets[same]) throw new Error(`${same} is missing`);
+    if (!this.sets[same] || this.sets[same].bare) throw new Error(`${same} is missing`);
     return loadArea(id, this.sets[same]);
   }
   /** Every place of one instrument, one after another, the one that is wanted first. Those of the others are let go: a photograph is
@@ -71,19 +78,22 @@ export class Areas {
       }
     for (const id in this.sets)
       if (id !== HOME && id !== this.shown && !ours.includes(id)) {
-        const { photo, paint, env, set } = this.sets[id];
+        const gone = this.sets[id];
         delete this.sets[id];
         this.asked[id] = null;
-        photo.dispose();
-        env.dispose();
-        if (Object.values(this.sets).some(other => other.set === set)) continue; // the same place by another light is still wanted
-        paint.dispose();
-        this.letGo(set);
+        this.release(gone);
       }
     for (const id of [first, ...ours]) {
       if (this.wanted !== ours) return; // changed their mind
       if (LOOKS[id]) await this.fetch(id);
     }
+  }
+  release({ photo, paint, env, set }) {
+    photo.dispose();
+    env.dispose();
+    if (Object.values(this.sets).some(other => other.set === set)) return; // the same place by another light is still wanted
+    paint.dispose();
+    this.letGo(set);
   }
   fetchAll() {
     return this.travel(this.near);
@@ -95,18 +105,22 @@ export class Areas {
   /** Every picture. Returns how far up the lights are, 0 to 1. A place that hasn't arrived is waited for with the lights on. */
   pose(wanted, finale, dt) {
     let id = LOOKS[wanted] ? wanted : HOME;
-    if (finale && LOOKS[id + LATE]) id += LATE;
-    if (id !== this.shown && this.sets[id]) {
+    if (finale && LOOKS[id + LATE] && !(this.failed[id + LATE] >= GIVE_UP)) id += LATE;
+    const next = this.sets[id];
+    if (next && next !== this.up) {
       if (this.cut || this.waited) this.lit = 0;
       else this.lit = Math.max(0, this.lit - dt / DOWN);
       if (!this.lit) {
         this.shown = id;
-        this.change(this.sets[id]);
+        const was = this.up;
+        this.up = next;
+        this.change(next);
+        if (!Object.values(this.sets).includes(was)) this.release(was);
         if (this.cut && !this.waited) this.lit = 1;
         this.waited = false;
       }
     } else {
-      if (id !== this.shown) this.fetch(id);
+      if (!next) this.fetch(id);
       this.waited = !this.has(id) && (this.cut || this.waited);
       this.lit = this.waited ? 0 : Math.min(1, this.lit + dt / UP);
     }

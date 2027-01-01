@@ -175,6 +175,17 @@ try {
     strip: true,
     night: [0, false, true],
   });
+  // Asked for, and then you go away before the composer is at the keys: nothing may begin behind your back.
+  const gone = await page.evaluate(async () => {
+    const { session } = game;
+    session.start({ etude: 'rubato' });
+    const coming = session.hear('rubato');
+    session.quit();
+    await coming;
+    return [session.W.mode, !!session.W.etude];
+  });
+  assert.deepEqual(gone, ['title', false]);
+
   assert.deepEqual(g.problems, []);
   console.log(`ok   the études on the page; another go in ${lost.took.toFixed(0)} ms`);
 } finally {
