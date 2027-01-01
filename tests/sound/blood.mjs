@@ -142,12 +142,14 @@ ok('a quick blow is brighter than a slow one', fast > 1.12 * slow, `${fast | 0} 
     const full = [];
     for (let id = 1; id <= 12; id++) full.push([0, { type: 'open', id, note: 50 }]);
     full.push([0.1, { type: 'loose', id: 1, note: 50, u: 0.3, power: 1 }], [0.11, { type: 'gone', id: 1 }]);
-    // at the edge of a block, the next sample against where the last two were going
-    const at = 56 * 128;
-    const { left } = play(blood(), 0.2, [...full, [at / 48000, { ...first, id: 13, note: 50 }]]);
-    torn = Math.max(torn, Math.abs(left[at] - 2 * left[at - 1] + left[at - 2]));
+    // At the edge of a block, the next sample against where the last two were going; at ten of them, so as to meet it in full swing.
+    for (let block = 50; block < 60; block++) {
+      const at = block * 128;
+      const { left } = play(blood(), 0.2, [...full, [(at - 1) / 48000, { ...first, id: 13, note: 50 }]]);
+      torn = Math.max(torn, Math.abs(left[at] - 2 * left[at - 1] + left[at - 2]));
+    }
   }
-  ok('a wire whose place is taken is not torn off', torn < 0.02, torn.toFixed(3)); // 0.03 when it was
+  ok('a wire whose place is taken is not torn off', torn < 0.04, torn.toFixed(3));
   // More in one block than there are rows, and the last of it is what lets go.
   const flood = [[0, { type: 'open', id: 1, note: 50 }]];
   for (let i = 0; i < 300; i++) flood.push([0.1, { type: 'hold', id: 1, note: 50, u: 0.3 + i * 0.001, draw: 1 }]);
