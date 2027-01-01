@@ -11,7 +11,7 @@ const PLAYED = 0.9; // a charm, or a part
 const TOLD = 1.3; // a round won, and 'Trapped', the first time in a game
 // An étude begins with you on the very spot, and what is wanted is written at the front of the floor. So its name goes in whichever of these rows
 // has nobody in it: units up the floor from where a wave's would be, the best first.
-const ROWS = [3, 6, 8.6];
+const ROWS = [3, 5.6, 8.4];
 const WIDE = 0.5; // units to a letter, each way from the middle
 const TALL = 2.6; // how far up the floor a body hides what is behind it,
 const DEEP = 1; // and how far down
