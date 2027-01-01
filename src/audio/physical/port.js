@@ -68,20 +68,36 @@ function contact(s, e) {
   return at;
 }
 
+/** How fast a shot was going that this wire has just caught: it is still written on the shot. 0 for what came in some other way. */
+function caught(W, id) {
+  let v = 0;
+  for (const s of W.shots ?? []) if (s.held === id) v = Math.max(v, Math.hypot(s.vx, s.vz));
+  return v;
+}
+
+const CLICK = 0.055; // seconds from when the blades are told to shut until they meet: the wire goes then and not before
+const RUSH = 0.95; // and going through one at full tilt is no mere brush
 const actions = new Set(['bite', 'loose', 'catch', 'pluck', 'twang', 'cut', 'gone']);
 const SHAKEN = 0.7; // how hard a trap closing shakes the wires round it,
 const ROLLED = 0.034; // and how long after one another they feel it
 /** Snapshot only values the processor needs, onto the end of `out`. The caller owns the array and can reuse it after postMessage. */
 export function commands(W, out) {
+  let snipped = false;
+  for (const e of W.events) snipped ||= e.type === 'snip' && e.string != null;
   for (const s of W.strings) {
     const pan = clamp((s.a[0] + s.b[0]) / 36, -0.6, 0.6);
+    const span = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]); // a long one and a short one are not drawn alike (blood/strings/wire.blood)
     const opening = s.age <= 1 / 60 && s.mode !== 'gone';
     if (s.mode === 'hold' || opening) {
-      out.push({ id: s.id, type: s.mode === 'hold' ? 'hold' : 'open', note: s.note, u: s.at, draw: s.pull, pan });
+      out.push({ id: s.id, type: s.mode === 'hold' ? 'hold' : 'open', note: s.note, u: s.at, draw: s.pull, pan, span });
     }
     for (const e of W.events) {
       if (e.string !== s.id || !actions.has(e.type)) continue;
-      out.push({ ...e, id: s.id, note: s.note, pan, u: contact(s, e), wear: s.old ? 0 : s.wear });
+      const c = { ...e, id: s.id, note: s.note, pan, span, u: contact(s, e), wear: s.old ? 0 : s.wear };
+      if (e.type === 'catch') c.speed = caught(W, s.id);
+      else if (e.type === 'cut' && snipped) c.after = CLICK;
+      else if (e.type === 'pluck' && W.player.mode === 'dash' && e.amp >= 0.6) c.amp = Math.max(e.amp, RUSH);
+      out.push(c);
     }
   }
   for (const e of W.events) {

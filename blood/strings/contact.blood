@@ -13,9 +13,6 @@ pub struct Skin {
     skin: f64
     body: f64
     dc: f64
-    shoe_a: f64
-    shoe_b: f64
-    shoe_gain: f64
     scale: f64
 }
 
@@ -44,6 +41,9 @@ pub struct Hand {
     shoe: f64
     prev: f64
     rough: f64
+    shoe_a: f64
+    shoe_b: f64
+    shoe_gain: f64
 }
 
 pub fn skin_init(mut k: Skin, sr: f64) {
@@ -53,11 +53,6 @@ pub fn skin_init(mut k: Skin, sr: f64) {
     k.skin = 1.0 - std.f64.exp(-TAU * 2350.0 / sr)
     k.body = 1.0 - std.f64.exp(-TAU * 480.0 / sr)
     k.dc = 1.0 - std.f64.exp(-TAU * 85.0 / sr)
-    // A small sprung metal shoe rides the winding. Short memory avoids a bell-like attack.
-    let r = std.f64.exp(-1150.0 / sr)
-    k.shoe_a = 2.0 * r * std.f64.cos(TAU * 1870.0 / sr)
-    k.shoe_b = -r * r
-    k.shoe_gain = (1.0 - r) * std.f64.sin(TAU * 1870.0 / sr)
     k.scale = std.f64.sqrt(sr / 48000.0)
 }
 
@@ -68,6 +63,14 @@ priv fn texture(grain: [f64], x: f64) -> f64 {
     let i = n.to_i64()
     let a = grain[(i & 8191).to_u64()]
     a + (grain[((i + 1) & 8191).to_u64()] - a) * t * t * (3.0 - 2.0 * t)
+}
+
+/// A small sprung metal shoe rides the winding, and that has a note of its own. Short memory avoids a bell-like attack.
+pub fn hand_shoe(mut h: Hand, k: Skin, hz: f64) {
+    let r = std.f64.exp(-1150.0 * k.dt)
+    h.shoe_a = 2.0 * r * std.f64.cos(TAU * hz * k.dt)
+    h.shoe_b = -r * r
+    h.shoe_gain = (1.0 - r) * std.f64.sin(TAU * hz * k.dt)
 }
 
 pub fn hand_reset(mut h: Hand, seed: u32, note: f64) {
@@ -166,8 +169,8 @@ pub fn hand_step(mut h: Hand, k: Skin, grain: [f64], velocity: f64) -> f64 {
     let detail = texture(grain, h.origin + 31200.0 * track) * std.f64.min(1.0, distance / k.dt * 85.0) *
         unit((0.6 - 31200.0 * distance) / 0.3)
     let scrape = h.grain + 0.5 * detail
-    let ring = k.shoe_a * h.shoe + k.shoe_b * h.prev +
-        k.shoe_gain * (slip * k.dt * 48000.0 + 0.46 * high + 0.45 * detail)
+    let ring = h.shoe_a * h.shoe + h.shoe_b * h.prev +
+        h.shoe_gain * (slip * k.dt * 48000.0 + 0.46 * high + 0.45 * detail)
     h.prev = h.shoe
     h.shoe = ring
     h.surface = drive * (0.055 * scrape + 0.016 * high + 0.95 * ring + 0.051 * ridge)

@@ -7,6 +7,7 @@ import { Voices } from './voices.js';
 import { SustainedSounds, SoundLoop } from './sustained.js';
 import { Music } from './music.js';
 import { Show } from './show.js';
+import { sendOf } from './blood/places.js';
 import { Wires } from './physical/controller.js';
 import { STRING_EVENTS } from './reactions/string-events.js';
 import { WORLD_EVENTS } from './reactions/world-events.js';
@@ -28,8 +29,10 @@ export class AudioEngine {
     this.bank = sampleBank(ctx.sampleRate);
     if (this.live) this.bank.begin();
     else this.bank.finish();
+    this.instrument = 0;
+    this.area = null; // which stop of it
     this.mixer = new Mixer(ctx, dest);
-    this.bank.when('box', buffer => (this.mixer.box.buffer = buffer));
+    this.bank.when('box', () => this.mixer.travel(this.instrument, this.around(this.instrument)));
     this.bank.when('hum', buffer => (this.mixer.hum.buffer = buffer));
     this.wires = new Wires(this);
     this.voices = new Voices(ctx, this.mixer, this.bank, () => this.dice());
@@ -38,7 +41,6 @@ export class AudioEngine {
     this.ringing = new Map(); // what each string is sounding
     this.brushed = new Map(); // and what something brushing past has added to that
     this.last = new Map(); // when each kind of sound was last made
-    this.instrument = 0;
     this.lasting = new SustainedSounds(this);
     this.score = new Music(this, new SoundLoop(this, 'bowed', { lane: 'score', tone: 300 }));
     this.show = new Show(this);
@@ -100,6 +102,7 @@ export class AudioEngine {
     if (W.tick < this.tick) this.reset();
     this.tick = W.tick;
     if ((W.instrument || 0) !== this.instrument) this.travel(W.instrument || 0);
+    if (W.area !== this.area) this.mixer.move(sendOf((this.area = W.area)));
     for (let i = 0; i < W.strings.length; i++) this.pitches.set(W.strings[i].id, W.strings[i].note);
     this.wires.tick(W);
     for (let i = 0; i < W.enemies.length; i++) if (!this.enemies.has(W.enemies[i].id)) this.meet(W.enemies[i]);
@@ -128,7 +131,15 @@ export class AudioEngine {
   travel(instrument) {
     this.instrument = instrument;
     this.bank.visit(instrument);
-    this.mixer.travel(instrument);
+    this.mixer.travel(instrument, this.around(instrument));
+    // It may still have to be made. By then you can have gone somewhere else.
+    const room = `room${instrument}`;
+    if (instrument && !this.bank.get(room))
+      this.bank.when(room, buffer => this.instrument === instrument && this.mixer.travel(instrument, buffer));
+  }
+  /** What is round you: the piano's own wood, and until it has been made, also abroad. */
+  around(instrument) {
+    return this.bank.get(`room${instrument}`) ?? this.bank.get('box');
   }
   meet({ id, kind, x, z, mode, enter }) {
     this.enemies.set(id, { kind, x, z, mode, enter, went: 0, gone: 0 });

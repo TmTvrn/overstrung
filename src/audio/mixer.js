@@ -58,9 +58,10 @@ export class Mixer {
     for (const name in LANES) {
       const { level, room, back } = LANES[name];
       const volume = this.level(level, name === 'ui' ? this.volume : back ? this.clearing : this.sum);
-      if (room) volume.connect(this.level(room, this.room));
+      const send = this.level(room, this.room);
+      if (room) volume.connect(send);
       const duck = this.level(1, volume);
-      this.lanes[name] = { in: duck, duck: duck.gain, volume: volume.gain, level };
+      this.lanes[name] = { in: duck, duck: duck.gain, volume: volume.gain, send: send.gain, level };
     }
     this.ducked = ['score', 'foley'].map(name => ({ lane: this.lanes[name], to: 1, until: 0, soft: name === 'foley' }));
 
@@ -156,10 +157,15 @@ export class Mixer {
     this.low = quality === 'low';
     this.furnish();
   }
-  /** Only a piano has two hundred other strings to sing along. */
-  travel(instrument) {
+  /** Only a piano has two hundred other strings to sing along. `room`: what is round you there, instead of its wood. */
+  travel(instrument, room) {
     this.abroad = instrument > 0;
+    if (room) this.box.buffer = room;
     this.furnish();
+  }
+  /** At another stop more of the wires goes to the room behind, or less. */
+  move(send) {
+    this.lanes.wire.send.setTargetAtTime(send, this.ctx.currentTime, 0.3);
   }
   furnish() {
     const light = this.low || this.abroad;

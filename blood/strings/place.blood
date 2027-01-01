@@ -1,0 +1,95 @@
+namespace strings
+
+// Where the instrument stands. A stop changes the plate a little, how long steel rings there, and how soon the nearest walls answer.
+// Nothing of it is in the dry wire: with `bare` set the frame is the one in JavaScript, sample for sample, and that is how it is tested.
+pub const ECHO: u64 = 16384
+pub const PLACE_LANES: u64 = 24
+
+@repr(C) @derive(Copy)
+pub struct Tap { after: f64, gain: f64, pan: f64, tone: f64 }
+
+/// `size`, `skin` and `ring` multiply the instrument's own; `body` is added to its share; `width` is how far apart the ears are.
+@repr(C)
+pub struct Place {
+    size: f64
+    skin: f64
+    body: f64
+    ring: f64
+    width: f64
+    taps: [Tap; 4]
+}
+
+/// The nearest walls: four of them, in mono to them and from wherever they are to you.
+@repr(C)
+pub struct Walls {
+    head: u32
+    left: u32 // samples until there is nothing more to hear of them
+    long: u32
+    pad: u32
+    level: f64
+    step: f64
+    l: f64
+    r: f64
+    late: [u32; 4]
+    gain_l: [f64; 4]
+    gain_r: [f64; 4]
+    soft: [f64; 4]
+    lp: [f64; 4]
+    line: [f32; 16384]
+}
+
+pub fn place_plain(mut p: Place) {
+    p.size = 1.0
+    p.skin = 1.0
+    p.body = 0.0
+    p.ring = 1.0
+    p.width = 1.0
+    for i in 0..4 { p.taps[i] = Tap { after: 0.0, gain: 0.0, pan: 0.0, tone: 8000.0 } }
+}
+
+pub fn walls_reset(mut w: Walls) {
+    w.head = 0
+    w.left = 0
+    w.l = 0.0
+    w.r = 0.0
+    for i in 0..4 { w.lp[i] = 0.0 }
+    for i in 0..ECHO { w.line[i] = 0.0 }
+}
+
+pub fn walls_build(mut w: Walls, p: Place, sr: f64) {
+    w.step = 1.0 - std.f64.exp(-1.0 / (0.012 * sr))
+    w.long = 0
+    for i in 0..4 {
+        let t = p.taps[i]
+        let n = clamp(t.after / 1000.0 * sr, 1.0, (ECHO - 1).to_f64()).to_u32()
+        w.late[i] = n
+        if t.gain > 0.0 && n > w.long { w.long = n }
+        w.gain_l[i] = t.gain * (1.0 - t.pan)
+        w.gain_r[i] = t.gain * (1.0 + t.pan)
+        w.soft[i] = 1.0 - std.f64.exp(-TAU * std.f64.min(t.tone, sr * 0.45) / sr)
+    }
+}
+
+/// One sample in, and what comes back of the ones before it in `l` and `r`. `to`: 1 to be there, 0 to go quiet while the place is changed.
+@budget(max_heap_allocs: 0)
+pub fn walls_step(mut w: Walls, x: f64, to: f64) {
+    w.level += w.step * (to - w.level)
+    if x.abs() > 1e-7 { w.left = w.long + 2048 }
+    else if w.left == 0 {
+        w.l = 0.0
+        w.r = 0.0
+        return
+    } else { w.left -= 1 }
+    w.head = (w.head + 1) & 16383
+    w.line[w.head.to_u64()] = x.to_f32()
+    let l = 0.0
+    let r = 0.0
+    for i in 0..4 {
+        let back = w.line[((w.head + 16384 - w.late[i]) & 16383).to_u64()].to_f64()
+        w.lp[i] += w.soft[i] * (back - w.lp[i])
+        l += w.gain_l[i] * w.lp[i]
+        r += w.gain_r[i] * w.lp[i]
+    }
+    w.l = l * w.level
+    w.r = r * w.level
+}

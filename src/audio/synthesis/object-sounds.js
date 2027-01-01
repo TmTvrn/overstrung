@@ -113,6 +113,34 @@ export const OBJECT_SOUNDS = {
       { at: 0.06, amp: 0.5, f: 520, modes: MODES.iron },
       { at: 0.13, amp: 0.25, f: 610, modes: MODES.iron },
     ]),
+  /** A trap shutting for good: a long key going down on its felt, and its spring coming back after it. Shaped to a mechanism worked out in
+      blood-sound (docs/strings/blood.md). It has no note, so it can go under any chord. */
+  latch: sr =>
+    struck(sr, 0.24, 103, [
+      {
+        at: 0.004,
+        f: 78,
+        modes: [
+          [1, 1, 0.15],
+          [2.3, 0.6, 0.08],
+          [4.1, 0.55, 0.06],
+          [7.6, 0.6, 0.035],
+          [14.3, 0.4, 0.03],
+        ],
+        hit: [1.3, 0.03, 120, 2600],
+      },
+      {
+        at: 0.079,
+        amp: 1.1,
+        f: 590,
+        modes: [
+          [1, 0.5, 0.05],
+          [2.1, 0.4, 0.04],
+          [3.4, 0.2, 0.03],
+        ],
+        hit: [1.6, 0.012, 200, 3000],
+      },
+    ]),
   slab: sr =>
     struck(sr, 0.9, 103, [
       {

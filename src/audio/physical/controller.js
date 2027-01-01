@@ -5,6 +5,7 @@
     else asks. So the two can never both be heard, nor neither: when anything goes wrong the flag drops first and the rest is tidying. */
 import { clamp } from '../../shared/math.js';
 import { WIDE, nearness } from '../voices.js';
+import { placeOf } from '../blood/places.js';
 import { commands, connectStrings } from './port.js';
 
 export const LEVEL = 1.5; // brings a hard throw to where the mix was balanced for one
@@ -28,7 +29,8 @@ export class Wires {
     this.asked = ''; // what the settings last wanted
     this.heard = NEVER; // the last tick it was told of
     this.batch = []; // what there is to tell it this tick
-    this.tone = 0; // whose wires it was last told they are
+    this.tone = 0; // whose wires it was last told they are,
+    this.place = -1; // and at which stop
     this.songs = 0; // counts them, so that each can be let go by name
     this.notes = null; // offline, everything it is told and when: see write()
   }
@@ -67,6 +69,7 @@ export class Wires {
     }
     this.route = route;
     this.tone = 0;
+    this.place = -1;
     this.active = !live;
     return true;
   }
@@ -123,17 +126,19 @@ export class Wires {
       this.active = true;
       this.heard = NEVER;
     }
-    this.strung(W);
     // Another game, or it missed some of this one (a sleeping tab): it can't know what has come down since, and starts from what stands.
-    if (W.tick !== this.heard + 1) this.batch.push({ type: 'leave' }, ...this.standing(W));
+    const lost = W.tick !== this.heard + 1;
+    if (lost) this.batch.push({ type: 'leave' });
+    this.strung(W);
+    if (lost) this.batch.push(...this.standing(W));
     this.heard = W.tick;
     commands(W, this.batch);
   }
-  /** Which instrument they are on (tones.js), when that changes. */
-  strung({ instrument = 0 }) {
-    if (instrument === this.tone) return;
-    this.tone = instrument;
-    this.batch.push({ type: 'tone', n: instrument });
+  /** Which instrument they are on (tones.js) and at which stop of it (../blood/places.js), when that changes. */
+  strung({ instrument = 0, area }) {
+    if (instrument !== this.tone) this.batch.push({ type: 'tone', n: (this.tone = instrument) });
+    const place = placeOf(area);
+    if (place !== this.place) this.batch.push({ type: 'place', n: (this.place = place) });
   }
   /** And once after everything else, with whatever that asked to be sung. */
   tell() {
@@ -152,6 +157,14 @@ export class Wires {
     this.batch.push({ type: 'sing', key, after, note, pan, vol: SUNG * vol * nearness(z), lp, hold, fall, tau });
     return { song: key };
   }
+  /** Notes nobody strikes: the other strings in the instrument take them up from what has just been played, and let them go again.
+      Only Blood's wires can; with any other there is nothing, and nothing is missed. */
+  bloom(notes, { vol = 0.3, x = 0, after = 0.12 } = {}) {
+    if (!this.active) return;
+    const pan = clamp(x / 12, -1, 1) * WIDE;
+    for (const note of notes)
+      this.batch.push({ type: 'swell', key: ++this.songs, after, note, pan, vol, rise: 0.5, hold: 1.3, tau: 0.5 });
+  }
   hush({ song }, k) {
     this.batch.push({ type: 'hush', key: song, k });
   }
@@ -160,10 +173,17 @@ export class Wires {
   write() {
     this.active = true;
     this.tone = 0;
+    this.place = -1;
     return (this.notes = []);
   }
   standing(W) {
     const up = W.strings.filter(s => s.mode === 'set');
-    return up.map(s => ({ type: 'open', id: s.id, note: s.note, pan: (s.a[0] + s.b[0]) / 36 }));
+    return up.map(s => ({
+      type: 'open',
+      id: s.id,
+      note: s.note,
+      pan: (s.a[0] + s.b[0]) / 36,
+      span: Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]),
+    }));
   }
 }

@@ -5,6 +5,7 @@ import { PLAYER_SOUNDS } from './player-sounds.js';
 import { OBJECT_SOUNDS, roll } from './object-sounds.js';
 import { PLUCKED } from './plucked.js';
 import { CABIN_SOUNDS } from './cabin-sounds.js';
+import { ROOMS } from './rooms.js';
 import { voiced } from './modal.js';
 
 /** Notes recorded; the ones between are borrowed from the nearest. */
@@ -42,5 +43,7 @@ export const ABROAD = [
     FELT.map(m => ({ group: `pluck${i + 1}`, slot: m, make: sr => [voiced(make(m, sr), sr)] })),
   ),
 ];
+// and where it is that you are, before anything else
+ROOMS.forEach((make, i) => ABROAD[i + 1].unshift({ group: `room${i + 1}`, make }));
 // and what is heard nowhere else
 ABROAD[4].push(...shelf(CABIN_SOUNDS));

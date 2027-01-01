@@ -125,6 +125,7 @@ export class Frame {
   }
   say(e) {
     if (e.type === 'sing') return this.sing(e);
+    if (e.type === 'swell') return; // only Blood's know how
     if (e.type === 'hush') return this.hush(e.key, e.k);
     let w = this.get(e.id);
     if (!w && e.type === 'strum') return; // it has come down since

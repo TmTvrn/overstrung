@@ -26,7 +26,7 @@ pub struct Rate {
     strand_a: f64
     strand_b: f64
     low: u32
-    pad: u32
+    bare: u32
 }
 
 @repr(C)
@@ -40,7 +40,7 @@ pub struct Wire {
     changed: u32
     cursor: u32
     rebound: i32
-    pad: u32
+    bare: u32
     note: f64
     f: f64
     stiff: f64
@@ -71,6 +71,11 @@ pub struct Wire {
     strand: f64
     strand_was: f64
     reach: f64
+    slack: f64
+    stretch: f64
+    firm: f64
+    groan: f64
+    hiss: f64
     hand: Hand
     axial: Axial
     main: Modes
@@ -78,7 +83,8 @@ pub struct Wire {
     right: Modes
 }
 
-pub fn rate_init(mut k: Rate, sr: f64, low: bool) {
+pub fn rate_init(mut k: Rate, sr: f64, low: bool, bare: bool) {
+    k.bare = if bare { 1 } else { 0 }
     k.sr = sr
     k.low = if low { 1 } else { 0 }
     k.crisp = std.f64.exp(-1.0 / (0.004 * sr))
@@ -102,17 +108,26 @@ pub fn wire_init(mut w: Wire, low: bool) {
 /// A place along a wire, never quite at the end of it.
 priv fn position(u: f64) -> f64 { if std.f64.is_nan(u) { 0.5 } else { clamp(u, 0.025, 0.975) } }
 
-@overflow(wrap)
-pub fn wire_start(mut w: Wire, k: Rate, id: i32, note: f64, seed: u32, pan: f64, tone: Tone) {
+/// Short ones are under this, in units of the floor, and long ones over it by as much again as `SPREAD`.
+priv const MIDDLING: f64 = 17.0
+priv const SPREAD: f64 = 9.0
+
+/// `span`: how long it is on the floor, 0 if nobody said.
+pub fn wire_start(mut w: Wire, k: Rate, skin: Skin, id: i32, note: f64, seed: u32, pan: f64, span: f64, tone: Tone) {
+    w.bare = k.bare
+    let slack = if k.bare != 0 || !(span > 0.0) { 0.0 } else { clamp((span - MIDDLING) / SPREAD, -1.0, 1.0) }
+    // What a tail was saying when its place was taken is let down over the next millisecond or two, not dropped.
+    let was = if k.bare == 0 && w.active != 0 { w.last } else { 0.0 }
     w.id = id
     w.note = note
     w.f = hz(note)
     w.stiff = stiffness(note) * tone.bend
     modes_tune(mut w.main, k.sr, note, w.f, w.stiff, false, tone)
+    modes_string(mut w.main, slack)
     w.cursor = seed & 16383
     w.pan = clamp(pan, -0.68, 0.68)
     w.active = 1
-    w.changed = 0
+    w.changed = if was != 0.0 { 1 } else { 0 }
     w.held = 0
     w.broken = 0
     w.retired = 0
@@ -126,12 +141,19 @@ pub fn wire_start(mut w: Wire, k: Rate, id: i32, note: f64, seed: u32, pan: f64,
     w.along = 0.0
     axial_tune(mut w.axial, k.sr, k.low != 0, w.f, w.stiff, note < 45.0)
     hand_reset(mut w.hand, seed, note)
+    // Drawn, the two are nothing alike: a long one climbs as it is pulled, and the hook groans along it. A short one hardly gives, and hisses.
+    w.slack = slack
+    w.stretch = STRETCH / PRESTRAIN * (1.0 + 0.62 * slack)
+    w.groan = FRICTION * (1.0 + 0.55 * slack)
+    w.hiss = FRICTION * (1.0 - 0.35 * slack)
+    hand_shoe(mut w.hand, skin, 1870.0 * std.f64.pow(2.0, -0.55 * slack))
+    w.firm = 0.0
     w.noise = 0.0
     w.lp = 0.0
     w.last = 0.0
     w.flux = 0.0
     w.wide = 0.0
-    w.offset = 0.0
+    w.offset = was
     w.u = 0.5
     w.split_at = 0.5
     w.at_break = 1.0
@@ -163,19 +185,25 @@ priv fn join(mut w: Wire) {
     w.changed = 1
 }
 
-pub fn wire_hit(mut w: Wire, r: Rate, u: f64, amount: f64, brush: bool) {
+/// How hard what hits it is going, from units a second: 0 at a walk, 1 for a parried shot. Loudness has its limit long before this does.
+pub fn speed(v: f64) -> f64 { clamp(std.f64.log2(std.f64.max(v, 1.0) / 6.0) / 2.585, 0.0, 1.0) }
+
+/// `hard`: how quick, from 0 to 1.
+pub fn wire_hit(mut w: Wire, r: Rate, u: f64, amount: f64, brush: bool, hard: f64) {
     if w.broken != 0 || w.retired != 0 { return }
     let k = unit(amount)
     let at = position(u)
     join(mut w)
     w.noise_decay = r.crisp
-    modes_excite(mut w.main, at, (if brush { 0.21 } else { 0.082 * STRIKE }) * k, brush, if brush { 0.083 } else { 0.016 }, k)
+    // Something quick is over before the wire has given: it is as if it were sharper. Something slow is as broad as a thumb.
+    let width = if brush { 0.083 } else if w.bare != 0 { 0.016 } else { 0.026 - 0.017 * hard }
+    modes_excite(mut w.main, at, (if brush { 0.21 } else { 0.082 * STRIKE }) * k, brush, width, k)
     w.noise += k * (if brush { 0.035 } else { 0.18 })
     if !brush { axial_strike(mut w.axial, at, 0.078 * k * k) }
 }
 
 pub fn wire_strum(mut w: Wire, r: Rate, u: f64, amount: f64) {
-    if w.held == 0 { wire_hit(mut w, r, u, amount, true) }
+    if w.held == 0 { wire_hit(mut w, r, u, amount, true, 0.0) }
 }
 
 priv fn split(mut w: Wire, r: Rate, u: f64, free: bool) {
@@ -196,6 +224,7 @@ pub fn wire_hold(mut w: Wire, r: Rate, at: f64, drawn: f64) {
         join(mut w)
         split(mut w, r, u, false)
         w.held = 1
+        w.firm = 0.0
         w.slide = 0.0
         w.pull = 0.0
         w.u = u
@@ -210,11 +239,17 @@ pub fn wire_hold(mut w: Wire, r: Rate, at: f64, drawn: f64) {
     w.pull += RECENT * (unit((draw - w.draw).abs() / PULL) - w.pull)
     w.draw = draw
     w.u = u
-    modes_touch(mut w.main, u, HAND) // a soft hand: a ring that is stopped dead sounds like a fault
+    // A soft hand: a ring that is stopped dead sounds like a fault. It settles on the wire over a tenth of a second, so what it stops and
+    // what it scrapes are two things to the ear.
+    w.firm += 0.24 * (1.0 - w.firm)
+    modes_touch(mut w.main, u, if w.bare != 0 { HAND } else { HAND * (0.4 + 0.85 * w.firm) })
 }
 
-pub fn wire_catch(mut w: Wire, r: Rate, u: f64, count: f64, heavy: bool) {
-    wire_hit(mut w, r, u, if heavy { 0.76 } else { 0.36 }, false)
+/// `v`: how fast what it catches was going, 0 if nobody said.
+pub fn wire_catch(mut w: Wire, r: Rate, u: f64, count: f64, heavy: bool, v: f64) {
+    let hard = if v > 0.0 { speed(v) } else { 0.35 }
+    let soft = if w.bare != 0 { 0.36 } else { 0.3 + 0.17 * hard }
+    wire_hit(mut w, r, u, if heavy { 0.76 } else { soft }, false, hard)
     let mass = (if heavy { 0.5 } else { 0.055 }) * clamp(count, 1.0, 12.0)
     modes_load(mut w.main, position(u), mass)
     if w.held != 0 {
@@ -269,7 +304,7 @@ pub fn wire_cut(mut w: Wire, r: Rate, u: f64) {
     w.u = position(u)
     let at = w.u
     split(mut w, r, at, true)
-    w.at_break = std.f64.max(w.ratio, 1.0 + STRETCH / PRESTRAIN * square(w.draw))
+    w.at_break = std.f64.max(w.ratio, 1.0 + w.stretch * square(w.draw))
     let snap = 0.35 * std.f64.sqrt(w.at_break) + 0.09 * std.f64.min(w.main.energy, 2.0)
     // Each free tip is at phase nπ/2 for the odd partials it keeps. Both pull on the plate.
     modes_excite(mut w.left, 0.5, snap * std.f64.sqrt(w.u), false, 0.031, 1.0)
@@ -298,12 +333,15 @@ pub fn wire_leave(mut w: Wire) {
 pub fn wire_prepare(mut w: Wire, r: Rate, dt: f64) {
     axial_quiet(mut w.axial)
     let swing = if w.stress > 0.0 { w.stress * std.f64.min(1.0, w.main.energy / w.initial) } else { 0.0 }
-    w.ratio = 1.0 + STRETCH / PRESTRAIN * (if w.held != 0 { square(w.draw) } else { swing })
+    w.ratio = 1.0 + w.stretch * (if w.held != 0 { square(w.draw) } else { swing })
     w.stress = if w.stress > 1e-12 { w.stress * std.f64.exp(-dt / 0.088) } else { 0.0 }
     let broken = w.broken != 0
     let loss = if broken { 210.0 } else if w.retired != 0 { w.damp } else { 0.4 * w.fray }
+    // Far past anything a hand can do to it: something is feeding it, and it is held down before it is heard.
+    if w.bare == 0 && w.main.energy > 30.0 { loss += std.f64.min(400.0, 4.0 * (w.main.energy - 30.0)) }
     modes_prepare(mut w.main, r.sr, w.ratio, loss, !broken && w.retired == 0, 1.0)
     w.flux = w.main.flux
+    if w.bare == 0 && (broken || w.retired != 0) { modes_trim(mut w.main) }
     if w.parts != 0 {
         if broken {
             // Tension goes first in the shorter piece.
@@ -347,7 +385,7 @@ pub fn wire_step(mut w: Wire, r: Rate, k: Skin, rough: [f64], grain: [f64], brid
     w.flux = if coupled { w.main.flux } else { 0.0 }
     let slip = if held { modes_grip_speed(w.left) + modes_grip_speed(w.right) } else { 0.0 }
     let force = hand_step(mut w.hand, k, grain, slip) * FRICTION
-    w.wood = w.hand.wood * FRICTION
+    w.wood = w.hand.wood * w.groan
     if held {
         y += modes_step(mut w.left, bridge, force) + modes_step(mut w.right, bridge, 0.87 * force)
         w.flux += w.left.flux + w.right.flux
@@ -367,7 +405,7 @@ pub fn wire_step(mut w: Wire, r: Rate, k: Skin, rough: [f64], grain: [f64], brid
         }
     }
     w.along = axial_step(mut w.axial, w.main.q)
-    y += w.along + w.hand.surface * FRICTION
+    y += w.along + w.hand.surface * w.hiss
     if w.fray > 0.0 { y += rattle(mut w, r, rough) }
     if w.noise > 1e-9 {
         let n = roll(mut w, rough, -1.0, 1.0)

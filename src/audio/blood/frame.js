@@ -1,9 +1,10 @@
 /** The wires again, worked out in WebAssembly: what physical/frame.js is, with the same way in and out, and some eight times as quick. The
     sums are in blood/strings; docs/strings/blood.md says how they become strings.wasm. This owns the one block of memory they are done in. */
 import { TONES } from '../physical/tones.js';
+import { PLACES } from './places.js';
 import { LANES, ends, write } from './events.js';
 
-const VERSION = 1;
+const VERSION = 2;
 const BLOCK = 4096; // the most samples it is ever asked for at once,
 const ROWS = 128; // and the most that can happen in them
 const NUMBERS = ['ring', 'dull', 'tilt', 'bend', 'comb', 'buzz', 'body', 'size', 'skin', 'drive', 'level'];
@@ -22,8 +23,9 @@ const PIANO = {
 };
 
 export class BloodFrame {
-  /** `module`: strings.wasm, compiled. Throws if it isn't the one this was written for: then there are the others. */
-  constructor(module, sr, { quality = 'high', seed = 4242 } = {}) {
+  /** `module`: strings.wasm, compiled. Throws if it isn't the one this was written for: then there are the others.
+      `bare`: exactly as in JavaScript, with nothing that has been added since. That is for the tests and the lab. */
+  constructor(module, sr, { quality = 'high', seed = 4242, bare = false } = {}) {
     if (WebAssembly.Module.imports(module).length) throw new Error('strings.wasm wants something from outside');
     const wasm = (this.wasm = new WebAssembly.Instance(module).exports);
     wasm.__wasm_call_ctors?.();
@@ -36,24 +38,28 @@ export class BloodFrame {
     };
     this.state = room(size);
     new Uint8Array(wasm.memory.buffer, this.state, size).fill(0);
-    this.size = { rows: ROWS * LANES, tones: TONES.length * NUMBERS.length };
+    this.size = { rows: ROWS * LANES, tones: TONES.length * NUMBERS.length, places: PLACES.length };
     this.at = {
       rows: room(this.size.rows * 8),
       tones: room(this.size.tones * 8),
       left: room(BLOCK * 4),
       right: room(BLOCK * 4),
+      places: room(PLACES.length * 8),
     };
     this.waiting = 0; // rows written and not yet played
     this.lost = 0; // things asked for that there was no room for
     this.fault = false;
     this.timed = true; // send() wants to know where in the block
     this.look();
-    if (wasm.os_init(this.state, sr, quality === 'low' ? 1 : 0, seed) !== 0) throw new Error('not at this sample rate');
+    if (wasm.os_init(this.state, sr, quality === 'low' ? 1 : 0, bare ? 1 : 0, seed) !== 0)
+      throw new Error('not at this sample rate');
     TONES.forEach((tone, i) =>
       NUMBERS.forEach((key, k) => (this.tones[i * NUMBERS.length + k] = (tone || PIANO)[key])),
     );
     if (wasm.os_tones(this.state, this.at.tones, this.size.tones) !== 0)
       throw new Error('the instruments were refused');
+    this.places.set(PLACES);
+    if (wasm.os_places(this.state, this.at.places, this.size.places) !== 0) throw new Error('the places were refused');
   }
   /** Its memory, seen from here. Nothing in it asks for more once it is going, so this is done once; but if it ever did, the old views would be
       empty, and render() looks again. */
@@ -61,6 +67,7 @@ export class BloodFrame {
     const { buffer } = this.wasm.memory;
     this.rows = new Float64Array(buffer, this.at.rows, this.size.rows);
     this.tones = new Float64Array(buffer, this.at.tones, this.size.tones);
+    this.places = new Float64Array(buffer, this.at.places, this.size.places);
     this.left = new Float32Array(buffer, this.at.left, BLOCK);
     this.right = new Float32Array(buffer, this.at.right, BLOCK);
   }
@@ -75,7 +82,7 @@ export class BloodFrame {
     this.lost++;
     if (!ends(e)) return false;
     for (let i = this.waiting - 1; i >= 0; i--) {
-      if ([0, 1, 7, 8, 9, 11, 12, 13, 14].includes(this.rows[i * LANES])) continue;
+      if ([0, 1, 7, 8, 9, 11, 12, 13, 14, 15].includes(this.rows[i * LANES])) continue;
       this.rows.copyWithin(i * LANES, (i + 1) * LANES, this.waiting * LANES);
       this.waiting--;
       return true;

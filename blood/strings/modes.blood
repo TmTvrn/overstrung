@@ -32,6 +32,35 @@ pub struct Modes {
     load: [f64; 96]
 }
 
+/// How a wire is strung: -1 short and taut, 0 as the instrument was voiced, 1 long and loose. A long one is duller and holds on to its
+/// low notes; a short one is brighter and sooner over. Where it is tuned to is no business of this.
+pub fn modes_string(mut m: Modes, slack: f64) {
+    if slack == 0.0 { return }
+    for i in 0..std.num.min(m.size.to_u64(), MOST) {
+        let f = m.hz[i]
+        let tilt = std.f64.pow(std.f64.max(f, 60.0) / 700.0, -0.22 * slack)
+        m.pickup[i] *= tilt
+        m.across[i] *= tilt
+        m.loss[i] += if slack > 0.0 { 1.1 * slack * f / 1000.0 } else { -0.9 * slack }
+    }
+}
+
+/// Leave off working out partials at the top end that have long been too quiet to hear. Only for a wire nobody can touch again.
+pub fn modes_trim(mut m: Modes) {
+    let n = std.num.min(m.size.to_u64(), MOST - 1)
+    while n > 4 && m.q[n - 1] * m.q[n - 1] + m.v[n - 1] * m.v[n - 1] < 1e-13 { n -= 1 }
+    if n == m.size.to_u64() { return }
+    m.size = n.to_u32()
+    m.q[n] = 0.0
+    m.v[n] = 0.0
+    m.c[n] = 0.0
+    m.s[n] = 0.0
+    m.g[n] = 0.0
+    m.grip[n] = 0.0
+    m.pickup[n] = 0.0
+    m.across[n] = 0.0
+}
+
 /// What the wire is, as differences from a piano's (src/audio/physical/tones.js says what each one means). `tilt` is never nothing.
 @repr(C) @derive(Copy)
 pub struct Tone {

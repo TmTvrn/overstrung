@@ -15,6 +15,7 @@ pub struct Song {
     changed: u32
     seed: u32
     pan: f64
+    vol: f64
     age: f64
     hold: f64
     damp: f64
@@ -24,6 +25,8 @@ pub struct Song {
     lp: f64
     last: f64
     offset: f64
+    rise: f64
+    swell: f64
     flux: f64
     wide: f64
     main: Modes
@@ -31,7 +34,7 @@ pub struct Song {
 
 /// What is asked for when one is sung (src/audio/physical/song.js).
 @repr(C) @derive(Copy)
-pub struct Call { key: i32, pad: u32, note: f64, vol: f64, lp: f64, hold: f64, fall: f64, tau: f64, pan: f64 }
+pub struct Call { key: i32, pad: u32, note: f64, vol: f64, lp: f64, hold: f64, fall: f64, tau: f64, pan: f64, rise: f64 }
 
 pub fn song_init(mut s: Song, low: bool) {
     s.main.limit = if low { 14 } else { 28 }
@@ -44,6 +47,7 @@ pub fn song_stop(mut s: Song) {
     s.last = 0.0
     s.offset = 0.0
     s.noise = 0.0
+    s.rise = 0.0
     s.flux = 0.0
     s.wide = 0.0
 }
@@ -64,6 +68,16 @@ pub fn song_start(mut s: Song, r: Rate, c: Call, tone: Tone) {
     modes_tune(mut s.main, r.sr, c.note, f, stiffness(c.note) * tone.bend, false, tone)
     // A finger's width of `lp`: the partial that far up is down by half.
     let width = clamp(0.8 * f / c.lp, 0.004, 0.12)
+    s.rise = 0.0
+    if c.rise > 0.0 {
+        // Nobody strikes it: the others set it going. It swells for `rise` seconds and is let ring.
+        s.rise = PI / (c.rise * r.sr)
+        s.swell = 0.0
+        s.lp = 0.0
+        s.vol = c.vol
+        s.main.alive = 1
+        return
+    }
     modes_excite(mut s.main, AT, DEPTH * c.vol, true, width, 1.0)
     modes_excite(mut s.main, AT, BLOW * c.vol, false, width, unit(c.lp / 9000.0))
     s.noise = 0.2 * c.vol * std.f64.min(1.0, c.lp / 9000.0)
@@ -83,12 +97,21 @@ pub fn song_prepare(mut s: Song, r: Rate, dt: f64) {
     modes_prepare(mut s.main, r.sr, bent * bent, if since >= 0.0 { s.damp * (1.0 + 0.5 * since * s.damp) } else { 0.0 }, true, 1.0)
     s.flux = s.main.flux
     s.age += dt
-    if s.main.energy < INAUDIBLE { song_stop(mut s) }
+    if r.bare == 0 && s.rise == 0.0 { modes_trim(mut s.main) }
+    if s.main.energy < INAUDIBLE && s.rise == 0.0 { song_stop(mut s) }
 }
 
 @budget(max_heap_allocs: 0)
 pub fn song_step(mut s: Song, r: Rate, bridge: f64) -> f64 {
-    let y = modes_step(mut s.main, bridge, 0.0)
+    let push = 0.0
+    if s.rise > 0.0 {
+        s.seed = churn(s.seed)
+        s.lp += (swing(s.seed) - s.lp) * 0.12
+        push = s.lp * s.vol * 0.011 * std.f64.sin(s.swell)
+        s.swell += s.rise
+        if s.swell >= PI { s.rise = 0.0 }
+    }
+    let y = modes_step(mut s.main, bridge, push)
     s.flux = s.main.flux
     if s.noise > 1e-9 {
         s.seed = churn(s.seed)

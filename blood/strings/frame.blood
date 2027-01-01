@@ -2,10 +2,13 @@ namespace strings
 
 // Every wire, every song and the plate they share, and what is asked of them. The whole of it is one flat block of memory that the
 // browser owns: nothing here allocates, and nothing is remembered anywhere else.
-pub const WIRES: u64 = 8
+pub const WIRES: u64 = 12
 pub const SONGS: u64 = 12
 pub const DUE: u64 = 48
 pub const TONES: u64 = 8
+pub const PLACES: u64 = 20
+/// More tails than this and the oldest are hurried out, so that there is always room for what you do next.
+priv const TAILS: u64 = 5
 /// Numbers in one event. The order is the one src/audio/blood/events.js writes them in.
 pub const LANES: u64 = 16
 priv const PARTING: f64 = 0.04
@@ -28,6 +31,7 @@ priv const HUSH: i32 = 11
 priv const LEAVE: i32 = 12
 priv const RESET: i32 = 13
 priv const TUNE: i32 = 14
+priv const GO: i32 = 15
 
 @repr(C) @derive(Copy)
 pub struct Event {
@@ -46,6 +50,7 @@ pub struct Event {
     hold: f64
     fall: f64
     tau: f64
+    span: f64 // how long a wire is on the floor; for a song, seconds it takes to swell
 }
 @repr(C)
 pub struct Later { waiting: u32, pad: u32, at: f64, what: Event }
@@ -70,23 +75,30 @@ pub struct Frame {
     skin: Skin
     tones: [Tone; 8]
     board: Board
+    walls: Walls
+    place: u32
+    going: u32
+    places: [Place; 20]
     due: [Later; 48]
     rough: [f64; 16384]
     grain: [f64; 8192]
-    wire: [Wire; 8]
+    wire: [Wire; 12]
     song: [Song; 12]
 }
 
-pub fn frame_init(mut e: Frame, sr: f64, low: bool, seed: u32) {
+pub fn frame_init(mut e: Frame, sr: f64, low: bool, bare: bool, seed: u32) {
     e.seed = seed
-    e.wires = WIRES.to_u32()
+    e.wires = if bare { 8 } else { 12 }
     e.songs = if low { 8 } else { 12 }
-    rate_init(mut e.rate, sr, low)
+    rate_init(mut e.rate, sr, low, bare)
     skin_init(mut e.skin, sr)
     deal(mut e.rough, 4242, 0.0, 1.0)
     deal(mut e.grain, 5721, -1.0, 1.0)
     board_init(mut e.board, sr, low)
     for i in 0..TONES { e.tones[i] = plain() }
+    for i in 0..PLACES { place_plain(mut e.places[i]) }
+    e.place = (PLACES - 1).to_u32() // nowhere: the last is never filled in
+    e.going = e.place
     for i in 0..WIRES { wire_init(mut e.wire[i], low) }
     for i in 0..SONGS { song_init(mut e.song[i], low) }
     frame_tune(mut e, 0.0)
@@ -96,6 +108,7 @@ pub fn frame_init(mut e: Frame, sr: f64, low: bool, seed: u32) {
 
 pub fn frame_reset(mut e: Frame) {
     board_reset(mut e.board)
+    walls_reset(mut e.walls)
     for i in 0..WIRES { e.wire[i].active = 0 }
     for i in 0..SONGS { song_stop(mut e.song[i]) }
     forget(mut e)
@@ -111,10 +124,28 @@ priv fn forget(mut e: Frame) { for i in 0..DUE { e.due[i].waiting = 0 } }
 pub fn frame_tune(mut e: Frame, n: f64) {
     let tone = if n >= 0.0 && n < TONES.to_f64() { e.tones[n.to_u64()] } else { plain() }
     e.tone = tone
-    e.body = tone.body
     e.ceiling = CEILING * tone.drive
     e.level = LEVEL * tone.level
-    board_build(mut e.board, e.rate.sr, tone.size, tone.skin)
+    furnish(mut e)
+    board_reset(mut e.board)
+}
+/// The plate and the walls as they are for this instrument in this place.
+priv fn furnish(mut e: Frame) {
+    let at = e.place.to_u64() % PLACES
+    e.body = clamp(e.tone.body + e.places[at].body, 0.0, 1.0)
+    board_build(mut e.board, e.rate.sr, e.tone.size * e.places[at].size, e.tone.skin * e.places[at].skin)
+    walls_build(mut e.walls, e.places[at], e.rate.sr)
+}
+/// On to another stop. The walls go quiet first, and it is changed behind their back.
+priv fn go(mut e: Frame, n: f64) {
+    if e.rate.bare != 0 || !(n >= 0.0 && n < PLACES.to_f64()) { return }
+    e.going = n.to_u32()
+}
+/// A tone for what is begun here: steel rings as long as the place lets it.
+priv fn here(e: Frame) -> Tone {
+    let t = e.tone
+    t.ring *= e.places[e.place.to_u64() % PLACES].ring
+    t
 }
 
 /// The game they belonged to is over. They ring out under a hand while the next one's begin beside them.
@@ -142,8 +173,9 @@ priv fn sing(mut e: Frame, v: Event) {
         if e.song[pick].active == 0 { break }
         if e.song[i].active == 0 || e.song[i].main.energy < e.song[pick].main.energy { pick = i }
     }
-    let c = Call { key: v.id, pad: 0, note: v.note, vol: v.amount, lp: v.lp, hold: v.hold, fall: v.fall, tau: v.tau, pan: v.pan }
-    song_start(mut e.song[pick], e.rate, c, e.tone)
+    let c = Call { key: v.id, pad: 0, note: v.note, vol: v.amount, lp: v.lp, hold: v.hold, fall: v.fall, tau: v.tau, pan: v.pan, rise: v.span }
+    let tone = here(e)
+    song_start(mut e.song[pick], e.rate, c, tone)
 }
 
 priv fn hush(mut e: Frame, key: i32, k: f64) {
@@ -158,9 +190,9 @@ priv fn find(e: Frame, id: i32) -> u64 {
 
 /// A free one, or the tail that has been dying longest.
 @overflow(wrap)
-priv fn open(mut e: Frame, id: i32, note: f64, pan: f64) -> u64 {
+priv fn open(mut e: Frame, id: i32, note: f64, pan: f64, span: f64) -> u64 {
     let pick = WIRES
-    for i in 0..WIRES {
+    for i in 0..e.wires.to_u64() {
         if e.wire[i].active == 0 {
             pick = i
             break
@@ -172,7 +204,8 @@ priv fn open(mut e: Frame, id: i32, note: f64, pan: f64) -> u64 {
         return WIRES
     }
     if e.wire[pick].active != 0 { e.stolen += 1 }
-    wire_start(mut e.wire[pick], e.rate, id, clamp(note, 38.0, 81.0), e.seed ^ (id.to_u32() * 7919), pan, e.tone)
+    let tone = here(e)
+    wire_start(mut e.wire[pick], e.rate, e.skin, id, clamp(note, 38.0, 81.0), e.seed ^ (id.to_u32() * 7919), pan, span, tone)
     pick
 }
 
@@ -180,6 +213,7 @@ pub fn frame_send(mut e: Frame, v: Event) {
     if v.kind == RESET { frame_reset(mut e) }
     else if v.kind == LEAVE { leave(mut e) }
     else if v.kind == TUNE { frame_tune(mut e, v.amount) }
+    else if v.kind == GO { go(mut e, v.amount) }
     else if !(v.after > 0.0 && later(mut e, v)) { say(mut e, v) }
 }
 
@@ -189,22 +223,38 @@ priv fn say(mut e: Frame, v: Event) {
     let i = find(e, v.id)
     if i == WIRES {
         if v.kind == STRUM || !std.f64.is_finite(v.note) { return } // it has come down since
-        i = open(mut e, v.id, v.note, v.pan)
+        i = open(mut e, v.id, v.note, v.pan, v.span)
         if i == WIRES { return }
     }
     if v.wear > 0.0 { wire_tire(mut e.wire[i], v.wear) }
     match v.kind {
         HOLD => wire_hold(mut e.wire[i], e.rate, v.u, v.amount)
-        BITE => wire_hit(mut e.wire[i], e.rate, v.u, 0.23 / 1.8, false)
-        TWANG => wire_hit(mut e.wire[i], e.rate, v.u, clamp(v.amount / 16.0, 0.35, 1.0), false)
-        PLUCK => wire_hit(mut e.wire[i], e.rate, v.u, v.amount, true)
+        BITE => wire_hit(mut e.wire[i], e.rate, v.u, 0.23 / 1.8, false, 0.5)
+        TWANG => wire_hit(mut e.wire[i], e.rate, v.u, clamp(v.amount / 16.0, 0.35, 1.0), false, speed(v.amount))
+        PLUCK => wire_hit(mut e.wire[i], e.rate, v.u, v.amount, true, 0.0)
         STRUM => wire_strum(mut e.wire[i], e.rate, v.u, v.amount)
-        CATCH => wire_catch(mut e.wire[i], e.rate, v.u, v.count, v.heavy != 0.0)
+        CATCH => wire_catch(mut e.wire[i], e.rate, v.u, v.count, v.heavy != 0.0, v.amount)
         LOOSEN => wire_loose(mut e.wire[i], e.rate, v.u, v.amount)
         CUT => wire_cut(mut e.wire[i], e.rate, v.u)
         GONE => wire_retire(mut e.wire[i])
         _ => ()
     }
+}
+
+/// Before each block: the move to another place, once the walls are quiet, and the oldest tails shown out if there are too many.
+priv fn tidy(mut e: Frame) {
+    if e.going != e.place && e.walls.level < 0.01 {
+        e.place = e.going
+        furnish(mut e)
+    }
+    let tails: u64 = 0
+    let oldest = WIRES
+    for i in 0..e.wires.to_u64() {
+        if e.wire[i].active == 0 || (e.wire[i].retired == 0 && e.wire[i].broken == 0) { continue }
+        tails += 1
+        if e.wire[i].retired != 0 && e.wire[i].damp < 26.0 && (oldest == WIRES || e.wire[i].age > e.wire[oldest].age) { oldest = i }
+    }
+    if tails > TAILS && oldest != WIRES { e.wire[oldest].damp = 26.0 }
 }
 
 /// A stretch of one block, with nothing asked for in the middle of it.
@@ -218,7 +268,8 @@ pub fn frame_play(mut e: Frame, mut left: [f32], mut right: [f32], start: u64, e
         say(mut e, e.due[i].what)
     }
     e.now += dt
-    let ws = [0u64; 8]
+    if e.rate.bare == 0 { tidy(mut e) }
+    let ws = [0u64; 12]
     let ss = [0u64; 12]
     let nw: u64 = 0
     let ns: u64 = 0
@@ -243,6 +294,8 @@ pub fn frame_play(mut e: Frame, mut left: [f32], mut right: [f32], start: u64, e
         bridge += e.song[i].flux
     }
     if nw + ns > 0 { pan /= (nw + ns).to_f64() }
+    let settled = if e.going == e.place { 1.0 } else { 0.0 }
+    let width = e.places[e.place.to_u64() % PLACES].width
     for at in start..end {
         let wood = 0.0
         let l = 0.0
@@ -267,6 +320,12 @@ pub fn frame_play(mut e: Frame, mut left: [f32], mut right: [f32], start: u64, e
         board_step(mut e.board, (l + r) * 0.5, wood, pan)
         l += e.body * (e.board.left - l)
         r += e.body * (e.board.right - r)
+        if e.rate.bare == 0 {
+            walls_step(mut e.walls, (l + r) * 0.5, settled)
+            let side = (r - l) * 0.5 * (width - 1.0)
+            l += e.walls.l - side
+            r += e.walls.r + side
+        }
         if !std.f64.is_finite(l + r) {
             e.fault = 1
             l = 0.0
