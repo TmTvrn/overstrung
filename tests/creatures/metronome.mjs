@@ -1,6 +1,7 @@
 /* The Metronome's last act: it comes off its shelf, waddles after you and falls on you; what trips it, what topples it, what it cannot do to
    you, and that two traps while it is down are the end of it. */
 import assert from 'node:assert/strict';
+import { depthInside } from '../../src/shared/arena.js';
 import { createWorld, step } from '../../src/sim/index.js';
 import { hitEnemy } from '../../src/sim/combat.js';
 import { tearLoose } from '../../src/sim/enemies/piano/loose.js';
@@ -139,5 +140,17 @@ const type = name => e => e.type === name;
   }
   until(W, () => W.mode === 'won', 900);
   assert(!W.enemies.length);
+}
+{
+  // An encore takes it round all five floors, and on each there are boards under the whole of it.
+  for (const wave of [3, 7, 11, 15, 19]) {
+    const W = createWorld({ seed: 5, wave, encore: true });
+    while (!W.enemies.length) tick(W);
+    const [f] = W.enemies;
+    for (let i = 0; i < 130; i++) tick(W);
+    assert.equal(f.kind, 'metronome');
+    const room = depthInside(f.x, f.z);
+    assert(room > f.r - 0.1, `${W.area}: ${room.toFixed(2)} from the rim, and ${f.r} across`);
+  }
 }
 console.log('PASS the Metronome off its shelf: it waddles, falls, trips and topples, and two traps finish it');
