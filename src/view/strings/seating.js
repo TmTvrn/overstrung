@@ -1,4 +1,5 @@
 /** Seats for a held load: along the wire you can see, from the crook outward on both legs, and the slide from where a ball landed to its seat. */
+import { keepIn } from '../../shared/arena.js';
 import { clamp, hyp } from '../../shared/math.js';
 import { RADIUS } from './wire-geometry.js';
 
@@ -17,7 +18,7 @@ export const CLOSE = 0.15; // a seat that moved less than this has only moved wi
 export class Seating {
   constructor() {
     this.line = []; // one string's load, from the a end to the b end
-    this.spot = { x: 0.5, z: 0.5, inx: 0.5, inz: 0.5 };
+    this.spot = { x: 0.5, z: 0.5, r: 0.5, inx: 0.5, inz: 0.5 };
     this.wire = { ax: 0, az: 0, mx: 0, mz: 0, nx: 0, nz: 0, bx: 0, bz: 0, flat: 0, dirx: 0, dirz: 0 };
     this.placed = new Float32Array(MANY * 3);
     this.count = 0;
@@ -79,6 +80,9 @@ export class Seating {
       out.x = you.x + (dx / d) * clear;
       out.z = you.z + (dz / d) * clear;
     }
+    // With a wall at the wire's back there is no room behind it for a second row, and none of it is to lie in the woodwork.
+    out.r = r;
+    keepIn(out);
     return out;
   }
 
