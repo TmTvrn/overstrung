@@ -480,7 +480,7 @@ function toll(W, f, n) {
 /** The safe hour goes round like a hand does, an hour to a stroke. Walk with it. */
 function midnight(W, f) {
   go(f, 0, 0, 0.2);
-  face(f, f.arm, 6);
+  face(f, Math.PI / 2, 6); // out of the picture, at everybody: it is the hand that goes round, and a dial is there to be read
   const gap = TWELVE.first + (TWELVE.last - TWELVE.first) * clamp(f.stroke / (TWELVE.n - 1));
   f.wait -= DT;
   f.wind = clamp(1 - f.wait / (gap * 0.8));
