@@ -64,6 +64,44 @@ await p.evaluate(() => game.settings.set('strings', 'classic'));
 ok('turned off, the other speaks', await p.evaluate('!game.session.sound.wires.active'));
 await p.evaluate(() => game.settings.set('strings', 'live'));
 ok('and back on, they do', await until('game.session.sound.wires.active'));
+// The tab goes to sleep with a wire in your hands, and you let go of it while nobody can hear.
+await until('loud() < 1e-4');
+await p.mouse.down();
+await until('game.W.player.mode === "hold"');
+await p.evaluate(() => game.session.sound.ctx.suspend());
+const slept = await p.evaluate('game.W.tick');
+await p.mouse.up();
+await p.waitForFunction(t => game.W.tick > t + 60 && game.W.player.mode !== 'hold', slept, { polling: 20 });
+await p.evaluate(() => game.session.sound.ctx.resume());
+ok('asleep with a wire held, it wakes with none stuck', await until('loud() < 1e-3', 12000));
+ok('and still speaks for them', await p.evaluate('game.session.sound.wires.active'));
+// A new game, ten times over, and the wires turned off and on with it: one of them is left.
+await p.evaluate(() => {
+  const connect = AudioWorkletNode.prototype.connect;
+  const leave = AudioWorkletNode.prototype.disconnect;
+  window.joined = new Set([game.session.sound.wires.route.node]);
+  AudioWorkletNode.prototype.connect = function (...to) {
+    joined.add(this);
+    return connect.apply(this, to);
+  };
+  AudioWorkletNode.prototype.disconnect = function (...to) {
+    joined.delete(this);
+    return leave.apply(this, to);
+  };
+});
+for (let i = 0; i < 10; i++) {
+  await p.evaluate(i => {
+    game.session.restart();
+    if (i % 3 === 0) game.settings.set('strings', 'classic');
+    game.settings.set('strings', 'live');
+  }, i);
+  await p.waitForTimeout(60);
+}
+ok(
+  'started over and over, one voice is left',
+  (await until('game.session.sound.wires.active')) && (await until('joined.size === 1', 5000)),
+  `${await p.evaluate('joined.size')}`,
+);
 // Blood itself comes apart, with a wire in your hands. It is the same wires after that, from the other side.
 await p.mouse.down();
 await until('game.W.player.mode === "hold"');

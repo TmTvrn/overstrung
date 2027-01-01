@@ -1,5 +1,5 @@
 /* The sound of the same run, rendered offline: node tools/render-audio.mjs <out.wav> [--seed 7] [--skill .85] [--wave 0] [--title 4] [--tail 6.5]
-     [--strings live|classic|first] [--fine high|low]   who speaks for the wires, and how finely
+     [--strings live|js|classic|first] [--fine high|low]   who speaks for the wires, and how finely
      [--alone]                                                 without the piano playing itself */
 import { instrumentAt } from '../src/shared/tour.js';
 import { TOUR_TICKS } from './tour-limit.mjs';
