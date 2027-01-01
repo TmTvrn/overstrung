@@ -103,15 +103,21 @@ ok('a quick blow is brighter than a slow one', fast > 1.12 * slow, `${fast | 0} 
   const plain = play(blood(), 1.6, thrown(placeOf(null)));
   let far = 0;
   let steep = 0;
+  let sudden = 0;
   let sane = true;
   for (let n = 0; n < stops; n++) {
     const heard = play(blood(), 1.6, [...thrown(n), [0.9, { type: 'place', n: (n + 1) % stops }]]);
     sane &&= !heard.fault;
     far = Math.max(far, Math.abs(loud(heard, 0.2, 0.6) - loud(plain, 0.2, 0.6)));
     steep = Math.max(steep, jump(heard, 0.9 * 48000, 1.5 * 48000).most);
+    // and while the plate is still loud, against the same with nobody going anywhere
+    const soon = [...thrown(n), [0.35, { type: 'place', n: (n + 1) % stops }]];
+    const there = jump(play(blood(), 0.6, thrown(n)), 0.36 * 48000, 0.6 * 48000).most;
+    sudden = Math.max(sudden, jump(play(blood(), 0.6, soon), 0.36 * 48000, 0.6 * 48000).most / there);
   }
   ok('no place is much louder than another', sane && far < 2.5, `${far.toFixed(1)} dB at most`);
   ok('and going from one to the next does not click', steep < 0.02, steep.toFixed(4));
+  ok('not even when it has just been thrown', sudden < 1.5, `${sudden.toFixed(2)} times as steep`);
 }
 
 // The worst of it: every wire there can be let go at once, over a chord.
@@ -125,8 +131,30 @@ ok('a quick blow is brighter than a slow one', fast > 1.12 * slow, `${fast | 0} 
   }
   const frame = blood();
   const heard = play(frame, 4, score);
-  ok('thirty wires one after another and nothing comes apart', !heard.fault && frame.stat(3) === 0);
+  ok('thirty wires one after another and nothing comes apart', !heard.fault);
   ok('the last of them is as plain as the first', loud(heard, 2.7, 2.9) > loud(heard, 0.09, 0.29) - 3);
+  // Somebody else's place taken while it is at its loudest: what it was saying is let down, whatever the new one begins with.
+  let torn = 0;
+  for (const first of [
+    { type: 'bite', u: 0.025 },
+    { type: 'hold', u: 0.4, draw: 0 },
+  ]) {
+    const full = [];
+    for (let id = 1; id <= 12; id++) full.push([0, { type: 'open', id, note: 50 }]);
+    full.push([0.1, { type: 'loose', id: 1, note: 50, u: 0.3, power: 1 }], [0.11, { type: 'gone', id: 1 }]);
+    // at the edge of a block, the next sample against where the last two were going
+    const at = 56 * 128;
+    const { left } = play(blood(), 0.2, [...full, [at / 48000, { ...first, id: 13, note: 50 }]]);
+    torn = Math.max(torn, Math.abs(left[at] - 2 * left[at - 1] + left[at - 2]));
+  }
+  ok('a wire whose place is taken is not torn off', torn < 0.02, torn.toFixed(3)); // 0.03 when it was
+  // More in one block than there are rows, and the last of it is what lets go.
+  const flood = [[0, { type: 'open', id: 1, note: 50 }]];
+  for (let i = 0; i < 300; i++) flood.push([0.1, { type: 'hold', id: 1, note: 50, u: 0.3 + i * 0.001, draw: 1 }]);
+  flood.push([0.1, { type: 'loose', id: 1, note: 50, u: 0.5, power: 1 }], [0.1, { type: 'gone', id: 1 }]);
+  const held = blood();
+  play(held, 8, flood);
+  ok('however much happens at once, a wire let go is let go', held.stat(0) === 0);
   ok('and the old ones are seen out', frame.stat(0) <= 12 && heard.most < 1100, `${heard.most} partials at most`);
 }
 end();

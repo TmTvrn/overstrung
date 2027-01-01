@@ -80,9 +80,12 @@ export class Session {
   }
   /** As whoever wrote it would play it. */
   async hear(etude) {
-    const { W } = this;
+    const { W, ui } = this;
+    const { screen } = ui;
+    const asked = (this.asked = {});
     const { COMPOSER, Hands } = await import('./composer/index.js');
-    if (this.W !== W) return; // you didn't wait: you have gone somewhere else, or it has begun already
+    // You didn't wait: you have gone somewhere else, or shut the book, or asked for another, or it has begun already.
+    if (this.W !== W || ui.screen !== screen || this.asked !== asked) return;
     this.play(etude, { hands: W => new Hands(W, COMPOSER[etude]) });
   }
   /** Back to the book, open at the piece you were on. */

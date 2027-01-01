@@ -36,10 +36,6 @@ const AMOUNT = {
   tone: e => e.n,
   place: e => e.n,
 };
-/** Never thrown away when there is no room for everything: without one of these something would sound for ever. */
-const LAST = new Set(['loose', 'cut', 'gone', 'hush', 'leave', 'reset', 'tone', 'place']);
-export const ends = e => LAST.has(e.type);
-
 /** Write one into `to` at row `row`. False, and nothing written, if it isn't a thing that can be asked. */
 export function write(to, row, e, at = 0) {
   const kind = KINDS[e.type];

@@ -144,7 +144,7 @@ priv fn go(mut e: Frame, n: f64) {
 /// A tone for what is begun here: steel rings as long as the place lets it.
 priv fn here(e: Frame) -> Tone {
     let t = e.tone
-    t.ring *= e.places[e.place.to_u64() % PLACES].ring
+    t.ring *= e.places[e.going.to_u64() % PLACES].ring // where you are going, if the walls are still on their way
     t
 }
 
@@ -168,6 +168,7 @@ priv fn later(mut e: Frame, what: Event) -> bool {
 }
 
 priv fn sing(mut e: Frame, v: Event) {
+    if e.rate.bare != 0 && v.span > 0.0 { return } // in JavaScript nothing swells
     let pick: u64 = 0
     for i in 0..e.songs.to_u64() {
         if e.song[pick].active == 0 { break }

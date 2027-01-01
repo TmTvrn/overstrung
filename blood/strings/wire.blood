@@ -150,7 +150,7 @@ pub fn wire_start(mut w: Wire, k: Rate, skin: Skin, id: i32, note: f64, seed: u3
     w.firm = 0.0
     w.noise = 0.0
     w.lp = 0.0
-    w.last = 0.0
+    w.last = was
     w.flux = 0.0
     w.wide = 0.0
     w.offset = was

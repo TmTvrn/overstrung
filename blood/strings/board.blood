@@ -62,7 +62,6 @@ pub fn board_build(mut d: Board, sr: f64, size: f64, skin: f64) {
         d.gain[i] = (if low { 0.88 } else { 0.74 }) * bridge * alpha / (1.0 + alpha)
         d.side[i] = 0.46 * std.f64.sin(m * 2.4 + k * 1.6)
     }
-    board_reset(mut d)
 }
 
 pub fn board_reset(mut d: Board) {

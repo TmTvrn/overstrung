@@ -85,13 +85,13 @@ One 128-sample block at 48 kHz has 2.67 ms. `node tools/strings-lab/trace/compar
 | everything there can be, at once | JavaScript | 31% | 57% | 61% |
 | | Blood | 9% | 11% | 14% |
 
-That is arithmetic outside a browser, not a callback on time. In Chromium, rendered offline, a minute of the first wave takes 1.5 s and not 5.0, and a minute of *Curtain Call* 1.6 and not 7.7. Live, in the same Chromium on Low with the picture drawn by the processor too, a bot played *Split the Keys* and *Curtain Call* (`?practice`) for 40 s each: 0 blocks late by the browser's own count, and it never asked for less. Over a whole night from there the mix is within 0.1 dB of the JavaScript's, and its highest peak the same.
+That is arithmetic outside a browser, not a callback on time. In Chromium, rendered offline, a minute of the first wave takes 1.5 s and not 5.0, and a minute of *Curtain Call* 1.6 and not 7.7. Live, in the same Chromium with the picture drawn by the processor too, a bot played *Split the Keys* and *Curtain Call* (`?practice`) for 40 s each on Low and 20 on High: 0 blocks late by the browser's own count, and it never asked for less. Over a whole night from there the mix is within 0.1 dB of the JavaScript's, and its highest peak the same.
 
 It takes 800 KB of memory and 73 KB to download.
 
 ## What was checked
 
-- `tests/sound/blood.mjs`: built from these sources; bare, the JavaScript on all five instruments and at 44.1 kHz; long and short, quick and slow; no place louder than another by more than 1.4 dB and no click on the way between them; thirty wires one after another.
+- `tests/sound/blood.mjs`: built from these sources; bare, the JavaScript on all five instruments and at 44.1 kHz; long and short, quick and slow; no place louder than nowhere by more than 1.3 dB and no click on the way between them; thirty wires one after another, a place taken, and more in one block than there is room for.
 - `tests/sound/trace.mjs`: a short run of play that never changes ([`tools/strings-lab/trace`](../../tools/strings-lab/trace)): creep, hold, slide, catches, throw, retake, bat, chord, scissors, and the busiest ten seconds. `compare.mjs js --references` holds it against the earlier studies.
 - `tests/page/wires.mjs`, in a real Chromium: Blood takes over; it breaks with a wire in your hands and the recordings speak at once, then the JavaScript; the sound is suspended with a wire held and wakes with none stuck; ten restarts, and one voice left.
 

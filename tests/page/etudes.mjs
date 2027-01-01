@@ -185,6 +185,21 @@ try {
     return [session.W.mode, !!session.W.etude];
   });
   assert.deepEqual(gone, ['title', false]);
+  // Nor if all you did was shut the book; and of two asked for, it is the second.
+  const shut = await page.evaluate(async () => {
+    const { session, ui } = game;
+    ui.book('rubato');
+    const coming = session.hear('rubato');
+    ui.show('title');
+    await coming;
+    const after = session.W.mode;
+    ui.book('rubato');
+    await Promise.all([session.hear('rubato'), session.hear('spiccato')]);
+    const played = session.W.etude?.id;
+    session.quit();
+    return [after, played];
+  });
+  assert.deepEqual(shut, ['title', 'spiccato']);
 
   assert.deepEqual(g.problems, []);
   console.log(`ok   the études on the page; another go in ${lost.took.toFixed(0)} ms`);

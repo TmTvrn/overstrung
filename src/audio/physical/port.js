@@ -68,10 +68,17 @@ function contact(s, e) {
   return at;
 }
 
-/** How fast a shot was going that this wire has just caught: it is still written on the shot. 0 for what came in some other way. */
-function caught(W, id) {
+/** How fast something was going that has just been caught at (x, z): it is still written on it. Whatever else lies in the sling has been there
+    longer and lies further off. 0 for what isn't a shot. */
+function caught(W, { string, ammo, x, z }) {
+  let near = Infinity;
   let v = 0;
-  for (const s of W.shots ?? []) if (s.held === id) v = Math.max(v, Math.hypot(s.vx, s.vz));
+  for (const s of W.shots ?? []) {
+    const d = (s.x - x) ** 2 + (s.z - z) ** 2;
+    if (s.held !== string || s.ammo !== ammo || d > near) continue;
+    near = d;
+    v = Math.sqrt(s.vx ** 2 + s.vz ** 2);
+  }
   return v;
 }
 
@@ -94,7 +101,7 @@ export function commands(W, out) {
     for (const e of W.events) {
       if (e.string !== s.id || !actions.has(e.type)) continue;
       const c = { ...e, id: s.id, note: s.note, pan, span, u: contact(s, e), wear: s.old ? 0 : s.wear };
-      if (e.type === 'catch') c.speed = caught(W, s.id);
+      if (e.type === 'catch') c.speed = caught(W, e);
       else if (e.type === 'cut' && snipped) c.after = CLICK;
       else if (e.type === 'pluck' && W.player.mode === 'dash' && e.amp >= 0.6) c.amp = Math.max(e.amp, RUSH);
       out.push(c);

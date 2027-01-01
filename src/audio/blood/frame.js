@@ -2,7 +2,7 @@
     sums are in blood/strings; docs/strings/blood.md says how they become strings.wasm. This owns the one block of memory they are done in. */
 import { TONES } from '../physical/tones.js';
 import { PLACES } from './places.js';
-import { LANES, ends, write } from './events.js';
+import { LANES, write } from './events.js';
 
 const VERSION = 2;
 const BLOCK = 4096; // the most samples it is ever asked for at once,
@@ -47,7 +47,6 @@ export class BloodFrame {
       places: room(PLACES.length * 8),
     };
     this.waiting = 0; // rows written and not yet played
-    this.lost = 0; // things asked for that there was no room for
     this.fault = false;
     this.timed = true; // send() wants to know where in the block
     this.look();
@@ -74,20 +73,18 @@ export class BloodFrame {
 
   /** Something happens, `at` samples into the next block. They are kept in order, and all handed over at once. */
   send(e, at = 0) {
-    if (this.waiting === ROWS && !this.squeeze(e)) return;
+    if (this.waiting === ROWS) this.hand(0);
     if (write(this.rows, this.waiting, e, at)) this.waiting++;
   }
-  /** Too much at once. What ends a sound goes in over what begins one. */
-  squeeze(e) {
-    this.lost++;
-    if (!ends(e)) return false;
-    for (let i = this.waiting - 1; i >= 0; i--) {
-      if ([0, 1, 7, 8, 9, 11, 12, 13, 14, 15].includes(this.rows[i * LANES])) continue;
-      this.rows.copyWithin(i * LANES, (i + 1) * LANES, this.waiting * LANES);
-      this.waiting--;
-      return true;
-    }
-    return false;
+  /** Over with them, and `n` samples back. With none it only listens: that is for when more has happened than there are rows for, because
+      if one that ends a sound were left out it would go on for ever. */
+  hand(n) {
+    const { wasm, at } = this;
+    if (this.left.length === 0) this.look();
+    const was = wasm.os_render(this.state, at.rows, this.waiting * LANES, at.left, n, at.right, n);
+    this.waiting = 0;
+    if (was !== 0) this.fault = true;
+    if (this.left.length === 0) this.look();
   }
   reset() {
     this.waiting = 0;
@@ -98,13 +95,8 @@ export class BloodFrame {
   }
 
   render(left, right, start = 0, end = left.length) {
-    const { wasm, at } = this;
     const n = Math.min(end - start, BLOCK);
-    if (this.left.length === 0) this.look();
-    const was = wasm.os_render(this.state, at.rows, this.waiting * LANES, at.left, n, at.right, n);
-    this.waiting = 0;
-    if (was !== 0) this.fault = true;
-    if (this.left.length === 0) this.look();
+    this.hand(n);
     for (let i = 0; i < n; i++) {
       left[start + i] = this.left[i];
       right[start + i] = this.right[i];

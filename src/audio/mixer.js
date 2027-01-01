@@ -160,7 +160,7 @@ export class Mixer {
   /** Only a piano has two hundred other strings to sing along. `room`: what is round you there, instead of its wood. */
   travel(instrument, room) {
     this.abroad = instrument > 0;
-    if (room) this.box.buffer = room;
+    if (room && room !== this.box.buffer) this.box.buffer = room; // even the same one again would cut off what it is saying
     this.furnish();
   }
   /** At another stop more of the wires goes to the room behind, or less. */

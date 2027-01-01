@@ -109,6 +109,7 @@ pub fn song_step(mut s: Song, r: Rate, bridge: f64) -> f64 {
         s.lp += (swing(s.seed) - s.lp) * 0.12
         push = s.lp * s.vol * 0.011 * std.f64.sin(s.swell)
         s.swell += s.rise
+        if s.age > s.hold { s.vol *= r.edge } // let go of before it was up
         if s.swell >= PI { s.rise = 0.0 }
     }
     let y = modes_step(mut s.main, bridge, push)
