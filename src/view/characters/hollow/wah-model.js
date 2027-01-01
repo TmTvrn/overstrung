@@ -41,6 +41,12 @@ export function rocker() {
     add(ball(0.42, 0.13, 0.85), TONGUE, 0, 0, 0.75);
     add(ball(0.05, 0.05, 0.6), GUM, 0, 0.11, 0.75);
   });
+  // Whoever it has swallowed, looking out between its teeth, and the bulge they make when they kick. Neither is there as a rule.
+  part(scene, 'guest', 0, 1.06, 1.42, add => eyes(add, IVORY, BLACK, 0.25, 0.28));
+  for (const side of [-1, 1])
+    part(scene, side < 0 ? 'bulgeL' : 'bulgeR', side * (WIDE / 2 - 0.15), 0.62, 0.3, add =>
+      add(ball(0.52, 0.42, 0.62), ENAMEL),
+    );
   // The rack it rocks on, seen when it is open.
   part(scene, 'gear', 0, 0.98, -0.85, add => {
     add(pipe(0.3, 0.16).rotateY(Math.PI / 2), BRASS);
