@@ -33,6 +33,7 @@ These are exports of the game's computed reference sounds. Each WAV contains mon
 | [Four references](studies/Four-string-references.wav) | Five seconds each of harp, model II, harpsichord and upright piano |
 | [Refined wire](studies/Refined-III.wav) | Model III on its own |
 | [Wire and upright](studies/Hybrid-III.wav) | The same action with the sampled instrument mixed in |
+| [Dry and placed](studies/Dry-and-placed.flac) | Ten seconds of *Split the Keys* on the wires alone, dry, and after half a second the same with everything [Blood](../docs/strings/blood.md) adds: long and short wires, quick and slow blows, and the keys' own walls. Both at −23 LUFS |
 | [Knight upright](studies/knight.wav) | The eight-second source excerpt used in the hybrid experiment |
 
 The harp, harpsichord and upright excerpts come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e), released under [CC0](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE). The source recordings are `KSHarp_F2_f1.wav`, `Harpsi4_Sus_Main_F1_rr1.wav` and `Player_vl2_rr1_F1.wav`.

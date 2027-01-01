@@ -66,6 +66,7 @@ src/
     reactions/           what every event that belongs to no one night sounds like
     samples.js  synthesis/  every sound made from numbers, in a worker
     physical/            the wires, worked out on the audio thread; controller.js says when, README.md the rest
+    blood/               the same wires in WebAssembly, which is what you hear (made from blood/strings by tools/blood), and what each stop does to them
     takes.js             recorded sounds, tried out in place of made ones (docs/recorded-takes.md)
   ui/                  index.js: which screen it is, and what order things are done in
     hud/                 over and on the floor while you play: announcements, billing, points, hints, health, the strip along the top
@@ -245,7 +246,7 @@ input   read(player) -> what the rules take   poll(now)   and tells its listener
 rules   createWorld({ seed, wave, level, encore, instrument, road })  step(W, input)
 ```
 
-**Two voices for the wires.** Everything you hear is started by `audio/` from the events, except the wires themselves: those are worked out as you touch them, in an AudioWorklet that is told each tick what is held, how far, and what was struck (`physical/port.js`). The engine that played them before is all still there and takes over in the same tick if the worklet is missing, breaks or can't keep up; the player can choose it too (Options, Sound, Wire: Classic). One flag decides, `audio.wires.active`, and it is only ever asked as `silent:`, on the few sounds a wire now makes for itself. Any other note on the wire in the wires' lane (a trap's chord, a parry) is played as usual by the one and sung by the other: `note` in `audio/index.js` sees to it. A silent sound still rolls its dice, so both voices play the same game. If you add a sound to `reactions/string-events.js`, ask whether the wire already says it.
+**Two voices for the wires.** Everything you hear is started by `audio/` from the events, except the wires themselves: those are worked out as you touch them, in an AudioWorklet that is told each tick what is held, how far, and what was struck (`physical/port.js`). There the sums are done by WebAssembly (`audio/blood`, `docs/strings/blood.md`), or by the same thing in JavaScript where that fails. The engine that played them before is all still there and takes over in the same tick if the worklet is missing, breaks or can't keep up; the player can choose it too (Options, Sound, Wire: Classic). One flag decides, `audio.wires.active`, and it is only ever asked as `silent:`, on the few sounds a wire now makes for itself. Any other note on the wire in the wires' lane (a trap's chord, a parry) is played as usual by the one and sung by the other: `note` in `audio/index.js` sees to it. A silent sound still rolls its dice, so both voices play the same game. If you add a sound to `reactions/string-events.js`, ask whether the wire already says it.
 
 ## Budgets
 Measured with `node tools/benchmark.mjs`, seed 185, 1280x720, `high`, on a machine with no graphics card: compare the numbers, don't quote them.
@@ -269,6 +270,6 @@ The picture comes first: a saving anyone could see is not a saving.
 - One idea a module, about 80 to 300 lines. Names say what a thing is. A comment says *why*, or gives the unit or the trick; it never retells the line.
 - Nothing in a per-frame path makes rubbish: no closures, spreads, `map`/`filter`/`find` chains, temporary vectors, template strings or `Math.hypot`. Pools, typed arrays, module-level scratch, plain loops. Elsewhere, write whatever reads best.
 - No new dependencies. Formatted by Prettier with `.prettierrc.json`.
-- `node tests/sound/wires.mjs` after touching the sound of the wires: that one of the two voices always speaks, and never both. `tools/render-audio.mjs` writes a run to a file with either, `--strings live` or `classic`, and `--alone` without the music.
+- `node tests/sound/wires.mjs` after touching the sound of the wires: that one of the two voices always speaks, and never both. `tools/render-audio.mjs` writes a run to a file with any of them, `--strings live`, `js` or `classic`, and `--alone` without the music.
 - `node tests/rules/fuzz.mjs` plays badly on purpose, on every wave, road, étude and encore: nobody off the floor, no number that isn't one, no list that grows for ever. Give it 6000 ticks after touching a creature or a floor.
 - `node tests/replay/replay.mjs` after touching the rules: thirty whole games, tick for tick. If it changes and you didn't mean it to, you broke something.

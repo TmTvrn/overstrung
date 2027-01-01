@@ -2,6 +2,8 @@
 
 Every wire in the game is a length of steel worked out from moment to moment: its partials and their losses, the hand that damps it, the two short spans either side of a grip, the winding under a sliding hook, the plate it all drives, the other wires that answer. No recordings. **This is what plays by default**, and `../index.js` starts it.
 
+The sums are done twice over: in [Blood](../blood), compiled to WebAssembly, which is what you hear, and here in JavaScript, which is what plays where that can't be had and what it is held against. [docs/strings/blood.md](../../../docs/strings/blood.md) says what Blood adds, how it is built and how to go back.
+
 ```
 game state ─ port.js ─ what happened, once a tick ─> processor.js (audio thread) ─> frame.js ─> wire.js ─ modes.js, contact.js, axial.js
              controller.js: whether it speaks at all                              ├─ song.js ─ modes.js
@@ -12,15 +14,16 @@ game state ─ port.js ─ what happened, once a tick ─> processor.js (audio t
 |---|---|
 | decide which voice speaks, or set its level against the rest of the game | [controller.js](controller.js) |
 | change what the wires are told | [port.js](port.js) |
-| change how a wire behaves | [wire.js](wire.js), whose `REFINED` is the game's; `GRAND` is study II, kept as it was |
+| change how a wire behaves | `blood/strings/wire.blood`, and for the JavaScript [wire.js](wire.js), whose `REFINED` is the game's; `GRAND` is study II, kept as it was |
 | change how a wire rings and dies away | [modes.js](modes.js) |
 | change the notes that are nobody's wire: a trap's chord, a parry, a tuning pin | [../reactions/string-events.js](../reactions/string-events.js) for which, [song.js](song.js) for how they sound |
-| make the wires those of another instrument | [tones.js](tones.js) |
+| make the wires those of another instrument, for both | [tones.js](tones.js) |
+| change what a stop does to them | [../blood/places.js](../blood/places.js) |
 | see the physics, what has been measured, and what only a person can say | [docs/strings](../../../docs/strings/README.md) |
 
-**Choosing by hand.** Options, Sound, *Wire*: Live or Classic. For a listening test, the address bar takes `?strings=live`, `classic` or `first`. What the address bar says is not saved.
+**Choosing by hand.** Options, Sound, *Wire*: Live or Classic. For a listening test, the address bar takes `?strings=live`, `js` (never Blood), `classic` or `first`. What the address bar says is not saved.
 
-**Whenever it can't speak, the engine it replaced does**: no worklet, a module that won't load, a processor that throws, a machine that can't keep up (it is tried once more at Low first), and the two seconds it spends rehearsing after the first key. It takes over only with nobody's hands on a wire.
+**If Blood can't be had or comes apart, the JavaScript takes its place. Whenever neither can speak, the engine they replaced does**: no worklet, a module that won't load, a processor that throws, a machine that can't keep up (it is tried once more at Low first), and the two seconds it spends rehearsing after the first key. It takes over only with nobody's hands on a wire.
 
 ## What the game's version adds to the study
 

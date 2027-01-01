@@ -4,6 +4,23 @@
 
 Read [the live wire architecture](src/audio/physical/README.md), [listening studies](audio/README.md), and [how the strings were checked](docs/strings/README.md). The older study II handoff predates production integration. The game already computes damping, winding, contact, split spans, plate response and sympathetic wires. Treat these as the baseline. Coordinate reusable findings with [MIDImancy](https://github.com/TmTvrn/MIDImancy/blob/main/BLOOD-HANDOFF.md).
 
+## Where it stands
+
+All six items are in the game, and Blood is the default. [docs/strings/blood.md](docs/strings/blood.md) says what shipped, how to hear it and choose blind, what it costs, what was checked, and how to switch back. In short:
+
+| | |
+|---|---|
+| 1. Capture | `tools/strings-lab/trace`, held to by `tests/sound/trace.mjs` |
+| 2. Port | `blood/strings` to `src/audio/blood/strings.wasm`: within −185 dB of the JavaScript, about four times as quick |
+| 3. By ear | length, speed of a blow, hand and hook apart; a score of cues moved away from their neighbours |
+| 4. blood-sound | a workshop for the latch and four rooms, both computed by the game. No live piano, and no notice to carry |
+| 5. The stops | seventeen places, in `src/audio/blood/places.js`. The Metronome was left without a pulse in the wires |
+| 6. Crowds | twelve wires, tails seen out, silent partials left off, Blood to JavaScript to recordings |
+
+**Still wanting a person:** anybody's ears, an M2 MacBook Air, Safari and Firefox.
+
+For MIDImancy: the block of sixteen-number events with offsets (`src/audio/blood/events.js`), the host that owns all the memory (`frame.js`) and `tools/blood/build.mjs` know nothing about this game and could be shared as they are.
+
 ## Implementation queue
 
 1. **Capture the instrument.** Trace src/audio/index.js through physical/controller.js, port.js, processor.js and frame.js. Reuse the existing rehearsal and listening paths. Save one short deterministic tick trace covering creep, steady hold, sliding hook, catch, release, retrigger and scissors. Render the same trace with each backend. Compare with Gameplay III, Creep and hold, and Release III. Keep the reference files out of startup.

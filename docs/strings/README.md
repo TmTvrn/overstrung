@@ -1,6 +1,6 @@
 # The wires: what they are worked out from, and what to check
 
-Every wire in the game is worked out as steel under tension, on the audio thread. [`src/audio/physical/README.md`](../../src/audio/physical/README.md) has the map of the code. This is what is behind it: the physics and where it cheats, what has been measured, and what only a pair of ears can say. [`midimancy/`](midimancy/README.md) has techniques from another synthesizer; the game uses none of that code.
+Every wire in the game is worked out as steel under tension, on the audio thread. [`src/audio/physical/README.md`](../../src/audio/physical/README.md) has the map of the code, and [blood.md](blood.md) is about the WebAssembly it is now done in, which keeps to everything below. This is what is behind it: the physics and where it cheats, what has been measured, and what only a pair of ears can say. [`midimancy/`](midimancy/README.md) has techniques from another synthesizer; the game uses none of that code.
 
 It began as a study in three rounds, kept whole in the history (commit `d292805`). The second round can still be heard with `?strings=first` and in the [lab](../../tools/strings-lab/index.html). The third laid a recording of a real upright under the model; that was taken out, because the game plays no recordings.
 
@@ -33,7 +33,7 @@ await (await import('./probe.js')).probe(); // the worklet against the same thin
 await (await import('./replay.js')).replay(); // a whole run's wires, twice, the same to the bit
 ```
 
-`node tests/sound/string-voice.mjs --timing` prints what a block costs. When it went in, on High, a run took 14 to 24% of a block in the middle and 31 to 53% at the 99th percentile, on a busy machine; Low took 7 and 20%. Against the old engine the whole mix was within 0.3 LU, and no peak was above −1.6 dBTP.
+`node tests/sound/string-voice.mjs --timing` prints what a block costs in JavaScript; Blood takes about a quarter of it ([blood.md](blood.md)). When it went in, on High, a run took 14 to 24% of a block in the middle and 31 to 53% at the 99th percentile, on a busy machine; Low took 7 and 20%. Against the old engine the whole mix was within 0.3 LU, and no peak was above −1.6 dBTP.
 
 A whole mix rendered offline is not the same to the bit twice, with or without these wires: Chromium's effects differ by up to 0.9% of full scale. Compare measurements, not files.
 
