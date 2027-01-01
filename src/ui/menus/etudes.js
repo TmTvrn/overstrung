@@ -74,7 +74,7 @@ export class Etudes {
   reel(box) {
     const { ui } = this;
     const { records } = ui;
-    const have = FINISHES.filter(one => one.stars <= records.stars);
+    const have = records.finishes;
     const choice = new Choice(
       box,
       ETUDES.reel,
@@ -92,7 +92,7 @@ export class Etudes {
     this.print = printReel(finishOf(records.reel));
     choice.label.after(this.print);
     choice.said = () => {
-      const next = FINISHES[have.length];
+      const next = FINISHES.find(one => !have.includes(one));
       const left = next && next.stars - records.stars;
       this.write(ETUDES.finishes[records.reel][1], [
         next ? `${ETUDES.finishes[next.id][0]}: ${left} ${left === 1 ? ETUDES.one : ETUDES.more}` : '',

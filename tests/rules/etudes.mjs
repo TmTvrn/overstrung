@@ -143,5 +143,27 @@ const limits = ({ most, well, best }) => [most, well.most, well.least, best.most
     assert(WORDS.finishes[id], `${id} has a name`);
     if (i) assert(stars > FINISHES[i - 1].stars);
   });
+
+  // What a finish costs has gone up as there came to be more études. Whoever had one has it still, and it stays had.
+  const PLACE = 'overstrung.records';
+  const save = {};
+  globalThis.localStorage = { getItem: k => save[k] ?? null, setItem: (k, v) => (save[k] = v) };
+  const older = (stars, more) => {
+    const etudes = {};
+    ETUDES.forEach(({ id }, i) => (etudes[id] = (1 << Math.max(0, Math.min(3, stars - i * 3))) - 1));
+    save[PLACE] = JSON.stringify({ best: {}, won: {}, taught: [], etudes, ...more });
+    return new Records();
+  };
+  const names = records => records.finishes.map(one => one.id);
+  const kept = older(56, { reel: 'pearl' });
+  assert.equal(kept.stars, 56);
+  assert(names(kept).includes('pearl') && !names(kept).includes('lacquer'), 'pearl was 56 once');
+  assert(names(older(96)).includes('dust'), 'every star there was');
+  assert(!names(older(55)).includes('pearl'));
+  older(56).star(ETUDES[30].id, 1);
+  assert(names(new Records()).includes('pearl'), 'and it is written down');
+  assert(!names(older(57, { finishes: ['brass'] })).includes('pearl'), 'but whoever is new to it pays what it costs');
+  assert.equal(older(0, { reel: 'nonsense', finishes: 7 }).reel, 'brass', 'a save somebody has been at still opens');
+  delete globalThis.localStorage;
 }
 console.log(`ok   the études: ${said.join('; ')}`);
